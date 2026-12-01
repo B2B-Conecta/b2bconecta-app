@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/utils/document_pick_utils.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
@@ -14,7 +15,8 @@ TransactionRequestModel paymentFixture(
         String currency = 'BOLIVARES',
         String state = 'pendiente',
         bool invoice = true,
-        bool cash = false}) =>
+        bool cash = false,
+        String businessName = 'Importadora Valencia'}) =>
     TransactionRequestModel.fromJson({
       'id': id,
       'aliado_id': 'ally',
@@ -50,7 +52,7 @@ TransactionRequestModel paymentFixture(
       if (state == 'aprobado') 'pago_aprobado_at': '2026-11-07T12:00:00Z',
       'products': {'name': 'Disco EBC 245 mm'},
       'importador': {
-        'business_name': 'Importadora Valencia',
+        'business_name': businessName,
         'accepted_pago_metodos': [
           'pago_movil',
           'transferencia',
@@ -87,7 +89,11 @@ Future<void> paymentPump(WidgetTester tester, Widget child,
 }
 
 Future<void> paymentNext(WidgetTester tester, String label) async {
-  await tester.tap(find.widgetWithText(FilledButton, label));
+  final exact = find.widgetWithText(FilledButton, label);
+  final finder = exact.evaluate().isNotEmpty
+      ? exact
+      : find.widgetWithText(FilledButton, label.replaceFirst(' · ', '\n'));
+  await tester.tap(finder);
   await tester.pumpAndSettle();
 }
 
@@ -309,13 +315,72 @@ void main() {
     await paymentPump(
         tester,
         MobileSupplierPaymentScreen(
-            lines: [paymentFixture(invoice: false)], onChanged: () {}));
+            lines: [
+              paymentFixture(
+                  invoice: false,
+                  businessName: 'Repuestos Delta Caracas C.A.')
+            ],
+            onChanged: () {}));
     expect(
         tester
             .widget<FilledButton>(
-                find.widgetWithText(FilledButton, 'Ver métodos de pago'))
+                find.widgetWithText(FilledButton, 'Esperando la factura'))
             .onPressed,
         isNull);
+    expect(find.text('Se habilita cuando el proveedor adjunte la factura.'),
+        findsOneWidget);
+    expect(
+        find.textContaining(
+            'únicamente a Repuestos Delta Caracas C.A. Revisa'),
+        findsOneWidget);
+    expect(find.textContaining('C.A..'), findsNothing);
+    final phone = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Esperando la factura'));
+    expect(phone.style?.backgroundColor?.resolve({WidgetState.disabled}),
+        B2BThemeExtension.light.surfaceSubtle);
+    await paymentPump(
+        tester,
+        MobileSupplierPaymentScreen(
+            lines: [
+              paymentFixture(
+                  invoice: false,
+                  businessName: 'Repuestos Delta Caracas C.A.')
+            ],
+            onChanged: () {}),
+        width: 1280);
+    final web = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Esperando la factura'));
+    expect(web.onPressed, isNull);
+    expect(web.style?.backgroundColor?.resolve({WidgetState.disabled}),
+        B2BThemeExtension.light.warningBg);
+    expect(web.style?.foregroundColor?.resolve({WidgetState.disabled}),
+        B2BThemeExtension.light.textPrimary);
+  });
+  testWidgets('registered payment opens the receipt on phone and desktop',
+      (tester) async {
+    Future<void> open(double width) async {
+      await paymentPump(
+          tester,
+          MobileSupplierPaymentScreen(
+              lines: [paymentFixture(state: 'en_revision')], onChanged: () {}),
+          width: width);
+      await tester.ensureVisible(find.text('Ver factura'));
+      expect(find.text('Ver factura'), findsOneWidget);
+      await tester.ensureVisible(find.text('Ver comprobante'));
+      await tester.tap(find.text('Ver comprobante'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pago Móvil'), findsWidgets);
+      expect(find.text('Pendiente de revisión'), findsWidgets);
+      expect(
+          find.textContaining('Este pago no incluye un archivo'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    }
+
+    await open(390);
+    await open(1280);
+  });
+  testWidgets('approved payment stays read-only', (tester) async {
     await paymentPump(
         tester,
         MobileSupplierPaymentScreen(

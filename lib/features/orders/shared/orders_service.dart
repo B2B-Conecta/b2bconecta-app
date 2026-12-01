@@ -15,7 +15,6 @@ import 'package:motolink_pro_app/features/inventory/product_min_order_qty.dart';
 import 'package:motolink_pro_app/features/orders/shared/stock_insufficient_exception.dart';
 import 'package:motolink_pro_app/features/orders/shared/pedidos_suspendidos_morosidad_exception.dart';
 import 'package:motolink_pro_app/features/payments/pago_revision_estado.dart';
-import 'package:motolink_pro_app/features/orders/shared/aliado_order_grouping.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_message_attachment.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_message_model.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
@@ -105,6 +104,8 @@ class OrdersService {
     comision_devengada_at,
     commission_settlement_id,
     qty_adjustment_status,
+    qty_adjustment_proposal_id,
+    proposal_catalog_summary,
     qty_adjustment_offered,
     qty_adjustment_note,
     qty_adjustment_solicitada_snapshot,
@@ -202,7 +203,7 @@ class OrdersService {
     Future<T> Function(String fields) query,
   ) async {
     var fields = _trSelectMotoconecta;
-    for (var attempt = 0; attempt < 4; attempt++) {
+    for (var attempt = 0; attempt < 5; attempt++) {
       try {
         return await query(fields);
       } on PostgrestException catch (error) {
@@ -220,7 +221,11 @@ class OrdersService {
           } on FormatException {/* Not a wrapped PostgREST error. */}
         }
         if (code != '42703') rethrow;
-        if (message.contains('pago_declaracion')) {
+        if (message.contains('proposal_catalog_summary')) {
+          fields = fields.replaceFirst('proposal_catalog_summary,', '');
+        } else if (message.contains('qty_adjustment_proposal_id')) {
+          fields = fields.replaceFirst('qty_adjustment_proposal_id,', '');
+        } else if (message.contains('pago_declaracion')) {
           fields = fields.replaceFirst('pago_declaracion,', '');
         } else if (message
             .contains('transaction_requests.aliado_entrepreneur_badge')) {
@@ -382,47 +387,19 @@ class OrdersService {
         .toList();
   }
 
-  /// Pedidos operativos activos para badge/rail admin.
-  ///
-  /// Cuenta **1 por pedido/carrito** (`checkout_group_id`), no por línea de
-  /// `transaction_requests` — misma regla que la bandeja «En curso».
-  static Future<int> countActiveTransactionRequestsForAdmin() async {
-    final response = await SupabaseAccess.client
-        .from('transaction_requests')
-        .select('id, checkout_group_id')
-        .inFilter(
-          'status',
-          TransactionRequestStatus.motoconectaAdminOperationalActive,
-        );
-    final list = response as List<dynamic>;
-    return countDistinctCheckoutOrders(
-      list.map((raw) {
-        final m = Map<String, dynamic>.from(raw as Map);
-        return (
-          id: m['id']?.toString() ?? '',
-          checkoutGroupId: m['checkout_group_id']?.toString(),
-        );
-      }),
+  static Future<int> countOrderBadge(String scope) async {
+    final count = await SupabaseAccess.client.rpc(
+      'count_order_badge',
+      params: {'p_scope': scope},
     );
+    return (count as num).toInt();
   }
 
-  /// Pedidos (carritos) con al menos una línea `pendiente` — «Por confirmar».
-  static Future<int> countPendingConfirmationOrdersForAdmin() async {
-    final response = await SupabaseAccess.client
-        .from('transaction_requests')
-        .select('id, checkout_group_id')
-        .eq('status', TransactionRequestStatus.pendiente);
-    final list = response as List<dynamic>;
-    return countDistinctCheckoutOrders(
-      list.map((raw) {
-        final m = Map<String, dynamic>.from(raw as Map);
-        return (
-          id: m['id']?.toString() ?? '',
-          checkoutGroupId: m['checkout_group_id']?.toString(),
-        );
-      }),
-    );
-  }
+  static Future<int> countActiveTransactionRequestsForAdmin() =>
+      countOrderBadge('admin_active');
+
+  static Future<int> countPendingConfirmationOrdersForAdmin() =>
+      countOrderBadge('admin_pending');
 
   /// Pedidos cerrados: entregados o rechazados (admin).
   static Future<List<TransactionRequestModel>>
@@ -1709,6 +1686,29 @@ class OrdersService {
         'p_motivo': t,
       },
     );
+  }
+
+  static Future<void> proposeOrderQuantities({
+    required String requestId,
+    required Map<String, int> quantities,
+    required String note,
+    required Map<String, dynamic> additions,
+    required Map<String,dynamic> quote,
+  }) async {
+    await SupabaseAccess.client.rpc('importer_propose_catalog_adjustment', params: {
+      'p_additions': additions,
+      'p_expected': quote,
+      'p_request_id': requestId,
+      'p_quantities': quantities,
+      'p_note': note,
+    });
+  }
+
+  static Future<void> respondOrderQuantities(String proposalId, bool accept) async {
+    await SupabaseAccess.client.rpc('aliado_respond_order_quantities', params: {
+      'p_proposal_id': proposalId,
+      'p_accept': accept,
+    });
   }
 
   /// Importador: propone menor cantidad mientras el pedido está `pendiente` (aliado debe aceptar/rechazar).

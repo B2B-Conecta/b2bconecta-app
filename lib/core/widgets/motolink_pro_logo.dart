@@ -69,26 +69,17 @@ class B2bConectaMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: ThemeController.instance,
-      builder: (context, _) {
-        final white = _useWhiteLogo(forceWhite: forceWhite);
-        final asset = white
-            ? 'assets/isotipo-b2b-conecta-white.png'
-            : 'assets/isotipo-b2b-conecta-blue.png';
-        return Image.asset(
-          asset,
-          width: size,
-          height: size,
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.medium,
-          errorBuilder: (_, __, ___) => Icon(
-            Icons.hub_outlined,
-            size: size * 0.85,
-            color: white ? AppColors.white : AppColors.brand,
-          ),
-        );
-      },
+    return Image.asset(
+      'assets/isotipo-b2b-conecta-navidad.png',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (_, __, ___) => Icon(
+        Icons.hub_outlined,
+        size: size * 0.85,
+        color: forceWhite ? AppColors.white : AppColors.brand,
+      ),
     );
   }
 }

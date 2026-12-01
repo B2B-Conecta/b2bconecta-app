@@ -10,8 +10,8 @@ import '../../app/theme/b2b_theme_extension.dart';
 import '../../core/data/supabase_service.dart';
 import '../../core/utils/app_date_format.dart';
 import '../../core/utils/document_pick_utils.dart';
-import '../../core/utils/stored_file_page.dart';
 import '../../core/utils/stored_file_frame.dart';
+import '../orders/shared/order_document_preview.dart';
 import '../../core/utils/stored_file_actions.dart';
 import '../../core/utils/upload_file_guard.dart';
 import '../../core/utils/ves_amount_format.dart';
@@ -360,13 +360,12 @@ class _MobileSupplierPaymentScreenState
       if (download) {
         final url = await SupabaseService.createSignedUrlForOrderInvoice(path);
         await downloadStoredFile(url, name);
+      } else if (!mounted) {
+        return;
+      } else if (proof) {
+        await showOrderPaymentProofPreview(context, line);
       } else {
-        if (!mounted) return;
-        await openStoredFile(context,
-            signedUrl: () => proof
-                ? SupabaseService.createSignedUrlForComprobantePago(path)
-                : SupabaseService.createSignedUrlForOrderInvoice(path),
-            fileName: name);
+        await showOrderInvoicePreview(context, line);
       }
     } catch (_) {
       if (mounted) {
@@ -468,6 +467,118 @@ class _MobileSupplierPaymentScreenState
       : (currency ?? _quote.currency) == 'BS'
           ? formatBsLabel(value)
           : '${formatRefAmount(value)} USD';
+
+  String _supplierSentenceName(String? name) {
+    final value = (name ?? '').trim();
+    final subject = value.isEmpty ? 'este proveedor' : value;
+    return subject.endsWith('.')
+        ? subject.substring(0, subject.length - 1)
+        : subject;
+  }
+
+  String get _primaryLabel {
+    if (_sending) return 'Enviando…';
+    return switch (_step) {
+      0 when _hasSubmission => 'Ver comprobante',
+      0 when !_canEdit => 'Esperando la factura',
+      0 when _quote.methods.isEmpty => 'Sin métodos de pago',
+      0 => 'Ver métodos de pago',
+      1 => 'Ya pagué · Revisar comprobante',
+      2 when _uncertain => 'Verificar envío',
+      2 when _method == PagoMetodo.efectivo => 'Registrar pago en efectivo',
+      2 => 'Enviar comprobante',
+      _ => 'Volver al pedido',
+    };
+  }
+
+  String? get _primaryHint {
+    if (_step != 0 || _hasSubmission) return null;
+    if (_canEdit && _quote.methods.isNotEmpty) return null;
+    if (!_canEdit) {
+      return 'Se habilita cuando el proveedor adjunte la factura.';
+    }
+    if (_quote.methods.isEmpty) {
+      return 'Este pedido no tiene un método compatible. Consulta al proveedor.';
+    }
+    return null;
+  }
+
+  Map<String, dynamic> get _declaration => _submitted
+      ? {
+          'reference': _reference.text,
+          'paid_on': formatEsShortDate(_paidOn),
+          'amount': parseDeclaredPaymentAmount(_amount.text),
+          'currency': _quote.currency,
+          'note': _note.text
+        }
+      : _ref.pagoDeclaracion;
+
+  Widget _registeredPayment() {
+    final reference = (_declaration['reference'] as String? ?? '').trim();
+    final paidOn = _declaration['paid_on']?.toString();
+    final amount = _declaration['amount'];
+    return _panel(
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Tu comprobante',
+          style: TextStyle(
+              color: _theme.textPrimary,
+              fontWeight: FontWeight.w800,
+              fontSize: 16)),
+      const SizedBox(height: 6),
+      _paymentBadge(),
+      if (_method != null) _row('Método', PagoMetodo.labelEs(_method!)),
+      if (amount is num)
+        _row('Monto declarado',
+            _money(amount.toDouble(), currency: _declaration['currency'] as String?)),
+      if (reference.isNotEmpty) _row('Referencia', reference),
+      if (paidOn != null && paidOn.isNotEmpty) _row('Fecha del pago', paidOn),
+      const SizedBox(height: 8),
+      Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                  backgroundColor: _theme.brand,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                  minimumSize: const Size(48, 48)),
+              onPressed: _openReceipt,
+              icon: Icon(Icons.receipt_long_outlined,
+                  color: Theme.of(context).colorScheme.onPrimary),
+              label: const Text('Ver comprobante'))),
+    ]));
+  }
+
+  Future<void> _openReceipt() async {
+    final desktop =
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
+    final view = _PaymentReceiptView(
+      line: _ref,
+      method: _method,
+      amount: _declaration['amount'] is num
+          ? _money((_declaration['amount'] as num).toDouble(),
+              currency: _declaration['currency'] as String?)
+          : _money(_quote.payable),
+      reference: (_declaration['reference'] as String? ?? '').trim(),
+      paidOn: _declaration['paid_on']?.toString() ?? '',
+      status: _status,
+      fullscreen: !desktop,
+      headerColor: _blue,
+    );
+    if (desktop) {
+      final height = MediaQuery.sizeOf(context).height;
+      await showDialog<void>(
+          context: context,
+          builder: (ctx) => Dialog(
+              backgroundColor: B2BThemeExtension.of(ctx).dialogSurface,
+              insetPadding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxWidth: 720, maxHeight: min(height * 0.86, 760)),
+                  child: view)));
+      return;
+    }
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+        fullscreenDialog: true, builder: (_) => view));
+  }
   Widget _supplier() =>
       _panel(Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(Icons.storefront_outlined, color: _accent, size: 25),
@@ -625,7 +736,8 @@ class _MobileSupplierPaymentScreenState
       else if (_ref.customerPickup)
         _notice('Retiro en tienda sin costo de transporte.'),
       _notice(
-          'Este pago corresponde únicamente a ${_ref.ownerBusinessName ?? 'este proveedor'}. Revisa que el importe coincida con su factura.'),
+          'Este pago corresponde únicamente a ${_supplierSentenceName(_ref.ownerBusinessName)}. Revisa que el importe coincida con su factura.'),
+      if (_hasSubmission) _registeredPayment(),
       if (_quote.methods.isEmpty)
         _notice(
             'El proveedor no tiene métodos compatibles con la moneda del pedido. Consúltalo antes de pagar.',
@@ -975,11 +1087,19 @@ class _MobileSupplierPaymentScreenState
         if (_method != null) _row('Método', PagoMetodo.labelEs(_method!)),
         if ((declaration['note'] as String? ?? '').isNotEmpty)
           _row('Nota', declaration['note'].toString()),
-        if (_ref.hasComprobantePago)
-          OutlinedButton.icon(
-              onPressed: () => _file(_ref, proof: true),
-              icon: const Icon(Icons.receipt_long_outlined, size: 18),
-              label: const Text('Ver comprobante')),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 4, children: [
+          if (_ref.hasProveedorFactura)
+            OutlinedButton.icon(
+                onPressed: () => _file(_ref),
+                icon: const Icon(Icons.description_outlined, size: 18),
+                label: const Text('Ver factura')),
+          if (_ref.hasComprobantePago || _hasSubmission)
+            OutlinedButton.icon(
+                onPressed: _openReceipt,
+                icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                label: const Text('Ver comprobante')),
+        ]),
       ])),
       _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _timeline(
@@ -1136,11 +1256,12 @@ class _MobileSupplierPaymentScreenState
       _ => _state()
     };
     final busy = _sending || _refreshing || _picking || (_loadFailed && _step < 3);
+    final waitingForInvoice = _step == 0 && !_hasSubmission && !_canEdit;
     final VoidCallback? primaryAction = busy
         ? null
         : switch (_step) {
             0 when _canEdit && _quote.methods.isNotEmpty => () => _go(1),
-            0 when _hasSubmission => () => _go(3),
+            0 when _hasSubmission => _openReceipt,
             1 when _method != null && _quote.payable != null => () {
                 if (_amount.text.isEmpty) {
                   _amount.text = _quote.payable!.toStringAsFixed(2);
@@ -1207,7 +1328,7 @@ class _MobileSupplierPaymentScreenState
                                                 'Reintentar actualización')),
                                       _supplier(),
                                       ...body,
-                                      if (widget.onMessage != null)
+                                      if (widget.onMessage != null) ...[
                                         TextButton.icon(
                                             onPressed: widget.onMessage,
                                             icon: const Icon(
@@ -1215,44 +1336,274 @@ class _MobileSupplierPaymentScreenState
                                                 size: 20),
                                             label: const Text(
                                                 'Consultar al proveedor')),
+                                        const SizedBox(height: 20),
+                                      ],
                                     ]))))),
-                actions: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-                    child: SizedBox(
-                        width: double.infinity,
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(
-                              backgroundColor: _blue,
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size(44, 48),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 14, vertical: 13)),
-                          onPressed: primaryAction,
-                          child: Text(
-                              _sending
-                                  ? 'Enviando…'
-                                  : _step == 0
-                                      ? 'Ver métodos de pago'
-                                      : _step == 1
-                                          ? 'Ya pagué · Revisar comprobante'
-                                          : _step == 2
-                                              ? (_uncertain
-                                                  ? 'Verificar envío'
-                                                  : _method ==
-                                                          PagoMetodo.efectivo
-                                                      ? 'Registrar pago en efectivo'
-                                                      : 'Enviar comprobante')
-                                              : 'Volver al pedido',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                  color: primaryAction == null
-                                      ? _theme.textMuted
-                                      : Colors.white,
-                                  fontWeight: FontWeight.w700, fontSize: 15)),
-                        ))),
+                actions: Container(
+                    padding: EdgeInsets.fromLTRB(16, desktop ? 16 : 12, 16, 16),
+                    decoration: desktop
+                        ? null
+                        : BoxDecoration(
+                            color: _theme.surfaceCard,
+                            border: Border(
+                                top: BorderSide(color: _theme.borderSubtle))),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(
+                              width: double.infinity,
+                              child: FilledButton(
+                                style: FilledButton.styleFrom(
+                                    backgroundColor: _theme.brand,
+                                    foregroundColor: Theme.of(context)
+                                        .colorScheme
+                                        .onPrimary,
+                                    disabledBackgroundColor: desktop &&
+                                            waitingForInvoice
+                                        ? _theme.warningBg
+                                        : _theme.surfaceSubtle,
+                                    disabledForegroundColor: desktop &&
+                                            waitingForInvoice
+                                        ? _theme.textPrimary
+                                        : _theme.textSecondary,
+                                    side: desktop && waitingForInvoice
+                                        ? BorderSide(color: _theme.warningFg)
+                                        : null,
+                                    minimumSize:
+                                        Size(48, desktop ? 56 : 48),
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(14)),
+                                    padding: EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: desktop ? 12 : 13)),
+                                onPressed: primaryAction,
+                                child: Text(
+                                    desktop
+                                        ? _primaryLabel.replaceFirst(
+                                            ' · ', '\n')
+                                        : _primaryLabel,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 15,
+                                        height: 1.25)),
+                              )),
+                          if (_primaryHint case final hint?)
+                            Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Text(hint,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                        color: _theme.textSecondary,
+                                        fontSize: 12,
+                                        height: 1.35))),
+                        ])),
               )),
         ));
+  }
+}
+
+class _PaymentReceiptView extends StatefulWidget {
+  const _PaymentReceiptView({
+    required this.line,
+    required this.method,
+    required this.amount,
+    required this.reference,
+    required this.paidOn,
+    required this.status,
+    required this.fullscreen,
+    required this.headerColor,
+  });
+
+  final TransactionRequestModel line;
+  final String? method;
+  final String amount;
+  final String reference;
+  final String paidOn;
+  final String status;
+  final bool fullscreen;
+  final Color headerColor;
+
+  @override
+  State<_PaymentReceiptView> createState() => _PaymentReceiptViewState();
+}
+
+class _PaymentReceiptViewState extends State<_PaymentReceiptView> {
+  String? _url;
+  Object? _error;
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final path = widget.line.comprobantePagoStoragePath?.trim();
+    if (path != null && path.isNotEmpty) {
+      _loading = true;
+      _load(path);
+    }
+  }
+
+  Future<void> _load(String path) async {
+    try {
+      final url = await SupabaseService.createSignedUrlForComprobantePago(path);
+      if (!mounted) return;
+      setState(() {
+        _url = url;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
+    }
+  }
+
+  bool _image(String name) {
+    final lower = name.toLowerCase();
+    return lower.endsWith('.png') ||
+        lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.webp') ||
+        lower.endsWith('.gif');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    final confirmed = widget.status == 'Pago confirmado';
+    final name = (widget.line.comprobantePagoFileName ?? '').trim();
+    final fileName = name.isEmpty ? 'Comprobante' : name;
+    final body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (!widget.fullscreen)
+            Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 12, 8),
+                child: Row(children: [
+                  Expanded(
+                      child: Text('Comprobante de pago',
+                          style: TextStyle(
+                              color: theme.textPrimary,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800))),
+                  IconButton(
+                      tooltip: 'Cerrar',
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: Icon(Icons.close, color: theme.textPrimary)),
+                ])),
+          if (!widget.fullscreen) const Divider(height: 1),
+          Expanded(
+              child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                  children: [
+                Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                            color: confirmed
+                                ? theme.successBg
+                                : theme.warningBg,
+                            borderRadius: BorderRadius.circular(20)),
+                        child: Text(widget.status,
+                            style: TextStyle(
+                                color: confirmed
+                                    ? theme.successFg
+                                    : theme.textPrimary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12)))),
+                const SizedBox(height: 12),
+                if (widget.method != null)
+                  _meta(theme, 'Método', PagoMetodo.labelEs(widget.method!)),
+                _meta(theme, 'Monto', widget.amount),
+                if (widget.reference.isNotEmpty)
+                  _meta(theme, 'Referencia', widget.reference),
+                if (widget.paidOn.isNotEmpty)
+                  _meta(theme, 'Fecha del pago', widget.paidOn),
+                const SizedBox(height: 12),
+                _preview(theme, fileName),
+              ])),
+        ]);
+    if (!widget.fullscreen) return body;
+    return Scaffold(
+        backgroundColor: theme.surfaceCard,
+        appBar: AppBar(
+            backgroundColor: widget.headerColor,
+            foregroundColor: B2BBrandHero.foreground,
+            surfaceTintColor: Colors.transparent,
+            shape: const RoundedRectangleBorder(
+                borderRadius:
+                    BorderRadius.vertical(bottom: Radius.circular(24))),
+            title: Text('Comprobante de pago',
+                style: TextStyle(
+                    color: B2BBrandHero.foreground,
+                    fontWeight: FontWeight.w700))),
+        body: SafeArea(top: false, child: body));
+  }
+
+  Widget _meta(B2BThemeExtension theme, String label, String value) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+            width: 120,
+            child: Text(label,
+                style: TextStyle(color: theme.textSecondary, fontSize: 13))),
+        Expanded(
+            child: Text(value,
+                style: TextStyle(
+                    color: theme.textPrimary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14))),
+      ]));
+
+  Widget _preview(B2BThemeExtension theme, String fileName) {
+    if (widget.line.comprobantePagoStoragePath?.trim().isNotEmpty != true) {
+      return Text(
+          'Este pago no incluye un archivo. Conserva el método, el monto y la referencia.',
+          style: TextStyle(color: theme.textSecondary, height: 1.4));
+    }
+    if (_loading) {
+      return const Padding(
+          padding: EdgeInsets.symmetric(vertical: 24),
+          child: Center(child: CircularProgressIndicator()));
+    }
+    if (_error != null || _url == null) {
+      return Text('No pudimos abrir el archivo. Reintenta desde el pedido.',
+          style: TextStyle(color: theme.warningFg, height: 1.4));
+    }
+    final url = _url!;
+    final frame = _image(fileName)
+        ? null
+        : buildStoredFileFrame(url);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(fileName,
+          style: TextStyle(
+              color: theme.textPrimary, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 10),
+      ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: DecoratedBox(
+              decoration: BoxDecoration(
+                  color: theme.surfaceSubtle,
+                  border: Border.all(color: theme.borderSubtle)),
+              child: SizedBox(
+                  height: 280,
+                  child: frame ??
+                      (_image(fileName)
+                          ? Image.network(url,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => Center(
+                                  child: Text('No se pudo mostrar la imagen.',
+                                      style: TextStyle(
+                                          color: theme.textSecondary))))
+                          : Center(
+                              child: Text(fileName,
+                                  style: TextStyle(
+                                      color: theme.textSecondary))))))),
+    ]);
   }
 }

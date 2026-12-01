@@ -14,6 +14,7 @@ import '../shared/order_delivery_stepper.dart';
 import '../shared/aliado_order_grouping.dart';
 import '../shared/courier_timeline_widget.dart';
 import '../shared/moroso_order_visual.dart';
+import '../shared/order_document_preview.dart';
 import '../shared/transaction_request_model.dart';
 import '../importador/importer_aliado_solicitud_section.dart';
 import 'aliado_transit_eta_banner.dart';
@@ -254,37 +255,54 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
         ],
       ]),
     );
+    final documents = _OrderDocuments(
+      invoice: orderInvoiceLine(chunk),
+      proof: orderPaymentProofLine(chunk),
+    );
     final payment = compact
         ? _DetailTile(
-            child: sections.onOpenPayment != null
-                ? ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                    leading: const Icon(Icons.receipt_long_outlined, size: 19),
-                    title: Text('Pago y factura',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w800, color: colors.ink)),
-                    subtitle: Text(sections.paymentStatus,
-                        style:
-                            TextStyle(fontSize: 12, color: colors.secondary)),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: sections.onOpenPayment,
-                  )
-                : ExpansionTile(
-                    key: PageStorageKey('payment-${request.id}'),
-                    initiallyExpanded: sections.paymentOpen,
-                    maintainState: true,
-                    dense: true,
-                    tilePadding: const EdgeInsets.symmetric(horizontal: 10),
-                    childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                    leading: const Icon(Icons.receipt_long_outlined, size: 19),
-                    title: Text('Pago y factura',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w800, color: colors.ink)),
-                    subtitle: Text(sections.paymentStatus,
-                        style:
-                            TextStyle(fontSize: 12, color: colors.secondary)),
-                    children: [sections.payment],
-                  ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                sections.onOpenPayment != null
+                    ? ListTile(
+                        contentPadding:
+                            const EdgeInsets.symmetric(horizontal: 10),
+                        leading:
+                            const Icon(Icons.receipt_long_outlined, size: 19),
+                        title: Text('Pago y factura',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: colors.ink)),
+                        subtitle: Text(sections.paymentStatus,
+                            style: TextStyle(
+                                fontSize: 12, color: colors.secondary)),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: sections.onOpenPayment,
+                      )
+                    : ExpansionTile(
+                        key: PageStorageKey('payment-${request.id}'),
+                        initiallyExpanded: sections.paymentOpen,
+                        maintainState: true,
+                        dense: true,
+                        tilePadding:
+                            const EdgeInsets.symmetric(horizontal: 10),
+                        childrenPadding:
+                            const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                        leading:
+                            const Icon(Icons.receipt_long_outlined, size: 19),
+                        title: Text('Pago y factura',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: colors.ink)),
+                        subtitle: Text(sections.paymentStatus,
+                            style: TextStyle(
+                                fontSize: 12, color: colors.secondary)),
+                        children: [sections.payment],
+                      ),
+                documents,
+              ],
+            ),
           )
         : OrderDetailSection(
             title: 'Pago y factura',
@@ -295,6 +313,7 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
                   Text(sections.paymentStatus,
                       style: TextStyle(
                           fontSize: 13, height: 1.4, color: colors.secondary)),
+                  documents,
                   if (sections.onOpenPayment case final openPayment?)
                     Align(
                       alignment: AlignmentDirectional.centerStart,
@@ -379,6 +398,51 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
         ]),
       ),
     ]);
+  }
+}
+
+class _OrderDocuments extends StatelessWidget {
+  const _OrderDocuments({
+    required this.invoice,
+    required this.proof,
+  });
+
+  final TransactionRequestModel? invoice;
+  final TransactionRequestModel? proof;
+
+  @override
+  Widget build(BuildContext context) {
+    if (invoice == null && proof == null) return const SizedBox.shrink();
+    final colors = OrderListColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          if (invoice != null)
+            TextButton.icon(
+              onPressed: () => showOrderInvoicePreview(context, invoice!),
+              icon: LucideIcon(
+                LucideGlyph.fileText,
+                size: 18,
+                color: colors.accent,
+              ),
+              label: const Text('Ver factura'),
+            ),
+          if (proof != null)
+            TextButton.icon(
+              onPressed: () => showOrderPaymentProofPreview(context, proof!),
+              icon: LucideIcon(
+                LucideGlyph.creditCard,
+                size: 18,
+                color: colors.accent,
+              ),
+              label: const Text('Ver comprobante'),
+            ),
+        ],
+      ),
+    );
   }
 }
 

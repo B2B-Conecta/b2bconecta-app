@@ -35,8 +35,6 @@ import 'package:motolink_pro_app/features/orders/shared/pedidos_scope_bar.dart';
 import 'package:motolink_pro_app/features/orders/shared/orders_service.dart';
 import 'package:motolink_pro_app/features/onboarding/importer_web_induction.dart';
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
-import 'package:motolink_pro_app/core/data/supabase_access.dart';
-import 'package:motolink_pro_app/features/inventory/product_min_order_qty.dart';
 
 /// Pedidos del importador: ingreso directo, filtros rápidos y ciclo completo en una sola vista.
 class ImporterActiveOrdersPanel extends StatefulWidget {
@@ -50,6 +48,7 @@ class ImporterActiveOrdersPanel extends StatefulWidget {
 class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
   List<TransactionRequestModel> _rows = [];
   bool _loading = true;
+  final Set<String> _qtyAdjustBusy = <String>{};
   String? _error;
   String? _expandedRequestId;
   String? _cancelBusyKey;
@@ -575,30 +574,15 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
   }
 
   bool _showQtyAdjustmentSection(List<TransactionRequestModel> g) {
-    if (!g.every((r) => r.status == TransactionRequestStatus.pendiente)) {
+    if (!g.every((r) =>
+        r.status == TransactionRequestStatus.pendiente &&
+        !r.hasProveedorFactura &&
+        !r.hasComprobantePago &&
+        r.creditoAplicadoMonto <= 0)) {
       return false;
     }
     return !g.any((r) => r.qtyAdjustmentPendienteAliado);
   }
-
-  bool _canNotifyQtyAdjustment(List<TransactionRequestModel> g) {
-    if (!_showQtyAdjustmentSection(g)) return false;
-    return g.any((r) => r.cantidad > 1);
-  }
-
-  String? _qtyAdjustmentDisabledHint(List<TransactionRequestModel> g) {
-    if (!_showQtyAdjustmentSection(g) || _canNotifyQtyAdjustment(g)) {
-      return null;
-    }
-    if (g.length > 1) {
-      return 'En carritos multi-partida use el chat para acordar unidades; '
-          'la propuesta formal aplica cuando alguna partida tiene más de 1 unidad.';
-    }
-    return 'Solo aplica si la tienda minorista pidió más de 1 unidad.';
-  }
-
-  int _requestedQtyForGroup(List<TransactionRequestModel> g) =>
-      g.fold<int>(0, (a, r) => a + r.cantidad);
 
   Future<void> _cancelarGroupAsImporter(
     BuildContext context,
@@ -669,116 +653,34 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     }
   }
 
-  /// 5 uds por producto, o el mínimo que el proveedor ya configuró en el SKU.
-  Future<int> _webDefaultOfferedQty(List<TransactionRequestModel> g) async {
-    const fallback = 5;
-    final ids = g
-        .map((line) => line.productId.trim())
-        .where((id) => id.isNotEmpty)
-        .toSet()
-        .toList();
-    final mins = <String, int>{};
-    if (ids.isNotEmpty) {
-      try {
-        final raw = await SupabaseAccess.client
-            .from('products')
-            .select('id, min_order_qty')
-            .inFilter('id', ids);
-        for (final row in raw as List<dynamic>) {
-          final map = Map<String, dynamic>.from(row as Map);
-          final id = map['id']?.toString() ?? '';
-          if (id.isEmpty) continue;
-          final qty = map['min_order_qty'];
-          final parsed = qty is int ? qty : int.tryParse('$qty');
-          if (parsed != null) mins[id] = parsed;
-        }
-      } catch (_) {}
-    }
-    var total = 0;
-    for (final line in g) {
-      final raw = mins[line.productId.trim()];
-      total += ProductMinOrderQty.isSupplierDefined(raw)
-          ? ProductMinOrderQty.resolve(raw)
-          : fallback;
-    }
-    return total < 1 ? fallback : total;
-  }
-
   Future<void> _notificarAjusteCantidad(
     BuildContext context,
-    List<TransactionRequestModel> g, {
-    required bool desktop,
-  }) async {
-    final requested = _requestedQtyForGroup(g);
-    final initial = desktop ? await _webDefaultOfferedQty(g) : null;
-    if (!context.mounted) return;
-    final draft = await showImporterNotificarAjusteCantidadDialog(
-      context,
-      requestedQty: requested,
-      initialQty: initial,
-      allowDifferentQty: desktop,
-    );
-    if (draft == null) return;
-    if (!context.mounted) return;
-
-    if (g.length == 1) {
-      try {
-        await SupabaseService.importerProponeAjusteCantidad(
-          transactionRequestId: g.single.id,
-          offeredQty: draft.availableQty,
-          note: draft.note,
-        );
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Propuesta enviada: la tienda minorista debe aceptar o rechazar antes de avanzar el pedido.',
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-        await _load(silent: true);
-      } catch (e) {
-        if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo enviar la propuesta: $e')),
-        );
-      }
-      return;
-    }
-
-    final msg = StringBuffer()
-      ..write(
-        'Ajuste de disponibilidad (varias partidas): solicitaste $requested uds y '
-        'podemos ofrecer ${draft.availableQty} uds en total.',
-      );
-    if (draft.note.isNotEmpty) {
-      msg.write('\nDetalle del proveedor: ${draft.note}');
-    }
-    msg.write(
-      '\nConfirma por este chat cómo repartimos las unidades entre las partidas.',
-    );
-
+    List<TransactionRequestModel> g,
+  ) async {
+    final key = g.first.checkoutGroupId ?? g.first.id;
+    if (!_qtyAdjustBusy.add(key)) return;
     try {
-      for (final r in g) {
-        await SupabaseService.insertTransactionRequestMessageAsImportador(
-          transactionRequestId: r.id,
-          body: msg.toString(),
-        );
-      }
+      final draft = await showImporterNotificarAjusteCantidadDialog(context, lines: g);
+      if (draft == null || !context.mounted) return;
+      await OrdersService.proposeOrderQuantities(
+        requestId: g.first.id,
+        quantities: draft.quantities,
+        additions: draft.additions,
+        quote: draft.quote,
+        note: draft.note,
+      );
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Ajuste notificado a la tienda minorista por chat.'),
-          behavior: SnackBarBehavior.floating,
-        ),
+        const SnackBar(content: Text('Propuesta enviada a la tienda minorista.')),
       );
       await _load(silent: true);
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo enviar el aviso: $e')),
+        SnackBar(content: Text('No se pudo enviar la propuesta: $e')),
       );
+    } finally {
+      _qtyAdjustBusy.remove(key);
     }
   }
 
@@ -945,12 +847,9 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     final headline =
         TransactionRequestStatus.importerOperationalHeadline(primary.status);
     final rk = _displayGroupKey(g);
-    final canCancel = _canCancelGroup(g);
+    final canCancel = _canCancelGroup(g) &&
+        !g.any((line) => line.qtyAdjustmentProposalId != null);
     final showQtyAdj = _showQtyAdjustmentSection(g);
-    final desktop = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
-    final canNotifyQty =
-        desktop ? showQtyAdj : _canNotifyQtyAdjustment(g);
-    final qtyAdjHint = desktop ? null : _qtyAdjustmentDisabledHint(g);
     return ImporterExpandableOrderCard(
       workspaceDetail: true,
       request: primary,
@@ -994,10 +893,8 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
               )
           : null,
       canNotifyQtyAdjustment: showQtyAdj,
-      onNotifyQtyAdjustment: canNotifyQty
-          ? () => _notificarAjusteCantidad(context, g, desktop: desktop)
-          : null,
-      qtyAdjustmentDisabledHint: qtyAdjHint,
+      onNotifyQtyAdjustment:
+          showQtyAdj ? () => _notificarAjusteCantidad(context, g) : null,
       onThreadChanged: _load,
       aliadoCreditRemaining: _creditFor(primary.aliadoId),
       deliveryActions: Column(

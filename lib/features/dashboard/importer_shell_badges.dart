@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:motolink_pro_app/core/data/supabase_access.dart';
-import 'package:motolink_pro_app/core/data/supabase_service.dart';
+import 'package:motolink_pro_app/features/orders/shared/orders_service.dart';
 import 'package:motolink_pro_app/core/layout/shell/shell_nav_badge.dart';
 
 /// Badge del rail importador: pedidos en `pendiente`.
@@ -12,6 +12,10 @@ enum ImporterShellBadgeKey { pedidos }
 
 /// Contador en vivo de pedidos por confirmar (Realtime + sondeo).
 class ImporterShellBadges extends ChangeNotifier {
+  ImporterShellBadges({this.retailer = false});
+
+  final bool retailer;
+  bool _disposed = false;
   Timer? _poll;
   Timer? _debounce;
   RealtimeChannel? _channel;
@@ -30,17 +34,18 @@ class ImporterShellBadges extends ChangeNotifier {
   Future<void> start() async {
     if (_started) return;
     _started = true;
-    await refresh();
     _subscribe();
     _poll = Timer.periodic(const Duration(seconds: 45), (_) {
       unawaited(refresh());
     });
+    await refresh();
   }
 
   void _subscribe() {
     if (_channel != null) return;
     final uid = SupabaseAccess.currentUserId;
-    final channel = SupabaseAccess.client.channel('importer-shell-pedidos');
+    final role = retailer ? 'aliado' : 'importador';
+    final channel = SupabaseAccess.client.channel('$role-shell-pedidos');
     channel.onPostgresChanges(
       event: PostgresChangeEvent.all,
       schema: 'public',
@@ -49,7 +54,7 @@ class ImporterShellBadges extends ChangeNotifier {
           ? null
           : PostgresChangeFilter(
               type: PostgresChangeFilterType.eq,
-              column: 'importador_id',
+              column: '${role}_id',
               value: uid,
             ),
       callback: (_) => _scheduleRefresh(),
@@ -66,14 +71,20 @@ class ImporterShellBadges extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
-    final count = await SupabaseService.countMyNewOrders();
-    if (count == null || count == _pendingOrders) return;
+    final int count;
+    try {
+      count = await OrdersService.countOrderBadge(retailer ? 'aliado' : 'importador');
+    } catch (_) {
+      return;
+    }
+    if (_disposed || count == _pendingOrders) return;
     _pendingOrders = count;
     notifyListeners();
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _poll?.cancel();
     _debounce?.cancel();
     final channel = _channel;

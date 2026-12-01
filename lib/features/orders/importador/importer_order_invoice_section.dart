@@ -1,7 +1,8 @@
 import 'package:motolink_pro_app/core/utils/document_pick_utils.dart';
 import 'package:flutter/material.dart';
 
-import 'package:motolink_pro_app/core/utils/stored_file_page.dart';
+import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_document_preview.dart';
 
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
@@ -73,14 +74,8 @@ class _ImporterOrderInvoiceSectionState
     return b.every(_statusPermiteFacturaProveedor);
   }
 
-  Future<void> _abrirFactura(BuildContext context) async {
-    final path = _filaFacturaVisual.proveedorFacturaStoragePath?.trim();
-    if (path == null || path.isEmpty) return;
-    await openStoredFile(
-      context,
-      signedUrl: () => SupabaseService.createSignedUrlForOrderInvoice(path),
-      fileName: _filaFacturaVisual.proveedorFacturaFileName,
-    );
+  Future<void> _abrirFactura(BuildContext context) {
+    return showOrderInvoicePreview(context, _filaFacturaVisual);
   }
 
   Future<void> _pickAndUploadProveedor(BuildContext context) async {
@@ -184,7 +179,11 @@ class _ImporterOrderInvoiceSectionState
           OutlinedButton.icon(
             onPressed: () => _abrirFactura(context),
             icon: const Icon(Icons.open_in_new_outlined, size: 18),
-            label: const Text('Ver / descargar'),
+            label: Text(
+              MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu
+                  ? 'Ver factura'
+                  : 'Ver / descargar',
+            ),
           ),
         ],
         if (!soloLectura) ...[

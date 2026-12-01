@@ -219,13 +219,11 @@ class InventoryService {
     final uid = SupabaseAccess.currentUserId;
     if (uid == null) return null;
     try {
-      final res = await SupabaseAccess.client
-          .from('transaction_requests')
-          .select('id')
-          .eq('importador_id', uid)
-          .eq('status', 'pendiente')
-          .count(CountOption.exact);
-      return (res as PostgrestResponse<dynamic>).count;
+      final count = await SupabaseAccess.client.rpc(
+        'count_order_badge',
+        params: {'p_scope': 'importador'},
+      );
+      return (count as num).toInt();
     } catch (_) {
       return null;
     }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'mobile_payment_declaration_summary.dart';
 
-import 'package:motolink_pro_app/core/utils/stored_file_page.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_document_preview.dart';
 
 import 'pago_metodo.dart';
 import 'pago_revision_estado.dart';
@@ -51,15 +51,8 @@ class _ImporterOrderPagoVerificationSectionState
   List<TransactionRequestModel> get _lines =>
       _usaBundle ? widget.bundleLines! : [widget.request];
 
-  Future<void> _abrirComprobante(BuildContext context) async {
-    final ref = _comprobanteRefParaAbrir();
-    final path = ref.comprobantePagoStoragePath?.trim();
-    if (path == null || path.isEmpty) return;
-    await openStoredFile(
-      context,
-      signedUrl: () => SupabaseService.createSignedUrlForComprobantePago(path),
-      fileName: ref.comprobantePagoFileName,
-    );
+  Future<void> _abrirComprobante(BuildContext context) {
+    return showOrderPaymentProofPreview(context, _comprobanteRefParaAbrir());
   }
 
   /// Línea de referencia para método, archivo y fechas (tras comprobante unificado debería alinearse).

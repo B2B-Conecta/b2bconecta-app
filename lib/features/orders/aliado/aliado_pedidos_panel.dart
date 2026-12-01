@@ -644,6 +644,22 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
 
   Widget _wrapExpandedFooter(Widget child) => child;
 
+  Iterable<Widget> _quantityProposals(List<TransactionRequestModel> lines) sync* {
+    final displayed = <String>{};
+    for (final line in lines.where((line) => line.qtyAdjustmentPendienteAliado)) {
+      final proposalId = line.qtyAdjustmentProposalId;
+      if (!displayed.add(proposalId ?? line.id)) continue;
+      yield AliadoQtyAdjustmentActions(
+        key: ValueKey('qty-adj-${proposalId ?? line.id}'),
+        request: line,
+        proposedLines: proposalId == null
+            ? const []
+            : lines.where((item) => item.qtyAdjustmentProposalId == proposalId).toList(),
+        onChanged: _refreshExpandedCard,
+      );
+    }
+  }
+
   Widget _orderCardFooter(
     BuildContext context,
     List<TransactionRequestModel> g,
@@ -862,14 +878,10 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
         ),
         const SizedBox(height: kOrderCardSectionGap),
         if (chunk.any((l) => l.qtyAdjustmentPendienteAliado)) ...[
-          for (final line in chunk.where((l) => l.qtyAdjustmentPendienteAliado))
+          for (final proposal in _quantityProposals(chunk))
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: AliadoQtyAdjustmentActions(
-                key: ValueKey<String>('qty-adj-${line.id}'),
-                request: line,
-                onChanged: _refreshExpandedCard,
-              ),
+              child: proposal,
             ),
         ],
         OrderCardCollapsibleSection(
@@ -1071,13 +1083,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
       },
       attention: chunk.any((l) => l.qtyAdjustmentPendienteAliado)
           ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final line
-                  in chunk.where((l) => l.qtyAdjustmentPendienteAliado))
-                AliadoQtyAdjustmentActions(
-                  key: ValueKey('qty-adj-${line.id}'),
-                  request: line,
-                  onChanged: _refreshExpandedCard,
-                ),
+              ..._quantityProposals(chunk),
             ])
           : null,
       receipt: _buildRecepcionLeading(context, chunk),

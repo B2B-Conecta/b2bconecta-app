@@ -5,16 +5,20 @@ import 'package:motolink_pro_app/app/aliado_shell_tabs.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/widgets/ios_chrome.dart';
+import 'package:motolink_pro_app/features/dashboard/importer_shell_badges.dart';
+import 'shell/shell_nav_badge.dart';
 
 /// Barra de la tienda minorista. El centro es Catálogo, con círculo resaltado.
 class AliadoBottomNav extends StatelessWidget {
   const AliadoBottomNav({
     super.key,
     required this.currentIndex,
+    this.orderBadges,
     required this.onTap,
   });
 
   final int currentIndex;
+  final ImporterShellBadges? orderBadges;
   final ValueChanged<int> onTap;
 
   static const _items = <_AliadoNavItem>[
@@ -91,6 +95,7 @@ class AliadoBottomNav extends StatelessWidget {
                   Expanded(
                       child: _AliadoNavButton(
                     item: item,
+                    orderBadges: item.index == AliadoShellTabs.pedidos ? orderBadges : null,
                     selected: currentIndex == item.index,
                     onTap: () => onTap(item.index),
                   )),
@@ -120,11 +125,13 @@ class _AliadoNavItem {
 class _AliadoNavButton extends StatelessWidget {
   const _AliadoNavButton({
     required this.item,
+    this.orderBadges,
     required this.selected,
     required this.onTap,
   });
 
   final _AliadoNavItem item;
+  final ImporterShellBadges? orderBadges;
   final bool selected;
   final VoidCallback onTap;
 
@@ -135,6 +142,8 @@ class _AliadoNavButton extends StatelessWidget {
         ? (dark ? AppColors.brandAccent : const Color(0xFF0052FF))
         : Theme.of(context).colorScheme.onSurfaceVariant;
     final icon = item.icon;
+    final orderIcon = LucideIcon(icon, size: 22, color: color);
+    final badges = orderBadges;
     return Semantics(
         button: true,
         selected: selected,
@@ -149,11 +158,25 @@ class _AliadoNavButton extends StatelessWidget {
                   selected: selected,
                   icon: icon,
                 )
+              else if (badges == null)
+                orderIcon
               else
-                LucideIcon(
-                  icon,
-                  size: 22,
-                  color: color,
+                ListenableBuilder(
+                  listenable: badges,
+                  builder: (context, _) => Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      orderIcon,
+                      Positioned(
+                        right: -12,
+                        top: -7,
+                        child: ShellNavBadgeView(
+                          badge: badges.badgeFor(ImporterShellBadgeKey.pedidos),
+                          compact: true,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               const SizedBox(height: 3),
               Padding(

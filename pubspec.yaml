@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.3.34+49
+version: 1.3.35+50
 
 environment:
   sdk: '>=3.5.0 <4.0.0'
@@ -108,6 +108,7 @@ flutter:
     - assets/logo-b2b-conecta-white.png
     - assets/isotipo-b2b-conecta-blue.png
     - assets/isotipo-b2b-conecta-white.png
+    - assets/isotipo-b2b-conecta-navidad.png
     - assets/app-icon-b2b-conecta-launcher.png
     - assets/app-icon-b2b-conecta-foreground.png
     - .env
@@ -149,4 +150,4 @@ flutter_launcher_icons:
   image_path: assets/app-icon-b2b-conecta-launcher.png
   remove_alpha_ios: true
   adaptive_icon_background: '#0039A0'
-  adaptive_icon_foreground: assets/app-icon-b2b-conecta-foreground.png
+  adaptive_icon_foreground: assets/app-icon-b2b-conecta-launcher.png

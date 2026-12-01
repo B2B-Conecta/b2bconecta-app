@@ -110,6 +110,7 @@ class _MainShellState extends State<MainShell> {
   late final NotificationProvider _notifications;
   AdminShellBadges? _adminShellBadges;
   ImporterShellBadges? _importerShellBadges;
+  ImporterShellBadges? _aliadoOrderBadges;
   bool _showAliadoAccessApprovedBanner = false;
   Timer? _presenceTimer;
   String _aliadoAccessApprovedMessage =
@@ -170,6 +171,8 @@ class _MainShellState extends State<MainShell> {
         profile: AliadoShellTabs.perfil,
         onReputation: _openAliadoReputation,
       );
+      _aliadoOrderBadges = ImporterShellBadges(retailer: true);
+      unawaited(_aliadoOrderBadges!.start());
       unawaited(_loadAliadoFavorites());
     } else if (widget.homeRole == AppHomeRole.importador) {
       MainShellTabController.registerB2BNavigation(
@@ -218,6 +221,7 @@ class _MainShellState extends State<MainShell> {
     _notifications.removeListener(_onNotificationsChanged);
     _adminShellBadges?.dispose();
     _importerShellBadges?.dispose();
+    _aliadoOrderBadges?.dispose();
     _notifications.dispose();
     _aliadoSearchFocus.dispose();
     MainShellTabController.registerAdminSettingsOpen(null);
@@ -627,6 +631,7 @@ class _MainShellState extends State<MainShell> {
       lucideIcon: LucideGlyph.handbag,
       label: 'Pedidos',
       title: 'Pedidos',
+      badgeKey: ImporterShellBadgeKey.pedidos,
       subtitle: 'En curso · entregas',
       bottomContentPadding: 8,
       compactHeaderOnScroll: true,
@@ -1415,6 +1420,7 @@ class _MainShellState extends State<MainShell> {
           bottomNavigationBar: role == AppHomeRole.aliado
               ? AliadoBottomNav(
                   currentIndex: _tabIndex,
+                  orderBadges: _aliadoOrderBadges,
                   onTap: (i) => _onB2bTabSelected(i, role),
                 )
               : DecoratedBox(
@@ -1460,6 +1466,8 @@ class _MainShellState extends State<MainShell> {
           return _buildB2bDesktopShell(
             role: AppHomeRole.aliado,
             destinations: _aliadoRailDestinations,
+            navBadges: _aliadoOrderBadges,
+            resolveNavBadge: _aliadoOrderBadges?.badgeFor,
             railBadgeLabel: entrepreneur
                 ? 'Panel Minorista-Emprendedor'
                 : 'Panel tienda minorista',

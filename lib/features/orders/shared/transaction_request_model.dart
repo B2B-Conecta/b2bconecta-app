@@ -150,6 +150,8 @@ class TransactionRequestModel {
     this.comisionDevengadaAt,
     this.commissionSettlementId,
     this.qtyAdjustmentStatus,
+    this.qtyAdjustmentProposalId,
+    this.proposalCatalogSummary,
     this.qtyAdjustmentOffered,
     this.qtyAdjustmentNote,
     this.qtyAdjustmentSolicitadaSnapshot,
@@ -499,6 +501,8 @@ class TransactionRequestModel {
 
   /// Propuesta formal de menos unidades (`pendiente_aliado` hasta respuesta del aliado).
   final String? qtyAdjustmentStatus;
+  final String? qtyAdjustmentProposalId;
+  final Map<String,dynamic>? proposalCatalogSummary;
   final int? qtyAdjustmentOffered;
   final String? qtyAdjustmentNote;
   final int? qtyAdjustmentSolicitadaSnapshot;
@@ -1413,6 +1417,8 @@ class TransactionRequestModel {
       comisionDevengadaAt: _parseDate(json['comision_devengada_at']),
       commissionSettlementId: _nullableText(json['commission_settlement_id']),
       qtyAdjustmentStatus: _nullableText(json['qty_adjustment_status']),
+      qtyAdjustmentProposalId: _nullableText(json['qty_adjustment_proposal_id']),
+      proposalCatalogSummary: json['proposal_catalog_summary'] as Map<String,dynamic>?,
       qtyAdjustmentOffered: _asNullableInt(json['qty_adjustment_offered']),
       qtyAdjustmentNote: _nullableText(json['qty_adjustment_note']),
       qtyAdjustmentSolicitadaSnapshot:

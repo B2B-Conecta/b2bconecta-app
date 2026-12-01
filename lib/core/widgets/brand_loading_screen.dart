@@ -48,7 +48,7 @@ class _BrandLoadingScreenState extends State<BrandLoadingScreen>
               Center(
                 child: FadeTransition(
                   opacity: _opacity,
-                  child: const B2bConectaMark(size: 104, forceWhite: true),
+                  child: const B2bConectaMark(size: 202, forceWhite: true),
                 ),
               ),
               Padding(

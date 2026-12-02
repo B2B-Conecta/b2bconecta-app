@@ -6,6 +6,7 @@ import 'package:motolink_pro_app/core/data/supabase_access.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_pickup_flow_copy.dart';
 
 Future<bool?> showImporterPickupLocationForm(
@@ -162,6 +163,82 @@ class _ImporterPickupLocationsPanelState
 
   @override
   Widget build(BuildContext context) {
+    final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
+    final theme = B2BThemeExtension.of(context);
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            if (!mobile) ...[
+              const Icon(Icons.place_outlined, color: AppColors.brandBlue),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: Text(
+                mobile
+                    ? 'Puntos de retiro'
+                    : OrderPickupFlowCopy.ubicacionesTitulo,
+                style: TextStyle(
+                  color: mobile ? theme.textPrimary : null,
+                  fontWeight: FontWeight.w800,
+                  fontSize: mobile ? 18 : 15,
+                ),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: _loading ? null : () => _openForm(),
+              icon: mobile
+                  ? const LucideIcon(LucideGlyph.plus, size: 16)
+                  : const Icon(Icons.add, size: 18),
+              label: const Text('Nuevo punto'),
+            ),
+          ],
+        ),
+        Text(
+          OrderPickupFlowCopy.ubicacionesIntro,
+          style: TextStyle(
+              fontSize: 12.5,
+              height: 1.35,
+              color: mobile ? theme.textSecondary : AppColors.textSecondary),
+        ),
+        const SizedBox(height: 10),
+        if (_loading)
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(12),
+              child: SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          )
+        else if (_error != null)
+          Text(_error!,
+              style: TextStyle(color: Colors.red.shade700, fontSize: 12))
+        else if (_locations.where((l) => l.isActive).isEmpty)
+          Text(
+            OrderPickupFlowCopy.ubicacionesVacias,
+            style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+          )
+        else
+          ..._locations.where((l) => l.isActive).map(
+                (loc) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _LocationTile(
+                    location: loc,
+                    mobile: mobile,
+                    onEdit: () => _openForm(loc),
+                    onDeactivate: () => _deactivate(loc),
+                    onCustomerPickup: () => _offerCustomerPickup(loc),
+                  ),
+                ),
+              ),
+      ],
+    );
+    if (mobile) return content;
+
     return DecoratedBox(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -170,66 +247,7 @@ class _ImporterPickupLocationsPanelState
       ),
       child: Padding(
         padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.place_outlined, color: AppColors.brandBlue),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    OrderPickupFlowCopy.ubicacionesTitulo,
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: _loading ? null : () => _openForm(),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Nuevo punto'),
-                ),
-              ],
-            ),
-            Text(
-              OrderPickupFlowCopy.ubicacionesIntro,
-              style: TextStyle(
-                  fontSize: 12.5, height: 1.35, color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 10),
-            if (_loading)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(12),
-                  child: SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                ),
-              )
-            else if (_error != null)
-              Text(_error!,
-                  style: TextStyle(color: Colors.red.shade700, fontSize: 12))
-            else if (_locations.where((l) => l.isActive).isEmpty)
-              Text(
-                OrderPickupFlowCopy.ubicacionesVacias,
-                style:
-                    TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
-              )
-            else
-              ..._locations.where((l) => l.isActive).map(
-                    (loc) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _LocationTile(
-                        location: loc,
-                        onEdit: () => _openForm(loc),
-                        onDeactivate: () => _deactivate(loc),
-                        onCustomerPickup: () => _offerCustomerPickup(loc),
-                      ),
-                    ),
-                  ),
-          ],
-        ),
+        child: content,
       ),
     );
   }
@@ -238,32 +256,71 @@ class _ImporterPickupLocationsPanelState
 class _LocationTile extends StatelessWidget {
   const _LocationTile({
     required this.location,
+    required this.mobile,
     required this.onEdit,
     required this.onDeactivate,
     required this.onCustomerPickup,
   });
 
   final ImporterPickupLocationModel location;
+  final bool mobile;
   final VoidCallback onEdit;
   final VoidCallback onDeactivate;
   final VoidCallback onCustomerPickup;
 
   @override
   Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    final radius = BorderRadius.circular(mobile ? 14 : 10);
+    final shape = RoundedRectangleBorder(
+      borderRadius: radius,
+      side: mobile ? BorderSide(color: theme.borderSubtle) : BorderSide.none,
+    );
+    final pickupLabel = location.customerPickupEnabled
+        ? 'Retiro para clientes · Activo'
+        : 'Ofrecer retiro a clientes';
     return Material(
-      color: AppColors.surfaceTinted,
-      borderRadius: BorderRadius.circular(10),
+      color: mobile ? theme.surfaceCard : AppColors.surfaceTinted,
+      shape: shape,
       child: Padding(
-        padding: const EdgeInsets.all(10),
+        padding: EdgeInsets.all(mobile ? 12 : 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
+                if (mobile) ...[
+                  Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: theme.brandContainer,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(Icons.place_outlined,
+                        size: 21, color: theme.brand),
+                  ),
+                  const SizedBox(width: 10),
+                ],
                 Expanded(
-                  child: Text(
-                    location.label,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        location.label,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: mobile ? theme.textPrimary : null,
+                        ),
+                      ),
+                      if (mobile)
+                        Text(
+                          location.ubicacionMultilinea,
+                          style: TextStyle(
+                              fontSize: 12,
+                              height: 1.35,
+                              color: theme.textSecondary),
+                        ),
+                    ],
                   ),
                 ),
                 if (location.isDefault)
@@ -282,29 +339,54 @@ class _LocationTile extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              location.ubicacionMultilinea,
-              style: TextStyle(
-                  fontSize: 12, height: 1.35, color: AppColors.textPrimary),
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              children: [
-                TextButton(
-                  onPressed: onEdit,
-                  child: const Text('Editar'),
+            if (mobile) ...[
+              Divider(height: 20, color: theme.borderSubtle),
+              if (location.customerPickupEnabled &&
+                  location.customerPickupInstructions.trim().isNotEmpty) ...[
+                Text(
+                  location.customerPickupInstructions.trim(),
+                  style: TextStyle(
+                      fontSize: 12, height: 1.35, color: theme.textSecondary),
                 ),
+                const SizedBox(height: 8),
+              ],
+            ] else ...[
+              const SizedBox(height: 4),
+              Text(
+                location.ubicacionMultilinea,
+                style: TextStyle(
+                    fontSize: 12, height: 1.35, color: AppColors.textPrimary),
+              ),
+              const SizedBox(height: 6),
+            ],
+            Wrap(
+              spacing: mobile ? 8 : 0,
+              runSpacing: mobile ? 4 : 0,
+              children: [
+                if (mobile)
+                  OutlinedButton.icon(
+                    onPressed: onEdit,
+                    icon: const LucideIcon(LucideGlyph.pencil, size: 16),
+                    label: const Text('Editar'),
+                  )
+                else
+                  TextButton(
+                    onPressed: onEdit,
+                    child: const Text('Editar'),
+                  ),
+                if (mobile)
+                  OutlinedButton(
+                    onPressed: onCustomerPickup,
+                    child: Text(pickupLabel),
+                  ),
                 TextButton(
                   onPressed: onDeactivate,
                   child: Text('Desactivar',
                       style: TextStyle(color: Colors.red.shade700)),
                 ),
-                TextButton(
-                    onPressed: onCustomerPickup,
-                    child: Text(location.customerPickupEnabled
-                        ? 'Retiro para clientes · Activo'
-                        : 'Ofrecer retiro a clientes')),
+                if (!mobile)
+                  TextButton(
+                      onPressed: onCustomerPickup, child: Text(pickupLabel)),
               ],
             ),
           ],
@@ -399,8 +481,7 @@ class _ImporterPickupLocationDialogState
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      prefixIcon:
-          icon == null ? null : Icon(icon, color: theme.textSecondary),
+      prefixIcon: icon == null ? null : Icon(icon, color: theme.textSecondary),
       filled: true,
       fillColor: theme.inputFill,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -451,8 +532,7 @@ class _ImporterPickupLocationDialogState
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    final wide =
-        MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
+    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
     final lugar = wide
         ? Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -476,8 +556,9 @@ class _ImporterPickupLocationDialogState
         vertical: wide ? 24 : 12,
       ),
       scrollable: true,
-      title: Text(
-          widget.existing == null ? 'Nuevo punto de retiro' : 'Editar punto de retiro'),
+      title: Text(widget.existing == null
+          ? 'Nuevo punto de retiro'
+          : 'Editar punto de retiro'),
       content: SizedBox(
         width: 600,
         child: Form(

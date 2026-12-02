@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 enum LucideGlyph {
   store('store'),
   package('package'),
+  handTruck('hand-truck'),
   packageCheck('package-check'),
   circleCheck('circle-check'),
   shoppingCart('shopping-cart'),

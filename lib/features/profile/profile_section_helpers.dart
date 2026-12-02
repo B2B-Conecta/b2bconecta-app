@@ -107,6 +107,7 @@ class ProfileCollapsibleSection extends StatefulWidget {
     this.forceExpanded = false,
     this.infoMessage,
     this.infoTitle,
+    this.leading,
     this.trailingActions = const [],
   });
 
@@ -119,6 +120,7 @@ class ProfileCollapsibleSection extends StatefulWidget {
   final bool forceExpanded;
   final String? infoMessage;
   final String? infoTitle;
+  final Widget? leading;
   final List<Widget> trailingActions;
 
   @override
@@ -185,6 +187,10 @@ class _ProfileCollapsibleSectionState extends State<ProfileCollapsibleSection> {
                 padding: headerPad,
                 child: Row(
                   children: [
+                    if (widget.leading case final leading?) ...[
+                      leading,
+                      const SizedBox(width: 10),
+                    ],
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

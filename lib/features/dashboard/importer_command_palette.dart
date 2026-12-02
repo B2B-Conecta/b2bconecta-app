@@ -13,6 +13,8 @@ import 'package:motolink_pro_app/features/kyc/kyc_approved_aliado_model.dart';
 
 enum _HitKind { action, order, sku, store }
 
+const importerSearchHint = 'Pedidos, SKU o tienda…';
+
 class _Hit {
   const _Hit({
     required this.kind,
@@ -362,7 +364,7 @@ class _PaletteState extends State<_Palette> {
                         decoration: InputDecoration(
                           isDense: true,
                           border: InputBorder.none,
-                          hintText: 'Pedidos, SKU o tienda…',
+                          hintText: importerSearchHint,
                           hintStyle: TextStyle(color: theme.textMuted),
                         ),
                       ),

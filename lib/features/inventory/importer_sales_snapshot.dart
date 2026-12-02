@@ -7,6 +7,12 @@ import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'importer_sales_explore.dart';
 import 'importer_sales_product_sheet.dart';
 
+typedef ImporterSalesBucket = ({DateTime from, DateTime to, double revenueRef});
+typedef ImporterSalesTrend = ({
+  int orderCount,
+  List<ImporterSalesBucket> buckets,
+});
+
 class ImporterSalesProductStat {
   const ImporterSalesProductStat({
     required this.productId,

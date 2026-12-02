@@ -933,6 +933,14 @@ class _CartScreenState extends State<CartScreen> {
   Widget build(BuildContext context) {
     return RetailerTourScreen(
       stop: RetailerTourStop.cart,
+      cartBlockedReason: !_cart.canEdit
+          ? 'Cuando termines de recuperar tu bolsa, puedes seguir la guía.'
+          : _cart.pendingCheckoutAttempt != null
+              ? 'Revisa tu pedido pendiente para poder continuar con la guía.'
+              : _cart.isEmpty
+                  ? 'Agrega un repuesto desde el catálogo para ver su envío y los mínimos del proveedor.'
+                  : null,
+      minimumsMet: _meetsSupplierMinimums,
       child: _buildScreen(context),
     );
   }
@@ -1038,10 +1046,12 @@ class _CartScreenState extends State<CartScreen> {
                           ),
                         ),
                         const SizedBox(height: 24),
-                        FilledButton.icon(
-                            onPressed: () => Navigator.of(context).pop(),
-                            icon: const Icon(Icons.search),
-                            label: const Text('Explorar catálogo')),
+                        RetailerTourTarget(
+                          child: FilledButton.icon(
+                              onPressed: () => Navigator.of(context).pop(),
+                              icon: const Icon(Icons.search),
+                              label: const Text('Explorar catálogo')),
+                        ),
                       ],
                     ),
                   ),

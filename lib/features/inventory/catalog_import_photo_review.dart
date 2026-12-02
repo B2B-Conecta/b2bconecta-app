@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
@@ -185,12 +186,17 @@ class _CatalogImportPhotoReviewState extends State<CatalogImportPhotoReview> {
     return PopScope(
       canPop: !_batchRunning,
       child: Scaffold(
+        extendBody: true,
         backgroundColor: theme.background,
-        appBar: AppBar(
-          backgroundColor: theme.surfaceCard,
-          foregroundColor: theme.textPrimary,
-          surfaceTintColor: Colors.transparent,
-          title: const Text('Revisar fotos del catálogo'),
+        appBar: importerWorkflowAppBar(
+          context,
+          'Revisar fotos del catálogo',
+          desktop: () => AppBar(
+            backgroundColor: theme.surfaceCard,
+            foregroundColor: theme.textPrimary,
+            surfaceTintColor: Colors.transparent,
+            title: const Text('Revisar fotos del catálogo'),
+          ),
         ),
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -323,83 +329,87 @@ class _CatalogImportPhotoReviewState extends State<CatalogImportPhotoReview> {
             ),
             Divider(height: 1, color: theme.borderSubtle),
             Expanded(
-              child: visible.isEmpty
-                  ? Center(
-                      child: Text(
-                        _drafts.isEmpty
-                            ? 'No hay fotos utilizables para revisar.'
-                            : 'No hay fotos pendientes.',
-                        style: TextStyle(color: theme.textSecondary),
-                      ),
-                    )
-                  : wide
-                      ? GridView.builder(
-                          keyboardDismissBehavior:
-                              ScrollViewKeyboardDismissBehavior.onDrag,
-                          padding: const EdgeInsets.all(16),
-                          itemCount: visible.length,
-                          gridDelegate:
-                              const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 420,
-                            mainAxisExtent: 144,
-                            crossAxisSpacing: 12,
-                            mainAxisSpacing: 12,
-                          ),
-                          itemBuilder: (context, index) {
-                            return DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: theme.surfaceCard,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: theme.borderSubtle),
-                              ),
-                              child: Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                                child: _photoCard(visible[index], errors),
-                              ),
-                            );
-                          },
-                        )
-                      : ListView.separated(
-                          keyboardDismissBehavior:
-                              ScrollViewKeyboardDismissBehavior.onDrag,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          itemCount: visible.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(height: 10),
-                          itemBuilder: (context, index) {
-                            return DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: theme.surfaceCard,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: theme.borderSubtle),
-                              ),
-                              child: Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                                child: _photoCard(visible[index], errors),
-                              ),
-                            );
-                          },
+              child: Builder(builder: (context) {
+                final bottom = MediaQuery.paddingOf(context).bottom;
+                return visible.isEmpty
+                    ? Center(
+                        child: Text(
+                          _drafts.isEmpty
+                              ? 'No hay fotos utilizables para revisar.'
+                              : 'No hay fotos pendientes.',
+                          style: TextStyle(color: theme.textSecondary),
                         ),
-            ),
-            SafeArea(
-              top: false,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                decoration: BoxDecoration(
-                  color: theme.surfaceCard,
-                  border: Border(top: BorderSide(color: theme.borderSubtle)),
-                ),
-                child: FilledButton(
-                  onPressed: errors.isEmpty && !_batchRunning
-                      ? () => Navigator.pop(context, _drafts)
-                      : null,
-                  child: const Text('Guardar revisión'),
-                ),
-              ),
+                      )
+                    : wide
+                        ? GridView.builder(
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
+                            padding:
+                                EdgeInsets.fromLTRB(16, 16, 16, 16 + bottom),
+                            itemCount: visible.length,
+                            gridDelegate:
+                                const SliverGridDelegateWithMaxCrossAxisExtent(
+                              maxCrossAxisExtent: 420,
+                              mainAxisExtent: 144,
+                              crossAxisSpacing: 12,
+                              mainAxisSpacing: 12,
+                            ),
+                            itemBuilder: (context, index) {
+                              return DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: theme.surfaceCard,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: theme.borderSubtle),
+                                ),
+                                child: Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                                  child: _photoCard(visible[index], errors),
+                                ),
+                              );
+                            },
+                          )
+                        : ListView.separated(
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
+                            padding: EdgeInsets.fromLTRB(16, 0, 16, bottom),
+                            itemCount: visible.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 10),
+                            itemBuilder: (context, index) {
+                              return DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: theme.surfaceCard,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: theme.borderSubtle),
+                                ),
+                                child: Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                                  child: _photoCard(visible[index], errors),
+                                ),
+                              );
+                            },
+                          );
+              }),
             ),
           ],
+        ),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            decoration: BoxDecoration(
+              color: theme.surfaceCard,
+              border: Border(top: BorderSide(color: theme.borderSubtle)),
+            ),
+            child: FilledButton(
+              onPressed: errors.isEmpty && !_batchRunning
+                  ? () => Navigator.pop(context, _drafts)
+                  : null,
+              child: const Text('Guardar revisión'),
+            ),
+          ),
         ),
       ),
     );

@@ -1,24 +1,35 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
+import 'package:motolink_pro_app/core/utils/app_date_format.dart';
+import 'package:motolink_pro_app/core/widgets/aliado_header_metrics.dart';
+import 'package:motolink_pro_app/core/widgets/importer_mobile_header.dart';
+import 'package:motolink_pro_app/core/widgets/ios_chrome.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/catalog/importer_promo_widgets.dart';
 import 'package:motolink_pro_app/features/catalog/importer_store_count_card.dart';
 import 'package:motolink_pro_app/features/dashboard/importer_recent_orders_card.dart';
+import 'package:motolink_pro_app/features/dashboard/importer_command_palette.dart';
 import 'package:motolink_pro_app/features/inventory/importer_onboarding_checklist.dart';
 import 'package:motolink_pro_app/features/onboarding/importer_web_induction.dart';
 import 'package:motolink_pro_app/features/inventory/importer_onboarding_checklist_card.dart';
 import 'package:motolink_pro_app/features/inventory/importer_priority_actions.dart';
 import 'package:motolink_pro_app/features/inventory/importer_sales_snapshot.dart';
+import 'package:motolink_pro_app/features/inventory/importer_sales_explore.dart';
+import 'package:motolink_pro_app/features/inventory/importer_sales_product_sheet.dart';
+import 'package:motolink_pro_app/features/inventory/inventory_service.dart';
 import 'package:motolink_pro_app/features/cart/min_order_currency.dart';
 import 'package:motolink_pro_app/features/logistics/envio_politica.dart';
 import 'package:motolink_pro_app/features/logistics/importer_carriers_screen.dart';
 import 'package:motolink_pro_app/features/profile/importer_commercial_settings.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
+
+part 'importer_home_mobile.dart';
 
 /// Resumen del negocio. La edición de productos vive en Inventario.
 class ImporterHomeDashboard extends StatefulWidget {
@@ -30,6 +41,10 @@ class ImporterHomeDashboard extends StatefulWidget {
     this.onSearch,
     this.onRefreshSummary,
     this.onProfileRefresh,
+    this.onMessagesTap,
+    this.onNotificationTap,
+    this.unreadMessages = 0,
+    this.unreadNotifications = 0,
   });
 
   final ProfileModel profile;
@@ -38,6 +53,10 @@ class ImporterHomeDashboard extends StatefulWidget {
   final VoidCallback? onSearch;
   final VoidCallback? onRefreshSummary;
   final VoidCallback? onProfileRefresh;
+  final VoidCallback? onMessagesTap;
+  final VoidCallback? onNotificationTap;
+  final int unreadMessages;
+  final int unreadNotifications;
 
   @override
   State<ImporterHomeDashboard> createState() => _ImporterHomeDashboardState();
@@ -49,6 +68,8 @@ class _ImporterHomeDashboardState extends State<ImporterHomeDashboard> {
   late Future<int?> _commissions;
   late Future<double?> _commissionUsd;
   late Future<ImporterSalesSnapshot> _sales;
+  Future<ImporterSalesTrend?>? _salesTrend;
+  Future<Map<String, String>>? _salesPhotos;
   int _days = 30;
   int _revision = 0;
 
@@ -64,7 +85,54 @@ class _ImporterHomeDashboardState extends State<ImporterHomeDashboard> {
     _orders = SupabaseService.countMyNewOrders();
     _commissions = SupabaseService.countMyPendingCommissionInvoices();
     _commissionUsd = SupabaseService.sumMyPendingCommissionUsd();
+    _loadSales();
+  }
+
+  void _loadSales() {
     _sales = SupabaseService.fetchMySalesSnapshot(days: _days);
+    _salesTrend = widget.mobileLayout
+        ? InventoryService.fetchMySalesTrend(days: _days)
+            .then<ImporterSalesTrend?>((trend) => trend,
+                onError: (Object _) => null)
+        : null;
+    _salesPhotos = widget.mobileLayout
+        ? _sales.then(_loadSalesPhotos,
+            onError: (Object _) => <String, String>{})
+        : null;
+  }
+
+  void _retrySales() => setState(_loadSales);
+
+  void _changeSalesPeriod(int days) {
+    if (days == _days) return;
+    setState(() {
+      _days = days;
+      _loadSales();
+    });
+  }
+
+  Future<Map<String, String>> _loadSalesPhotos(
+      ImporterSalesSnapshot snapshot) async {
+    final results = await Future.wait(
+      snapshot.topProducts
+          .take(3)
+          .where((product) => product.productId.isNotEmpty)
+          .map(
+        (product) async {
+          try {
+            final part =
+                await InventoryService.fetchMyProductById(product.productId);
+            return MapEntry(product.productId, part?.coverImageUrl);
+          } catch (_) {
+            return MapEntry<String, String?>(product.productId, null);
+          }
+        },
+      ),
+    );
+    return {
+      for (final photo in results)
+        if (photo.value != null) photo.key: photo.value!
+    };
   }
 
   void _reload() => setState(() {
@@ -81,7 +149,14 @@ class _ImporterHomeDashboardState extends State<ImporterHomeDashboard> {
       _commissions.then<void>((_) {}, onError: (Object _) {}),
       _commissionUsd.then<void>((_) {}, onError: (Object _) {}),
       _sales.then<void>((_) {}, onError: (Object _) {}),
+      if (_salesTrend case final trend?) trend,
     ]);
+  }
+
+  @override
+  void didUpdateWidget(covariant ImporterHomeDashboard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.mobileLayout != oldWidget.mobileLayout) _loadSales();
   }
 
   @override
@@ -126,35 +201,46 @@ class _ImporterHomeDashboardState extends State<ImporterHomeDashboard> {
                 ),
                 ImporterPriorityAction(
                   label: 'Comisiones por pagar',
-                  value: _count(commissions),
+                  value: widget.mobileLayout && amount != null
+                      ? 'USD ${formatRefAmount(amount)}'
+                      : _count(commissions),
                   icon: Icons.receipt_long_outlined,
                   glyph: LucideGlyph.badgeDollarSign,
                   footnote: settled
                       ? 'Al día'
-                      : (amount == null
-                          ? null
-                          : 'USD ${formatRefAmount(amount)}'),
+                      : widget.mobileLayout && amount != null
+                          ? (invoiceCount == null
+                              ? null
+                              : invoiceCount == 1
+                                  ? '1 corte pendiente'
+                                  : '$invoiceCount cortes pendientes')
+                          : (amount == null
+                              ? null
+                              : 'USD ${formatRefAmount(amount)}'),
                   cta: 'Ver comisiones →',
                   attention: invoiceCount != null && invoiceCount > 0,
                   onTap: MainShellTabController
                       .navigateToImporterPendingCommissions,
                 ),
               ];
-              final inventory = _inventorySummary(metrics);
+              final inventory = widget.mobileLayout
+                  ? _mobileInventorySummary(metrics)
+                  : _inventorySummary(metrics);
               if (widget.mobileLayout) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ImporterPriorityActions(actions: actions),
+                    ImporterPriorityActions(actions: actions, mobileHome: true),
+                    const SizedBox(height: 12),
+                    inventory,
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      padding: const EdgeInsets.only(top: 12),
                       child: ImporterStoreCountCard(
                         key: ValueKey('mobile-stores-$_revision'),
                         extended: true,
                         inline: true,
                       ),
                     ),
-                    inventory,
                   ],
                 );
               }
@@ -296,14 +382,13 @@ class _ImporterHomeDashboardState extends State<ImporterHomeDashboard> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.mobileLayout) return _mobileHome();
     final theme = B2BThemeExtension.of(context);
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth >= AppBreakpoints.mobileMenu;
       final splitOnboarding = constraints.maxWidth >= 1024;
       final horizontalPadding =
-          widget.mobileLayout || (!widget.embedInDesktopShell && !wide)
-              ? 16.0
-              : 0.0;
+          !widget.embedInDesktopShell && !wide ? 16.0 : 0.0;
       return RefreshIndicator(
         onRefresh: _refresh,
         color: theme.brand,
@@ -319,7 +404,7 @@ class _ImporterHomeDashboardState extends State<ImporterHomeDashboard> {
             Row(children: [
               Expanded(
                 child: Text(
-                  widget.mobileLayout ? 'Tu negocio, al día' : 'Resumen',
+                  'Resumen',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

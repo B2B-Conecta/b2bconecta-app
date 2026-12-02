@@ -190,7 +190,7 @@ class _Identity extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: const Color(0xFFFFA344), width: 1.5),
               ),
-              child: _ProfileLogo(
+              child: HeaderBusinessLogo(
                 path: profile.logoStoragePath,
                 size: 38,
               ),
@@ -230,16 +230,16 @@ class _Identity extends StatelessWidget {
   }
 }
 
-class _ProfileLogo extends StatefulWidget {
-  const _ProfileLogo({required this.path, required this.size});
+class HeaderBusinessLogo extends StatefulWidget {
+  const HeaderBusinessLogo({super.key, required this.path, required this.size});
   final String? path;
   final double size;
 
   @override
-  State<_ProfileLogo> createState() => _ProfileLogoState();
+  State<HeaderBusinessLogo> createState() => _ProfileLogoState();
 }
 
-class _ProfileLogoState extends State<_ProfileLogo> {
+class _ProfileLogoState extends State<HeaderBusinessLogo> {
   late Future<String?> _url;
 
   Future<String?> _resolve() async {
@@ -259,7 +259,7 @@ class _ProfileLogoState extends State<_ProfileLogo> {
   }
 
   @override
-  void didUpdateWidget(covariant _ProfileLogo oldWidget) {
+  void didUpdateWidget(covariant HeaderBusinessLogo oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.path != widget.path) _url = _resolve();
   }

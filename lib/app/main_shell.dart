@@ -3,7 +3,8 @@ import 'dart:async' show scheduleMicrotask, Timer, unawaited;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart'
+    show LogicalKeyboardKey, SystemUiOverlayStyle;
 
 import 'package:motolink_pro_app/app/aliado_shell_tabs.dart';
 import 'importer_shell_tabs.dart';
@@ -61,6 +62,7 @@ import 'package:motolink_pro_app/features/orders/aliado/aliado_pedidos_panel.dar
 import 'package:motolink_pro_app/features/orders/importador/importer_active_orders_panel.dart';
 import 'main_shell_tab.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_branded_header.dart';
+import 'package:motolink_pro_app/core/widgets/importer_mobile_header.dart';
 import 'package:motolink_pro_app/core/widgets/header_icon_button.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/core/widgets/motolink_app_bar.dart';
@@ -294,6 +296,7 @@ class _MainShellState extends State<MainShell> {
       context: context,
       provider: _notifications,
       anchorContext: anchor,
+      importer: widget.homeRole == AppHomeRole.importador,
     );
   }
 
@@ -326,7 +329,8 @@ class _MainShellState extends State<MainShell> {
     try {
       endsAt = await openMyInductionWindow();
     } catch (error) {
-      debugPrint('No se pudo consultar el periodo de inducción: ${error.runtimeType}');
+      debugPrint(
+          'No se pudo consultar el periodo de inducción: ${error.runtimeType}');
     }
     if (!mounted || _profile.id != profileId) return;
     if (role == AppHomeRole.importador) {
@@ -336,9 +340,12 @@ class _MainShellState extends State<MainShell> {
         profileId: profileId,
         endsAt: endsAt,
       );
-    } else if (isInductionWindowOpen(endsAt) &&
-        !_profile.isEntrepreneurMarketplaceLocked) {
-      startRetailerTour();
+    } else if (!_profile.isEntrepreneurMarketplaceLocked) {
+      await showRetailerInductionIfNeeded(
+        context,
+        profileId: profileId,
+        endsAt: endsAt,
+      );
     }
   }
 
@@ -761,8 +768,8 @@ class _MainShellState extends State<MainShell> {
     }
     if (index == MainShellTabController.adminUsersTabIndex &&
         badges.pendingKyc > 0) {
-      final isCuentas = nestedId == null ||
-          nestedId == AdminUsersHubSection.cuentas;
+      final isCuentas =
+          nestedId == null || nestedId == AdminUsersHubSection.cuentas;
       if (isCuentas) {
         MainShellTabController.requestAdminUsersPendingReviewOnly();
       }
@@ -771,8 +778,7 @@ class _MainShellState extends State<MainShell> {
     if (index == MainShellTabController.adminReportesTabIndex &&
         badges.openReturns > 0) {
       // Badge del padre Reportes (y sub-ítem Devoluciones) = casos abiertos.
-      if (nestedId == null ||
-          nestedId == AdminReportsHubSection.devoluciones) {
+      if (nestedId == null || nestedId == AdminReportsHubSection.devoluciones) {
         MainShellTabController.requestAdminReturnsOpenOnly();
       }
     }
@@ -1097,8 +1103,7 @@ class _MainShellState extends State<MainShell> {
       final desktop =
           MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
       final fromNotification = desktop &&
-          (MainShellTabController.peekPendingNotificationRelatedId() !=
-                  null ||
+          (MainShellTabController.peekPendingNotificationRelatedId() != null ||
               MainShellTabController.peekPendingNotificationType() != null);
       if (!fromNotification && pending > 0) {
         MainShellTabController.setImporterPedidosPreferNuevosFilter(true);
@@ -1132,19 +1137,15 @@ class _MainShellState extends State<MainShell> {
     return [
       Scaffold(
         backgroundColor: AppColors.background,
-        appBar: embedded
-            ? null
-            : MotolinkAppBar(
-                currentUserProfile: _profile,
-                onNotificationTap: _openNotificationCenter,
-                unreadNotifications: _notifications.unreadCount,
-                onMessagesTap: _openMessagesInbox,
-                unreadMessages: _notifications.unreadChatCount),
         body: ImporterHomeDashboard(
           profile: _profile,
           embedInDesktopShell: embedded,
           mobileLayout: importerMobileLayout,
           onSearch: importerMobileLayout ? _openImporterCommandPalette : null,
+          onMessagesTap: _openMessagesInbox,
+          unreadMessages: _notifications.unreadChatCount,
+          onNotificationTap: _openNotificationCenter,
+          unreadNotifications: _notifications.unreadCount,
           onRefreshSummary: importerMobileLayout ? _syncImporterView : null,
           onProfileRefresh: importerMobileLayout
               ? null
@@ -1533,41 +1534,14 @@ class _MainShellState extends State<MainShell> {
 
   Widget _buildImporterMobileShell() {
     const role = AppHomeRole.importador;
-    final destinations = [
-      ..._importadorRailDestinations,
-      _importadorProfileDestination,
-    ];
     return ListenableBuilder(
       listenable: ThemeController.instance,
       builder: (context, _) {
         AppColors.brightness = ThemeController.instance.effectiveBrightness;
-        final theme = B2BThemeExtension.of(context);
         final badges = _importerShellBadges;
 
-        Widget destinationIcon(int index, IconData icon) {
-          if (index != ImporterShellTabs.pedidos || badges == null) {
-            return Icon(icon);
-          }
-          return ListenableBuilder(
-            listenable: badges,
-            builder: (_, __) => Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Icon(icon),
-                Positioned(
-                  right: -10,
-                  top: -6,
-                  child: ShellNavBadgeView(
-                    badge: badges.badgeFor(ImporterShellBadgeKey.pedidos),
-                    compact: true,
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-
         final scaffold = Scaffold(
+          extendBody: true,
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1584,46 +1558,22 @@ class _MainShellState extends State<MainShell> {
               ),
             ],
           ),
-          bottomNavigationBar: DecoratedBox(
-            decoration: BoxDecoration(
-              color: theme.surfaceCard,
-              boxShadow: [
-                BoxShadow(
-                  color: theme.textPrimary.withOpacity(0.08),
-                  blurRadius: 8,
-                  offset: const Offset(0, -2),
-                ),
-              ],
-            ),
-            child: SafeArea(
-              top: false,
-              child: SizedBox(
-                height: AppBreakpoints.minTouchTarget + 12,
-                child: BottomNavigationBar(
-                  currentIndex: _tabIndex,
-                  type: BottomNavigationBarType.fixed,
-                  backgroundColor: theme.surfaceCard,
-                  selectedItemColor: theme.brand,
-                  unselectedItemColor: theme.textSecondary,
-                  selectedFontSize: 12,
-                  unselectedFontSize: 11,
-                  onTap: (index) => _onB2bTabSelected(index, role),
-                  items: [
-                    for (final (index, destination) in destinations.indexed)
-                      BottomNavigationBarItem(
-                        icon: destinationIcon(index, destination.icon),
-                        activeIcon:
-                            destinationIcon(index, destination.selectedIcon),
-                        label: destination.label,
-                      ),
-                  ],
-                ),
-              ),
-            ),
+          bottomNavigationBar: AliadoBottomNav.importer(
+            currentIndex: _tabIndex,
+            onTap: (index) => _onB2bTabSelected(index, role),
+            ordersBadge: badges == null
+                ? null
+                : ListenableBuilder(
+                    listenable: badges,
+                    builder: (_, __) => ShellNavBadgeView(
+                      badge: badges.badgeFor(ImporterShellBadgeKey.pedidos),
+                      compact: true,
+                    ),
+                  ),
           ),
         );
         final shell = widget.homeRole == AppHomeRole.importador
-            ? ImporterWebTourLayer(child: scaffold, viewToken: _tabIndex)
+            ? ImporterWebTourLayer(viewToken: _tabIndex, child: scaffold)
             : scaffold;
         return kIsWeb
             ? CallbackShortcuts(
@@ -1729,8 +1679,16 @@ class _OrdersTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final useBranded = homeRole == AppHomeRole.aliado && !embedInDesktopShell;
+    final importerMobile =
+        homeRole == AppHomeRole.importador && !embedInDesktopShell;
     final panel = switch (homeRole) {
-      AppHomeRole.importador => const ImporterActiveOrdersPanel(),
+      AppHomeRole.importador => ImporterActiveOrdersPanel(
+          mobileProfile: importerMobile ? profile : null,
+          onMessagesTap: onMessagesTap,
+          onNotificationTap: onNotificationTap,
+          unreadMessages: unreadMessages,
+          unreadNotifications: unreadNotifications,
+        ),
       AppHomeRole.administrador => const SizedBox.shrink(),
       AppHomeRole.aliado => AliadoPedidosPanel(
           brandedHeaderBuilder: useBranded
@@ -1750,7 +1708,7 @@ class _OrdersTab extends StatelessWidget {
     };
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: useBranded || embedInDesktopShell
+      appBar: useBranded || importerMobile || embedInDesktopShell
           ? null
           : MotolinkAppBar(
               currentUserProfile: profile,
@@ -1824,8 +1782,7 @@ class _ProfileTabState extends State<_ProfileTab>
     }
   }
 
-  bool get _tourOwnsProfileTabs =>
-      widget.homeRole == AppHomeRole.importador;
+  bool get _tourOwnsProfileTabs => widget.homeRole == AppHomeRole.importador;
 
   void _applyProfileSubTab(int index) {
     if (!mounted) return;
@@ -1856,7 +1813,8 @@ class _ProfileTabState extends State<_ProfileTab>
   @override
   void dispose() {
     if (_tourOwnsProfileTabs) {
-      ImporterWebInduction.listenable.removeListener(_syncImporterTourProfileTab);
+      ImporterWebInduction.listenable
+          .removeListener(_syncImporterTourProfileTab);
     }
     if (_isAliado || widget.homeRole == AppHomeRole.importador) {
       MainShellTabController.registerAliadoProfileSubTab(null);
@@ -1919,8 +1877,7 @@ class _ProfileTabState extends State<_ProfileTab>
         ),
         title: const Text('Atención al cliente',
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-        subtitle: const Text('Reclamos',
-            style: TextStyle(fontSize: 12)),
+        subtitle: const Text('Reclamos', style: TextStyle(fontSize: 12)),
         trailing: const Icon(Icons.chevron_right, size: 20),
         onTap: () => _openSupportTickets(),
       );
@@ -1996,14 +1953,15 @@ class _ProfileTabState extends State<_ProfileTab>
     );
   }
 
-  double get _navigationInset =>
-      widget.homeRole == AppHomeRole.aliado && !widget.embedInDesktopShell
-          ? MediaQuery.paddingOf(context).bottom
-          : 0;
+  double get _navigationInset => !widget.embedInDesktopShell &&
+          widget.homeRole != AppHomeRole.administrador
+      ? MediaQuery.paddingOf(context).bottom
+      : 0;
 
   @override
   Widget build(BuildContext context) {
-    final wantedTab = _tourOwnsProfileTabs ? ImporterWebInduction.profileSubTab : null;
+    final wantedTab =
+        _tourOwnsProfileTabs ? ImporterWebInduction.profileSubTab : null;
     if (wantedTab != null && _profileTabs.index != wantedTab) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _syncImporterTourProfileTab();
@@ -2014,28 +1972,56 @@ class _ProfileTabState extends State<_ProfileTab>
 
     final useBranded =
         widget.homeRole == AppHomeRole.aliado && !widget.embedInDesktopShell;
+    final useImporterHeader = widget.homeRole == AppHomeRole.importador &&
+        !widget.embedInDesktopShell;
+    final Widget? profileHeader;
+    if (useImporterHeader) {
+      profileHeader = AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light.copyWith(
+          statusBarColor: Colors.transparent,
+        ),
+        child: ImporterMobileHeader(
+          profile: widget.profile,
+          collapseProgress: 0,
+          onMessagesTap: widget.onMessagesTap,
+          onNotificationTap: widget.onNotificationTap,
+          unreadMessages: widget.unreadMessages,
+          unreadNotifications: widget.unreadNotifications,
+        ),
+      );
+    } else if (useBranded) {
+      profileHeader = AliadoBrandedHeader(
+        profile: widget.profile,
+        onMessagesTap: widget.onMessagesTap,
+        onNotificationTap: widget.onNotificationTap,
+        unreadMessages: widget.unreadMessages,
+        unreadNotifications: widget.unreadNotifications,
+      );
+    } else {
+      profileHeader = null;
+    }
     final theme = B2BThemeExtension.of(context);
     final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
 
     final profileForm = ProfileB2BForm(
-        summaryFirst: true,
-        accountActionsInShell: true,
-        omitKycDocuments: _isAliado,
-        overviewSupport: showSupportEntry
-            ? _buildSupportEntryCard(inProfileGroup: widget.embedInDesktopShell)
-            : null,
-        key: ValueKey<Object>(
-          '${widget.profile.id}_${widget.profile.businessName}_${widget.profile.rif}_${widget.profile.role}_${widget.profile.kycStatus}_${widget.profile.primerosPedidosContadoEntregados}_${widget.profile.creditLimit}_${widget.profile.creditoPreactivadoPorAdmin}_${widget.profile.logoStoragePath}_${widget.profile.fiscalMapsUrl}',
-        ),
-        initial: widget.profile,
-        onRelatedDataChanged: widget.onProfileSaved,
-        onSaved: () {
-          widget.onProfileSaved();
-        },
-        beforeSignOut: showSupportEntry && widget.homeRole == AppHomeRole.aliado
-            ? _buildSupportEntryCard()
-            : null,
-        afterReputation: showSupportEntry ? _buildSupportEntryCard() : null,
+      summaryFirst: true,
+      accountActionsInShell: true,
+      omitKycDocuments: _isAliado,
+      overviewSupport: showSupportEntry
+          ? _buildSupportEntryCard(inProfileGroup: widget.embedInDesktopShell)
+          : null,
+      key: ValueKey<Object>(
+        '${widget.profile.id}_${widget.profile.businessName}_${widget.profile.rif}_${widget.profile.role}_${widget.profile.kycStatus}_${widget.profile.primerosPedidosContadoEntregados}_${widget.profile.creditLimit}_${widget.profile.creditoPreactivadoPorAdmin}_${widget.profile.logoStoragePath}_${widget.profile.fiscalMapsUrl}',
+      ),
+      initial: widget.profile,
+      onRelatedDataChanged: widget.onProfileSaved,
+      onSaved: () {
+        widget.onProfileSaved();
+      },
+      beforeSignOut: showSupportEntry && widget.homeRole == AppHomeRole.aliado
+          ? _buildSupportEntryCard()
+          : null,
+      afterReputation: showSupportEntry ? _buildSupportEntryCard() : null,
     );
 
     final datosBody = _scrollPad(
@@ -2107,8 +2093,7 @@ class _ProfileTabState extends State<_ProfileTab>
           panel: panel,
           extraBottomPadding: _navigationInset,
           roleLabel: ProfileRoleLabels.labelEs(widget.profile.role),
-          guideAlerts: widget.embedInDesktopShell &&
-              widget.homeRole == AppHomeRole.importador &&
+          importerAlerts: widget.homeRole == AppHomeRole.importador &&
               panel == AccountSettingsPanel.alerts,
         ),
       );
@@ -2131,13 +2116,24 @@ class _ProfileTabState extends State<_ProfileTab>
           text: mobile ? 'KYC' : 'Verificación KYC',
           height: 42,
         ),
-      const Tab(text: 'Alertas', height: 42),
+      if (useImporterHeader)
+        const Tab(
+          height: 42,
+          child: ImporterTourAnchor(
+            target: ImporterTourTarget.profileAlerts,
+            advanceOnTap: false,
+            child: Text('Alertas'),
+          ),
+        )
+      else
+        const Tab(text: 'Alertas', height: 42),
       const Tab(text: 'Seguridad', height: 42),
     ];
 
     final profileBody = SafeArea(
-      top: !useBranded && !widget.embedInDesktopShell,
-      bottom: !useBranded,
+      top: profileHeader == null && !widget.embedInDesktopShell,
+      bottom: widget.embedInDesktopShell ||
+          widget.homeRole == AppHomeRole.administrador,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -2198,7 +2194,7 @@ class _ProfileTabState extends State<_ProfileTab>
 
     return Scaffold(
       backgroundColor: theme.background,
-      appBar: useBranded || widget.embedInDesktopShell
+      appBar: profileHeader != null || widget.embedInDesktopShell
           ? null
           : MotolinkAppBar(
               currentUserProfile: widget.profile,
@@ -2209,17 +2205,11 @@ class _ProfileTabState extends State<_ProfileTab>
               unreadMessages: widget.unreadMessages,
               extraActions: const [],
             ),
-      body: useBranded
+      body: profileHeader != null
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AliadoBrandedHeader(
-                  profile: widget.profile,
-                  onMessagesTap: widget.onMessagesTap,
-                  onNotificationTap: widget.onNotificationTap,
-                  unreadMessages: widget.unreadMessages,
-                  unreadNotifications: widget.unreadNotifications,
-                ),
+                profileHeader,
                 Expanded(child: profileBody),
               ],
             )

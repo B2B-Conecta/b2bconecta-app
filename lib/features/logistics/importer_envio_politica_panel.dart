@@ -38,14 +38,17 @@ const _estadosVenezuela = <String>[
 
 /// Política de flete de vitrina (incluido / cobro adicional). Sin catálogo de agencias.
 class ImporterEnvioPoliticaPanel extends StatefulWidget {
-  const ImporterEnvioPoliticaPanel({super.key});
+  const ImporterEnvioPoliticaPanel({super.key, this.mobilePadding});
+
+  final EdgeInsets? mobilePadding;
 
   @override
   State<ImporterEnvioPoliticaPanel> createState() =>
       _ImporterEnvioPoliticaPanelState();
 }
 
-class _ImporterEnvioPoliticaPanelState extends State<ImporterEnvioPoliticaPanel> {
+class _ImporterEnvioPoliticaPanelState
+    extends State<ImporterEnvioPoliticaPanel> {
   static const _labels = ['Incluido', 'Cobro adicional'];
 
   String _tipo = EnvioPolitica.noDefinido;
@@ -154,7 +157,25 @@ class _ImporterEnvioPoliticaPanelState extends State<ImporterEnvioPoliticaPanel>
     final theme = B2BThemeExtension.of(context);
     final onBrand = Theme.of(context).colorScheme.onPrimary;
     final undefined = _tipo == EnvioPolitica.noDefinido;
-    return Material(
+    final mobile = widget.mobilePadding != null;
+    const intro =
+        'Así lo ve la tienda. El monto del flete lo confirmas en cada pedido.';
+    final saveButton = FilledButton(
+      onPressed: _saving ? null : _save,
+      style: FilledButton.styleFrom(
+        backgroundColor: theme.brand,
+        foregroundColor: onBrand,
+        minimumSize: Size.fromHeight(mobile ? 46 : 42),
+      ),
+      child: _saving
+          ? SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2, color: onBrand),
+            )
+          : const Text('Guardar política'),
+    );
+    final form = Material(
       color: theme.surfaceCard,
       borderRadius: BorderRadius.circular(16),
       child: AnimatedContainer(
@@ -177,42 +198,45 @@ class _ImporterEnvioPoliticaPanelState extends State<ImporterEnvioPoliticaPanel>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Text('No pudimos cargar la política de envío.'),
-                      TextButton(onPressed: _load, child: const Text('Reintentar')),
+                      TextButton(
+                          onPressed: _load, child: const Text('Reintentar')),
                     ],
                   )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          LucideIcon(
-                            LucideGlyph.truck,
-                            size: 18,
-                            color: theme.brand,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Política de envío',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                color: theme.textPrimary,
+                      if (!mobile) ...[
+                        Row(
+                          children: [
+                            LucideIcon(
+                              LucideGlyph.truck,
+                              size: 18,
+                              color: theme.brand,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Política de envío',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: theme.textPrimary,
+                                ),
                               ),
                             ),
-                          ),
-                          _PolicyBadge(undefined: undefined),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Así lo ve la tienda. El monto del flete lo confirmas en cada pedido.',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          height: 1.4,
-                          color: theme.textSecondary,
+                            _PolicyBadge(undefined: undefined),
+                          ],
                         ),
-                      ),
+                        const SizedBox(height: 6),
+                        Text(
+                          intro,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.4,
+                            color: theme.textSecondary,
+                          ),
+                        ),
+                      ],
                       if (undefined) ...[
                         const SizedBox(height: 12),
                         DecoratedBox(
@@ -271,7 +295,8 @@ class _ImporterEnvioPoliticaPanelState extends State<ImporterEnvioPoliticaPanel>
                             style: TextButton.styleFrom(
                               foregroundColor: theme.textSecondary,
                               visualDensity: VisualDensity.compact,
-                              padding: const EdgeInsets.symmetric(horizontal: 0),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 0),
                             ),
                             child: const Text('Dejar sin definir'),
                           ),
@@ -313,7 +338,8 @@ class _ImporterEnvioPoliticaPanelState extends State<ImporterEnvioPoliticaPanel>
                           child: !_gratis
                               ? const SizedBox(width: double.infinity)
                               : Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
                                     const SizedBox(height: 4),
                                     TextField(
@@ -327,7 +353,8 @@ class _ImporterEnvioPoliticaPanelState extends State<ImporterEnvioPoliticaPanel>
                                           RegExp(r'[0-9.,]'),
                                         ),
                                       ],
-                                      style: TextStyle(color: theme.textPrimary),
+                                      style:
+                                          TextStyle(color: theme.textPrimary),
                                       decoration: InputDecoration(
                                         labelText: 'Monto mínimo (USD)',
                                         hintText: '150.00',
@@ -346,11 +373,15 @@ class _ImporterEnvioPoliticaPanelState extends State<ImporterEnvioPoliticaPanel>
                                       ),
                                     ),
                                     Align(
-                                      alignment: AlignmentDirectional.centerStart,
+                                      alignment:
+                                          AlignmentDirectional.centerStart,
                                       child: TextButton.icon(
-                                        onPressed: _saving ? null : () => setState(
-                                          () => _coverageExpanded = !_coverageExpanded,
-                                        ),
+                                        onPressed: _saving
+                                            ? null
+                                            : () => setState(
+                                                  () => _coverageExpanded =
+                                                      !_coverageExpanded,
+                                                ),
                                         icon: Icon(_coverageExpanded
                                             ? Icons.expand_less
                                             : Icons.expand_more),
@@ -363,34 +394,36 @@ class _ImporterEnvioPoliticaPanelState extends State<ImporterEnvioPoliticaPanel>
                                     ),
                                     if (_coverageExpanded)
                                       Wrap(
-                                      spacing: 6,
-                                      runSpacing: 6,
-                                      children: [
-                                        _StatePill(
-                                          label: 'Todos los estados',
-                                          selected: _todos,
-                                          onTap: () => setState(() {
-                                            _todos = !_todos;
-                                            if (_todos) _estados.clear();
-                                          }),
-                                        ),
-                                        for (final estado in _estadosVenezuela)
+                                        spacing: 6,
+                                        runSpacing: 6,
+                                        children: [
                                           _StatePill(
-                                            label: estado,
-                                            selected:
-                                                !_todos && _estados.contains(estado),
+                                            label: 'Todos los estados',
+                                            selected: _todos,
                                             onTap: () => setState(() {
-                                              _todos = false;
-                                              if (!_estados.add(estado)) {
-                                                _estados.remove(estado);
-                                              }
+                                              _todos = !_todos;
+                                              if (_todos) _estados.clear();
                                             }),
                                           ),
-                                      ],
-                                    ),
+                                          for (final estado
+                                              in _estadosVenezuela)
+                                            _StatePill(
+                                              label: estado,
+                                              selected: !_todos &&
+                                                  _estados.contains(estado),
+                                              onTap: () => setState(() {
+                                                _todos = false;
+                                                if (!_estados.add(estado)) {
+                                                  _estados.remove(estado);
+                                                }
+                                              }),
+                                            ),
+                                        ],
+                                      ),
                                     const SizedBox(height: 10),
                                     AnimatedContainer(
-                                      duration: const Duration(milliseconds: 220),
+                                      duration:
+                                          const Duration(milliseconds: 220),
                                       curve: Curves.easeOutCubic,
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 12,
@@ -426,28 +459,64 @@ class _ImporterEnvioPoliticaPanelState extends State<ImporterEnvioPoliticaPanel>
                                 ),
                         ),
                       ],
-                      const SizedBox(height: 14),
-                      FilledButton(
-                        onPressed: _saving ? null : _save,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: theme.brand,
-                          foregroundColor: onBrand,
-                          minimumSize: const Size.fromHeight(42),
-                        ),
-                        child: _saving
-                            ? SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: onBrand,
-                                ),
-                              )
-                            : const Text('Guardar política'),
-                      ),
+                      if (!mobile) ...[
+                        const SizedBox(height: 14),
+                        saveButton,
+                      ],
                     ],
                   ),
       ),
+    );
+    if (!mobile) return form;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: ListView(
+            padding: widget.mobilePadding,
+            children: [
+              Text(
+                'Política de envío',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: theme.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: theme.brandContainer,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    LucideIcon(LucideGlyph.circleAlert,
+                        size: 16, color: theme.brand),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(intro,
+                          style: TextStyle(
+                              color: theme.textPrimary, fontSize: 13)),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              form,
+            ],
+          ),
+        ),
+        if (!_loading && !_loadFailed)
+          SafeArea(
+            top: false,
+            minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: saveButton,
+          ),
+      ],
     );
   }
 }

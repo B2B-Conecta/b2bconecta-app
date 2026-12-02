@@ -75,7 +75,7 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
                 hero,
                 const SizedBox(height: 12),
               ],
-              const RetailerTourButton(),
+              RetailerTourButton(profileId: widget.profile.id),
             ],
           ),
         ),

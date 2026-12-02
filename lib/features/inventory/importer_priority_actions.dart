@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
+import 'package:motolink_pro_app/features/onboarding/importer_web_induction.dart';
 
 class ImporterPriorityAction {
   const ImporterPriorityAction({
@@ -33,9 +34,14 @@ class ImporterPriorityAction {
 
 /// Accesos del panel del importador. El valor "—" se usa si el conteo falló.
 class ImporterPriorityActions extends StatelessWidget {
-  const ImporterPriorityActions({super.key, required this.actions});
+  const ImporterPriorityActions({
+    super.key,
+    required this.actions,
+    this.mobileHome = false,
+  });
 
   final List<ImporterPriorityAction> actions;
+  final bool mobileHome;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +56,7 @@ class ImporterPriorityActions extends StatelessWidget {
                 final tileWidth =
                     (constraints.maxWidth - gap * (actions.length - 1)) /
                         actions.length;
-                // Las tres comparten altura y crecen si el texto ampliado lo requiere.
+                // Las tarjetas comparten altura y crecen con el texto.
                 return IntrinsicHeight(
                     child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -59,31 +65,55 @@ class ImporterPriorityActions extends StatelessWidget {
                       if (i > 0) const SizedBox(width: gap),
                       Expanded(
                           child: ConstrainedBox(
-                              constraints: BoxConstraints(minHeight: tileWidth),
-                              child: ImporterPriorityCard(action: actions[i]))),
+                              constraints: BoxConstraints(
+                                minHeight: mobileHome ? 118 : tileWidth,
+                              ),
+                              child: _priorityCard(i))),
                     ],
                   ],
                 ));
               },
             )));
   }
+
+  Widget _priorityCard(int index) {
+    final primary = mobileHome && index == 0;
+    final card = ImporterPriorityCard(
+      action: actions[index],
+      mobileHome: mobileHome,
+      primary: primary,
+    );
+    return primary
+        ? ImporterTourAnchor(
+            target: ImporterTourTarget.homePriorities,
+            priority: 2,
+            advanceOnTap: false,
+            child: card,
+          )
+        : card;
+  }
 }
 
 class ImporterPriorityCard extends StatelessWidget {
   const ImporterPriorityCard(
-      {super.key, required this.action, this.compact = false});
+      {super.key,
+      required this.action,
+      this.compact = false,
+      this.mobileHome = false,
+      this.primary = false});
 
   final ImporterPriorityAction action;
   final bool compact;
+  final bool mobileHome;
+  final bool primary;
 
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
     final accent = action.iconColor ?? theme.brand;
     final valueColor = action.attention ? theme.brand : theme.textPrimary;
-    final footnoteColor = action.footnote == 'Al día'
-        ? theme.successFg
-        : theme.textSecondary;
+    final footnoteColor =
+        action.footnote == 'Al día' ? theme.successFg : theme.textSecondary;
     Widget glyph() {
       final icon = action.glyph == null
           ? Icon(action.icon, color: accent, size: compact ? 22 : 20)
@@ -94,8 +124,8 @@ class ImporterPriorityCard extends StatelessWidget {
     Widget valueText(double size) => ExcludeSemantics(
           child: Text(
             action.value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            maxLines: mobileHome ? null : 1,
+            overflow: mobileHome ? null : TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: size,
               fontWeight: FontWeight.w800,
@@ -112,8 +142,13 @@ class ImporterPriorityCard extends StatelessWidget {
         Row(children: [
           glyph(),
           const SizedBox(width: 8),
-          Flexible(child: valueText(compact ? 26 : 24)),
-          if (action.attention) ...[
+          Flexible(
+              child: valueText(mobileHome
+                  ? 21
+                  : compact
+                      ? 26
+                      : 24)),
+          if (action.attention && !mobileHome) ...[
             const SizedBox(width: 6),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -135,8 +170,8 @@ class ImporterPriorityCard extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           action.label,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
+          maxLines: mobileHome ? null : 2,
+          overflow: mobileHome ? null : TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: compact ? 13 : 12,
             height: 1.25,
@@ -148,8 +183,8 @@ class ImporterPriorityCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             action.footnote!,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            maxLines: mobileHome ? null : 1,
+            overflow: mobileHome ? null : TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
@@ -158,15 +193,27 @@ class ImporterPriorityCard extends StatelessWidget {
           ),
         ],
         if (action.cta != null) ...[
-          const SizedBox(height: 6),
-          Text(
-            action.cta!,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: theme.brand,
+          if (mobileHome) const Spacer(),
+          SizedBox(height: mobileHome ? 8 : 6),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: primary ? const Color(0xFF004BDD) : null,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(
+              padding: primary
+                  ? const EdgeInsets.symmetric(horizontal: 9, vertical: 6)
+                  : EdgeInsets.zero,
+              child: Text(
+                primary ? action.cta!.replaceFirst(' →', '') : action.cta!,
+                maxLines: mobileHome ? null : 1,
+                overflow: mobileHome ? null : TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: primary ? Colors.white : theme.brand,
+                ),
+              ),
             ),
           ),
         ],
@@ -177,7 +224,7 @@ class ImporterPriorityCard extends StatelessWidget {
       label: '${action.value} ${action.label}',
       button: action.onTap != null,
       child: Material(
-        color: theme.surfaceCard,
+        color: primary ? theme.brandContainer : theme.surfaceCard,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           onTap: action.onTap,

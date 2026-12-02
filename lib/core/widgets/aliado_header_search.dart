@@ -12,6 +12,8 @@ class AliadoHeaderSearch extends StatelessWidget {
     required this.onFilters,
     this.autofocus = false,
     this.focusNode,
+    this.onClear,
+    this.onChanged,
     this.filterCount = 0,
     this.searchLabel = 'Buscar en el catálogo',
     this.filterLabel = 'Filtros del catálogo',
@@ -23,6 +25,8 @@ class AliadoHeaderSearch extends StatelessWidget {
   final VoidCallback onFilters;
   final bool autofocus;
   final FocusNode? focusNode;
+  final VoidCallback? onClear;
+  final ValueChanged<String>? onChanged;
   final int filterCount;
   final String searchLabel;
   final String filterLabel;
@@ -45,6 +49,7 @@ class AliadoHeaderSearch extends StatelessWidget {
         focusNode: focusNode,
         autofocus: autofocus,
         textInputAction: TextInputAction.search,
+        onChanged: onChanged,
         onSubmitted: (_) => onSearch(),
         textAlignVertical: TextAlignVertical.center,
         decoration: InputDecoration(
@@ -55,37 +60,7 @@ class AliadoHeaderSearch extends StatelessWidget {
             onPressed: onSearch,
             icon: LucideIcon(LucideGlyph.search, size: 19, color: muted),
           ),
-          suffixIcon: Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: IconButton(
-              tooltip: filterCount == 0
-                  ? filterLabel
-                  : '$filterLabel ($filterCount activos)',
-              onPressed: onFilters,
-              style: IconButton.styleFrom(
-                minimumSize: const Size.square(44),
-                padding: EdgeInsets.zero,
-                foregroundColor: const Color(0xFF245DE6),
-              ),
-              icon: Badge(
-                isLabelVisible: filterCount > 0,
-                label: Text('$filterCount'),
-                child: const SizedBox.square(
-                  dimension: 32,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Color(0xFF245DE6),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Center(
-                      child: LucideIcon(LucideGlyph.slidersHorizontal,
-                          size: 17, color: Colors.white),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          suffixIcon: _searchActions(muted),
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 9),
           filled: true,
@@ -96,6 +71,58 @@ class AliadoHeaderSearch extends StatelessWidget {
             borderSide: BorderSide(color: theme.colorScheme.primary),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _searchActions(Color muted) {
+    final filters = Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: IconButton(
+        tooltip: filterCount == 0
+            ? filterLabel
+            : '$filterLabel ($filterCount activos)',
+        onPressed: onFilters,
+        style: IconButton.styleFrom(
+          minimumSize: const Size.square(44),
+          padding: EdgeInsets.zero,
+          foregroundColor: const Color(0xFF245DE6),
+        ),
+        icon: Badge(
+          isLabelVisible: filterCount > 0,
+          label: Text('$filterCount'),
+          child: const SizedBox.square(
+            dimension: 32,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Color(0xFF245DE6),
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: LucideIcon(LucideGlyph.slidersHorizontal,
+                    size: 17, color: Colors.white),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final clear = onClear;
+    if (clear == null) return filters;
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      child: filters,
+      builder: (context, value, child) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (value.text.isNotEmpty)
+            IconButton(
+              tooltip: 'Borrar búsqueda',
+              onPressed: clear,
+              icon: LucideIcon(LucideGlyph.close, size: 17, color: muted),
+            ),
+          child!,
+        ],
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 
 import 'catalog_photo_adjustments.dart';
 
@@ -104,7 +105,7 @@ class _CatalogPhotoMaskEditorState extends State<CatalogPhotoMaskEditor> {
     final colors = Theme.of(context).colorScheme;
     final preview = _preview;
     return Scaffold(
-      appBar: AppBar(title: const Text('Corregir borde')),
+      appBar: importerWorkflowAppBar(context, 'Corregir borde'),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),

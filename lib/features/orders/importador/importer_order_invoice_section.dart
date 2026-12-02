@@ -5,11 +5,11 @@ import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_document_preview.dart';
 
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
-import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_flow_copy/order_payment_flow_copy.dart';
+import 'importer_order_payment_status.dart';
 
 /// Factura del proveedor (PDF o imagen).
 class ImporterOrderInvoiceSection extends StatefulWidget {
@@ -21,6 +21,7 @@ class ImporterOrderInvoiceSection extends StatefulWidget {
 
     /// Junto a [hideMajorTitle] en carritos multi-línea: evita repetir el párrafo largo en cada línea.
     this.useCompactHelp = false,
+    this.mobileManagement = false,
 
     /// Mismo carrito (`checkout_group_id`): una factura para todas las líneas; debe incluir [request].
     this.invoiceBundleLines,
@@ -30,6 +31,7 @@ class ImporterOrderInvoiceSection extends StatefulWidget {
   final VoidCallback onChanged;
   final bool hideMajorTitle;
   final bool useCompactHelp;
+  final bool mobileManagement;
   final List<TransactionRequestModel>? invoiceBundleLines;
 
   @override
@@ -40,12 +42,6 @@ class ImporterOrderInvoiceSection extends StatefulWidget {
 class _ImporterOrderInvoiceSectionState
     extends State<ImporterOrderInvoiceSection> {
   bool _busy = false;
-
-  bool _statusPermiteFacturaProveedor(TransactionRequestModel r) {
-    return r.status == TransactionRequestStatus.pendiente ||
-        r.status == TransactionRequestStatus.enPreparacion ||
-        r.status == TransactionRequestStatus.pedidoListo;
-  }
 
   TransactionRequestModel get _filaFacturaVisual {
     final b = widget.invoiceBundleLines;
@@ -69,9 +65,9 @@ class _ImporterOrderInvoiceSectionState
   bool get _todasLineasEditablesFactura {
     final b = widget.invoiceBundleLines;
     if (b == null || b.length <= 1) {
-      return _statusPermiteFacturaProveedor(widget.request);
+      return importerCanAttachInvoice(widget.request);
     }
-    return b.every(_statusPermiteFacturaProveedor);
+    return b.every(importerCanAttachInvoice);
   }
 
   Future<void> _abrirFactura(BuildContext context) {
@@ -79,18 +75,19 @@ class _ImporterOrderInvoiceSectionState
   }
 
   Future<void> _pickAndUploadProveedor(BuildContext context) async {
+    if (_busy || !_todasLineasEditablesFactura) return;
     final r = widget.request;
-    final okStatus = _todasLineasEditablesFactura;
-    if (!okStatus) return;
-
-    final picked = await pickKycDocumentFromFile();
-    if (picked == null) return;
-    final bytes = picked.bytes;
-    final name = picked.fileName;
-
+    final bundle = widget.invoiceBundleLines;
+    final onChanged = widget.onChanged;
+    final mobileManagement = widget.mobileManagement;
     setState(() => _busy = true);
     try {
-      final bundle = widget.invoiceBundleLines;
+      final picked = await pickKycDocumentFromFile();
+      if (picked == null || !context.mounted || !_todasLineasEditablesFactura) {
+        return;
+      }
+      final bytes = picked.bytes;
+      final name = picked.fileName;
       if (bundle != null && bundle.length > 1) {
         await SupabaseService.importerSubmitMotoconectaProveedorFacturaBundle(
           transactionRequestIds: bundle.map((e) => e.id).toList(),
@@ -104,14 +101,17 @@ class _ImporterOrderInvoiceSectionState
           fileName: name,
         );
       }
-      if (!context.mounted) return;
+      if (!context.mounted) {
+        if (mobileManagement) onChanged();
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(OrderPaymentFlowCopy.importadorFacturaExito),
           behavior: SnackBarBehavior.floating,
         ),
       );
-      widget.onChanged();
+      onChanged();
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -125,6 +125,7 @@ class _ImporterOrderInvoiceSectionState
   @override
   Widget build(BuildContext context) {
     final editable = _todasLineasEditablesFactura;
+    if (widget.mobileManagement) return _mobileActions(context, editable);
     if (!editable && !_algunaLineaConFactura) {
       return const SizedBox.shrink();
     }
@@ -240,6 +241,49 @@ class _ImporterOrderInvoiceSectionState
                   ),
                 )
               ]),
+      ],
+    );
+  }
+
+  Widget _mobileActions(BuildContext context, bool editable) {
+    final invoice = _filaFacturaVisual;
+    final name = invoice.proveedorFacturaFileName?.trim();
+    if (!_algunaLineaConFactura) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(editable
+              ? 'Adjunta un PDF o una imagen para que la tienda pueda consultar la factura.'
+              : 'Este pedido no tiene factura adjunta.'),
+          if (editable) ...[
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _busy ? null : () => _pickAndUploadProveedor(context),
+              icon: const Icon(Icons.upload_file_outlined),
+              label: Text(_busy ? 'Preparando factura…' : 'Adjuntar factura'),
+            ),
+          ],
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(name == null || name.isEmpty ? 'Factura adjunta' : name,
+            style: const TextStyle(fontWeight: FontWeight.w700)),
+        if (invoice.proveedorFacturaSubmittedAt case final submitted?)
+          Text(formatEsShortDateTime(submitted)),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : () => _abrirFactura(context),
+          icon: const Icon(Icons.open_in_new_outlined, size: 18),
+          label: const Text('Ver factura'),
+        ),
+        if (editable)
+          TextButton(
+            onPressed: _busy ? null : () => _pickAndUploadProveedor(context),
+            child: Text(_busy ? 'Preparando factura…' : 'Reemplazar factura'),
+          ),
       ],
     );
   }

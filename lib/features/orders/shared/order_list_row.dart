@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/onboarding/importer_web_induction.dart';
+import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'order_list_colors.dart';
 import 'order_list_entry.dart';
+import 'transaction_request_status.dart';
 
 class OrderListColumnsHeader extends StatelessWidget {
   const OrderListColumnsHeader({
@@ -44,6 +47,7 @@ class OrderStatusTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = entry.statusColor(context);
+    final label = compact ? _compactLabel : entry.status;
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 8, vertical: compact ? 4 : 6),
       decoration: BoxDecoration(
@@ -58,14 +62,31 @@ class OrderStatusTag extends StatelessWidget {
           Icon(entry.statusIcon, size: 15, color: color),
         const SizedBox(width: 5),
         Flexible(
-            child: Text(
-                compact && entry.shippingPhase == 0
-                    ? 'Por confirmar'
-                    : entry.status,
+            child: Text(label,
                 style: TextStyle(
                     fontSize: 12, fontWeight: FontWeight.w600, color: color))),
       ]),
     );
+  }
+
+  String get _compactLabel {
+    if (entry.viewerRole == AppHomeRole.aliado && entry.shippingPhase == 0) {
+      return 'Por confirmar';
+    }
+    if (entry.viewerRole != AppHomeRole.importador || entry.needsAttention) {
+      return entry.status;
+    }
+    if (entry.lines
+        .every((line) => line.status == TransactionRequestStatus.pedidoListo)) {
+      return entry.lines.every((line) => line.customerPickup)
+          ? 'Listo para retirar'
+          : 'Listo para recolección';
+    }
+    if (entry.lines.every(
+        (line) => line.status == TransactionRequestStatus.enPreparacion)) {
+      return 'En preparación';
+    }
+    return entry.shippingPhase == 2 ? 'En tránsito' : entry.status;
   }
 }
 
@@ -77,14 +98,16 @@ class OrderListRow extends StatefulWidget {
       required this.selected,
       required this.onOpen,
       this.retailerCard = false,
+      this.paymentAction,
       this.guidePending = false});
   final OrderListEntry entry;
   final bool table;
   final bool selected;
   final VoidCallback onOpen;
   final bool retailerCard;
+  final Widget? paymentAction;
 
-  /// Solo el recorrido de escritorio del mayorista. El resto de filas no lo usa.
+  /// Señala el primer pedido por confirmar en la guía del mayorista.
   final bool guidePending;
 
   @override
@@ -232,7 +255,8 @@ class _OrderListRowState extends State<OrderListRow> {
                           ? const EdgeInsets.fromLTRB(13, 8, 12, 10)
                           : const EdgeInsets.all(16),
                       child: retailerCard
-                          ? _RetailerCardContents(entry: entry)
+                          ? _RetailerCardContents(
+                              entry: entry, paymentAction: widget.paymentAction)
                           : widget.table
                               ? Row(children: [
                                   Expanded(flex: 5, child: identity),
@@ -316,19 +340,81 @@ class _OrderListRowState extends State<OrderListRow> {
     return ImporterTourAnchor(
       target: ImporterTourTarget.pendingOrder,
       priority: 2,
+      advanceOnTap:
+          MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu,
       child: row,
     );
   }
 }
 
-class _RetailerCardContents extends StatelessWidget {
-  const _RetailerCardContents({required this.entry});
+class OrderPaymentShortcutButton extends StatelessWidget {
+  const OrderPaymentShortcutButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  });
 
-  final OrderListEntry entry;
+  final String label;
+  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     final colors = OrderListColors.of(context);
+    final foreground = colors.statusForeground(colors.accent);
+    final horizontalPadding =
+        MediaQuery.sizeOf(context).width < 360 ? 4.0 : 8.0;
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: foreground,
+        backgroundColor: foreground.withOpacity(.07),
+        side: BorderSide(color: foreground.withOpacity(.28)),
+        shape: const StadiumBorder(),
+        minimumSize: const Size(0, 32),
+        padding:
+            EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 5),
+        tapTargetSize: MaterialTapTargetSize.padded,
+        visualDensity: VisualDensity.standard,
+        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final measure = TextPainter(
+            text: TextSpan(
+                text: label, style: DefaultTextStyle.of(context).style),
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 1,
+          )..layout();
+          final showIcon = measure.width + 18 <= constraints.maxWidth;
+          measure.dispose();
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (showIcon) ...[
+                const Icon(Icons.receipt_long_outlined, size: 14),
+                const SizedBox(width: 4),
+              ],
+              Flexible(child: Text(label)),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _RetailerCardContents extends StatelessWidget {
+  const _RetailerCardContents({required this.entry, this.paymentAction});
+
+  final OrderListEntry entry;
+  final Widget? paymentAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = OrderListColors.of(context);
+    final compactPayment =
+        paymentAction != null && MediaQuery.sizeOf(context).width < 360;
     final meta = TextStyle(
       fontSize: 12.5,
       height: 1.18,
@@ -336,6 +422,53 @@ class _RetailerCardContents extends StatelessWidget {
     );
     final units =
         '${entry.quantity} ${entry.quantity == 1 ? 'unidad' : 'unidades'}';
+    final totals = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                entry.amount,
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: compactPayment ? 14 : 16,
+                  height: 1.1,
+                  fontWeight: FontWeight.w800,
+                  color: colors.ink,
+                ),
+              ),
+              if (entry.bolivares case final amount?)
+                Text(
+                  amount,
+                  style: compactPayment ? meta.copyWith(fontSize: 10.5) : meta,
+                  textAlign: TextAlign.right,
+                ),
+            ],
+          ),
+        ),
+        SizedBox(
+            width: paymentAction == null
+                ? 10
+                : compactPayment
+                    ? 4
+                    : 6),
+        ExcludeSemantics(
+          child: CircleAvatar(
+            radius: compactPayment ? 12 : 15,
+            backgroundColor: colors.dark
+                ? colors.accent.withOpacity(.18)
+                : const Color(0xFFD7E5FF),
+            child: LucideIcon(
+              LucideGlyph.arrowRight,
+              color: colors.accent,
+              size: compactPayment ? 15 : 18,
+            ),
+          ),
+        ),
+      ],
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -354,7 +487,14 @@ class _RetailerCardContents extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            OrderThumbnail(entry: entry, size: 78),
+            OrderThumbnail(
+              entry: entry,
+              size: paymentAction == null
+                  ? 78
+                  : compactPayment
+                      ? 48
+                      : 62,
+            ),
             const SizedBox(width: 9),
             Expanded(
               child: Column(
@@ -383,45 +523,31 @@ class _RetailerCardContents extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Flexible(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              entry.amount,
-                              textAlign: TextAlign.right,
-                              style: TextStyle(
-                                fontSize: 16,
-                                height: 1.1,
-                                fontWeight: FontWeight.w800,
-                                color: colors.ink,
-                              ),
+                  if (paymentAction case final action?)
+                    LayoutBuilder(
+                      builder: (context, constraints) => Row(
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: action,
                             ),
-                            if (entry.bolivares case final amount?)
-                              Text(amount,
-                                  style: meta, textAlign: TextAlign.right),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      ExcludeSemantics(
-                        child: CircleAvatar(
-                          radius: 15,
-                          backgroundColor: colors.dark
-                              ? colors.accent.withOpacity(.18)
-                              : const Color(0xFFD7E5FF),
-                          child: LucideIcon(
-                            LucideGlyph.arrowRight,
-                            color: colors.accent,
-                            size: 18,
                           ),
-                        ),
+                          SizedBox(width: compactPayment ? 4 : 6),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: constraints.maxWidth * .54,
+                            ),
+                            child: totals,
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    )
+                  else
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: totals,
+                    ),
                 ],
               ),
             ),

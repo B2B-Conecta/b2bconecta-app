@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 
 import 'catalog_import/catalog_import_field.dart';
 import 'catalog_import/catalog_import_mapping.dart';
@@ -139,7 +140,7 @@ class _ImporterFlexibleImportScreenState
         'Precio de lista (en catálogo: REF, o USD si su cuenta es solo divisas).',
     CatalogImportField.salePriceUsd:
         'Precio promocional en USD, si aplica. Debe ser menor al precio de lista.',
-        CatalogImportField.stock: '0 si está agotado.',
+    CatalogImportField.stock: '0 si está agotado.',
     CatalogImportField.minOrderQty:
         'Mínimo por pedido. Vacío = ${ProductMinOrderQty.platformDefault}.',
     CatalogImportField.category:
@@ -320,7 +321,8 @@ class _ImporterFlexibleImportScreenState
         _newProductsVisibility.name,
         '$_captureUnmapped',
         _corrections.entries
-            .map((e) => '${e.key}:${e.value.entries.map((c) => '${c.key}=${c.value}').join(',')}')
+            .map((e) =>
+                '${e.key}:${e.value.entries.map((c) => '${c.key}=${c.value}').join(',')}')
             .join(';'),
         '$_includedPhotos',
         '$_detectedPhotos',
@@ -366,7 +368,8 @@ class _ImporterFlexibleImportScreenState
 
   void _applyEmptyStock(int value) {
     setState(() => _emptyStockFill = value);
-    _showMessage('Stock vacío = $value. El estado de validación ya se actualizó.');
+    _showMessage(
+        'Stock vacío = $value. El estado de validación ya se actualizó.');
   }
 
   Future<void> _askFixedStock() async {
@@ -459,7 +462,8 @@ class _ImporterFlexibleImportScreenState
             const SizedBox(height: 12),
             TextField(
               controller: controller,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
                 labelText: 'Precio',
                 filled: true,
@@ -565,9 +569,8 @@ class _ImporterFlexibleImportScreenState
         ),
         ActionChip(
           label: const Text('Mapear otra columna'),
-          onPressed: _importing
-              ? null
-              : () => _remapColumn(CatalogImportField.stock),
+          onPressed:
+              _importing ? null : () => _remapColumn(CatalogImportField.stock),
         ),
       ]);
     }
@@ -767,7 +770,8 @@ class _ImporterFlexibleImportScreenState
           final key = sku.trim().toLowerCase();
           if (key.isEmpty) return;
           final current = catalog[key];
-          if (current == null || (current.name.isEmpty && name.trim().isNotEmpty)) {
+          if (current == null ||
+              (current.name.isEmpty && name.trim().isNotEmpty)) {
             catalog[key] = CatalogSkuChoice(
               sku: sku.trim(),
               name: name.trim(),
@@ -1125,7 +1129,8 @@ class _ImporterFlexibleImportScreenState
         builder: (ctx) {
           final height = MediaQuery.sizeOf(ctx).height * (expand ? 0.92 : 0.72);
           return Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+            padding:
+                EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
             child: SizedBox(
               height: expand ? height : null,
               child: SafeArea(child: builder(ctx)),
@@ -1140,8 +1145,10 @@ class _ImporterFlexibleImportScreenState
         final height = MediaQuery.sizeOf(ctx).height * (expand ? 0.86 : 0.7);
         return Dialog(
           backgroundColor: theme.dialogSurface,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxWidth: maxWidth,
@@ -1180,7 +1187,8 @@ class _ImporterFlexibleImportScreenState
               ),
             ),
             const SizedBox(height: 8),
-            Text(body, style: TextStyle(color: theme.textSecondary, height: 1.4)),
+            Text(body,
+                style: TextStyle(color: theme.textSecondary, height: 1.4)),
             const SizedBox(height: 16),
             Row(
               children: [
@@ -1311,8 +1319,8 @@ class _ImporterFlexibleImportScreenState
     while (true) {
       if (!pageContext.mounted) return;
       final theme = B2BThemeExtension.of(pageContext);
-      final mobile = MediaQuery.sizeOf(pageContext).width <
-          AppBreakpoints.mobileMenu;
+      final mobile =
+          MediaQuery.sizeOf(pageContext).width < AppBreakpoints.mobileMenu;
       final notes = <String>[
         if (products.inserted > 0 && !_newProductsVisibility.isActive)
           'Los repuestos nuevos quedan en pausa.',
@@ -1338,9 +1346,8 @@ class _ImporterFlexibleImportScreenState
           notes: notes,
           canRetryPhotos: photos.pending.isNotEmpty,
           onClose: () => Navigator.pop(ctx, false),
-          onRetry: photos.pending.isEmpty
-              ? null
-              : () => Navigator.pop(ctx, true),
+          onRetry:
+              photos.pending.isEmpty ? null : () => Navigator.pop(ctx, true),
         );
       }
 
@@ -1694,7 +1701,8 @@ class _ImporterFlexibleImportScreenState
               subtitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, height: 1.3, color: theme.textSecondary),
+              style: TextStyle(
+                  fontSize: 12, height: 1.3, color: theme.textSecondary),
             ),
             children: [child],
           ),
@@ -2303,9 +2311,7 @@ class _ImporterFlexibleImportScreenState
       icon: Icons.sync,
       title: 'Códigos ya registrados',
       subtitle: 'Si el SKU ya está en tu inventario.',
-      child: desktop
-          ? _upsertModeCards()
-          : _upsertModeDropdown(compact: true),
+      child: desktop ? _upsertModeCards() : _upsertModeDropdown(compact: true),
     );
     final visibility = _sectionCard(
       icon: Icons.visibility_outlined,
@@ -2468,9 +2474,7 @@ class _ImporterFlexibleImportScreenState
     final estimate = widget.preview.totalDataRowsEstimate;
     final rows = matchMapping
         ? _reviewedSampleRows.take(_previewRowLimit).toList()
-        : _reviewedSampleRows
-            .take(catalogMappingPreviewInitialRows)
-            .toList();
+        : _reviewedSampleRows.take(catalogMappingPreviewInitialRows).toList();
     final total = estimate ?? widget.preview.sampleRows.length;
     return _sectionCard(
       icon: Icons.table_chart_outlined,
@@ -2578,21 +2582,21 @@ class _ImporterFlexibleImportScreenState
       ],
     );
 
-    return Material(
-      color: theme.surfaceCard,
-      child: Container(
-        width: double.infinity,
-        padding: EdgeInsets.fromLTRB(
-          desktop ? 24 : 16,
-          12,
-          desktop ? 24 : 16,
-          desktop ? 14 : 12,
-        ),
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: theme.borderSubtle)),
-        ),
-        child: SafeArea(
-          top: false,
+    return SafeArea(
+      top: false,
+      child: Material(
+        color: theme.surfaceCard,
+        child: Container(
+          width: double.infinity,
+          padding: EdgeInsets.fromLTRB(
+            desktop ? 24 : 16,
+            12,
+            desktop ? 24 : 16,
+            desktop ? 14 : 12,
+          ),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: theme.borderSubtle)),
+          ),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: _maxContentWidth),
@@ -2619,14 +2623,20 @@ class _ImporterFlexibleImportScreenState
     );
   }
 
-  Widget _buildBody(bool desktop) {
+  Widget _buildBody(BuildContext context, bool desktop,
+      {required bool actionsOverlay}) {
     final horizontal = desktop ? 24.0 : 16.0;
 
     return Column(
       children: [
         Expanded(
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(horizontal, 16, horizontal, 16),
+            padding: EdgeInsets.fromLTRB(
+              horizontal,
+              16,
+              horizontal,
+              16 + (actionsOverlay ? MediaQuery.paddingOf(context).bottom : 0),
+            ),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: _maxContentWidth),
@@ -2706,7 +2716,7 @@ class _ImporterFlexibleImportScreenState
             ),
           ),
         ),
-        _actionBar(desktop: desktop),
+        if (!actionsOverlay) _actionBar(desktop: desktop),
       ],
     );
   }
@@ -2716,6 +2726,8 @@ class _ImporterFlexibleImportScreenState
     final theme = B2BThemeExtension.of(context);
     final desktop =
         MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
+    final actionsOverlay = MediaQuery.paddingOf(context).bottom >
+        MediaQuery.viewPaddingOf(context).bottom;
 
     if (desktop) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _syncPreviewHeight());
@@ -2724,32 +2736,43 @@ class _ImporterFlexibleImportScreenState
     return PopScope(
       canPop: !_importing,
       child: Scaffold(
+        extendBody: actionsOverlay,
         backgroundColor: theme.background,
-        appBar: AppBar(
-          backgroundColor: theme.surfaceCard,
-          surfaceTintColor: Colors.transparent,
-          foregroundColor: theme.textPrimary,
-          title: const Text('Carga masiva'),
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(28),
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Text(
-                'Mapea columnas y revisa antes de guardar',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: theme.textSecondary,
+        appBar: importerWorkflowAppBar(
+          context,
+          'Carga masiva',
+          subtitle: 'Mapea columnas y revisa antes de guardar',
+          desktop: () => AppBar(
+            backgroundColor: theme.surfaceCard,
+            surfaceTintColor: Colors.transparent,
+            foregroundColor: theme.textPrimary,
+            title: const Text('Carga masiva'),
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(28),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  'Mapea columnas y revisa antes de guardar',
+                  style: TextStyle(fontSize: 12, color: theme.textSecondary),
                 ),
               ),
             ),
           ),
         ),
-        body: Stack(
-          children: [
-            _buildBody(desktop),
-            if (_importing) _buildProgressOverlay(),
-          ],
+        body: Builder(
+          builder: (context) => Stack(
+            children: [
+              _buildBody(context, desktop, actionsOverlay: actionsOverlay),
+              if (_importing) _buildProgressOverlay(),
+            ],
+          ),
         ),
+        bottomNavigationBar: actionsOverlay
+            ? IgnorePointer(
+                ignoring: _importing,
+                child: _actionBar(desktop: desktop),
+              )
+            : null,
       ),
     );
   }
@@ -2812,7 +2835,6 @@ class _ImporterFlexibleImportScreenState
     );
   }
 }
-
 
 class _ImportOptionTileData {
   const _ImportOptionTileData({
@@ -2931,9 +2953,7 @@ const catalogMappingPreviewRowHeight = 36.0;
       height: catalogMappingPreviewInitialHeight,
     );
   }
-  final fit = ((available -
-              catalogMappingPreviewHeaderHeight -
-              gutter) /
+  final fit = ((available - catalogMappingPreviewHeaderHeight - gutter) /
           catalogMappingPreviewRowHeight)
       .floor();
   if (fit <= catalogMappingPreviewInitialRows) {

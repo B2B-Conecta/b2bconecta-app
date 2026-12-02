@@ -8,6 +8,8 @@ import 'part_model.dart';
 import 'product_detail_extras.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/cart/cart_screen.dart';
+import 'package:motolink_pro_app/features/cart/cart_product_actions.dart';
+import 'package:motolink_pro_app/features/cart/cart_service.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -218,13 +220,27 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     // Umbral propio de ficha: en web ancha no debe verse como móvil apilado.
     final isDesktop =
         MediaQuery.sizeOf(context).width >= AppBreakpoints.productDetailDesktop;
-    final screen = isDesktop
-        ? _buildDesktopLayout(context)
-        : _buildMobileLayout(context);
+    final screen =
+        isDesktop ? _buildDesktopLayout(context) : _buildMobileLayout(context);
     if (widget.guestPreview) return screen;
-    return RetailerTourScreen(
-      stop: RetailerTourStop.product,
+    final cart = CartService.instance;
+    return ListenableBuilder(
+      listenable: cart,
       child: screen,
+      builder: (context, child) {
+        final inCart = CartProductActions.lineFor(part, cart) != null;
+        final unavailable = _profile == null
+            ? 'La opción de agregar aparecerá cuando tu cuenta esté disponible.'
+            : CartProductActions.blockReason(
+                part: part, profile: _profile, cart: cart);
+        return RetailerTourScreen(
+          stop: RetailerTourStop.product,
+          productHint: inCart
+              ? 'Puedes ajustar las unidades o abrir tu bolsa para continuar.'
+              : unavailable,
+          child: child!,
+        );
+      },
     );
   }
 
@@ -623,9 +639,8 @@ class _RetailerSupplierMinimumNotice extends StatelessWidget {
         color: defined ? theme.successBg : theme.surfaceSubtle,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: defined
-              ? theme.successFg.withOpacity(0.35)
-              : theme.borderSubtle,
+          color:
+              defined ? theme.successFg.withOpacity(0.35) : theme.borderSubtle,
         ),
       ),
       child: Padding(

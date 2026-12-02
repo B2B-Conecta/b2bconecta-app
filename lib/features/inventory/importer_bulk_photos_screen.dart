@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 
 import 'product_image_bulk_result.dart';
 import 'product_image_bulk_orchestrator.dart';
@@ -175,15 +176,20 @@ class _ImporterBulkPhotosScreenState extends State<ImporterBulkPhotosScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Carga masiva de fotos'),
-        backgroundColor: AppColors.surfaceTinted,
-        surfaceTintColor: Colors.transparent,
+      appBar: importerWorkflowAppBar(
+        context,
+        'Carga masiva de fotos',
+        desktop: () => AppBar(
+          title: const Text('Carga masiva de fotos'),
+          backgroundColor: AppColors.surfaceTinted,
+          surfaceTintColor: Colors.transparent,
+        ),
       ),
       body: Stack(
         children: [
           SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.fromLTRB(
+                16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

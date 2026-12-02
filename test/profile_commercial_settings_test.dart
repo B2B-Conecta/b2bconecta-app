@@ -8,16 +8,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:motolink_pro_app/app/config/terms_config.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
+import 'package:motolink_pro_app/core/auth/auth_service.dart';
+import 'package:motolink_pro_app/features/profile/account_settings_screen.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/profile/profile_service.dart';
 import 'package:motolink_pro_app/features/profile/profile_overview.dart';
 import 'package:motolink_pro_app/features/profile/importer_commercial_settings.dart';
 import 'package:motolink_pro_app/core/layout/b2b_desktop_shell.dart';
+import 'package:motolink_pro_app/core/layout/shell/desktop_navigation_shell.dart';
 import 'package:motolink_pro_app/core/layout/shell/shell_destination.dart';
+import 'package:motolink_pro_app/core/layout/shell/shell_user_menu.dart';
 import 'package:motolink_pro_app/features/catalog/importer_store_count_card.dart';
 
 void main() {
   final writes = <http.Request>[];
+  final signOutRequests = <http.Request>[];
+  Completer<void>? firstSignOutRequest;
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
@@ -42,6 +48,10 @@ void main() {
                 'created_at': '2026-11-04T00:00:00Z'
               }
             };
+          } else if (request.url.path.endsWith('/logout')) {
+            signOutRequests.add(request);
+            if (signOutRequests.length == 1) firstSignOutRequest?.complete();
+            return http.Response('', 204, request: request);
           } else if (request.url.path.endsWith('/profiles')) {
             if (request.method == 'PATCH') writes.add(request);
             body = {
@@ -58,16 +68,25 @@ void main() {
             body = {'show': false, 'store_count': 4};
           } else if (request.url.path.endsWith('/commission_settlements')) {
             body = [];
+          } else if (request.url.path
+                  .endsWith('/importador_set_accepted_pago_metodos') ||
+              request.url.path
+                  .endsWith('/importador_set_pago_metodo_instrucciones')) {
+            writes.add(request);
           }
           return http.Response(jsonEncode(body), 200,
               request: request, headers: {'content-type': 'application/json'});
         }));
-    await Supabase.instance.client.auth
-        .signInWithPassword(email: 'test@example.test', password: 'fixture');
   });
   tearDownAll(() => Supabase.instance.dispose());
-  setUp(() {
+  setUp(() async {
+    final auth = Supabase.instance.client.auth;
+    if (auth.currentSession == null) {
+      await auth.signInWithPassword(
+          email: 'test@example.test', password: 'fixture');
+    }
     writes.clear();
+    signOutRequests.clear();
     MainShellTabController.consumeImporterCommissionPreferPendiente();
   });
 
@@ -145,7 +164,7 @@ void main() {
               body: SingleChildScrollView(
                   child: ImporterCommercialSettings(profile: profile)))));
       await tester.pumpAndSettle();
-      expect(find.text('Política de envío'), findsOneWidget);
+      expect(find.text('Métodos de pago y cuentas'), findsOneWidget);
       await tester.enterText(find.byType(TextFormField).first, '25,50');
       await tester.tap(find.text('Cancelar').first);
       await tester.pumpAndSettle();
@@ -159,18 +178,60 @@ void main() {
     });
   }
 
+  testWidgets('mobile payment settings edit and save existing account details',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 844);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const profile = ProfileModel(
+      id: 'supplier',
+      role: 'importador',
+      acceptedPagoMetodos: ['pago_movil'],
+      pagoMetodoInstrucciones: {'pago_movil': 'Banco de prueba anterior'},
+    );
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          padding: EdgeInsets.all(14),
+          child: ImporterCommercialSettings(profile: profile),
+        ),
+      ),
+    ));
+    final section = find.text('Métodos de pago y cuentas');
+    await tester.ensureVisible(section);
+    await tester.tap(section);
+    await tester.pumpAndSettle();
+
+    final edit = find.text('Editar datos de cuenta');
+    await tester.ensureVisible(edit);
+    await tester.tap(edit);
+    await tester.pumpAndSettle();
+    final instructions = find.widgetWithText(TextFormField, 'Datos para transferencia');
+    await tester.enterText(instructions, 'Banco de prueba actualizado');
+    await tester.pumpAndSettle();
+    final save = find.text('Guardar métodos y cuentas');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(writes.map((request) => jsonDecode(request.body)), [
+      {'p_metodos': ['pago_movil']},
+      {'p_instrucciones': {'pago_movil': 'Banco de prueba actualizado'}},
+    ]);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final width in [1000.0, 1400.0]) {
     for (final role in ['aliado', 'importador']) {
-      testWidgets('desktop account stays fixed for $role at $width',
+      testWidgets('desktop profile and sign-out work for $role at $width',
           (tester) async {
         tester.view.physicalSize = Size(width, 850);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         var index = 0;
-        var settingsOpened = 0;
-        var signOutCalls = 0;
-        final pendingSignOut = Completer<void>();
+        final isImporter = role == 'importador';
         final profile = ProfileModel(
             id: 'supplier',
             role: role,
@@ -179,7 +240,10 @@ void main() {
         await tester.pumpWidget(MaterialApp(
             home: StatefulBuilder(
                 builder: (context, setState) => B2bDesktopShell(
-                    selectedIndex: index,
+                    selectedIndex: 0,
+                    pageIndex: index,
+                    railSelectionActive: index == 0,
+                    accountFooterSelected: index == 1,
                     onDestinationSelected: (value) =>
                         setState(() => index = value),
                     destinations: const [
@@ -188,11 +252,6 @@ void main() {
                           selectedIcon: Icons.home,
                           label: 'Inicio',
                           title: 'Inicio'),
-                      ShellDestination(
-                          icon: Icons.person_outline,
-                          selectedIcon: Icons.person,
-                          label: 'Perfil',
-                          title: 'Perfil'),
                     ],
                     pages: [
                       ListView(
@@ -200,51 +259,92 @@ void main() {
                               30,
                               (i) => SizedBox(
                                   height: 80, child: Text('Contenido $i')))),
-                      SingleChildScrollView(
-                          child: ProfileOverview(
-                              profile: profile,
-                              accountActionsInShell: true,
-                              onEdit: () {},
-                              onSignOut: () {})),
+                      DefaultTabController(
+                        length: 2,
+                        child: Column(
+                          children: [
+                            const TabBar(tabs: [
+                              Tab(text: 'Datos del Perfil'),
+                              Tab(text: 'Seguridad'),
+                            ]),
+                            Expanded(
+                              child: TabBarView(
+                                children: [
+                                  SingleChildScrollView(
+                                    child: ProfileOverview(
+                                      profile: profile,
+                                      accountActionsInShell: true,
+                                      onEdit: () {},
+                                      onSignOut: () {},
+                                    ),
+                                  ),
+                                  const AccountSettingsScreen(
+                                    embedded: true,
+                                    panel: AccountSettingsPanel.security,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                     profile: profile,
                     unreadNotifications: 0,
                     onNotificationTap: (_) {},
-                    onOpenSettings: () => settingsOpened++,
-                    onSignOut: () {
-                      signOutCalls++;
-                      return pendingSignOut.future;
-                    },
-                    railStatusBuilder: role == 'importador'
+                    onOpenProfile: () => setState(() => index = 1),
+                    onOpenSettings: () => fail('Expected to open Perfil'),
+                    onSignOut: AuthService.signOut,
+                    chrome: isImporter
+                        ? DesktopShellChrome.darkCorporate
+                        : DesktopShellChrome.light,
+                    importerAccountMenu: isImporter,
+                    railStatusBuilder: isImporter
                         ? (extended) =>
                             ImporterStoreCountCard(extended: extended)
                         : null,
                     railBadgeLabel: 'Panel de prueba'))));
         await tester.pumpAndSettle();
-        final logout = find.byIcon(Icons.logout);
-        final footerPosition = tester.getCenter(logout);
-        if (role == 'importador') expect(find.text('4'), findsOneWidget);
-        await tester.drag(find.text('Contenido 0'), const Offset(0, -400));
+        final accountCard = find.descendant(
+          of: find.byType(ShellUserMenu),
+          matching: find.byType(InkWell),
+        );
+        final footerPosition = tester.getRect(accountCard).bottomCenter;
+        if (isImporter) expect(find.text('4'), findsOneWidget);
+        final firstRow = find.text('Contenido 0').hitTestable();
+        expect(firstRow, findsOneWidget);
+        await tester.drag(firstRow, const Offset(0, -400));
         await tester.pumpAndSettle();
-        expect(tester.getCenter(logout), footerPosition);
-        await tester.tap(find.text('Perfil').first);
+        expect(firstRow, findsNothing);
+        expect(tester.getRect(accountCard).bottomCenter, footerPosition);
+        await tester.tap(accountCard);
         await tester.pumpAndSettle();
-        expect(tester.getCenter(logout), footerPosition);
-        expect(logout, findsOneWidget);
-        if (role == 'importador') expect(find.text('4'), findsOneWidget);
-        expect(find.text('Cuenta y seguridad'),
-            width >= 1180 ? findsOneWidget : findsNothing);
-        if (role == 'aliado') expect(find.text('Tu cuenta'), findsNothing);
-        await tester.tap(find.byIcon(Icons.settings_outlined));
-        expect(settingsOpened, 1);
-        await tester.tap(logout);
-        await tester.pump();
-        await tester.tap(logout);
-        expect(signOutCalls, 1);
-        pendingSignOut.completeError(StateError('fixture'));
+        expect(tester.getRect(accountCard).bottomCenter, footerPosition);
+        expect(find.text('Datos del Perfil'), findsOneWidget);
+        if (isImporter) expect(find.text('4'), findsOneWidget);
+        expect(find.text('Tu cuenta'), findsNothing);
+        final signOut = find.text('Cerrar sesión en este dispositivo');
+        expect(signOut, findsNothing);
+
+        await tester.tap(find.widgetWithText(Tab, 'Seguridad'));
         await tester.pumpAndSettle();
-        expect(find.text('No pudimos cerrar la sesión. Inténtalo de nuevo.'),
-            findsOneWidget);
+        expect(tester.getRect(accountCard).bottomCenter, footerPosition);
+        expect(signOut, findsOneWidget);
+        await tester.ensureVisible(signOut);
+        await tester.runAsync(() async {
+          final requestReceived = Completer<void>();
+          firstSignOutRequest = requestReceived;
+          try {
+            await tester.tap(signOut);
+            await tester.tap(signOut);
+            await requestReceived.future.timeout(const Duration(seconds: 5));
+          } finally {
+            firstSignOutRequest = null;
+          }
+        });
+        await tester.pumpAndSettle();
+        expect(signOutRequests.map((request) => request.method), ['POST']);
+        expect(Supabase.instance.client.auth.currentSession, isNull);
         expect(tester.takeException(), isNull);
       });
     }

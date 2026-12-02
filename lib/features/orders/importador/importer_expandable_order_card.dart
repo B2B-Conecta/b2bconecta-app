@@ -1,10 +1,16 @@
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/widgets/aliado_branded_header.dart';
+import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../shared/order_detail_layout.dart';
 import '../shared/order_delivery_stepper.dart';
 import '../shared/order_list_colors.dart';
+import '../shared/order_list_entry.dart';
+import '../shared/order_list_row.dart' show OrderStatusTag;
+import '../shared/transaction_request_status.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_summary_header.dart';
 import 'package:flutter/material.dart';
 
@@ -26,6 +32,7 @@ import 'package:motolink_pro_app/features/orders/shared/order_card_collapsible_l
 import 'package:motolink_pro_app/features/commissions/order_commission_summary.dart';
 import 'package:motolink_pro_app/features/orders/admin/transaction_request_admin_sections.dart';
 import 'package:motolink_pro_app/features/onboarding/importer_web_induction.dart';
+import 'importer_order_payment_status.dart';
 
 /// Ficha de pedido importador: cabecera clara, fecha visible y detalle simplificado.
 class ImporterExpandableOrderCard extends StatelessWidget {
@@ -48,11 +55,13 @@ class ImporterExpandableOrderCard extends StatelessWidget {
     this.onNotifyQtyAdjustment,
     this.qtyAdjustmentDisabledHint,
     this.expandedFooter,
+    this.onOpenPayment,
     this.deliveryActions,
     this.onThreadChanged,
     this.ratingBar,
     this.aliadoCreditRemaining,
     this.workspaceDetail = false,
+    this.mobileLayout = false,
   });
 
   final TransactionRequestModel request;
@@ -64,6 +73,7 @@ class ImporterExpandableOrderCard extends StatelessWidget {
 
   /// Detalle a pantalla completa vía [OrderWorkspace] (sin accordion).
   final bool workspaceDetail;
+  final bool mobileLayout;
   final VoidCallback onToggle;
   final String statusLabel;
   final String? operationalHeadline;
@@ -77,6 +87,7 @@ class ImporterExpandableOrderCard extends StatelessWidget {
   final VoidCallback? onNotifyQtyAdjustment;
   final String? qtyAdjustmentDisabledHint;
   final Widget? expandedFooter;
+  final VoidCallback? onOpenPayment;
   final Widget? deliveryActions;
   final VoidCallback? onThreadChanged;
   final Widget? ratingBar;
@@ -121,7 +132,7 @@ class ImporterExpandableOrderCard extends StatelessWidget {
     final showBody = workspaceDetail || expanded;
     if (workspaceDetail) {
       final colors = OrderListColors.of(context);
-      final web =
+      final web = !mobileLayout &&
           MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
       final tracking = OrderDetailSection(
         title: 'Seguimiento',
@@ -156,7 +167,7 @@ class ImporterExpandableOrderCard extends StatelessWidget {
                 )
               : TransactionRequestProductosDesgloseSection(
                   lines: lines,
-                  compact: false,
+                  compact: mobileLayout,
                   viewer: PedidoDesgloseViewer.importador,
                   hideSectionTitle: true,
                   showPrecioHelp: false));
@@ -169,8 +180,19 @@ class ImporterExpandableOrderCard extends StatelessWidget {
             TransactionRequestDestinoEntregaSection(
                 request: lines.first, hideSectionTitle: true),
             if (!web && deliveryActions != null) ...[
-              const SizedBox(height: 12),
-              deliveryActions!
+              if (!mobileLayout) ...[
+                const SizedBox(height: 12),
+                deliveryActions!,
+              ] else if (!lines.first.customerPickup)
+                ExpansionTile(
+                  shape: const Border(),
+                  collapsedShape: const Border(),
+                  tilePadding: EdgeInsets.zero,
+                  title: const Text('Gestionar envío',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  maintainState: true,
+                  children: [deliveryActions!],
+                ),
             ],
           ]));
       final shipping = web && deliveryActions != null
@@ -217,22 +239,34 @@ class ImporterExpandableOrderCard extends StatelessWidget {
           title: 'Pago y factura',
           icon: Icons.account_balance_wallet_outlined,
           child: expandedFooter ?? const SizedBox.shrink());
-      final confirmButton = nextStatus != null &&
-              nextActionLabel != null &&
-              onAdvance != null
-          ? FilledButton(onPressed: onAdvance, child: Text(nextActionLabel!))
-          : null;
-      final qtyButton = canNotifyQtyAdjustment || qtyAdjustmentDisabledHint != null
-          ? OutlinedButton.icon(
-              onPressed: onNotifyQtyAdjustment,
-              icon: const Icon(Icons.inventory_2_outlined, size: 19),
-              label: const Text('Proponer ajuste de cantidad'),
-            )
-          : null;
+      final confirmButton =
+          nextStatus != null && nextActionLabel != null && onAdvance != null
+              ? FilledButton(
+                  onPressed: onAdvance,
+                  style: mobileLayout
+                      ? FilledButton.styleFrom(
+                          elevation: 6,
+                          shadowColor: colors.dark
+                              ? const Color(0x99000000)
+                              : const Color(0x59003280),
+                          shape: const StadiumBorder(),
+                        )
+                      : null,
+                  child: Text(nextActionLabel!),
+                )
+              : null;
+      final qtyButton =
+          canNotifyQtyAdjustment || qtyAdjustmentDisabledHint != null
+              ? OutlinedButton.icon(
+                  onPressed: onNotifyQtyAdjustment,
+                  icon: const Icon(Icons.inventory_2_outlined, size: 19),
+                  label: const Text('Proponer ajuste de cantidad'),
+                )
+              : null;
       final actionButtons = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (confirmButton != null)
+          if (confirmButton != null && !mobileLayout)
             web
                 ? ImporterTourAnchor(
                     target: ImporterTourTarget.orderAdvance,
@@ -292,6 +326,55 @@ class ImporterExpandableOrderCard extends StatelessWidget {
               child: OrderCommissionSummary(
                   lines: orderLinesEligibleForCommission(lines),
                   suppressOuterTitle: true));
+      final waitingForQuantity =
+          lines.any((l) => l.qtyAdjustmentPendienteAliado);
+      final notices = <Widget>[
+        if (promoChip != null) promoChip,
+        if (creditApplied > 0)
+          Text('Saldo aplicado: ${formatRefAmount(creditApplied)} REF'),
+        if ((aliadoCreditRemaining ?? 0) > 0)
+          _OrderCreditNotice(
+            amount: aliadoCreditRemaining!,
+            storeName: lines.first.aliadoBusinessName,
+          ),
+        if (web)
+          _ImporterUnsetConditionsNotice(onAdjust: onNotifyQtyAdjustment),
+        if (anyPagoPendienteTrasEntrega)
+          MorosoOrderCardNotice(
+            request: lines.firstWhere((x) => x.esPedidoMoroso),
+            expanded: true,
+            riskWarningChild: anyPagoRiesgo
+                ? const _InfoBanner(
+                    color: Colors.red,
+                    text:
+                        '>3 días hábiles sin pago aprobado: posible restricción de nuevos pedidos.')
+                : null,
+          ),
+      ];
+      if (mobileLayout) {
+        final awaitingConfirmation = lines
+            .any((line) => line.status == TransactionRequestStatus.pendiente);
+        final paymentDetails = _mobilePaymentDetails(lines, colors);
+        return _mobileWorkspace(
+          context,
+          lines: lines,
+          colors: colors,
+          confirmButton: confirmButton,
+          sections: [
+            ...notices,
+            if (!awaitingConfirmation) tracking,
+            products,
+            if (awaitingConfirmation) delivery,
+            if (paymentDetails != null) paymentDetails,
+            if (awaitingConfirmation) tracking else delivery,
+            if (qtyButton != null || waitingForQuantity) actions,
+            contact,
+            if (commission != null) commission,
+            if (hasAfterSales) afterSales,
+            if (ratingBar != null) ratingBar!,
+          ],
+        );
+      }
       final primary = <Widget>[
         if (nextStatus != null ||
             canNotifyQtyAdjustment ||
@@ -346,30 +429,10 @@ class ImporterExpandableOrderCard extends StatelessWidget {
                             _openChat(context, lines, isCheckoutGroup),
                       ))),
         const SizedBox(height: 16),
-        if (promoChip != null) ...[promoChip, const SizedBox(height: 12)],
-        if (creditApplied > 0) ...[
-          Text('Saldo aplicado: ${formatRefAmount(creditApplied)} REF'),
-          const SizedBox(height: 12)
-        ],
-        if ((aliadoCreditRemaining ?? 0) > 0) ...[
-          _OrderCreditNotice(
-              amount: aliadoCreditRemaining!,
-              storeName: lines.first.aliadoBusinessName),
-          const SizedBox(height: 12)
-        ],
-        if (web)
-          _ImporterUnsetConditionsNotice(onAdjust: onNotifyQtyAdjustment),
-        if (anyPagoPendienteTrasEntrega) ...[
-          MorosoOrderCardNotice(
-              request: lines.firstWhere((x) => x.esPedidoMoroso),
-              expanded: true,
-              riskWarningChild: anyPagoRiesgo
-                  ? const _InfoBanner(
-                      color: Colors.red,
-                      text:
-                          '>3 días hábiles sin pago aprobado: posible restricción de nuevos pedidos.')
-                  : null),
-          const SizedBox(height: 12)
+        for (final notice in notices) ...[
+          notice,
+          if (notice is! _ImporterUnsetConditionsNotice)
+            const SizedBox(height: 12),
         ],
         OrderDetailColumns(
             primary: primary,
@@ -673,6 +736,170 @@ class ImporterExpandableOrderCard extends StatelessWidget {
           if (showBody && ratingBar != null) ratingBar!,
         ],
       ),
+    );
+  }
+
+  Widget? _mobilePaymentDetails(
+    List<TransactionRequestModel> lines,
+    OrderListColors colors,
+  ) {
+    if (onOpenPayment == null) return null;
+    final status = ImporterOrderPaymentStatus.of(lines);
+    return Material(
+      color: colors.detailSurface,
+      borderRadius: BorderRadius.circular(14),
+      child: ListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        leading: LucideIcon(LucideGlyph.fileText, color: colors.accent),
+        title: const Text('Pago y factura',
+            style: TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(status.label),
+        trailing: const LucideIcon(LucideGlyph.chevronRight, size: 18),
+        onTap: onOpenPayment,
+      ),
+    );
+  }
+
+  Widget _mobileWorkspace(
+    BuildContext context, {
+    required List<TransactionRequestModel> lines,
+    required OrderListColors colors,
+    required Widget? confirmButton,
+    required List<Widget> sections,
+  }) {
+    final entry = OrderListEntry(lines, viewerRole: AppHomeRole.importador);
+    final showOperationalHeadline =
+        request.status == TransactionRequestStatus.pedidoListo ||
+            request.status == TransactionRequestStatus.enTransito ||
+            request.status == TransactionRequestStatus.enviado;
+    final location = [request.aliadoCiudad, request.aliadoEstado]
+        .whereType<String>()
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .toSet()
+        .join(' · ');
+    void closeOrder() {
+      OrderFloatingChat.close();
+      onToggle();
+    }
+
+    return Scaffold(
+      backgroundColor: colors.background,
+      extendBody: true,
+      appBar: importerWorkflowAppBar(
+        context,
+        'Pedido ${entry.reference}',
+        leading: IconButton(
+          tooltip: 'Volver a pedidos',
+          onPressed: closeOrder,
+          icon: const LucideIcon(LucideGlyph.arrowLeft),
+        ),
+        actions: [
+          ImporterTourAnchor(
+            target: ImporterTourTarget.orderChat,
+            advanceOnTap: false,
+            priority: 2,
+            child: OrderChatIconButton(
+              relatedOrderIds: lines.map((line) => line.id).toList(),
+              onOpen: () => _openChat(context, lines, lines.length > 1),
+              iconColor: Colors.white,
+            ),
+          ),
+          if (canCancelByImporter && onCancelByImporter != null)
+            PopupMenuButton<String>(
+              tooltip: 'Más opciones del pedido',
+              enabled: !cancelBusy,
+              onSelected: (_) => onCancelByImporter!(),
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'cancel',
+                  child: Text('Cancelar pedido'),
+                ),
+              ],
+              icon: cancelBusy
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: Colors.white),
+                    )
+                  : const Icon(Icons.more_horiz, color: Colors.white),
+            ),
+          const SizedBox(width: 6),
+        ],
+      ),
+      body: Builder(
+        builder: (context) => SingleChildScrollView(
+          key: ValueKey('importer-mobile-order-detail-${entry.reference}'),
+          padding: EdgeInsets.fromLTRB(
+              12, 12, 12, 16 + MediaQuery.paddingOf(context).bottom),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colors.detailSurface,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    HeaderBusinessLogo(
+                      path: request.aliadoLogoStoragePath,
+                      size: 48,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(entry.provider,
+                              style: TextStyle(
+                                fontSize: 17,
+                                color: colors.ink,
+                                fontWeight: FontWeight.w800,
+                              )),
+                          if (location.isNotEmpty)
+                            Text(location,
+                                style: TextStyle(color: colors.secondary)),
+                          const SizedBox(height: 5),
+                          OrderStatusTag(entry: entry, compact: true),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (operationalHeadline case final headline?
+                  when showOperationalHeadline && headline.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(2, 8, 2, 0),
+                  child: Text(headline,
+                      style: TextStyle(color: colors.secondary, fontSize: 13)),
+                ),
+              for (final section in sections) ...[
+                const SizedBox(height: 10),
+                section,
+              ],
+            ],
+          ),
+        ),
+      ),
+      bottomNavigationBar: confirmButton == null
+          ? null
+          : SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: ImporterTourAnchor(
+                    target: ImporterTourTarget.orderAdvance,
+                    advanceOnTap: false,
+                    child: confirmButton,
+                  ),
+                ),
+              ),
+            ),
     );
   }
 

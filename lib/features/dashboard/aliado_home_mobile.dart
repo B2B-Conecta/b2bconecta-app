@@ -602,9 +602,9 @@ extension on _AliadoHomeDashboardState {
                   else if (EntrepreneurRailStatusCard.homeBanner(widget.profile)
                       case final entrepreneurBanner?)
                     _block(entrepreneurBanner, top: 12),
-                  _block(const Align(
+                  _block(Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: RetailerTourButton(),
+                    child: RetailerTourButton(profileId: widget.profile.id),
                   ), top: 12),
                   if (snapshot.connectionState != ConnectionState.done &&
                       data == null)

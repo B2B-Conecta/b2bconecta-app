@@ -1588,7 +1588,6 @@ class _ProfileB2BFormState extends State<ProfileB2BForm> {
                   ? null
                   : _submitImportadorForReview,
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.brand,
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
               child: _submittingImportadorReview
@@ -1645,8 +1644,6 @@ class _ProfileB2BFormState extends State<ProfileB2BForm> {
                           ? null
                           : _submit,
                       style: FilledButton.styleFrom(
-                        backgroundColor: theme.brand,
-                        foregroundColor: theme.surfaceCard,
                         minimumSize: const Size.fromHeight(48),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -1674,8 +1671,6 @@ class _ProfileB2BFormState extends State<ProfileB2BForm> {
                 onPressed:
                     (_saving || _submittingImportadorReview) ? null : _submit,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: theme.brand,
-                  foregroundColor: theme.surfaceCard,
                   elevation: 0,
                   minimumSize: const Size.fromHeight(48),
                   shape: RoundedRectangleBorder(

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:motolink_pro_app/app/app_scaffold_messenger.dart';
+import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/auth/auth_service.dart';
 import 'package:motolink_pro_app/core/notifications/web_push_service.dart';
@@ -810,8 +811,6 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                 onPressed:
                     _saving || !_canUpdatePassword ? null : _updatePassword,
                 style: FilledButton.styleFrom(
-                  backgroundColor: theme.brand,
-                  foregroundColor: theme.surfaceCard,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -822,7 +821,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                         width: 22,
                         child: CircularProgressIndicator(
                           strokeWidth: 2.5,
-                          color: theme.surfaceCard,
+                          color: AppColors.white,
                         ),
                       )
                     : const Text(

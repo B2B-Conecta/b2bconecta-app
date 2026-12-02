@@ -1216,7 +1216,6 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
           FilledButton(
             onPressed: () => _exit(true),
             style: FilledButton.styleFrom(
-              backgroundColor: mobileChatBlue,
               foregroundColor: Colors.white,
               minimumSize: const Size(0, 50),
             ),
@@ -1275,7 +1274,6 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
           appBar: desktop
               ? desktopWorkflowAppBar(context, title, onBack: _back)
               : AppBar(
-                  backgroundColor: mobileChatBlue,
                   foregroundColor: Colors.white,
                   surfaceTintColor: Colors.transparent,
                   toolbarHeight: 72,
@@ -1385,7 +1383,6 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
                                             ? null
                                             : _next,
                                         style: FilledButton.styleFrom(
-                                            backgroundColor: mobileChatBlue,
                                             foregroundColor: Colors.white,
                                             minimumSize: const Size(0, 50)),
                                         child: _sending

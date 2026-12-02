@@ -282,7 +282,6 @@ class _AliadoPedidoCarrierSelectionSectionState
       visualDensity: density.buttonVisualDensity,
     );
     final filledStyle = FilledButton.styleFrom(
-      backgroundColor: AppColors.brandBlue,
       minimumSize: density.actionButtonMinSize,
       padding: density.buttonPadding,
       textStyle: TextStyle(fontSize: density.buttonTextSize),
@@ -378,9 +377,6 @@ class _AliadoPedidoCarrierSelectionSectionState
             else
               FilledButton.icon(
                 onPressed: _selecting ? null : _openPicker,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.brandBlue,
-                ),
                 icon: _selecting
                     ? const SizedBox(
                         width: 18,
@@ -553,7 +549,6 @@ class _CarrierPickerSheetState extends State<_CarrierPickerSheet> {
                         fletePagoModo: _fletePagoModo,
                       ),
                     ),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.brand),
             child: const Text('Usar este transportista'),
           ),
         ],

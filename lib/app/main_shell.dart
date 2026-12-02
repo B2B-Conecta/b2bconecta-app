@@ -1648,7 +1648,10 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     if (widget.homeRole == AppHomeRole.administrador) {
-      return _buildAdminShell();
+      return Theme(
+        data: withAdminButtonColors(Theme.of(context)),
+        child: _buildAdminShell(),
+      );
     }
     if (widget.homeRole == AppHomeRole.importador) {
       return _buildImportadorShell();

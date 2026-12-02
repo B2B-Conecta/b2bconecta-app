@@ -605,7 +605,6 @@ class _OrderIssueReportScreenState extends State<OrderIssueReportScreen> {
                     width: double.infinity,
                     child: FilledButton(
                         style: FilledButton.styleFrom(
-                            backgroundColor: mobileOrderActionBlue,
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14)),

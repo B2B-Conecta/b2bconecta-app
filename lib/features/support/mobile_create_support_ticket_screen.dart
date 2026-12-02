@@ -213,7 +213,6 @@ class _MobileCreateSupportTicketScreenState
                     FilledButton(
                         onPressed: _saving || _limitReached ? null : _save,
                         style: FilledButton.styleFrom(
-                            backgroundColor: supportMobileBlue,
                             foregroundColor: Colors.white,
                             minimumSize: const Size(0, 48),
                             padding: const EdgeInsets.all(12)),

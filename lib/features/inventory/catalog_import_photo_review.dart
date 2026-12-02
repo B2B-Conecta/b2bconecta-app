@@ -794,7 +794,6 @@ class _IncludeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    final colors = Theme.of(context).colorScheme;
     final label = Text(
       included ? 'Incluida' : 'Incluir',
       maxLines: 1,
@@ -815,10 +814,7 @@ class _IncludeButton extends StatelessWidget {
     if (included) {
       return FilledButton.icon(
         onPressed: enabled ? onPressed : null,
-        style: style.copyWith(
-          backgroundColor: WidgetStatePropertyAll(theme.brand),
-          foregroundColor: WidgetStatePropertyAll(colors.onPrimary),
-        ),
+        style: style,
         icon: icon,
         label: label,
       );

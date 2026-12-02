@@ -261,7 +261,6 @@ class _OrderRatingFormState extends State<OrderRatingForm> {
           style: widget.emphasized
               ? FilledButton.styleFrom(
                   minimumSize: const Size(double.infinity, 48),
-                  backgroundColor: AppColors.brandBlue,
                 )
               : null,
           child: widget.busy

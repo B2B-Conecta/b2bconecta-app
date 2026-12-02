@@ -762,8 +762,6 @@ class _AdjustmentFormState extends State<_AdjustmentForm> {
                     key: const Key('adjust-send'),
                     onPressed: block != null || _sending ? null : _send,
                     style: FilledButton.styleFrom(
-                      backgroundColor: theme.brand,
-                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
                       minimumSize: const Size(48, 48),
                     ),
                     child: Text(_sending ? 'Enviando…' : 'Enviar propuesta'),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/onboarding/importer_web_induction.dart';
@@ -197,7 +198,7 @@ class ImporterPriorityCard extends StatelessWidget {
           SizedBox(height: mobileHome ? 8 : 6),
           DecoratedBox(
             decoration: BoxDecoration(
-              color: primary ? const Color(0xFF004BDD) : null,
+              color: primary ? AppColors.primaryAction : null,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Padding(

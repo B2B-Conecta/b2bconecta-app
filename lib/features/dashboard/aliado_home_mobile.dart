@@ -148,7 +148,6 @@ class _HomeAddButton extends StatelessWidget {
                   ? FilledButton.icon(
                       onPressed: action,
                       style: FilledButton.styleFrom(
-                          backgroundColor: _homeNavy,
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           textStyle: const TextStyle(
                               fontSize: 12, fontWeight: FontWeight.w700),
@@ -1143,7 +1142,7 @@ extension on _AliadoHomeDashboardState {
                 Flexible(
                   child: DecoratedBox(
                     decoration: const ShapeDecoration(
-                      color: _homeNavy,
+                      color: AppColors.primaryAction,
                       shape: StadiumBorder(),
                     ),
                     child: Padding(

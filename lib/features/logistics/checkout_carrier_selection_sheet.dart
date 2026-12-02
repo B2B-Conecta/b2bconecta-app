@@ -210,7 +210,6 @@ class _CheckoutCarrierSelectionSheetState
           FilledButton(
             onPressed: _loading || !_canConfirm ? null : _confirm,
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.brand,
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
             child: const Text(

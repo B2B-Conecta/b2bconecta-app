@@ -483,8 +483,6 @@ class _ImporterCarrierFormState extends State<_ImporterCarrierForm> {
                 FilledButton(
                   onPressed: _saving ? null : (_step == 0 ? _siguiente : _save),
                   style: FilledButton.styleFrom(
-                    backgroundColor: theme.brand,
-                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 22,
                       vertical: 14,
@@ -496,7 +494,7 @@ class _ImporterCarrierFormState extends State<_ImporterCarrierForm> {
                           width: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Theme.of(context).colorScheme.onPrimary,
+                            color: AppColors.white,
                           ),
                         )
                       : Text(

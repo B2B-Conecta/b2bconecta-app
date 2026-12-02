@@ -1063,9 +1063,8 @@ class _DesktopCartSummary extends StatelessWidget {
                         ? state._checkout
                         : null,
                 style: FilledButton.styleFrom(
-                  backgroundColor: B2BBrandHero.start,
                   foregroundColor: B2BBrandHero.foreground,
-                  disabledBackgroundColor: B2BBrandHero.start.withOpacity(0.35),
+                  disabledBackgroundColor: AppColors.primaryAction.withOpacity(0.35),
                   disabledForegroundColor: B2BBrandHero.foreground,
                   minimumSize: const Size(double.infinity, 48),
                   shape: RoundedRectangleBorder(
@@ -1475,9 +1474,8 @@ class _DesktopSuggestButton extends StatelessWidget {
       child: FilledButton.icon(
         onPressed: enabled ? onPressed : null,
         style: FilledButton.styleFrom(
-          backgroundColor: B2BBrandHero.start,
           foregroundColor: B2BBrandHero.foreground,
-          disabledBackgroundColor: B2BBrandHero.start.withOpacity(0.35),
+          disabledBackgroundColor: AppColors.primaryAction.withOpacity(0.35),
           disabledForegroundColor: B2BBrandHero.foreground,
           minimumSize: const Size(double.infinity, 36),
           padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1536,7 +1534,6 @@ class _DesktopCartEmpty extends StatelessWidget {
                   FilledButton.icon(
                     onPressed: () => _exploreFromEmptyCart(context),
                     style: FilledButton.styleFrom(
-                      backgroundColor: B2BBrandHero.start,
                       foregroundColor: B2BBrandHero.foreground,
                     ),
                     icon: const LucideIcon(

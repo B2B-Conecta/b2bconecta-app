@@ -8,7 +8,6 @@ class CatalogCartBar extends StatelessWidget {
   const CatalogCartBar({super.key, required this.onOpen});
   final VoidCallback onOpen;
 
-  static const _ctaBlue = Color(0xFF004BDD);
   static const _subtitle = Color(0xFF5B5BD6);
 
   @override
@@ -82,7 +81,6 @@ class CatalogCartBar extends StatelessWidget {
                         FilledButton(
                           onPressed: onOpen,
                           style: FilledButton.styleFrom(
-                            backgroundColor: _ctaBlue,
                             foregroundColor: AppColors.white,
                             elevation: 0,
                             minimumSize: const Size(0, 40),

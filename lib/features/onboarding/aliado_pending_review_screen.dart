@@ -322,7 +322,6 @@ class _AliadoPendingReviewScreenState extends State<AliadoPendingReviewScreen> {
                           );
                         },
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.brand,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
                         child: const Text('Corregir y reenviar registro'),
@@ -452,7 +451,6 @@ class _AliadoPendingReviewScreenState extends State<AliadoPendingReviewScreen> {
             const SizedBox(height: 8),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.brand,
                 minimumSize: const Size.fromHeight(44),
               ),
               onPressed: busy ? null : () => _replaceRejected(type),

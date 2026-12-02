@@ -170,7 +170,6 @@ class _AliadoQtyAdjustmentActionsState extends State<AliadoQtyAdjustmentActions>
               Expanded(
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.brand,
                   ),
                   onPressed: _busy ? null : () => _respond(true),
                   child: Text(_busy
@@ -269,8 +268,6 @@ class _AliadoQtyAdjustmentActionsState extends State<AliadoQtyAdjustmentActions>
               FilledButton(
                 onPressed: _busy ? null : () => _respond(true),
                 style: FilledButton.styleFrom(
-                  backgroundColor: theme.brand,
-                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   minimumSize: const Size(48, 48),
                 ),
                 child: Text(_busy ? '…' : 'Aceptar propuesta'),

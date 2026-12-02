@@ -269,8 +269,7 @@ class _AddButton extends StatelessWidget {
       child: FilledButton.icon(
         onPressed: enabled ? onPressed : null,
         style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFF004BDD),
-          disabledBackgroundColor: const Color(0xFF004BDD).withOpacity(0.35),
+          disabledBackgroundColor: AppColors.primaryAction.withOpacity(0.35),
           foregroundColor: AppColors.white,
           minimumSize: const Size(double.infinity, 36),
           padding: const EdgeInsets.symmetric(horizontal: 8),

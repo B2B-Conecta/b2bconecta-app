@@ -51,13 +51,10 @@ class CatalogCartButton extends StatelessWidget {
     return ListenableBuilder(
         listenable: service,
         builder: (context, _) {
-          const ctaBlue = Color(0xFF004BDD);
           final ctaShape = RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(storefront ? 12 : 999));
           final ctaStyle = FilledButton.styleFrom(
               minimumSize: const Size(0, 42),
-              backgroundColor: ctaBlue,
-              foregroundColor: AppColors.white,
               padding:
                   const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               shape: ctaShape,

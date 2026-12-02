@@ -207,7 +207,6 @@ class _ImporterBulkPhotosScreenState extends State<ImporterBulkPhotosScreen> {
                   FilledButton.icon(
                     onPressed: _importing ? null : _runImport,
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.brandBlue,
                       minimumSize: const Size(double.infinity, 48),
                     ),
                     icon: const Icon(Icons.cloud_upload_outlined),

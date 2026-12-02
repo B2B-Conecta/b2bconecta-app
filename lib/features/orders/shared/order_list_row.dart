@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
@@ -59,7 +60,7 @@ class OrderStatusTag extends StatelessWidget {
         else if (compact && entry.shippingPhase == 3)
           LucideIcon(LucideGlyph.circleCheck, size: 16, color: color)
         else
-          Icon(entry.statusIcon, size: 15, color: color),
+          MaterialLucideIcon(entry.statusIcon, size: 15, color: color),
         const SizedBox(width: 5),
         Flexible(
             child: Text(label,
@@ -191,7 +192,7 @@ class _OrderListRowState extends State<OrderListRow> {
     final provider = Tooltip(
       message: entry.partyTooltip,
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(entry.partyIcon, size: 16, color: colors.secondary),
+        MaterialLucideIcon(entry.partyIcon, size: 16, color: colors.secondary),
         const SizedBox(width: 6),
         Expanded(
             child: Text(entry.provider,
@@ -207,7 +208,7 @@ class _OrderListRowState extends State<OrderListRow> {
       decoration: BoxDecoration(
           color: active ? colors.accent.withOpacity(.12) : colors.soft,
           borderRadius: BorderRadius.circular(10)),
-      child: Icon(Icons.arrow_forward_rounded, size: 17, color: colors.accent),
+      child: MaterialLucideIcon(Icons.arrow_forward_rounded, size: 17, color: colors.accent),
     );
     final row = Semantics(
       button: true,
@@ -392,7 +393,7 @@ class OrderPaymentShortcutButton extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (showIcon) ...[
-                const Icon(Icons.receipt_long_outlined, size: 14),
+                const MaterialLucideIcon(Icons.receipt_long_outlined, size: 14),
                 const SizedBox(width: 4),
               ],
               Flexible(child: Text(label)),
@@ -571,7 +572,7 @@ class OrderThumbnail extends StatelessWidget {
     Widget fallback() => ColoredBox(
         color: colors.soft,
         child: Center(
-            child: Icon(Icons.inventory_2_outlined,
+            child: MaterialLucideIcon(Icons.inventory_2_outlined,
                 color: colors.accent.withOpacity(.65), size: 25)));
     return ExcludeSemantics(
         child: SizedBox(

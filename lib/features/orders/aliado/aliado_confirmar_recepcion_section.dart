@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
@@ -35,7 +36,7 @@ class AliadoConfirmarRecepcionSection extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.inventory_2_outlined, color: tealInk, size: 22),
+              MaterialLucideIcon(Icons.inventory_2_outlined, color: tealInk, size: 22),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -100,7 +101,7 @@ class AliadoConfirmarRecepcionSection extends StatelessWidget {
                               color: Colors.white,
                             ),
                           )
-                        : const Icon(Icons.inventory_2_outlined, size: 20),
+                        : const MaterialLucideIcon(Icons.inventory_2_outlined, size: 20),
                     label: Text(
                       b.busy
                           ? 'Confirmando…'

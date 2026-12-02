@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -48,7 +49,7 @@ class B2bPanelSectionCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (icon != null) ...[
-                    Icon(
+                    MaterialLucideIcon(
                       icon,
                       size: density.panelCardIconSize,
                       color: AppColors.brandLink,

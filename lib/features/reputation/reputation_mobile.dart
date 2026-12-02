@@ -197,7 +197,7 @@ extension on _ReputationOverviewState {
         );
         final score =
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Icon(Icons.star_rounded, size: 42, color: Color(0xFFF5A400)),
+          const MaterialLucideIcon(Icons.star_rounded, size: 42, color: Color(0xFFF5A400)),
           const SizedBox(width: 9),
           Expanded(
               child: Column(
@@ -639,7 +639,7 @@ class _MobileStars extends StatelessWidget {
         child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.star_rounded,
+              const MaterialLucideIcon(Icons.star_rounded,
                   size: 16, color: Color(0xFFF5A400)),
               const SizedBox(width: 2),
               Text('$score / $max',
@@ -714,7 +714,7 @@ class _MobileReviewDetail extends StatelessWidget {
                       spacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        const Icon(Icons.star_rounded,
+                        const MaterialLucideIcon(Icons.star_rounded,
                             size: 46, color: Color(0xFFF5A400)),
                         Text('${review.stars} / 5',
                             style: _reputationHeading(context, size: 38)),

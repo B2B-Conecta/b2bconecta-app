@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_quick_filter.dart';
 import 'order_list_colors.dart';
@@ -45,7 +46,7 @@ class OrderPriorityControls extends StatelessWidget {
           label: label,
           selected: selected,
           onTap: tap,
-          icon: showCompactIcon ? Icon(icon) : null,
+          icon: showCompactIcon ? MaterialLucideIcon(icon) : null,
           trailing: count == null
               ? null
               : DecoratedBox(
@@ -74,7 +75,7 @@ class OrderPriorityControls extends StatelessWidget {
             onSelected: (_) => tap(),
             showCheckmark: false,
             avatar:
-                Icon(icon, size: 17, color: selected ? tone : colors.secondary),
+                MaterialLucideIcon(icon, size: 17, color: selected ? tone : colors.secondary),
             selectedColor: tone.withOpacity(.12),
             backgroundColor: colors.surface,
             side: BorderSide(
@@ -157,12 +158,12 @@ class OrderPriorityControls extends StatelessWidget {
           : Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.swap_vert, size: 18, color: colors.secondary),
+                MaterialLucideIcon(Icons.swap_vert, size: 18, color: colors.secondary),
                 const SizedBox(width: 5),
                 Text(sortLabel,
                     style: TextStyle(fontSize: 12, color: colors.secondary)),
                 const SizedBox(width: 4),
-                Icon(Icons.expand_more, size: 18, color: colors.secondary),
+                MaterialLucideIcon(Icons.expand_more, size: 18, color: colors.secondary),
               ])),
     );
     return LayoutBuilder(builder: (context, constraints) {

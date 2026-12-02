@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -23,7 +24,7 @@ class OrderCardGuidance extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           child: Row(
             children: [
-              Icon(
+              MaterialLucideIcon(
                 expanded ? Icons.expand_less : Icons.expand_more,
                 size: 20,
                 color: AppColors.brand,

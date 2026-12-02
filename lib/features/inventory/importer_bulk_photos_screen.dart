@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
@@ -209,13 +210,13 @@ class _ImporterBulkPhotosScreenState extends State<ImporterBulkPhotosScreen> {
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(double.infinity, 48),
                     ),
-                    icon: const Icon(Icons.cloud_upload_outlined),
+                    icon: const MaterialLucideIcon(Icons.cloud_upload_outlined),
                     label: const Text('Subir fotos'),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: _importing ? null : _pickZip,
-                    icon: const Icon(Icons.folder_open_outlined),
+                    icon: const MaterialLucideIcon(Icons.folder_open_outlined),
                     label: const Text('Elegir otro ZIP'),
                   ),
                 ],
@@ -277,7 +278,7 @@ class _ImporterBulkPhotosScreenState extends State<ImporterBulkPhotosScreen> {
           ),
           child: Column(
             children: [
-              Icon(
+              MaterialLucideIcon(
                 Icons.photo_library_outlined,
                 size: 48,
                 color: AppColors.brandBlue.withOpacity(0.85),
@@ -353,7 +354,7 @@ class _ImporterBulkPhotosScreenState extends State<ImporterBulkPhotosScreen> {
       padding: const EdgeInsets.only(bottom: 4),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: color ?? AppColors.textSecondary),
+          MaterialLucideIcon(icon, size: 18, color: color ?? AppColors.textSecondary),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

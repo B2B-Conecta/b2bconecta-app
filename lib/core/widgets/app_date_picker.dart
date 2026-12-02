@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -247,7 +248,7 @@ class FilterDateField extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(
+            MaterialLucideIcon(
               Icons.calendar_today_outlined,
               size: 16,
               color: theme.textSecondary,
@@ -400,14 +401,14 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
                     tooltip: 'Mes anterior',
                     onPressed: _canGoBack ? () => _shiftMonth(-1) : null,
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.chevron_left),
+                    icon: const MaterialLucideIcon(Icons.chevron_left),
                     color: AppColors.brand,
                   ),
                   IconButton(
                     tooltip: 'Mes siguiente',
                     onPressed: _canGoForward ? () => _shiftMonth(1) : null,
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.chevron_right),
+                    icon: const MaterialLucideIcon(Icons.chevron_right),
                     color: AppColors.brand,
                   ),
                 ],

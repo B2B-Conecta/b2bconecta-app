@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_summary_header.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_workspace.dart';
 import 'package:flutter/material.dart';
@@ -498,7 +499,7 @@ class _MultiImporterPagoResumenChip extends StatelessWidget {
     final color = ok == n ? Colors.green.shade700 : AppColors.brandBlue;
 
     return Chip(
-      avatar: Icon(
+      avatar: MaterialLucideIcon(
         ok == n ? Icons.check_circle : Icons.payments_outlined,
         size: 16,
         color: color,
@@ -546,7 +547,7 @@ class _DescuentoDivisasFichaChip extends StatelessWidget {
     return Align(
       alignment: Alignment.centerLeft,
       child: Chip(
-        avatar: Icon(Icons.savings_outlined,
+        avatar: MaterialLucideIcon(Icons.savings_outlined,
             size: 16, color: Colors.green.shade800),
         label: Text(
           'Descuento divisas · ${PagoMetodo.labelEs(metodo)}',

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -23,7 +24,7 @@ class ImporterDailyStoreNoticeBanner extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
         child: Row(
           children: [
-            const Icon(Icons.storefront_outlined, color: AppColors.brand),
+            const MaterialLucideIcon(Icons.storefront_outlined, color: AppColors.brand),
             const SizedBox(width: 10),
             Expanded(
               child: Text(

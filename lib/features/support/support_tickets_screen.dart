@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'support_ticket_category.dart';
@@ -141,7 +142,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
           IconButton(
             tooltip: 'Actualizar reclamos',
             onPressed: _loading ? null : _load,
-            icon: const Icon(Icons.refresh),
+            icon: const MaterialLucideIcon(Icons.refresh),
           ),
           const SizedBox(width: 8),
         ],
@@ -284,7 +285,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
     );
     final action = FilledButton.icon(
       onPressed: canCreate ? _openCreateSheet : null,
-      icon: const Icon(Icons.add_comment_outlined, size: 19),
+      icon: const MaterialLucideIcon(Icons.add_comment_outlined, size: 19),
       label: const Text('Abrir reclamo'),
     );
     return DecoratedBox(
@@ -363,7 +364,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
               icon == null
                   ? LucideIcon(LucideGlyph.messageCircle,
                       color: _accent, size: 28)
-                  : Icon(icon, color: _accent, size: 28),
+                  : MaterialLucideIcon(icon, color: _accent, size: 28),
               const SizedBox(height: 8),
               Text(title,
                   textAlign: TextAlign.center,
@@ -418,7 +419,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
             child: Row(
               children: [
                 ticket.isClosed
-                    ? Icon(Icons.check_circle_outline,
+                    ? MaterialLucideIcon(Icons.check_circle_outline,
                         color: AppColors.textSecondary, size: 22)
                     : LucideIcon(LucideGlyph.messageCircle,
                         color: _accent, size: 22),
@@ -450,7 +451,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Icon(Icons.chevron_right, color: AppColors.textSecondary),
+                MaterialLucideIcon(Icons.chevron_right, color: AppColors.textSecondary),
               ],
             ),
           ),

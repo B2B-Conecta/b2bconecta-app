@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'dart:math' as math;
 
@@ -406,7 +407,7 @@ class _StepButton extends StatelessWidget {
         minWidth: 44,
         minHeight: 44,
       ),
-      icon: Icon(icon,
+      icon: MaterialLucideIcon(icon,
           size: wide ? 26 : 20,
           color: onPressed == null ? accent.withOpacity(.3) : accent),
     );

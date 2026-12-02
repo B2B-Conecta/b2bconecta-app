@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'account_access_status.dart';
@@ -137,7 +138,7 @@ class _ImportadorAuthorizationCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(
+                MaterialLucideIcon(
                   accessOk ? Icons.check_circle_outline : Icons.info_outline,
                   size: 22,
                   color: AppColors.brandBlue,
@@ -223,7 +224,7 @@ class _AliadoAuthorizationCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(
+                MaterialLucideIcon(
                   kycRowOk && operacionRowOk && perfilDatosOk
                       ? Icons.check_circle_outline
                       : Icons.info_outline,
@@ -253,7 +254,7 @@ class _AliadoAuthorizationCard extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.block, color: Colors.red.shade800, size: 20),
+                      MaterialLucideIcon(Icons.block, color: Colors.red.shade800, size: 20),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -291,7 +292,7 @@ class _AliadoAuthorizationCard extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Row(
                   children: [
-                    Icon(
+                    MaterialLucideIcon(
                       docOk ? Icons.check_circle : Icons.radio_button_off,
                       size: 15,
                       color: docOk ? AppColors.successGreen : AppColors.textSecondary,
@@ -331,7 +332,7 @@ class _CheckRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
+        MaterialLucideIcon(
           ok ? Icons.check_circle : Icons.warning_amber_rounded,
           size: 18,
           color: ok ? AppColors.successGreen : AppColors.brandAccent,

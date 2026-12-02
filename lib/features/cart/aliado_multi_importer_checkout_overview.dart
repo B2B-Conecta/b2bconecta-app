@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 
@@ -136,7 +137,7 @@ class AliadoMultiImporterCheckoutOverview extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Icon(_faseIcon(fase), size: 20, color: _faseColor(fase)),
+                  MaterialLucideIcon(_faseIcon(fase), size: 20, color: _faseColor(fase)),
                 ],
               ),
             );

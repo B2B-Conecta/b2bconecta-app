@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
@@ -115,7 +116,7 @@ class AliadoImportadorPedidoBlock extends StatelessWidget {
                       active: fase ==
                           AliadoImportadorPagoFase.esperandoFacturaProveedor,
                     ),
-                    Icon(Icons.chevron_right,
+                    MaterialLucideIcon(Icons.chevron_right,
                         size: 16, color: Colors.grey.shade500),
                     _PasoChip(
                       label: '2. Su pago',
@@ -124,7 +125,7 @@ class AliadoImportadorPedidoBlock extends StatelessWidget {
                           fase ==
                               AliadoImportadorPagoFase.comprobanteEnRevision,
                     ),
-                    Icon(Icons.chevron_right,
+                    MaterialLucideIcon(Icons.chevron_right,
                         size: 16, color: Colors.grey.shade500),
                     _PasoChip(
                       label: '3. Recepción',
@@ -243,11 +244,11 @@ class _PasoChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (done)
-            Icon(Icons.check, size: 14, color: fg)
+            MaterialLucideIcon(Icons.check, size: 14, color: fg)
           else if (active)
-            Icon(Icons.radio_button_checked, size: 14, color: fg)
+            MaterialLucideIcon(Icons.radio_button_checked, size: 14, color: fg)
           else
-            Icon(Icons.radio_button_off, size: 14, color: fg),
+            MaterialLucideIcon(Icons.radio_button_off, size: 14, color: fg),
           const SizedBox(width: 4),
           Text(
             label,

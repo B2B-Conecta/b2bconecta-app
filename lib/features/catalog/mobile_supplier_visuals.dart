@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/aliado_shell_tabs.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
@@ -80,7 +81,7 @@ class SupplierRating extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Row(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.star_rounded, size: 22, color: Color(0xFFF5A900)),
+            const MaterialLucideIcon(Icons.star_rounded, size: 22, color: Color(0xFFF5A900)),
             const SizedBox(width: 3),
             Text(average!.toStringAsFixed(1),
                 style: TextStyle(

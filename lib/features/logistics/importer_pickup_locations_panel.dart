@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'importer_pickup_location_model.dart';
@@ -171,7 +172,7 @@ class _ImporterPickupLocationsPanelState
         Row(
           children: [
             if (!mobile) ...[
-              const Icon(Icons.place_outlined, color: AppColors.brandBlue),
+              const MaterialLucideIcon(Icons.place_outlined, color: AppColors.brandBlue),
               const SizedBox(width: 8),
             ],
             Expanded(
@@ -190,7 +191,7 @@ class _ImporterPickupLocationsPanelState
               onPressed: _loading ? null : () => _openForm(),
               icon: mobile
                   ? const LucideIcon(LucideGlyph.plus, size: 16)
-                  : const Icon(Icons.add, size: 18),
+                  : const MaterialLucideIcon(Icons.add, size: 18),
               label: const Text('Nuevo punto'),
             ),
           ],
@@ -296,7 +297,7 @@ class _LocationTile extends StatelessWidget {
                       color: theme.brandContainer,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(Icons.place_outlined,
+                    child: MaterialLucideIcon(Icons.place_outlined,
                         size: 21, color: theme.brand),
                   ),
                   const SizedBox(width: 10),
@@ -481,7 +482,7 @@ class _ImporterPickupLocationDialogState
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      prefixIcon: icon == null ? null : Icon(icon, color: theme.textSecondary),
+      prefixIcon: icon == null ? null : MaterialLucideIcon(icon, color: theme.textSecondary),
       filled: true,
       fillColor: theme.inputFill,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),

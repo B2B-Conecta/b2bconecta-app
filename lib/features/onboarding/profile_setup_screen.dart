@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/features/kyc/account_access_status.dart';
@@ -96,7 +97,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           foregroundColor: theme.textPrimary,
           surfaceTintColor: theme.surfaceCard.withOpacity(0),
           leading: IconButton(
-            icon: const Icon(Icons.close),
+            icon: const MaterialLucideIcon(Icons.close),
             onPressed: () => Navigator.of(context).maybePop(),
           ),
           title: Text(

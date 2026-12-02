@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'support_ticket_model.dart';
@@ -482,7 +483,7 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
                 tooltip: 'Opciones del reclamo',
                 enabled: !_closing,
                 onSelected: _onAction,
-                icon: const Icon(Icons.more_vert, color: Colors.white),
+                icon: const MaterialLucideIcon(Icons.more_vert, color: Colors.white),
                 itemBuilder: (_) => [
                       PopupMenuItem(
                           value: _SupportAction.refresh,

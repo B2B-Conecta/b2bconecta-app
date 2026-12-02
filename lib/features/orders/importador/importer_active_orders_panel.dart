@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
@@ -410,7 +411,7 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     final color = accent ?? AppColors.brandAccent;
     return InputChip(
       label: Text(label),
-      deleteIcon: const Icon(Icons.close, size: 16),
+      deleteIcon: const MaterialLucideIcon(Icons.close, size: 16),
       onDeleted: onDeleted,
       backgroundColor: color.withOpacity(0.12),
       side: BorderSide(color: color.withOpacity(0.35)),

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
@@ -433,7 +434,7 @@ Widget _sheetHeader(BuildContext context, String title, String subtitle) {
         tooltip: 'Cerrar',
         visualDensity: VisualDensity.compact,
         onPressed: () => Navigator.of(context).maybePop(),
-        icon: Icon(Icons.close, size: 18, color: theme.textSecondary),
+        icon: MaterialLucideIcon(Icons.close, size: 18, color: theme.textSecondary),
       ),
     ],
   );
@@ -467,7 +468,7 @@ Widget _actionButton(
       ),
     ),
   );
-  final icon = Icon(action.icon, size: 18);
+  final icon = MaterialLucideIcon(action.icon, size: 18);
   final label = Text(action.label, maxLines: 1, overflow: TextOverflow.ellipsis);
   if (primary) {
     return FilledButton.icon(

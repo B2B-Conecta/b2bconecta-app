@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -35,7 +36,7 @@ class AliadoAccessApprovedBanner extends StatelessWidget {
           child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
+            MaterialLucideIcon(
               Icons.verified_outlined,
               color: Colors.green.shade800,
               size: compact ? 22 : 26,
@@ -71,7 +72,7 @@ class AliadoAccessApprovedBanner extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                 onPressed: onDismiss,
-                icon: Icon(
+                icon: MaterialLucideIcon(
                   Icons.close,
                   size: 20,
                   color: AppColors.textSecondary,

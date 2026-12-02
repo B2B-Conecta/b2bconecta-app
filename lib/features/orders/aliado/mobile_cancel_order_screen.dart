@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/layout/app_breakpoints.dart';
@@ -198,7 +199,7 @@ class _MobileCancelOrderScreenState extends State<MobileCancelOrderScreen> {
                     if (_confirmed) ...[
                       Padding(
                           padding: const EdgeInsets.symmetric(vertical: 16),
-                          child: Icon(Icons.cancel_outlined,
+                          child: MaterialLucideIcon(Icons.cancel_outlined,
                               color: danger, size: 68)),
                       Text('Cancelación registrada',
                           textAlign: TextAlign.center,
@@ -227,7 +228,7 @@ class _MobileCancelOrderScreenState extends State<MobileCancelOrderScreen> {
                                     if (dates.isNotEmpty) ...[
                                       const SizedBox(height: 12),
                                       Row(children: [
-                                        Icon(Icons.calendar_today_outlined,
+                                        MaterialLucideIcon(Icons.calendar_today_outlined,
                                             size: 16,
                                             color: theme.textSecondary),
                                         const SizedBox(width: 7),
@@ -275,7 +276,7 @@ class _MobileCancelOrderScreenState extends State<MobileCancelOrderScreen> {
                         MobileOrderActionPanel(
                             child: ListTile(
                                 contentPadding: EdgeInsets.zero,
-                                leading: Icon(Icons.star_border,
+                                leading: MaterialLucideIcon(Icons.star_border,
                                     color: theme.warningFg),
                                 title: const Text('Valorar el servicio'),
                                 subtitle: Text(suppliers.length > 1
@@ -285,7 +286,7 @@ class _MobileCancelOrderScreenState extends State<MobileCancelOrderScreen> {
                                             .ownerBusinessName ??
                                         'Proveedor'
                                     : 'Comparte tu experiencia'),
-                                trailing: const Icon(Icons.chevron_right),
+                                trailing: const MaterialLucideIcon(Icons.chevron_right),
                                 onTap: () => widget.onRate!(
                                     context,
                                     _cancelled

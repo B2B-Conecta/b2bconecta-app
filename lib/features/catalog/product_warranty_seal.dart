@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -31,7 +32,7 @@ class ProductWarrantySeal extends StatelessWidget {
         child: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            MaterialLucideIcon(
               Icons.verified_user,
               size: 12,
               color: Colors.white,
@@ -57,7 +58,7 @@ class ProductWarrantySeal extends StatelessWidget {
     return const Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
+        MaterialLucideIcon(
           Icons.verified_user_outlined,
           size: 26,
           color: AppColors.brandBlue,

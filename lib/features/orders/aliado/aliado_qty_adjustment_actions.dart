@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import '../shared/orders_service.dart';
@@ -113,9 +114,9 @@ class _AliadoQtyAdjustmentActionsState extends State<AliadoQtyAdjustmentActions>
                 contentPadding: EdgeInsets.zero,
                 leading: SizedBox.square(
                   dimension: 48,
-                  child: item['image'] == null ? const Icon(Icons.add_shopping_cart_outlined)
+                  child: item['image'] == null ? const MaterialLucideIcon(Icons.add_shopping_cart_outlined)
                       : Image.network(item['image'].toString(), fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => const Icon(Icons.image_outlined)),
+                          errorBuilder: (_, __, ___) => const MaterialLucideIcon(Icons.image_outlined)),
                 ),
                 title: Text('${item["name"]}'),
                 subtitle: Text('Agregado · ${item["qty"]} uds. × ${(item["unit"] as num).toStringAsFixed(2)} ${r.amountCurrencyLabel}'),

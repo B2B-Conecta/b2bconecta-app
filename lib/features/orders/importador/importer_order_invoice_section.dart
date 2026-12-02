@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:motolink_pro_app/core/utils/document_pick_utils.dart';
 import 'package:flutter/material.dart';
 
@@ -179,7 +180,7 @@ class _ImporterOrderInvoiceSectionState
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: () => _abrirFactura(context),
-            icon: const Icon(Icons.open_in_new_outlined, size: 18),
+            icon: const MaterialLucideIcon(Icons.open_in_new_outlined, size: 18),
             label: Text(
               MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu
                   ? 'Ver factura'
@@ -204,7 +205,7 @@ class _ImporterOrderInvoiceSectionState
                     ),
                     const SizedBox(width: 10),
                   ] else
-                    const Icon(Icons.upload_file_outlined, size: 20),
+                    const MaterialLucideIcon(Icons.upload_file_outlined, size: 20),
                   if (!_busy) const SizedBox(width: 8),
                   Flexible(
                     child: Text(
@@ -259,7 +260,7 @@ class _ImporterOrderInvoiceSectionState
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: _busy ? null : () => _pickAndUploadProveedor(context),
-              icon: const Icon(Icons.upload_file_outlined),
+              icon: const MaterialLucideIcon(Icons.upload_file_outlined),
               label: Text(_busy ? 'Preparando factura…' : 'Adjuntar factura'),
             ),
           ],
@@ -276,7 +277,7 @@ class _ImporterOrderInvoiceSectionState
         const SizedBox(height: 10),
         OutlinedButton.icon(
           onPressed: _busy ? null : () => _abrirFactura(context),
-          icon: const Icon(Icons.open_in_new_outlined, size: 18),
+          icon: const MaterialLucideIcon(Icons.open_in_new_outlined, size: 18),
           label: const Text('Ver factura'),
         ),
         if (editable)

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
@@ -731,7 +732,7 @@ class _ImporterInventoryDashboardState
             child: Stack(
               alignment: Alignment.center,
               children: [
-                Icon(icon, size: 20, color: AppColors.brandBlue),
+                MaterialLucideIcon(icon, size: 20, color: AppColors.brandBlue),
                 Positioned(
                   right: 2,
                   top: 2,
@@ -802,7 +803,7 @@ class _ImporterInventoryDashboardState
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: AppColors.brandBlue),
+          MaterialLucideIcon(icon, size: 20, color: AppColors.brandBlue),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -847,13 +848,13 @@ class _ImporterInventoryDashboardState
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.table_chart_outlined),
+            leading: const MaterialLucideIcon(Icons.table_chart_outlined),
             title: const Text('Excel (.xlsx)'),
             subtitle: const Text('Mínimo, variantes e imagen'),
             onTap: () => Navigator.pop(ctx, 'xlsx'),
           ),
           ListTile(
-            leading: const Icon(Icons.description_outlined),
+            leading: const MaterialLucideIcon(Icons.description_outlined),
             title: const Text('CSV (.csv)'),
             subtitle: const Text('Mismo layout, separado por coma'),
             onTap: () => Navigator.pop(ctx, 'csv'),
@@ -1288,7 +1289,7 @@ class _ImporterInventoryDashboardState
   Widget _thumbPlaceholder(double size) {
     return ColoredBox(
       color: AppColors.fieldFill,
-      child: Icon(
+      child: MaterialLucideIcon(
         Icons.precision_manufacturing_outlined,
         size: size * 0.42,
         color: Colors.grey.shade500,
@@ -1429,7 +1430,7 @@ class _ImporterInventoryDashboardState
                   IconButton(
                     tooltip: 'Cerrar filtros',
                     onPressed: () => Navigator.pop(ctx),
-                    icon: Icon(Icons.close, color: theme.textPrimary),
+                    icon: MaterialLucideIcon(Icons.close, color: theme.textPrimary),
                   ),
                 ]),
                 const SizedBox(height: 4),
@@ -1561,7 +1562,7 @@ class _ImporterInventoryDashboardState
   }
 
   Widget _toolsMenu({required bool compact}) => PopupMenuButton<String>(
-        icon: compact ? const Icon(Icons.more_horiz) : null,
+        icon: compact ? const MaterialLucideIcon(Icons.more_horiz) : null,
         tooltip: 'Herramientas de inventario',
         onSelected: _runInventoryTool,
         itemBuilder: (menuCtx) {
@@ -1628,7 +1629,7 @@ class _ImporterInventoryDashboardState
             : const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.more_horiz, size: 20),
+                  MaterialLucideIcon(Icons.more_horiz, size: 20),
                   SizedBox(width: 6),
                   Text('Herramientas'),
                 ])),
@@ -1677,11 +1678,11 @@ class _ImporterInventoryDashboardState
               IconButton(
                   tooltip: 'Actualizar inventario',
                   onPressed: _reload,
-                  icon: const Icon(Icons.refresh, size: 21)),
+                  icon: const MaterialLucideIcon(Icons.refresh, size: 21)),
               const SizedBox(width: 4),
               FilledButton.icon(
                   onPressed: _inSelectionMode ? null : () => _openEditor(null),
-                  icon: const Icon(Icons.add, size: 18),
+                  icon: const MaterialLucideIcon(Icons.add, size: 18),
                   label: const Text('Agregar'),
                   style:
                       FilledButton.styleFrom(minimumSize: const Size(44, 44))),
@@ -1705,7 +1706,7 @@ class _ImporterInventoryDashboardState
                           _reloadInventory(refreshMetrics: false),
                       decoration: InputDecoration(
                           hintText: 'Buscar nombre o SKU…',
-                          prefixIcon: const Icon(Icons.search, size: 20),
+                          prefixIcon: const MaterialLucideIcon(Icons.search, size: 20),
                           filled: true,
                           fillColor: AppColors.fieldFill,
                           suffixIcon: _searchController.text.isEmpty
@@ -1716,7 +1717,7 @@ class _ImporterInventoryDashboardState
                                     _searchController.clear();
                                     _reloadInventory(refreshMetrics: false);
                                   },
-                                  icon: const Icon(Icons.close, size: 20)),
+                                  icon: const MaterialLucideIcon(Icons.close, size: 20)),
                           contentPadding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 12),
                           border: OutlineInputBorder(
@@ -1730,7 +1731,7 @@ class _ImporterInventoryDashboardState
                   icon: Badge(
                       isLabelVisible: _advancedFilterCount > 0,
                       label: Text('$_advancedFilterCount'),
-                      child: const Icon(Icons.tune, size: 20))),
+                      child: const MaterialLucideIcon(Icons.tune, size: 20))),
             ]),
             const SizedBox(height: 6),
           ],
@@ -1832,7 +1833,7 @@ class _ImporterInventoryDashboardState
               const Text('No se pudieron cargar los productos.'),
               TextButton.icon(
                   onPressed: _reload,
-                  icon: const Icon(Icons.refresh),
+                  icon: const MaterialLucideIcon(Icons.refresh),
                   label: const Text('Reintentar')),
             ]),
           ),
@@ -1860,7 +1861,7 @@ class _ImporterInventoryDashboardState
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
+                  MaterialLucideIcon(
                     Icons.inventory_2_outlined,
                     size: 48,
                     color: Colors.grey.shade400,
@@ -1896,7 +1897,7 @@ class _ImporterInventoryDashboardState
                         backgroundColor: AppColors.successGreen,
                         minimumSize: const Size(0, 44),
                       ),
-                      icon: const Icon(Icons.upload_file),
+                      icon: const MaterialLucideIcon(Icons.upload_file),
                       label: const Text('Importar productos'),
                     ),
                   ],
@@ -2034,7 +2035,7 @@ class _ImporterInventoryDashboardState
                       backgroundColor: Colors.red.shade700,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
-                    icon: const Icon(Icons.delete_outline, size: 18),
+                    icon: const MaterialLucideIcon(Icons.delete_outline, size: 18),
                     label: Text(
                       _selectedIds.isEmpty
                           ? 'Eliminar seleccionados'
@@ -2049,7 +2050,7 @@ class _ImporterInventoryDashboardState
                           onPressed: _selectedIds.isEmpty
                               ? null
                               : () => _applyBulkVisibility(isActive: true),
-                          icon: const Icon(
+                          icon: const MaterialLucideIcon(
                             Icons.visibility_outlined,
                             size: 18,
                           ),
@@ -2063,7 +2064,7 @@ class _ImporterInventoryDashboardState
                           onPressed: _selectedIds.isEmpty
                               ? null
                               : () => _applyBulkVisibility(isActive: false),
-                          icon: const Icon(
+                          icon: const MaterialLucideIcon(
                             Icons.pause_circle_outline,
                             size: 18,
                           ),

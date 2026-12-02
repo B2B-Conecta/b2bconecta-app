@@ -29,4 +29,12 @@ void main() {
     // Sin sesión/Supabase la carga falla y el badge no ocupa espacio.
     expect(find.byType(BcvRateBadge), findsOneWidget);
   });
+
+  testWidgets('la tasa conserva el icono de dólar con flechas', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(body: BcvRateBadge(alwaysVisible: true)),
+    ));
+
+    expect(find.byIcon(Icons.currency_exchange), findsOneWidget);
+  });
 }

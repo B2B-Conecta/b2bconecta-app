@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:crop_your_image/crop_your_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -260,7 +261,7 @@ class _CatalogPhotoEditorState extends State<CatalogPhotoEditor> {
                           ? Center(
                               child: _busy
                                   ? const CircularProgressIndicator()
-                                  : const Icon(Icons.broken_image_outlined))
+                                  : const MaterialLucideIcon(Icons.broken_image_outlined))
                           : Image.memory(bytes,
                               fit: BoxFit.contain, gaplessPlayback: true),
                     ),
@@ -284,7 +285,7 @@ class _CatalogPhotoEditorState extends State<CatalogPhotoEditor> {
                   FilledButton.tonalIcon(
                     onPressed:
                         _busy || _preview == null ? null : _prepareForCatalog,
-                    icon: const Icon(Icons.auto_fix_high_outlined),
+                    icon: const MaterialLucideIcon(Icons.auto_fix_high_outlined),
                     label: const Text('Preparar foto para el catálogo'),
                   ),
                 if (prepared) ...[
@@ -335,7 +336,7 @@ class _CatalogPhotoEditorState extends State<CatalogPhotoEditor> {
                       onPressed: _busy
                           ? null
                           : () => setState(() => _compare = !_compare),
-                      icon: const Icon(Icons.compare_outlined),
+                      icon: const MaterialLucideIcon(Icons.compare_outlined),
                       label: Text(_compare ? 'Ver resultado' : 'Ver original'),
                     ),
                   ),
@@ -346,7 +347,7 @@ class _CatalogPhotoEditorState extends State<CatalogPhotoEditor> {
                     children: [
                       OutlinedButton.icon(
                         onPressed: disabled || prepared ? null : _crop,
-                        icon: const Icon(Icons.crop),
+                        icon: const MaterialLucideIcon(Icons.crop),
                         label: const Text('Recortar'),
                       ),
                       OutlinedButton.icon(
@@ -356,7 +357,7 @@ class _CatalogPhotoEditorState extends State<CatalogPhotoEditor> {
                                 setState(() => _turns = (_turns + 1) % 4);
                                 _render();
                               },
-                        icon: const Icon(Icons.rotate_right),
+                        icon: const MaterialLucideIcon(Icons.rotate_right),
                         label: const Text('Girar 90°'),
                       ),
                       if (widget.current != null)

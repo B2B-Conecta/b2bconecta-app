@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/config/brand_copy.dart';
@@ -24,7 +25,7 @@ class AccountLockedScreen extends StatelessWidget {
                 children: [
                   const MotoLinkProLogo(height: 48),
                   const SizedBox(height: 28),
-                  const Icon(
+                  const MaterialLucideIcon(
                     Icons.lock_outline,
                     size: 48,
                     color: AppColors.brand,

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -687,7 +688,7 @@ class _StoreSupplierChatScreenState extends State<StoreSupplierChatScreen> {
                               reference.consultationModel?.isNotEmpty == true
                                   ? Text(reference.consultationModel!)
                                   : null,
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: const MaterialLucideIcon(Icons.chevron_right),
                           onTap: () => showDialog<void>(
                               context: context,
                               builder: (context) => AlertDialog(
@@ -761,7 +762,7 @@ class _StoreSupplierChatScreenState extends State<StoreSupplierChatScreen> {
                                   _photo = null;
                                   _pendingMessageId = null;
                                 }),
-                        icon: const Icon(Icons.close))
+                        icon: const MaterialLucideIcon(Icons.close))
                   ])),
             if (_myRole != null)
               ChatComposer(
@@ -773,7 +774,7 @@ class _StoreSupplierChatScreenState extends State<StoreSupplierChatScreen> {
                 leading: PopupMenuButton<bool>(
                     tooltip: 'Adjuntar foto',
                     enabled: !_sending && !_pickingPhoto,
-                    icon: const Icon(Icons.attach_file),
+                    icon: const MaterialLucideIcon(Icons.attach_file),
                     onSelected: _pickPhoto,
                     itemBuilder: (_) => [
                           const PopupMenuItem(
@@ -785,7 +786,7 @@ class _StoreSupplierChatScreenState extends State<StoreSupplierChatScreen> {
                     ? null
                     : Row(
                         children: [
-                          const Icon(Icons.inventory_2_outlined, size: 18),
+                          const MaterialLucideIcon(Icons.inventory_2_outlined, size: 18),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text('Sobre ${product.label}',
@@ -796,7 +797,7 @@ class _StoreSupplierChatScreenState extends State<StoreSupplierChatScreen> {
                             onPressed: _sending
                                 ? null
                                 : () => setState(() => _aboutProduct = null),
-                            icon: const Icon(Icons.close, size: 18),
+                            icon: const MaterialLucideIcon(Icons.close, size: 18),
                           ),
                         ],
                       ),

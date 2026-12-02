@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -35,7 +36,7 @@ class ProductCustomFieldsChips extends StatelessWidget {
     return Chip(
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      avatar: Icon(
+      avatar: MaterialLucideIcon(
         internal ? Icons.lock_outline : Icons.visibility_outlined,
         size: 14,
         color: internal ? AppColors.textSecondary : AppColors.successGreen,
@@ -323,13 +324,13 @@ class _ProductCustomFieldsEditorState extends State<ProductCustomFieldsEditor> {
                 onPressed: widget.enabled
                     ? () => _setAllAliadoVisibility(false)
                     : null,
-                icon: const Icon(Icons.lock_outline, size: 16),
+                icon: const MaterialLucideIcon(Icons.lock_outline, size: 16),
                 label: const Text('Ocultar todos para tiendas minoristas'),
               ),
               OutlinedButton.icon(
                 onPressed:
                     widget.enabled ? () => _setAllAliadoVisibility(true) : null,
-                icon: const Icon(Icons.visibility_outlined, size: 16),
+                icon: const MaterialLucideIcon(Icons.visibility_outlined, size: 16),
                 label: const Text('Mostrar todos a tiendas minoristas'),
               ),
             ],
@@ -355,7 +356,7 @@ class _ProductCustomFieldsEditorState extends State<ProductCustomFieldsEditor> {
                           _notify();
                         }
                       : null,
-                  icon: Icon(
+                  icon: MaterialLucideIcon(
                     row.visibleToAliado
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
@@ -403,7 +404,7 @@ class _ProductCustomFieldsEditorState extends State<ProductCustomFieldsEditor> {
                 IconButton(
                   tooltip: 'Quitar campo',
                   onPressed: widget.enabled ? () => _removeRow(i) : null,
-                  icon: Icon(Icons.close, color: Colors.red.shade400, size: 20),
+                  icon: MaterialLucideIcon(Icons.close, color: Colors.red.shade400, size: 20),
                 ),
               ],
             ),
@@ -413,7 +414,7 @@ class _ProductCustomFieldsEditorState extends State<ProductCustomFieldsEditor> {
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
             onPressed: widget.enabled ? () => _addRow() : null,
-            icon: const Icon(Icons.add),
+            icon: const MaterialLucideIcon(Icons.add),
             label: const Text('Agregar campo'),
           ),
         ),

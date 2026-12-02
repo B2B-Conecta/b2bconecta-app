@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -649,7 +650,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                       hintText: isOrders
                           ? 'Pedido, negocio, producto o SKU'
                           : 'Buscar negocio o producto',
-                      prefixIcon: const Icon(Icons.search, size: 20),
+                      prefixIcon: const MaterialLucideIcon(Icons.search, size: 20),
                       isDense: true,
                       filled: true,
                       fillColor: AppColors.fieldFill,
@@ -661,7 +662,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                   IconButton(
                     tooltip: 'Actualizar chats',
                     onPressed: _loading ? null : _load,
-                    icon: const Icon(Icons.refresh),
+                    icon: const MaterialLucideIcon(Icons.refresh),
                   ),
                 ]),
                 const SizedBox(height: 8),
@@ -678,7 +679,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                     ),
                     TextButton.icon(
                       onPressed: _editFilters,
-                      icon: const Icon(Icons.tune, size: 18),
+                      icon: const MaterialLucideIcon(Icons.tune, size: 18),
                       label: const Text('Filtros'),
                     ),
                     if (isOrders && _filter != OrderChatInboxFilter.all)
@@ -724,7 +725,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
           child: _signedOut
               ? _notice('Sesión vencida',
                   'Vuelve a iniciar sesión para ver tus mensajes.',
-                  glyph: Icon(Icons.lock_outline,
+                  glyph: MaterialLucideIcon(Icons.lock_outline,
                       size: 28, color: AppColors.textSecondary))
               : _loading && !hasData
                   ? const Center(child: Text('Cargando conversaciones…'))
@@ -887,7 +888,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                         Padding(
                             padding: const EdgeInsets.only(top: 5),
                             child: Row(children: [
-                              Icon(Icons.lock_outline,
+                              MaterialLucideIcon(Icons.lock_outline,
                                   size: 13, color: theme.textSecondary),
                               const SizedBox(width: 4),
                               Text('Solo lectura', style: muted),
@@ -965,7 +966,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                           onPressed: _loading ? null : _load,
                           color: Colors.white,
                           disabledColor: Colors.white70,
-                          icon: const Icon(Icons.refresh)),
+                          icon: const MaterialLucideIcon(Icons.refresh)),
                     ]),
                     if (!_signedOut)
                       Padding(
@@ -981,7 +982,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                                     : 'Buscar negocio o producto…',
                                 hintStyle:
                                     const TextStyle(color: Color(0xFF52617A)),
-                                prefixIcon: const Icon(Icons.search,
+                                prefixIcon: const MaterialLucideIcon(Icons.search,
                                     color: Color(0xFF52617A)),
                                 filled: true,
                                 fillColor: Colors.white,
@@ -1054,7 +1055,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                                 setState(() => _unreadOnly = value)),
                         OutlinedButton.icon(
                             onPressed: _editFilters,
-                            icon: const Icon(Icons.tune, size: 18),
+                            icon: const MaterialLucideIcon(Icons.tune, size: 18),
                             label: const Text('Filtros')),
                         if (isOrders && _filter != OrderChatInboxFilter.all)
                           InputChip(

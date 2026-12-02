@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 
@@ -86,7 +87,7 @@ class ProfileOverview extends StatelessWidget {
                       IconButton(
                         tooltip: 'Cerrar',
                         onPressed: () => Navigator.pop(ctx),
-                        icon: Icon(Icons.close, color: theme.textSecondary),
+                        icon: MaterialLucideIcon(Icons.close, color: theme.textSecondary),
                       ),
                     ],
                   ),
@@ -159,7 +160,7 @@ class ProfileOverview extends StatelessWidget {
                   spacing: 5,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Icon(
+                    MaterialLucideIcon(
                       Icons.check_circle_outline,
                       size: 16,
                       color: theme.successFg,
@@ -225,7 +226,7 @@ class ProfileOverview extends StatelessWidget {
     Widget businessCard({required bool twoByTwo}) {
       final edit = TextButton.icon(
         onPressed: onEdit,
-        icon: const Icon(Icons.edit_outlined, size: 18),
+        icon: const MaterialLucideIcon(Icons.edit_outlined, size: 18),
         label: const Text('Editar datos'),
       );
       return _surface(
@@ -438,7 +439,7 @@ class ProfileOverview extends StatelessWidget {
             child: TextButton.icon(
               onPressed: onSignOut,
               style: TextButton.styleFrom(foregroundColor: theme.textSecondary),
-              icon: const Icon(Icons.logout, size: 20),
+              icon: const MaterialLucideIcon(Icons.logout, size: 20),
               label: const Text('Cerrar sesión'),
             ),
           ),
@@ -539,7 +540,7 @@ class ProfileOverview extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       leading: lucide
           ? LucideIcon(icon as LucideGlyph, size: 22, color: color)
-          : Icon(icon as IconData, color: color),
+          : MaterialLucideIcon(icon as IconData, color: color),
       title: Text(
         title,
         maxLines: 1,
@@ -556,7 +557,7 @@ class ProfileOverview extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(fontSize: 12, color: theme.textSecondary),
       ),
-      trailing: Icon(Icons.chevron_right, size: 20, color: theme.textMuted),
+      trailing: MaterialLucideIcon(Icons.chevron_right, size: 20, color: theme.textMuted),
       onTap: onTap,
     );
   }

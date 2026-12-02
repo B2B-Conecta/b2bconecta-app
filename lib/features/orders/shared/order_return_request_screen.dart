@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -548,7 +549,7 @@ class _OrderReturnRequestScreenState extends State<OrderReturnRequestScreen> {
         appBar: AppBar(
           title: Text(title),
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
+            icon: const MaterialLucideIcon(Icons.arrow_back),
             onPressed: _close,
           ),
         ),
@@ -661,7 +662,7 @@ class _OrderReturnRequestScreenState extends State<OrderReturnRequestScreen> {
                         onPressed: _resolving
                             ? null
                             : () => _resolve(OrderPostventaKind.rechazo),
-                        icon: const Icon(Icons.close, size: 18),
+                        icon: const MaterialLucideIcon(Icons.close, size: 18),
                         label: const Text('No aceptar'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.textPrimary,
@@ -856,7 +857,7 @@ class _OrderReturnRequestScreenState extends State<OrderReturnRequestScreen> {
     final child = Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(icon, size: 18),
+        MaterialLucideIcon(icon, size: 18),
         const SizedBox(width: 8),
         Text(label, textAlign: TextAlign.center),
       ],
@@ -888,7 +889,7 @@ class _OrderReturnRequestScreenState extends State<OrderReturnRequestScreen> {
         : 'Confirmar recepción';
     return FilledButton.icon(
       onPressed: _resolving ? null : () => _advanceReplacement(next),
-      icon: Icon(
+      icon: MaterialLucideIcon(
         next == 'en_transito' ? Icons.local_shipping_outlined : Icons.done_all,
         size: 18,
       ),
@@ -917,7 +918,7 @@ class _OrderReturnRequestScreenState extends State<OrderReturnRequestScreen> {
                     child: item.attachment.isVideo
                         ? ColoredBox(
                             color: AppColors.brandBlueContainer,
-                            child: const Icon(
+                            child: const MaterialLucideIcon(
                               Icons.videocam_outlined,
                               color: AppColors.brand,
                             ),
@@ -931,7 +932,7 @@ class _OrderReturnRequestScreenState extends State<OrderReturnRequestScreen> {
                   child: IconButton(
                     visualDensity: VisualDensity.compact,
                     onPressed: _saving ? null : () => _removeEvidence(index),
-                    icon: const Icon(Icons.close, size: 16),
+                    icon: const MaterialLucideIcon(Icons.close, size: 16),
                     style: IconButton.styleFrom(
                       backgroundColor: OrderListColors.of(context).surface,
                       foregroundColor: OrderListColors.of(context).ink,
@@ -983,7 +984,7 @@ class _PreferenceCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, color: AppColors.brand),
+              MaterialLucideIcon(icon, color: AppColors.brand),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -1009,7 +1010,7 @@ class _PreferenceCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
+              MaterialLucideIcon(
                 selected
                     ? Icons.radio_button_checked
                     : Icons.radio_button_off,
@@ -1054,12 +1055,12 @@ class _QtyStepper extends StatelessWidget {
         ),
         IconButton(
           onPressed: !enabled || value <= 1 ? null : () => onChanged(value - 1),
-          icon: const Icon(Icons.remove_circle_outline),
+          icon: const MaterialLucideIcon(Icons.remove_circle_outline),
           tooltip: 'Menos unidades',
         ),
         IconButton(
           onPressed: !enabled || value >= max ? null : () => onChanged(value + 1),
-          icon: const Icon(Icons.add_circle_outline),
+          icon: const MaterialLucideIcon(Icons.add_circle_outline),
           tooltip: 'Más unidades',
         ),
       ],

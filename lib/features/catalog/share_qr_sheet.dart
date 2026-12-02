@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -215,17 +216,17 @@ class _ShareQrCardState extends State<_ShareQrCard> {
               children: [
                 OutlinedButton.icon(
                   onPressed: _copy,
-                  icon: const Icon(Icons.link, size: 18),
+                  icon: const MaterialLucideIcon(Icons.link, size: 18),
                   label: const Text('Copiar enlace'),
                 ),
                 OutlinedButton.icon(
                   onPressed: _shareLink,
-                  icon: const Icon(Icons.ios_share_rounded, size: 18),
+                  icon: const MaterialLucideIcon(Icons.ios_share_rounded, size: 18),
                   label: const Text('Compartir enlace'),
                 ),
                 FilledButton.icon(
                   onPressed: _sharingImage ? null : _shareImage,
-                  icon: const Icon(Icons.qr_code_2, size: 18),
+                  icon: const MaterialLucideIcon(Icons.qr_code_2, size: 18),
                   label: const Text('Compartir imagen'),
                 ),
               ],

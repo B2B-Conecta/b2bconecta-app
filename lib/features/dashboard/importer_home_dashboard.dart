@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -418,7 +419,7 @@ class _ImporterHomeDashboardState extends State<ImporterHomeDashboard> {
                 IconButton(
                   tooltip: 'Buscar en el panel',
                   onPressed: onSearch,
-                  icon: const Icon(Icons.search),
+                  icon: const MaterialLucideIcon(Icons.search),
                 ),
               if (wide || widget.mobileLayout)
                 TextButton.icon(

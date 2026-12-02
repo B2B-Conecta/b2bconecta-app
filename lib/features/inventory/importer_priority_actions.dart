@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -117,7 +118,7 @@ class ImporterPriorityCard extends StatelessWidget {
         action.footnote == 'Al día' ? theme.successFg : theme.textSecondary;
     Widget glyph() {
       final icon = action.glyph == null
-          ? Icon(action.icon, color: accent, size: compact ? 22 : 20)
+          ? MaterialLucideIcon(action.icon, color: accent, size: compact ? 22 : 20)
           : LucideIcon(action.glyph!, size: compact ? 20 : 18, color: accent);
       return ExcludeSemantics(child: icon);
     }

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import '../onboarding/retailer_induction.dart';
 import '../cart/cart_product_actions.dart';
 import 'package:flutter/material.dart';
@@ -782,7 +783,7 @@ class _HomeScreenState extends State<HomeScreen>
       suffix = _searchController.text.trim().isEmpty
           ? null
           : IconButton(
-              icon: const Icon(Icons.clear, size: 20),
+              icon: const MaterialLucideIcon(Icons.clear, size: 20),
               onPressed: () {
                 _searchController.clear();
                 _applyFiltersFromUi();
@@ -792,7 +793,7 @@ class _HomeScreenState extends State<HomeScreen>
       final suffixChildren = <Widget>[
         if (_searchController.text.trim().isNotEmpty)
           IconButton(
-            icon: const Icon(Icons.clear, size: 20),
+            icon: const MaterialLucideIcon(Icons.clear, size: 20),
             onPressed: () {
               _searchController.clear();
               _applyFiltersFromUi();
@@ -807,7 +808,7 @@ class _HomeScreenState extends State<HomeScreen>
                 isLabelVisible: filterBadge > 0,
                 label: Text('$filterBadge'),
                 backgroundColor: AppColors.brand,
-                child: Icon(
+                child: MaterialLucideIcon(
                   Icons.tune,
                   color:
                       filterBadge > 0 ? AppColors.brand : AppColors.textSecondary,
@@ -824,7 +825,7 @@ class _HomeScreenState extends State<HomeScreen>
     return InputDecoration(
       hintText: 'Nombre, marca o código…',
       hintStyle: TextStyle(color: AppColors.textSecondary),
-      prefixIcon: Icon(Icons.search, color: AppColors.textSecondary),
+      prefixIcon: MaterialLucideIcon(Icons.search, color: AppColors.textSecondary),
       filled: true,
       fillColor: AppColors.fieldFill,
       contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
@@ -1295,7 +1296,7 @@ class _HomeScreenState extends State<HomeScreen>
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(
+                const MaterialLucideIcon(
                   Icons.admin_panel_settings_outlined,
                   size: 64,
                   color: AppColors.brandBlue,
@@ -1432,7 +1433,7 @@ class _HomeScreenState extends State<HomeScreen>
                                       icon: Badge(
                                         isLabelVisible: filterBadge > 0,
                                         label: Text('$filterBadge'),
-                                        child: const Icon(Icons.tune, size: 20),
+                                        child: const MaterialLucideIcon(Icons.tune, size: 20),
                                       ),
                                       label: const Text('Filtros'),
                                       style: OutlinedButton.styleFrom(
@@ -1520,7 +1521,7 @@ class _HomeScreenState extends State<HomeScreen>
                           ),
                           child: const Row(
                             children: [
-                              Icon(
+                              MaterialLucideIcon(
                                 Icons.star_rounded,
                                 size: 18,
                                 color: Color(0xFFE8A317),
@@ -1558,7 +1559,7 @@ class _HomeScreenState extends State<HomeScreen>
                         padding: const EdgeInsets.all(24),
                         children: [
                           const SizedBox(height: 120),
-                          Icon(Icons.error_outline,
+                          MaterialLucideIcon(Icons.error_outline,
                               size: 48, color: Colors.red.shade700),
                           const SizedBox(height: 12),
                           Text(
@@ -1612,7 +1613,7 @@ class _HomeScreenState extends State<HomeScreen>
                           Center(
                               child: TextButton.icon(
                             onPressed: _clearFilters,
-                            icon: const Icon(Icons.restart_alt),
+                            icon: const MaterialLucideIcon(Icons.restart_alt),
                             label: const Text('Ver todos los repuestos'),
                           )),
                         ],
@@ -1763,7 +1764,7 @@ class _HomeScreenState extends State<HomeScreen>
                             ),
                             child: const Row(
                               children: [
-                                Icon(
+                                MaterialLucideIcon(
                                   Icons.star_rounded,
                                   size: 18,
                                   color: Color(0xFFE8A317),
@@ -1884,7 +1885,7 @@ class _HomeScreenState extends State<HomeScreen>
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.error_outline,
+                MaterialLucideIcon(Icons.error_outline,
                     size: 48, color: Colors.red.shade700),
                 const SizedBox(height: 12),
                 Text(
@@ -1928,7 +1929,7 @@ class _HomeScreenState extends State<HomeScreen>
               const SizedBox(height: 12),
               TextButton.icon(
                 onPressed: _clearFilters,
-                icon: const Icon(Icons.restart_alt),
+                icon: const MaterialLucideIcon(Icons.restart_alt),
                 label: const Text('Ver todos los repuestos'),
               ),
             ],

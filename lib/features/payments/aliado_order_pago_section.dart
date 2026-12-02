@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/core/utils/stored_file_page.dart';
@@ -356,7 +357,7 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
           ],
           OutlinedButton.icon(
             onPressed: () => _abrirComprobante(context),
-            icon: const Icon(Icons.receipt_long_outlined, size: 18),
+            icon: const MaterialLucideIcon(Icons.receipt_long_outlined, size: 18),
             label: const Text('Ver comprobante de pago'),
           ),
         ],
@@ -448,7 +449,7 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () => _abrirComprobante(context),
-              icon: const Icon(Icons.image_outlined, size: 18),
+              icon: const MaterialLucideIcon(Icons.image_outlined, size: 18),
               label: const Text('Ver comprobante de pago'),
             ),
           ],
@@ -474,7 +475,7 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
                   width: double.infinity,
                   child: FilledButton.icon(
                     onPressed: _busy ? null : () => _declararPagoEfectivo(context),
-                    icon: const Icon(Icons.payments_outlined, size: 18),
+                    icon: const MaterialLucideIcon(Icons.payments_outlined, size: 18),
                     label: Text(
                       pe == PagoRevisionEstado.rechazado
                           ? 'Declarar pago en efectivo de nuevo'

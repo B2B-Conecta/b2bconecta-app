@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -165,7 +166,7 @@ class ProductImageGalleryEditor extends StatelessWidget {
                   count,
                   channel: DocumentPickChannel.camera,
                 ),
-                icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                icon: const MaterialLucideIcon(Icons.photo_camera_outlined, size: 18),
                 label: const Text('Tomar foto'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.brand,
@@ -228,7 +229,7 @@ class ProductImageGalleryEditor extends StatelessWidget {
                         ),
                         child: Padding(
                           padding: const EdgeInsets.all(2),
-                          child: Icon(
+                          child: MaterialLucideIcon(
                             Icons.zoom_in,
                             size: 14,
                             color: B2BThemeExtension.of(context).textSecondary,
@@ -261,7 +262,7 @@ class ProductImageGalleryEditor extends StatelessWidget {
                       right: 0,
                       top: 0,
                       child: IconButton(
-                        icon: const Icon(Icons.close, size: 18),
+                        icon: const MaterialLucideIcon(Icons.close, size: 18),
                         color: Colors.white,
                         style: IconButton.styleFrom(
                           backgroundColor: Colors.black45,
@@ -286,7 +287,7 @@ class ProductImageGalleryEditor extends StatelessWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(Icons.add_photo_alternate_outlined, color: Colors.grey.shade500),
+        MaterialLucideIcon(Icons.add_photo_alternate_outlined, color: Colors.grey.shade500),
         const SizedBox(height: 4),
         Text(
           label,

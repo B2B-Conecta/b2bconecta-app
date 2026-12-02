@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
@@ -137,7 +138,7 @@ class _OrderMessagePhotoState extends State<_OrderMessagePhoto> {
               child: IconButton(
                 tooltip: 'Cerrar',
                 onPressed: () => Navigator.of(ctx).pop(),
-                icon: const Icon(Icons.close),
+                icon: const MaterialLucideIcon(Icons.close),
               ),
             ),
           ],
@@ -240,7 +241,7 @@ class _OrderMessageVideoState extends State<_OrderMessageVideo> {
                   children: [
                     VideoPlayer(controller),
                     Center(
-                      child: Icon(
+                      child: MaterialLucideIcon(
                         controller.value.isPlaying
                             ? Icons.pause_circle_filled
                             : Icons.play_circle_fill,
@@ -263,7 +264,7 @@ class _OrderMessageVideoState extends State<_OrderMessageVideo> {
                         ),
                       )
                     else
-                      const Icon(
+                      const MaterialLucideIcon(
                         Icons.play_circle_fill,
                         color: Colors.white,
                         size: 42,
@@ -306,25 +307,25 @@ class OrderMessageAttachButtons extends StatelessWidget {
         IconButton(
           tooltip: 'Tomar foto',
           onPressed: enabled ? onPhotoCamera : null,
-          icon: const Icon(Icons.photo_camera_outlined),
+          icon: const MaterialLucideIcon(Icons.photo_camera_outlined),
           color: AppColors.brand,
         ),
         IconButton(
           tooltip: 'Foto de galería',
           onPressed: enabled ? onPhotoGallery : null,
-          icon: const Icon(Icons.photo_library_outlined),
+          icon: const MaterialLucideIcon(Icons.photo_library_outlined),
           color: AppColors.brand,
         ),
         IconButton(
           tooltip: 'Grabar video',
           onPressed: enabled ? onVideoCamera : null,
-          icon: const Icon(Icons.videocam_outlined),
+          icon: const MaterialLucideIcon(Icons.videocam_outlined),
           color: AppColors.brand,
         ),
         IconButton(
           tooltip: 'Video de galería',
           onPressed: enabled ? onVideoGallery : null,
-          icon: const Icon(Icons.video_library_outlined),
+          icon: const MaterialLucideIcon(Icons.video_library_outlined),
           color: AppColors.brand,
         ),
       ],

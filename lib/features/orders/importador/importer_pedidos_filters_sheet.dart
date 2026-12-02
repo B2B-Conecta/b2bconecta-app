@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'importer_pedidos_filters_draft.dart';
@@ -217,7 +218,7 @@ class _ImporterPedidosFiltersSheetState
                     IconButton(
                       tooltip: 'Cerrar',
                       onPressed: () => Navigator.of(context).maybePop(),
-                      icon: Icon(
+                      icon: MaterialLucideIcon(
                         Icons.close_rounded,
                         color: AppColors.textSecondary,
                       ),
@@ -249,7 +250,7 @@ class _ImporterPedidosFiltersSheetState
                       'Pendientes de confirmación del proveedor.',
                       style: TextStyle(fontSize: 12),
                     ),
-                    secondary: Icon(
+                    secondary: MaterialLucideIcon(
                       Icons.fiber_new_rounded,
                       color: _onlyNuevos
                           ? AppColors.brandBlue
@@ -283,7 +284,7 @@ class _ImporterPedidosFiltersSheetState
                     'Pedidos entregados que aún no tienen el pago aprobado.',
                     style: TextStyle(fontSize: 12),
                   ),
-                  secondary: Icon(
+                  secondary: MaterialLucideIcon(
                     Icons.warning_amber_rounded,
                     color: _morosoOnly
                         ? Colors.red.shade800

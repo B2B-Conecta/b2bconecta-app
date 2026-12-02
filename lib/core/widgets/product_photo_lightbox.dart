@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -287,7 +288,7 @@ class _ProductPhotoLightboxState extends State<ProductPhotoLightbox> {
                 filterQuality: FilterQuality.high,
                 semanticLabel:
                     'Foto ${_index + 1} de ${widget.slides.length}: $caption',
-                errorBuilder: (_, __, ___) => Icon(
+                errorBuilder: (_, __, ___) => MaterialLucideIcon(
                   Icons.broken_image_outlined,
                   color: ink,
                   size: 48,
@@ -315,7 +316,7 @@ class _ProductPhotoLightboxState extends State<ProductPhotoLightbox> {
                 IconButton(
                   tooltip: 'Cerrar fotos',
                   onPressed: _close,
-                  icon: const Icon(Icons.close_rounded),
+                  icon: const MaterialLucideIcon(Icons.close_rounded),
                   color: ink,
                 ),
                 Expanded(
@@ -394,7 +395,7 @@ class _ProductPhotoLightboxState extends State<ProductPhotoLightbox> {
                   IconButton(
                     tooltip: zoomed ? 'Ajustar a pantalla' : 'Acercar foto',
                     onPressed: () => _zoom(zoomed ? 1 : 2),
-                    icon: Icon(zoomed
+                    icon: MaterialLucideIcon(zoomed
                         ? Icons.fit_screen_outlined
                         : Icons.zoom_in_rounded),
                     color: ink,
@@ -572,7 +573,7 @@ class _ProductPhotoLightboxState extends State<ProductPhotoLightbox> {
                           fit: BoxFit.contain,
                           excludeFromSemantics: true,
                           errorBuilder: (_, __, ___) =>
-                              const Icon(Icons.broken_image_outlined),
+                              const MaterialLucideIcon(Icons.broken_image_outlined),
                         ),
                       ),
                     ),
@@ -701,7 +702,7 @@ class _ProductPhotoLightboxState extends State<ProductPhotoLightbox> {
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      icon: Icon(icon),
+      icon: MaterialLucideIcon(icon),
       style: IconButton.styleFrom(
         foregroundColor: ink,
         disabledForegroundColor: ink.withOpacity(0.35),

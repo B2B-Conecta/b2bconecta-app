@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/widgets/desktop_workflow.dart';
@@ -80,7 +81,7 @@ class MobileOrderActionNotice extends StatelessWidget {
             color: error ? theme.warningBg : theme.brandContainer,
             borderRadius: BorderRadius.circular(12)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(error ? Icons.error_outline : Icons.info_outline,
+          MaterialLucideIcon(error ? Icons.error_outline : Icons.info_outline,
               size: 20, color: error ? theme.warningFg : theme.textPrimary),
           const SizedBox(width: 9),
           Expanded(

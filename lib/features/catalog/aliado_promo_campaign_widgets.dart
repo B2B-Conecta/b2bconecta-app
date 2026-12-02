@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -156,7 +157,7 @@ class PromoActivePeriodChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.calendar_month_outlined, size: 14, color: fg),
+            MaterialLucideIcon(Icons.calendar_month_outlined, size: 14, color: fg),
             const SizedBox(width: 6),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -282,7 +283,7 @@ class PromoCreativeImage extends StatelessWidget {
                   .addPostFrameCallback((_) => notify(resolved));
             }
             return const Center(
-              child: Icon(Icons.broken_image_outlined, size: 40),
+              child: MaterialLucideIcon(Icons.broken_image_outlined, size: 40),
             );
           },
         );
@@ -603,7 +604,7 @@ class _AliadoPromoBannerCarouselState extends State<AliadoPromoBannerCarousel> {
                                             BorderRadius.circular(22)),
                                   ),
                                   child: compactAccess
-                                      ? const Icon(Icons.grid_view_rounded,
+                                      ? const MaterialLucideIcon(Icons.grid_view_rounded,
                                           size: 18)
                                       : const Row(
                                           mainAxisSize: MainAxisSize.min,
@@ -614,7 +615,7 @@ class _AliadoPromoBannerCarouselState extends State<AliadoPromoBannerCarousel> {
                                                     fontWeight:
                                                         FontWeight.w600)),
                                             SizedBox(width: 6),
-                                            Icon(Icons.north_east_rounded,
+                                            MaterialLucideIcon(Icons.north_east_rounded,
                                                 size: 15),
                                           ],
                                         ),
@@ -846,7 +847,7 @@ Future<void> showAliadoActivePromotionsSheet({
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(ctx),
-                    icon: const Icon(Icons.close),
+                    icon: const MaterialLucideIcon(Icons.close),
                   ),
                 ],
               ),
@@ -937,7 +938,7 @@ Future<void> showAliadoActivePromotionsSheet({
                             ),
                             const Padding(
                               padding: EdgeInsets.only(right: 12),
-                              child: Icon(
+                              child: MaterialLucideIcon(
                                 Icons.chevron_right,
                                 color: AppColors.brand,
                               ),
@@ -1040,7 +1041,7 @@ Future<PartModel?> showAliadoPromoProductsSheet({
                   tooltip: 'Cerrar promoción',
                   onPressed: () => Navigator.pop(ctx),
                   visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.close),
+                  icon: const MaterialLucideIcon(Icons.close),
                 ),
               ],
             ),
@@ -1216,7 +1217,7 @@ class _PromoProductPickTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              const Icon(
+              const MaterialLucideIcon(
                 Icons.chevron_right_rounded,
                 color: AppColors.brand,
               ),
@@ -1230,7 +1231,7 @@ class _PromoProductPickTile extends StatelessWidget {
   Widget _thumbPlaceholder() {
     return ColoredBox(
       color: AppColors.fieldFill,
-      child: Icon(
+      child: MaterialLucideIcon(
         Icons.precision_manufacturing_outlined,
         color: AppColors.textSecondary.withOpacity(0.55),
         size: 28,

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import '../onboarding/retailer_induction.dart';
 import 'package:flutter/material.dart';
 
@@ -256,7 +257,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         leading: IconButton(
             tooltip: 'Atrás',
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back_rounded)),
+            icon: const MaterialLucideIcon(Icons.arrow_back_rounded)),
         title: const Text('Detalle del repuesto',
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
         actions: _detailAppBarActions(),
@@ -292,7 +293,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           IconButton(
             tooltip: 'Compartir producto',
             onPressed: _shareProduct,
-            icon: const Icon(Icons.ios_share_rounded),
+            icon: const MaterialLucideIcon(Icons.ios_share_rounded),
           ),
       ];
 
@@ -309,7 +310,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             foregroundColor: AppColors.textPrimary,
             padding: const EdgeInsets.symmetric(horizontal: 8),
           ),
-          icon: const Icon(Icons.arrow_back_rounded, size: 24),
+          icon: const MaterialLucideIcon(Icons.arrow_back_rounded, size: 24),
           label: const Text(
             'Atrás',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),

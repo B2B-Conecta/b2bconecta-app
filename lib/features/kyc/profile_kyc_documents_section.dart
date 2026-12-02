@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/app_notice_message.dart';
 
@@ -470,7 +471,7 @@ class ProfileKycDocumentsSectionState
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.info_outline,
+                MaterialLucideIcon(Icons.info_outline,
                     size: 18, color: AppColors.brandAccent),
                 const SizedBox(width: 8),
                 Expanded(
@@ -494,7 +495,7 @@ class ProfileKycDocumentsSectionState
           Row(
             children: [
               Chip(
-                avatar: Icon(Icons.block, size: 14, color: Colors.red.shade800),
+                avatar: MaterialLucideIcon(Icons.block, size: 14, color: Colors.red.shade800),
                 label: Text(
                   'Pedidos suspendidos (morosidad)',
                   style: TextStyle(

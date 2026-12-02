@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -88,7 +89,7 @@ class _ImporterImportReviewPanelState extends State<ImporterImportReviewPanel> {
               IconButton(
                 tooltip: 'Cerrar',
                 onPressed: widget.onBack,
-                icon: Icon(Icons.close, color: theme.textSecondary),
+                icon: MaterialLucideIcon(Icons.close, color: theme.textSecondary),
               ),
             ],
           ),
@@ -197,7 +198,7 @@ class _ImporterImportReviewPanelState extends State<ImporterImportReviewPanel> {
                             await widget.onDownload!();
                             if (mounted) setState(() => _downloading = false);
                           },
-                    icon: const Icon(Icons.download_outlined),
+                    icon: const MaterialLucideIcon(Icons.download_outlined),
                     label: Text(
                       _downloading
                           ? 'Preparando Excel…'
@@ -372,7 +373,7 @@ class _ImporterImportReviewPanelState extends State<ImporterImportReviewPanel> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: theme.textPrimary, fontSize: 13),
               ),
-              trailing: Icon(Icons.edit_outlined, color: theme.textSecondary),
+              trailing: MaterialLucideIcon(Icons.edit_outlined, color: theme.textSecondary),
               onTap: () => widget.onEditRow(error),
             ),
           if (rest > 0)

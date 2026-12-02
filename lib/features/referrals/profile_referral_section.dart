@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/app_notice_message.dart';
 
@@ -149,7 +150,7 @@ class _ProfileReferralSectionState extends State<ProfileReferralSection> {
                   suffixIcon: IconButton(
                     tooltip: 'Escanear QR',
                     onPressed: _busy ? null : _scanQr,
-                    icon: const Icon(Icons.photo_camera_outlined),
+                    icon: const MaterialLucideIcon(Icons.photo_camera_outlined),
                   ),
                 ),
               ),

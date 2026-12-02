@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/b2b_header_title.dart';
@@ -60,7 +61,7 @@ class _ConsultationPhotoState extends State<ConsultationPhoto> {
         if (snapshot.hasError) {
           return TextButton.icon(
               onPressed: () => setState(() => _url = _load()),
-              icon: const Icon(Icons.refresh),
+              icon: const MaterialLucideIcon(Icons.refresh),
               label: const Text('Volver a cargar la foto'));
         }
         if (!snapshot.hasData) {

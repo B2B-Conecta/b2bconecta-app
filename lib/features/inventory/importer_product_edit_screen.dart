@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -486,7 +487,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: OutlinedButton.icon(
         onPressed: () => showProductShareSheet(context, product),
-        icon: const Icon(Icons.ios_share_rounded, size: 18),
+        icon: const MaterialLucideIcon(Icons.ios_share_rounded, size: 18),
         label: const Text('Compartir producto'),
       ),
     );
@@ -859,7 +860,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
                     const SizedBox(width: 12),
                     OutlinedButton.icon(
                       onPressed: _saving ? null : _deleteProduct,
-                      icon: Icon(Icons.delete_outline,
+                      icon: MaterialLucideIcon(Icons.delete_outline,
                           color: Colors.red.shade700),
                       label: Text(
                         'Eliminar',
@@ -889,7 +890,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
                     if (showSave) const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: _saving ? null : _deleteProduct,
-                      icon: Icon(Icons.delete_outline,
+                      icon: MaterialLucideIcon(Icons.delete_outline,
                           color: Colors.red.shade700),
                       label: Text(
                         'Eliminar producto',
@@ -1035,7 +1036,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
           onPressed: _saving || _exportingLabel ? null : _downloadQrLabel,
           icon: compact
               ? const LucideIcon(LucideGlyph.scanLine, size: 21)
-              : const Icon(Icons.qr_code_2),
+              : const MaterialLucideIcon(Icons.qr_code_2),
         ),
       if (_isEdit)
         IconButton(
@@ -1044,7 +1045,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
             context,
             widget.initial!,
           ),
-          icon: const Icon(Icons.ios_share_rounded),
+          icon: const MaterialLucideIcon(Icons.ios_share_rounded),
         ),
     ];
     return Scaffold(

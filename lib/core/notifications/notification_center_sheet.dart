@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'in_app_notification_model.dart';
@@ -57,7 +58,7 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                     _selectedIds.clear();
                   });
                 },
-                icon: const Icon(Icons.close),
+                icon: const MaterialLucideIcon(Icons.close),
               ),
             if (widget.importer && _selectionMode && _selectedIds.isNotEmpty)
               IconButton(
@@ -68,7 +69,7 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
             else if (_selectionMode && _selectedIds.isNotEmpty)
               TextButton.icon(
                 onPressed: () => _confirmAndDeleteSelected(context),
-                icon: Icon(
+                icon: MaterialLucideIcon(
                   Icons.delete_outline,
                   size: 18,
                   color: Colors.red.shade700,
@@ -87,7 +88,7 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
               IconButton(
                 tooltip: 'Marcar todo leído',
                 onPressed: () => widget.provider.markAllAsRead(),
-                icon: const Icon(Icons.done_all),
+                icon: const MaterialLucideIcon(Icons.done_all),
               )
             else if (!_selectionMode && widget.provider.unreadCount > 0)
               TextButton(
@@ -97,7 +98,7 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
             if (!_selectionMode)
               PopupMenuButton<int>(
                 tooltip: 'Más opciones',
-                icon: const Icon(Icons.more_vert),
+                icon: const MaterialLucideIcon(Icons.more_vert),
                 onSelected: (value) async {
                   if (value == 1) {
                     setState(() => _selectionMode = true);
@@ -328,7 +329,7 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                                       ),
                                     IconButton(
                                       tooltip: 'Eliminar',
-                                      icon: Icon(
+                                      icon: MaterialLucideIcon(
                                         Icons.delete_outline_rounded,
                                         size: 21,
                                         color: Colors.red.shade700,
@@ -356,7 +357,7 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
     late final Color bg;
     switch (t) {
       case 'kyc':
-        glyph = const Icon(Icons.verified_user_outlined,
+        glyph = const MaterialLucideIcon(Icons.verified_user_outlined,
             color: Colors.white, size: 18);
         bg = Colors.red.shade600;
         break;
@@ -366,12 +367,12 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
         bg = AppColors.brand;
         break;
       case 'credito':
-        glyph = const Icon(Icons.account_balance_outlined,
+        glyph = const MaterialLucideIcon(Icons.account_balance_outlined,
             color: Colors.white, size: 18);
         bg = Colors.teal.shade700;
         break;
       case 'morosidad':
-        glyph = const Icon(Icons.warning_amber_rounded,
+        glyph = const MaterialLucideIcon(Icons.warning_amber_rounded,
             color: Colors.white, size: 18);
         bg = Colors.deepOrange.shade700;
         break;
@@ -382,11 +383,11 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
         break;
       case 'pago':
         glyph =
-            const Icon(Icons.payments_outlined, color: Colors.white, size: 18);
+            const MaterialLucideIcon(Icons.payments_outlined, color: Colors.white, size: 18);
         bg = Colors.red.shade700;
         break;
       case 'supervision':
-        glyph = const Icon(Icons.admin_panel_settings_outlined,
+        glyph = const MaterialLucideIcon(Icons.admin_panel_settings_outlined,
             color: Colors.white, size: 18);
         bg = Colors.indigo.shade700;
         break;
@@ -397,33 +398,33 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
         bg = AppColors.brandBlue;
         break;
       case 'actividad':
-        glyph = const Icon(Icons.notifications_active_outlined,
+        glyph = const MaterialLucideIcon(Icons.notifications_active_outlined,
             color: Colors.white, size: 18);
         bg = AppColors.brandBlue;
         break;
       case 'pedido':
-        glyph = const Icon(Icons.local_shipping_outlined,
+        glyph = const MaterialLucideIcon(Icons.local_shipping_outlined,
             color: Colors.white, size: 18);
         bg = AppColors.brand;
         break;
       case 'envio':
       case 'logistica':
-        glyph = const Icon(Icons.local_shipping_outlined,
+        glyph = const MaterialLucideIcon(Icons.local_shipping_outlined,
             color: Colors.white, size: 18);
         bg = Colors.green.shade600;
         break;
       case 'validacion':
-        glyph = const Icon(Icons.fact_check_outlined,
+        glyph = const MaterialLucideIcon(Icons.fact_check_outlined,
             color: Colors.white, size: 18);
         bg = AppColors.brandBlue;
         break;
       case 'promocion':
         glyph =
-            const Icon(Icons.campaign_outlined, color: Colors.white, size: 18);
+            const MaterialLucideIcon(Icons.campaign_outlined, color: Colors.white, size: 18);
         bg = AppColors.brand;
         break;
       case 'inventario':
-        glyph = const Icon(Icons.inventory_2_outlined,
+        glyph = const MaterialLucideIcon(Icons.inventory_2_outlined,
             color: Colors.white, size: 18);
         bg = AppColors.brand;
         break;
@@ -436,7 +437,7 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
         bg = Colors.blue.shade700;
         break;
       default:
-        glyph = const Icon(Icons.notifications_none_outlined,
+        glyph = const MaterialLucideIcon(Icons.notifications_none_outlined,
             color: Colors.white, size: 18);
         bg = AppColors.brandAccent;
     }
@@ -547,7 +548,7 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surfaceTinted,
         surfaceTintColor: AppColors.brandBlue.withOpacity(0.08),
-        icon: const Icon(
+        icon: const MaterialLucideIcon(
           Icons.delete_forever_rounded,
           size: 36,
           color: AppColors.brand,
@@ -600,7 +601,7 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                     ),
                   ),
                   onPressed: () => Navigator.of(ctx).pop(true),
-                  icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                  icon: const MaterialLucideIcon(Icons.delete_outline_rounded, size: 20),
                   label: Text(
                     confirmLabel,
                     style: const TextStyle(fontWeight: FontWeight.w800),

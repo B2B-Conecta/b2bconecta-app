@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -38,7 +39,7 @@ class ImporterPagoTransferDetailsCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
+                MaterialLucideIcon(
                   Icons.account_balance_wallet_outlined,
                   size: 18,
                   color: AppColors.brandLink,
@@ -82,7 +83,7 @@ class ImporterPagoTransferDetailsCard extends StatelessWidget {
                         ),
                       );
                     },
-                    icon: Icon(
+                    icon: MaterialLucideIcon(
                       Icons.copy_outlined,
                       size: 18,
                       color: AppColors.brandLink,

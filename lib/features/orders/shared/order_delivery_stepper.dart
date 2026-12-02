@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'order_list_colors.dart';
 import 'order_list_entry.dart';
@@ -54,7 +55,7 @@ class OrderDeliveryStepper extends StatelessWidget {
             color: i <= current ? colors.accent : colors.surface,
             border: Border.all(
                 color: i <= current ? colors.accent : colors.border)),
-        child: Icon(i < current || done ? Icons.check_rounded : icons[i],
+        child: MaterialLucideIcon(i < current || done ? Icons.check_rounded : icons[i],
             size: 18,
             color: i <= current ? colors.onAccent : colors.secondary));
     return LayoutBuilder(builder: (context, constraints) {
@@ -122,7 +123,7 @@ class OrderDeliveryStepper extends StatelessWidget {
                                   ),
                                 ),
                                 child: i < current || done
-                                    ? Icon(Icons.check,
+                                    ? MaterialLucideIcon(Icons.check,
                                         size: 12,
                                         color: colors.dark
                                             ? Colors.black

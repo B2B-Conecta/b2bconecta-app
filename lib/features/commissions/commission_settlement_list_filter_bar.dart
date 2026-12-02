@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'commission_settlement_document_type.dart';
@@ -81,10 +82,10 @@ class _CommissionSettlementListFilterBarState
             hintText: 'Buscar importador, RIF o referencia (ML- o B2B-)',
             hintStyle: AppColors.hintStyle,
             prefixIcon:
-                Icon(Icons.search, color: AppColors.textSecondary),
+                MaterialLucideIcon(Icons.search, color: AppColors.textSecondary),
             suffixIcon: widget.searchController.text.isNotEmpty
                 ? IconButton(
-                    icon: const Icon(Icons.clear, size: 20),
+                    icon: const MaterialLucideIcon(Icons.clear, size: 20),
                     color: AppColors.textSecondary,
                     onPressed: () {
                       widget.searchController.clear();
@@ -121,7 +122,7 @@ class _CommissionSettlementListFilterBarState
           decoration: InputDecoration(
             labelText: 'Importador',
             prefixIcon:
-                const Icon(Icons.storefront_outlined, size: 20),
+                const MaterialLucideIcon(Icons.storefront_outlined, size: 20),
             filled: true,
             fillColor: AppColors.fieldFill,
             contentPadding: const EdgeInsets.symmetric(
@@ -249,7 +250,7 @@ class _CommissionSettlementListFilterBarState
                 widget.searchController.clear();
                 widget.onFiltersChanged(const CommissionSettlementFilters());
               },
-              icon: const Icon(Icons.filter_alt_off, size: 18),
+              icon: const MaterialLucideIcon(Icons.filter_alt_off, size: 18),
               label: const Text('Limpiar filtros'),
             ),
           ),

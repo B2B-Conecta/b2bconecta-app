@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -188,7 +189,7 @@ class _ReputationOverviewState extends State<ReputationOverview> {
                   tooltip: 'Cerrar',
                   visualDensity: VisualDensity.compact,
                   onPressed: () => Navigator.pop(ctx),
-                  icon: Icon(Icons.close, size: 18, color: theme.textSecondary),
+                  icon: MaterialLucideIcon(Icons.close, size: 18, color: theme.textSecondary),
                 ),
               ],
             ),
@@ -278,7 +279,7 @@ class _ReputationOverviewState extends State<ReputationOverview> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Row(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.star_rounded, size: 32, color: Color(0xFFF5A400)),
+            const MaterialLucideIcon(Icons.star_rounded, size: 32, color: Color(0xFFF5A400)),
             const SizedBox(width: 8),
             Flexible(
                 child: Text(
@@ -346,7 +347,7 @@ class _ReputationOverviewState extends State<ReputationOverview> {
   Widget _loadState(bool hasError) => hasError
       ? TextButton.icon(
           onPressed: _refreshing ? null : _refresh,
-          icon: const Icon(Icons.refresh),
+          icon: const MaterialLucideIcon(Icons.refresh),
           label: const Text('No se pudo cargar. Reintentar'))
       : const LinearProgressIndicator();
 
@@ -496,7 +497,7 @@ class _ReputationOverviewState extends State<ReputationOverview> {
           if (comment.isNotEmpty || review.answers.isNotEmpty)
             IconButton(
               tooltip: 'Ver detalle de la valoración',
-              icon: const Icon(Icons.chevron_right, size: 20),
+              icon: const MaterialLucideIcon(Icons.chevron_right, size: 20),
               color: AppColors.textSecondary,
               onPressed: () => _showDetails(
                 'Detalle de la valoración',
@@ -550,7 +551,7 @@ class _ReputationOverviewState extends State<ReputationOverview> {
                 IconButton(
                     tooltip: 'Actualizar reputación',
                     onPressed: _refreshing ? null : _refresh,
-                    icon: const Icon(Icons.refresh)),
+                    icon: const MaterialLucideIcon(Icons.refresh)),
               ]),
               widget.isImporter && wide
                   ? ImporterTourAnchor(

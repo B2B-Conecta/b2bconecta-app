@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/core/utils/stored_file_page.dart';
@@ -63,7 +64,7 @@ class AliadoImportadorFacturaSection extends StatelessWidget {
         children: [
           OutlinedButton.icon(
             onPressed: () => _abrir(context, path),
-            icon: const Icon(Icons.visibility_outlined, size: 18),
+            icon: const MaterialLucideIcon(Icons.visibility_outlined, size: 18),
             label: const Text(OrderPaymentFlowCopy.aliadoVerFactura),
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.brandLink,

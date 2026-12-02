@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'rating_questionnaire_model.dart';
@@ -143,7 +144,7 @@ class _OrderRatingFormState extends State<OrderRatingForm> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.tune_rounded, color: AppColors.brandBlue, size: 22),
+                const MaterialLucideIcon(Icons.tune_rounded, color: AppColors.brandBlue, size: 22),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -192,7 +193,7 @@ class _OrderRatingFormState extends State<OrderRatingForm> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.info_outline, size: 18, color: AppColors.brandBlue),
+                MaterialLucideIcon(Icons.info_outline, size: 18, color: AppColors.brandBlue),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(

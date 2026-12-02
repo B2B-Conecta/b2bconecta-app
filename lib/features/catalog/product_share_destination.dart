@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -99,7 +100,7 @@ class _ProductShareDestinationScreenState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
+              MaterialLucideIcon(
                 Icons.inventory_2_outlined,
                 size: 48,
                 color: AppColors.textSecondary,

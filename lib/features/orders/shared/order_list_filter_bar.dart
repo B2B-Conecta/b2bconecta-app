@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -103,10 +104,10 @@ class _OrderListFilterBarState extends State<OrderListFilterBar> {
                 hintStyle: widget.softStyle
                     ? TextStyle(color: colors.secondary, fontSize: 14)
                     : AppColors.hintStyle,
-                prefixIcon: Icon(Icons.search, color: AppColors.textSecondary),
+                prefixIcon: MaterialLucideIcon(Icons.search, color: AppColors.textSecondary),
                 suffixIcon: widget.searchController.text.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.clear, size: 20),
+                        icon: const MaterialLucideIcon(Icons.clear, size: 20),
                         color: AppColors.textSecondary,
                         onPressed: () {
                           widget.searchController.clear();
@@ -145,7 +146,7 @@ class _OrderListFilterBarState extends State<OrderListFilterBar> {
             if (widget.onFilters == null) return search;
             final filters = OutlinedButton.icon(
               onPressed: widget.onFilters,
-              icon: const Icon(Icons.tune_rounded, size: 18),
+              icon: const MaterialLucideIcon(Icons.tune_rounded, size: 18),
               label: Text(widget.activeFilterCount > 0
                   ? '${widget.filterButtonLabel} (${widget.activeFilterCount})'
                   : widget.filterButtonLabel),
@@ -230,7 +231,7 @@ class _OrderListFilterBarState extends State<OrderListFilterBar> {
                       checkmarkColor: Colors.red.shade300,
                       side: BorderSide(color: AppColors.borderSubtle),
                       backgroundColor: AppColors.fieldFill,
-                      avatar: Icon(
+                      avatar: MaterialLucideIcon(
                         Icons.warning_amber_rounded,
                         size: 16,
                         color: widget.morosoOnly

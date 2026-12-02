@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'lucide_icon.dart';
@@ -33,7 +34,7 @@ Future<void> showBandejaSheet({
                   subtitle: unreadMessages > 0
                       ? Text('$unreadMessages sin leer')
                       : null,
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: const MaterialLucideIcon(Icons.chevron_right_rounded),
                 ),
               if (onNotificationTap != null)
                 ListTile(
@@ -43,7 +44,7 @@ Future<void> showBandejaSheet({
                   subtitle: unreadNotifications > 0
                       ? Text('$unreadNotifications sin leer')
                       : null,
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: const MaterialLucideIcon(Icons.chevron_right_rounded),
                 ),
             ],
           ),

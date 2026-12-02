@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
@@ -120,7 +121,7 @@ class _ProfileGateState extends State<ProfileGate> {
         if (snapshot.hasError) {
           return _gateScaffold(
             children: [
-              Icon(Icons.error_outline, size: 48, color: Colors.red.shade700),
+              MaterialLucideIcon(Icons.error_outline, size: 48, color: Colors.red.shade700),
               const SizedBox(height: 12),
               Text(
                 'No se pudo cargar el perfil.',

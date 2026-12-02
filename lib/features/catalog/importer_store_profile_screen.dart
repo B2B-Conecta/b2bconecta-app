@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -449,7 +450,7 @@ class _ImporterStoreProfileScreenState
                           title: _profile?.displayName ?? 'Vitrina',
                           url: ImporterStoreShareLink.urlFor(widget.importerId),
                           subtitle: 'Vitrina del proveedor'),
-                      icon: const Icon(Icons.qr_code_2))
+                      icon: const MaterialLucideIcon(Icons.qr_code_2))
                 ])
           : AppBar(
               backgroundColor: desktop ? theme.surfaceCard : null,
@@ -475,7 +476,7 @@ class _ImporterStoreProfileScreenState
                     url: ImporterStoreShareLink.urlFor(widget.importerId),
                     subtitle: 'Vitrina del proveedor',
                   ),
-                  icon: const Icon(Icons.qr_code_2),
+                  icon: const MaterialLucideIcon(Icons.qr_code_2),
                 ),
                 if (_profile != null && _canMessageSupplier)
                   IconButton(
@@ -753,7 +754,7 @@ class _ImporterStoreProfileScreenState
                 fontFamily: Theme.of(context).textTheme.labelLarge?.fontFamily,
                 fontSize: 14,
                 fontWeight: FontWeight.w600)),
-        icon: const Icon(Icons.place_outlined, size: 21),
+        icon: const MaterialLucideIcon(Icons.place_outlined, size: 21),
         label: const Text('Ver ubicación'));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Material(
@@ -789,7 +790,7 @@ class _ImporterStoreProfileScreenState
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            Icon(Icons.location_on_outlined,
+                                            MaterialLucideIcon(Icons.location_on_outlined,
                                                 size: 18,
                                                 color: colors.onSurfaceVariant),
                                             const SizedBox(width: 3),
@@ -821,7 +822,7 @@ class _ImporterStoreProfileScreenState
                       Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.storefront_outlined,
+                            MaterialLucideIcon(Icons.storefront_outlined,
                                 size: 21, color: colors.onSurfaceVariant),
                             const SizedBox(width: 8),
                             Expanded(
@@ -867,7 +868,7 @@ class _ImporterStoreProfileScreenState
                                   style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w700)),
-                              leading: const Icon(Icons.info_outline, size: 20),
+                              leading: const MaterialLucideIcon(Icons.info_outline, size: 20),
                               children: details)),
                     ] else
                       const SizedBox(height: 12),
@@ -927,7 +928,7 @@ class _ImporterStoreProfileScreenState
                 : IconButton(
                     tooltip: 'Limpiar búsqueda',
                     onPressed: _mobileSearch.clear,
-                    icon: const Icon(Icons.close)),
+                    icon: const MaterialLucideIcon(Icons.close)),
             filled: true,
             fillColor: AppColors.card,
             enabledBorder: OutlineInputBorder(
@@ -1336,7 +1337,7 @@ class _StoreDetailRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 16, color: AppColors.brand),
+          MaterialLucideIcon(icon, size: 16, color: AppColors.brand),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -33,7 +34,7 @@ class ImporterOrderDateBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
+          MaterialLucideIcon(
             isActive ? Icons.schedule_rounded : Icons.event_available_outlined,
             size: 13,
             color: fg,

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/features/payments/pago_metodo.dart';
@@ -125,7 +126,7 @@ class _CarrierPagoMetodoTileState extends State<_CarrierPagoMetodoTile> {
                         onPressed: widget.saving
                             ? null
                             : () => setState(() => _detailsOpen = !_detailsOpen),
-                        icon: Icon(
+                        icon: MaterialLucideIcon(
                           _detailsOpen ? Icons.expand_less : Icons.expand_more,
                           color: AppColors.textSecondary,
                         ),

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async' show unawaited;
 
 import 'package:flutter/foundation.dart';
@@ -254,13 +255,17 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
 
   InputDecoration _inputDecoration({
     required String hint,
-    required IconData prefixIcon,
     Widget? suffixIcon,
   }) {
     final theme = B2BThemeExtension.of(context);
     return InputDecoration(
       hintText: hint,
-      prefixIcon: Icon(prefixIcon, color: theme.textSecondary),
+      prefixIcon: const Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: LucideIcon(LucideGlyph.lockKeyhole, size: 17),
+      ),
+      prefixIconColor: theme.textSecondary,
       suffixIcon: suffixIcon,
       filled: true,
       fillColor: theme.inputFill,
@@ -333,12 +338,10 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
       onSubmitted: onSubmitted,
       decoration: _inputDecoration(
         hint: hint,
-        prefixIcon: Icons.lock_outline,
         suffixIcon: IconButton(
-          icon: Icon(
-            obscure
-                ? Icons.visibility_outlined
-                : Icons.visibility_off_outlined,
+          icon: LucideIcon(
+            obscure ? LucideGlyph.eye : LucideGlyph.eyeOff,
+            size: 18,
             color: theme.textSecondary,
           ),
           onPressed: onToggleObscure,
@@ -849,7 +852,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
             child: Row(
               children: [
-                Icon(Icons.logout, color: danger, size: 22),
+                MaterialLucideIcon(Icons.logout, color: danger, size: 22),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -874,7 +877,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right, color: theme.textMuted),
+                MaterialLucideIcon(Icons.chevron_right, color: theme.textMuted),
               ],
             ),
           ),

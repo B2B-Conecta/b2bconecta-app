@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'order_list_colors.dart';
@@ -102,7 +103,7 @@ class MorosoOrderDetailNotice extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
+          MaterialLucideIcon(
             Icons.payments_outlined,
             size: compact ? 18 : 20,
             color: Colors.deepOrange.shade800,

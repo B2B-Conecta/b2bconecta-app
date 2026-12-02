@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'pago_metodo.dart';
@@ -441,7 +442,7 @@ class _ImporterPagoMetodoTileState extends State<_ImporterPagoMetodoTile> {
                             visualDensity: VisualDensity.compact,
                             tooltip: detailsLabel,
                             onPressed: toggleDetails,
-                            icon: Icon(
+                            icon: MaterialLucideIcon(
                               _detailsOpen
                                   ? Icons.expand_less
                                   : Icons.expand_more,

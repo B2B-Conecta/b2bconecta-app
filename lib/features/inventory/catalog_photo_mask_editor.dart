@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -235,7 +236,7 @@ class _CatalogPhotoMaskEditorState extends State<CatalogPhotoMaskEditor> {
                               _mask = _history.removeLast();
                               _render();
                             },
-                      icon: const Icon(Icons.undo),
+                      icon: const MaterialLucideIcon(Icons.undo),
                     ),
                   ],
                 ),

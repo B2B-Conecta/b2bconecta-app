@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/b2b_header_title.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
@@ -32,7 +33,7 @@ Widget mobileSupplierLogo(BuildContext context,
                   child: DecoratedBox(
                       decoration: BoxDecoration(
                           shape: BoxShape.circle, color: colors.surface),
-                      child: Icon(Icons.storefront_outlined,
+                      child: MaterialLucideIcon(Icons.storefront_outlined,
                           color: colors.primary, size: size * .45))))));
 }
 

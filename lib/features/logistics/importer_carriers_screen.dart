@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
@@ -216,7 +217,7 @@ class _ImporterCarriersScreenState extends State<ImporterCarriersScreen> {
                         alignment: AlignmentDirectional.centerEnd,
                         child: FilledButton.icon(
                           onPressed: () => _openCarrierForm(),
-                          icon: const Icon(Icons.local_shipping_outlined),
+                          icon: const MaterialLucideIcon(Icons.local_shipping_outlined),
                           label: const Text('Nuevo transportista'),
                         ),
                       ),
@@ -311,7 +312,7 @@ class _EmptyCarriersState extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
+              MaterialLucideIcon(
                 Icons.local_shipping_outlined,
                 size: 56,
                 color: AppColors.brandBlue.withOpacity(0.55),
@@ -335,7 +336,7 @@ class _EmptyCarriersState extends StatelessWidget {
               const SizedBox(height: 20),
               FilledButton.icon(
                 onPressed: onCreate,
-                icon: const Icon(Icons.add),
+                icon: const MaterialLucideIcon(Icons.add),
                 label: const Text('Agregar transportista'),
               ),
             ],
@@ -414,7 +415,7 @@ class _CarrierCard extends StatelessWidget {
                   child: mobile
                       ? LucideIcon(LucideGlyph.truck,
                           color: theme.brand, size: 21)
-                      : const Icon(Icons.local_shipping_outlined,
+                      : const MaterialLucideIcon(Icons.local_shipping_outlined,
                           color: AppColors.brandBlue),
                 ),
                 const SizedBox(width: 12),
@@ -474,7 +475,7 @@ class _CarrierCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.payments_outlined,
+                MaterialLucideIcon(Icons.payments_outlined,
                     size: 16, color: AppColors.textSecondary),
                 const SizedBox(width: 8),
                 Expanded(
@@ -511,20 +512,20 @@ class _CarrierCard extends StatelessWidget {
                   onPressed: onEdit,
                   icon: mobile
                       ? const LucideIcon(LucideGlyph.pencil, size: 18)
-                      : const Icon(Icons.edit_outlined, size: 18),
+                      : const MaterialLucideIcon(Icons.edit_outlined, size: 18),
                   label: const Text('Editar'),
                 ),
                 OutlinedButton.icon(
                   onPressed: onDrivers,
                   icon: mobile
                       ? const LucideIcon(LucideGlyph.user, size: 18)
-                      : const Icon(Icons.person_outline, size: 18),
+                      : const MaterialLucideIcon(Icons.person_outline, size: 18),
                   label: const Text('Conductores'),
                 ),
                 if (onDeactivate != null)
                   TextButton.icon(
                     onPressed: onDeactivate,
-                    icon: Icon(Icons.delete_outline,
+                    icon: MaterialLucideIcon(Icons.delete_outline,
                         size: 18, color: Colors.red.shade700),
                     label: Text(
                       'Desactivar',
@@ -534,7 +535,7 @@ class _CarrierCard extends StatelessWidget {
                 if (onActivate != null)
                   FilledButton.icon(
                     onPressed: onActivate,
-                    icon: const Icon(Icons.check, size: 18),
+                    icon: const MaterialLucideIcon(Icons.check, size: 18),
                     label: const Text('Activar'),
                   ),
               ],
@@ -562,7 +563,7 @@ class _InfoRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 16, color: AppColors.textSecondary),
+        MaterialLucideIcon(icon, size: 16, color: AppColors.textSecondary),
         const SizedBox(width: 8),
         Expanded(
           child: RichText(
@@ -729,7 +730,7 @@ class _CarrierDriversScreenState extends State<_CarrierDriversScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openDriverForm(),
-        icon: const Icon(Icons.person_add_outlined),
+        icon: const MaterialLucideIcon(Icons.person_add_outlined),
         label: const Text('Agregar'),
       ),
       body: _loading
@@ -792,7 +793,7 @@ class _DriversEmpty extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
+          MaterialLucideIcon(
             Icons.badge_outlined,
             size: 52,
             color: AppColors.brandBlue.withOpacity(0.55),
@@ -811,7 +812,7 @@ class _DriversEmpty extends StatelessWidget {
           const SizedBox(height: 18),
           FilledButton.icon(
             onPressed: onAdd,
-            icon: const Icon(Icons.person_add_outlined),
+            icon: const MaterialLucideIcon(Icons.person_add_outlined),
             label: const Text('Agregar conductor'),
           ),
         ],
@@ -899,12 +900,12 @@ class _DriverCard extends StatelessWidget {
                 children: [
                   TextButton.icon(
                     onPressed: onEdit,
-                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    icon: const MaterialLucideIcon(Icons.edit_outlined, size: 18),
                     label: const Text('Editar'),
                   ),
                   TextButton.icon(
                     onPressed: onToggle,
-                    icon: Icon(
+                    icon: MaterialLucideIcon(
                       driver.isActive
                           ? Icons.person_off_outlined
                           : Icons.person_outline,
@@ -937,7 +938,7 @@ class _DriverLine extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 16, color: AppColors.textSecondary),
+        MaterialLucideIcon(icon, size: 16, color: AppColors.textSecondary),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -1005,7 +1006,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      prefixIcon: Icon(icon, color: AppColors.textSecondary),
+      prefixIcon: MaterialLucideIcon(icon, color: AppColors.textSecondary),
       filled: true,
       fillColor: AppColors.fieldFill,
       errorText: label.startsWith('Nombre') ? _nameError : null,

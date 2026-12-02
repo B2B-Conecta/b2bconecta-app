@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -230,7 +231,7 @@ class CourierTimelineWidget extends StatelessWidget {
                 r.hasAdminRutaMapsUrl
             ? TextButton.icon(
                 onPressed: () => _openMaps(context, r.adminRutaMapsUrl!),
-                icon: const Icon(Icons.map_outlined, size: 16),
+                icon: const MaterialLucideIcon(Icons.map_outlined, size: 16),
                 label: const Text('Ruta en Maps'),
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
@@ -364,7 +365,7 @@ class CourierTimelineWidget extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.cancel_outlined, color: Colors.red.shade800),
+                    MaterialLucideIcon(Icons.cancel_outlined, color: Colors.red.shade800),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -491,7 +492,7 @@ class _ProgressBar extends StatelessWidget {
                   : (s.current
                       ? AppColors.brandAccent
                       : AppColors.textMuted);
-              return Icon(
+              return MaterialLucideIcon(
                 s.icon,
                 size: web ? 14 : (compact ? 18 : 22),
                 color: color,
@@ -533,7 +534,7 @@ class _StepRow extends StatelessWidget {
             shape: BoxShape.circle,
             border: Border.all(color: color.withOpacity(0.5)),
           ),
-          child: Icon(s.icon, size: iconSize, color: color),
+          child: MaterialLucideIcon(s.icon, size: iconSize, color: color),
         ),
         SizedBox(width: web ? 6 : (compact ? 8 : 10)),
         Expanded(
@@ -553,7 +554,7 @@ class _StepRow extends StatelessWidget {
                     ),
                   ),
                   if (s.done)
-                    Icon(
+                    MaterialLucideIcon(
                       Icons.check_circle,
                       size: web ? 15 : (compact ? 17 : 19),
                       color: AppColors.brand,

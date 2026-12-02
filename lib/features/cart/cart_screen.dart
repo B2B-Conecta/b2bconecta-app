@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import '../onboarding/retailer_induction.dart';
 import 'dart:async';
 
@@ -989,7 +990,7 @@ class _CartScreenState extends State<CartScreen> {
                           _submitting || _choosingDelivery || _cart.restoring
                               ? null
                               : _recoverPendingCheckout,
-                      icon: const Icon(Icons.refresh),
+                      icon: const MaterialLucideIcon(Icons.refresh),
                       label: const Text('Verificar confirmación anterior')))),
       body: _cart.restoring || (_cart.isEmpty && !_cart.canEdit)
           ? Center(
@@ -1049,7 +1050,7 @@ class _CartScreenState extends State<CartScreen> {
                         RetailerTourTarget(
                           child: FilledButton.icon(
                               onPressed: () => Navigator.of(context).pop(),
-                              icon: const Icon(Icons.search),
+                              icon: const MaterialLucideIcon(Icons.search),
                               label: const Text('Explorar catálogo')),
                         ),
                       ],
@@ -1644,7 +1645,7 @@ class _CartLineCard extends StatelessWidget {
 
   Widget _thumbPlaceholder() => ColoredBox(
       color: AppColors.surfaceTinted,
-      child: Icon(Icons.image_outlined, color: AppColors.textMuted, size: 24));
+      child: MaterialLucideIcon(Icons.image_outlined, color: AppColors.textMuted, size: 24));
 }
 
 class _CartQuantityControl extends StatelessWidget {
@@ -1924,7 +1925,7 @@ class _QtyButton extends StatelessWidget {
             child: SizedBox(
               width: 44,
               height: 44,
-              child: Icon(
+              child: MaterialLucideIcon(
                 icon,
                 size: 18,
                 color: enabled

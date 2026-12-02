@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -254,7 +255,7 @@ class _CatalogImportPreviewDetailsDialogState
         children: [
           Row(
             children: [
-              Icon(Icons.table_chart_outlined,
+              MaterialLucideIcon(Icons.table_chart_outlined,
                   color: AppColors.brandBlue, size: 22),
               const SizedBox(width: 8),
               Expanded(
@@ -289,7 +290,7 @@ class _CatalogImportPreviewDetailsDialogState
                 onPressed: () => Navigator.of(context).pop(
                   CatalogImportPreviewDetailsAction.dismiss,
                 ),
-                icon: const Icon(Icons.close_rounded),
+                icon: const MaterialLucideIcon(Icons.close_rounded),
               ),
             ],
           ),
@@ -335,7 +336,7 @@ class _CatalogImportPreviewDetailsDialogState
               isDense: true,
               hintText: 'Filtrar por SKU, nombre u otra celda…',
               hintStyle: AppColors.hintStyle,
-              prefixIcon: const Icon(Icons.search, size: 20),
+              prefixIcon: const MaterialLucideIcon(Icons.search, size: 20),
               suffixIcon: _query.isEmpty
                   ? null
                   : IconButton(
@@ -345,7 +346,7 @@ class _CatalogImportPreviewDetailsDialogState
                         _searchController.clear();
                         _setQuery('');
                       },
-                      icon: const Icon(Icons.clear, size: 18),
+                      icon: const MaterialLucideIcon(Icons.clear, size: 18),
                     ),
               filled: true,
               fillColor: AppColors.fieldFill,
@@ -387,12 +388,12 @@ class _CatalogImportPreviewDetailsDialogState
           ButtonSegment(
             value: CatalogImportPreviewPanelSize.compact,
             tooltip: 'Panel compacto',
-            icon: Icon(Icons.view_compact_outlined, size: 16),
+            icon: MaterialLucideIcon(Icons.view_compact_outlined, size: 16),
           ),
           ButtonSegment(
             value: CatalogImportPreviewPanelSize.full,
             tooltip: 'Vista completa',
-            icon: Icon(Icons.open_in_full_rounded, size: 16),
+            icon: MaterialLucideIcon(Icons.open_in_full_rounded, size: 16),
           ),
         ],
         selected: {_panelSize},
@@ -490,7 +491,7 @@ class _CatalogImportPreviewDetailsDialogState
                   onPressed: _sourceRows.containsKey(rows[i])
                       ? () => unawaited(_editRow(rows[i]))
                       : null,
-                  icon: const Icon(Icons.edit_outlined, size: 17),
+                  icon: const MaterialLucideIcon(Icons.edit_outlined, size: 17),
                 )),
               DataCell(
                 Text(
@@ -623,7 +624,7 @@ class _CatalogImportPreviewDetailsDialogState
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 44),
                 ),
-                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                icon: const MaterialLucideIcon(Icons.arrow_forward_rounded, size: 18),
                 label: const Text('Continuar'),
               ),
             ),
@@ -676,7 +677,7 @@ class _StatChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: fg),
+          MaterialLucideIcon(icon, size: 14, color: fg),
           const SizedBox(width: 4),
           Text(
             label,
@@ -711,7 +712,7 @@ class _HeaderChip extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null) ...[
-          Icon(icon, size: 13, color: color),
+          MaterialLucideIcon(icon, size: 13, color: color),
           const SizedBox(width: 3),
         ],
         Text(

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'mobile_payment_declaration_summary.dart';
 
@@ -219,7 +220,7 @@ class _ImporterOrderPagoVerificationSectionState
         if (ref.hasComprobantePago)
           OutlinedButton.icon(
             onPressed: _busy ? null : () => _abrirComprobante(context),
-            icon: const Icon(Icons.receipt_long_outlined, size: 18),
+            icon: const MaterialLucideIcon(Icons.receipt_long_outlined, size: 18),
             label: Text(differentProofs
                 ? 'Ver comprobante de referencia'
                 : 'Ver comprobante'),
@@ -340,7 +341,7 @@ class _ImporterOrderPagoVerificationSectionState
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _abrirComprobante(context),
-              icon: const Icon(Icons.receipt_long_outlined, size: 18),
+              icon: const MaterialLucideIcon(Icons.receipt_long_outlined, size: 18),
               label: Text(pathsDistintos > 1
                   ? 'Ver comprobante (referencia)'
                   : 'Ver comprobante'),
@@ -438,7 +439,7 @@ class _ImporterOrderPagoVerificationSectionState
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _abrirComprobante(context),
-              icon: const Icon(Icons.receipt_long_outlined, size: 18),
+              icon: const MaterialLucideIcon(Icons.receipt_long_outlined, size: 18),
               label: const Text('Ver comprobante'),
             ),
           ],

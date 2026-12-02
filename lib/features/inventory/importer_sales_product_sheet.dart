@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -207,13 +208,13 @@ class _ImporterSalesProductSheetState
                 decoration: InputDecoration(
                   isDense: true,
                   hintText: 'Buscar por nombre o SKU…',
-                  prefixIcon: const Icon(Icons.search, size: 20),
+                  prefixIcon: const MaterialLucideIcon(Icons.search, size: 20),
                   suffixIcon: _searchCtrl.text.isEmpty
                       ? null
                       : IconButton(
                           tooltip: 'Limpiar',
                           onPressed: () => _searchCtrl.clear(),
-                          icon: const Icon(Icons.close, size: 18),
+                          icon: const MaterialLucideIcon(Icons.close, size: 18),
                         ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),

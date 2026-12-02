@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -703,7 +704,7 @@ class _StatusPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: color),
+          MaterialLucideIcon(icon, size: 14, color: color),
           const SizedBox(width: 6),
           Text(
             label,
@@ -761,7 +762,7 @@ class _ProductPanel extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 18, color: AppColors.brandAccent),
+              MaterialLucideIcon(icon, size: 18, color: AppColors.brandAccent),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -802,7 +803,7 @@ class _ProductPanel extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: onOpenList,
-                icon: const Icon(Icons.open_in_full, size: 16),
+                icon: const MaterialLucideIcon(Icons.open_in_full, size: 16),
                 label: Text(
                   count > preview.length
                       ? 'Ver listado ($count)'

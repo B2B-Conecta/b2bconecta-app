@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -319,7 +320,7 @@ class _VariantCartPickerSheetState extends State<VariantCartPickerSheet> {
                         ),
                       ),
                       if (meetsMoq)
-                        const Icon(
+                        const MaterialLucideIcon(
                           Icons.check_circle_outline,
                           size: 18,
                           color: AppColors.brandBlue,
@@ -521,7 +522,7 @@ class _VariantThumb extends StatelessWidget {
   Widget _placeholder() {
     return ColoredBox(
       color: AppColors.fieldFill,
-      child: Icon(
+      child: MaterialLucideIcon(
         Icons.image_outlined,
         size: 22,
         color: Colors.grey.shade500,
@@ -565,7 +566,7 @@ class _QuantityStepper extends StatelessWidget {
               minimumSize: const Size(40, 40),
               padding: EdgeInsets.zero,
             ),
-            icon: const Icon(Icons.remove, size: 18),
+            icon: const MaterialLucideIcon(Icons.remove, size: 18),
           ),
           SizedBox(
             width: 36,
@@ -586,7 +587,7 @@ class _QuantityStepper extends StatelessWidget {
               minimumSize: const Size(40, 40),
               padding: EdgeInsets.zero,
             ),
-            icon: const Icon(Icons.add, size: 18),
+            icon: const MaterialLucideIcon(Icons.add, size: 18),
           ),
         ],
       ),

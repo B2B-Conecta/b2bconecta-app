@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -65,7 +66,7 @@ class PickupLocationDisplaySection extends StatelessWidget {
             const SizedBox(height: 8),
             TextButton.icon(
               onPressed: () => _openMaps(context, maps),
-              icon: const Icon(Icons.map_outlined, size: 18),
+              icon: const MaterialLucideIcon(Icons.map_outlined, size: 18),
               label: const Text(OrderPickupFlowCopy.abrirMapas),
             ),
           ],
@@ -199,7 +200,7 @@ class _ImporterConfirmPickupSectionState extends State<ImporterConfirmPickupSect
                   color: Colors.white,
                 ),
               )
-            : const Icon(Icons.check_circle_outline),
+            : const MaterialLucideIcon(Icons.check_circle_outline),
         label: const Text(OrderPickupFlowCopy.importadorRecoleccionBoton),
       ),
     );
@@ -360,7 +361,7 @@ class _ConfirmPickupDialogState extends State<_ConfirmPickupDialog> {
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.add_location_alt_outlined, size: 18),
+                      : const MaterialLucideIcon(Icons.add_location_alt_outlined, size: 18),
                   label: Text(
                     _locations.isEmpty
                         ? 'Agregar ubicación'
@@ -442,7 +443,7 @@ class _PickupChoice extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, color: AppColors.brand),
+              MaterialLucideIcon(icon, color: AppColors.brand),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -467,7 +468,7 @@ class _PickupChoice extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
+              MaterialLucideIcon(
                 selected ? Icons.radio_button_checked : Icons.radio_button_off,
                 color: selected ? AppColors.brand : AppColors.textSecondary,
               ),

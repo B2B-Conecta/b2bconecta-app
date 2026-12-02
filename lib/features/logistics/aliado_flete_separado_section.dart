@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/core/utils/stored_file_page.dart';
@@ -223,7 +224,7 @@ class _AliadoFleteSeparadoSectionState extends State<AliadoFleteSeparadoSection>
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.receipt_long_outlined,
+            MaterialLucideIcon(Icons.receipt_long_outlined,
                 size: 20, color: Colors.amber.shade900),
             const SizedBox(width: 10),
             Expanded(
@@ -264,7 +265,7 @@ class _AliadoFleteSeparadoSectionState extends State<AliadoFleteSeparadoSection>
         children: [
           Row(
             children: [
-              Icon(Icons.local_shipping_outlined,
+              MaterialLucideIcon(Icons.local_shipping_outlined,
                   size: 20, color: Colors.teal.shade800),
               const SizedBox(width: 8),
               Expanded(
@@ -277,7 +278,7 @@ class _AliadoFleteSeparadoSectionState extends State<AliadoFleteSeparadoSection>
                   ),
                 ),
               ),
-              Icon(Icons.check_circle, size: 18, color: Colors.green.shade700),
+              MaterialLucideIcon(Icons.check_circle, size: 18, color: Colors.green.shade700),
             ],
           ),
           if (name != null && name.isNotEmpty) ...[
@@ -301,7 +302,7 @@ class _AliadoFleteSeparadoSectionState extends State<AliadoFleteSeparadoSection>
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: () => _abrirFactura(context, path),
-            icon: const Icon(Icons.visibility_outlined, size: 18),
+            icon: const MaterialLucideIcon(Icons.visibility_outlined, size: 18),
             label: const Text('Ver factura del flete'),
             style: OutlinedButton.styleFrom(foregroundColor: AppColors.brandBlue),
           ),
@@ -330,7 +331,7 @@ class _AliadoFleteSeparadoSectionState extends State<AliadoFleteSeparadoSection>
           children: [
             Row(
               children: [
-                Icon(Icons.payments_outlined,
+                MaterialLucideIcon(Icons.payments_outlined,
                     size: 20, color: Colors.green.shade800),
                 const SizedBox(width: 8),
                 Expanded(
@@ -363,7 +364,7 @@ class _AliadoFleteSeparadoSectionState extends State<AliadoFleteSeparadoSection>
             OutlinedButton.icon(
               onPressed: () =>
                   _abrirComprobante(context, r.fleteComprobantePagoStoragePath!),
-              icon: const Icon(Icons.visibility_outlined, size: 18),
+              icon: const MaterialLucideIcon(Icons.visibility_outlined, size: 18),
               label: const Text('Ver comprobante del flete'),
             ),
           ],
@@ -429,7 +430,7 @@ class _AliadoFleteSeparadoSectionState extends State<AliadoFleteSeparadoSection>
                     context,
                     r.fleteComprobantePagoStoragePath!,
                   ),
-                  icon: const Icon(Icons.visibility_outlined, size: 18),
+                  icon: const MaterialLucideIcon(Icons.visibility_outlined, size: 18),
                   label: const Text('Ver comprobante enviado'),
                 ),
               ],
@@ -539,7 +540,7 @@ class _AliadoFleteSeparadoSectionState extends State<AliadoFleteSeparadoSection>
         ],
         Row(
           children: [
-            Icon(Icons.local_shipping_outlined, color: Colors.teal.shade800),
+            MaterialLucideIcon(Icons.local_shipping_outlined, color: Colors.teal.shade800),
             const SizedBox(width: 8),
             Expanded(
               child: Text(

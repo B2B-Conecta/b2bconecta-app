@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -298,7 +299,7 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
                     IconButton(
                       tooltip: 'Cerrar notificaciones',
                       onPressed: widget.onClose,
-                      icon: const Icon(Icons.close, size: 18),
+                      icon: const MaterialLucideIcon(Icons.close, size: 18),
                     ),
                   ],
                 ),

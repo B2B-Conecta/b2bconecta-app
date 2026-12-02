@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/b2b_header_title.dart';
 import '../../../app/theme/b2b_theme_extension.dart';
@@ -136,10 +137,10 @@ class MobileOrderChatCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12)),
               clipBehavior: Clip.antiAlias,
               child: image == null
-                  ? Icon(Icons.inventory_2_outlined, color: theme.textSecondary)
+                  ? MaterialLucideIcon(Icons.inventory_2_outlined, color: theme.textSecondary)
                   : Image.network(image,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => Icon(
+                      errorBuilder: (_, __, ___) => MaterialLucideIcon(
                           Icons.inventory_2_outlined,
                           color: theme.textSecondary))),
           const SizedBox(width: 10),
@@ -168,7 +169,7 @@ class MobileOrderChatCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(9)),
                           child: Row(mainAxisSize: MainAxisSize.min, children: [
                             if (statusIcon != null) ...[
-                              Icon(statusIcon,
+                              MaterialLucideIcon(statusIcon,
                                   size: 16, color: theme.textPrimary),
                               const SizedBox(width: 5)
                             ],

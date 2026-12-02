@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 
@@ -175,7 +176,7 @@ class _GuestSupplierStoreScreenState extends State<GuestSupplierStoreScreen> {
                     url: ImporterStoreShareLink.urlFor(widget.importerId),
                     subtitle: 'Vitrina del proveedor',
                   ),
-                  icon: const Icon(Icons.qr_code_2),
+                  icon: const MaterialLucideIcon(Icons.qr_code_2),
                 ),
                 TextButton(
                   onPressed: widget.onRegister,
@@ -569,7 +570,7 @@ class _GuestImagePlaceholder extends StatelessWidget {
     final b = Theme.of(context).brightness;
     return ColoredBox(
       color: AppColors.surfaceTintedFor(b),
-      child: Icon(
+      child: MaterialLucideIcon(
         Icons.image_outlined,
         size: 32,
         color: AppColors.textMutedFor(b),

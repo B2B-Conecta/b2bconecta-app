@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -43,7 +44,7 @@ class ProfileInfoIcon extends StatelessWidget {
       constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
       tooltip: 'Más información',
       onPressed: () => _show(context),
-      icon: Icon(
+      icon: MaterialLucideIcon(
         Icons.info_outline,
         size: iconSize,
         color: AppColors.textSecondary,
@@ -224,7 +225,7 @@ class _ProfileCollapsibleSectionState extends State<ProfileCollapsibleSection> {
                         iconSize: compact ? 16 : 18,
                       ),
                     ...widget.trailingActions,
-                    Icon(
+                    MaterialLucideIcon(
                       _open ? Icons.expand_less : Icons.expand_more,
                       size: compact ? 20 : 24,
                       color: AppColors.textSecondary,

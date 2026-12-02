@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
@@ -103,7 +104,7 @@ class OrderSummaryHeader extends StatelessWidget {
               width: 18,
               height: 18,
               child: CircularProgressIndicator(strokeWidth: 2))
-          : const Icon(Icons.more_horiz),
+          : const MaterialLucideIcon(Icons.more_horiz),
     );
     if (detailSummary) {
       return OrderDetailOverview(
@@ -227,7 +228,7 @@ class OrderSummaryHeader extends StatelessWidget {
         if (!detailSummary && step.isNotEmpty) ...[
           const SizedBox(height: 10),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(
+            MaterialLucideIcon(
                 warning
                     ? Icons.info_outline
                     : closed
@@ -275,7 +276,7 @@ class OrderSummaryHeader extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(expanded ? Icons.expand_less : Icons.arrow_forward,
+                      MaterialLucideIcon(expanded ? Icons.expand_less : Icons.arrow_forward,
                           size: 18),
                       const SizedBox(width: 8),
                       Flexible(

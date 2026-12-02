@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -147,7 +148,7 @@ class _SpecsAccordion extends StatelessWidget {
           initiallyExpanded: true,
           tilePadding: const EdgeInsets.symmetric(horizontal: 12),
           childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          leading: Icon(Icons.list_alt_rounded,
+          leading: MaterialLucideIcon(Icons.list_alt_rounded,
               size: 22, color: AppColors.textSecondary),
           title: const Text('Especificaciones',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),

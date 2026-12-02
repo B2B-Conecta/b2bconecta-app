@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'motolink_pro_logo_bytes.dart';
@@ -45,7 +46,7 @@ class MotoLinkProLogo extends StatelessWidget {
           fit: fit,
           gaplessPlayback: true,
           filterQuality: FilterQuality.medium,
-          errorBuilder: (_, __, ___) => Icon(
+          errorBuilder: (_, __, ___) => MaterialLucideIcon(
             Icons.hub_outlined,
             size: height * 0.65,
             color: white ? AppColors.white : AppColors.brand,
@@ -75,7 +76,7 @@ class B2bConectaMark extends StatelessWidget {
       height: size,
       fit: BoxFit.contain,
       filterQuality: FilterQuality.medium,
-      errorBuilder: (_, __, ___) => Icon(
+      errorBuilder: (_, __, ___) => MaterialLucideIcon(
         Icons.hub_outlined,
         size: size * 0.85,
         color: forceWhite ? AppColors.white : AppColors.brand,

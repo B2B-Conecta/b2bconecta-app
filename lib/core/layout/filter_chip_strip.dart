@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -63,7 +64,7 @@ class StripChip extends StatelessWidget {
       ),
       avatar: icon == null
           ? null
-          : Icon(
+          : MaterialLucideIcon(
               icon,
               size: 16,
               color: selected ? accent : AppColors.textSecondary,

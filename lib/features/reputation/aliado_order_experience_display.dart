@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -30,7 +31,7 @@ class AliadoExperienceStarsRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: List.generate(5, (i) {
         final filled = stars > i;
-        return Icon(
+        return MaterialLucideIcon(
           filled ? Icons.star : Icons.star_border,
           size: size,
           color: filled ? filledColor : theme.textMuted,
@@ -63,7 +64,7 @@ class AliadoOrderExperienceStatusChip extends StatelessWidget {
     if (pendiente) {
       return Chip(
         avatar:
-            Icon(Icons.star_outline, size: 16, color: AppColors.brandAccent),
+            MaterialLucideIcon(Icons.star_outline, size: 16, color: AppColors.brandAccent),
         label: const Text(
           'Valoración pendiente',
           style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
@@ -80,7 +81,7 @@ class AliadoOrderExperienceStatusChip extends StatelessWidget {
     final stars = ref.aliadoExperienceStars ?? 0;
     final tone = ratingValueColor(stars.clamp(1, 5));
     return Chip(
-      avatar: Icon(Icons.star, size: 16, color: tone),
+      avatar: MaterialLucideIcon(Icons.star, size: 16, color: tone),
       label: Text(
         'Valorado · $stars/5',
         style: TextStyle(
@@ -203,7 +204,7 @@ class _AliadoOrderExperienceRegisteredCardState
         children: [
           Row(
             children: [
-              Icon(Icons.verified_outlined,
+              MaterialLucideIcon(Icons.verified_outlined,
                   size: 18, color: Colors.purple.shade800),
               const SizedBox(width: 6),
               Expanded(

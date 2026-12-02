@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async' show scheduleMicrotask, Timer, unawaited;
 
 import 'package:flutter/foundation.dart'
@@ -1523,8 +1524,8 @@ class _MainShellState extends State<MainShell> {
           navItems: [
             for (final destination in _aliadoDestinations)
               BottomNavigationBarItem(
-                  icon: Icon(destination.icon),
-                  activeIcon: Icon(destination.selectedIcon),
+                  icon: MaterialLucideIcon(destination.icon),
+                  activeIcon: MaterialLucideIcon(destination.selectedIcon),
                   label: destination.label)
           ],
         );
@@ -1878,10 +1879,24 @@ class _ProfileTabState extends State<_ProfileTab>
           size: 22,
           color: theme.brand,
         ),
-        title: const Text('Atención al cliente',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-        subtitle: const Text('Reclamos', style: TextStyle(fontSize: 12)),
-        trailing: const Icon(Icons.chevron_right, size: 20),
+        title: Text('Atención al cliente',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: theme.textPrimary,
+            )),
+        subtitle: Text(
+          widget.embedInDesktopShell
+              ? 'Reclamos'
+              : 'Reclamos con el equipo B2B Conecta.',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 12, color: theme.textSecondary),
+        ),
+        trailing: LucideIcon(LucideGlyph.chevronRight,
+            size: 20, color: theme.textMuted),
         onTap: () => _openSupportTickets(),
       );
     }
@@ -1925,7 +1940,7 @@ class _ProfileTabState extends State<_ProfileTab>
                   ],
                 ),
               ),
-              const Icon(
+              const MaterialLucideIcon(
                 Icons.chevron_right,
                 color: AppColors.brand,
               ),
@@ -2011,7 +2026,7 @@ class _ProfileTabState extends State<_ProfileTab>
       accountActionsInShell: true,
       omitKycDocuments: _isAliado,
       overviewSupport: showSupportEntry
-          ? _buildSupportEntryCard(inProfileGroup: widget.embedInDesktopShell)
+          ? _buildSupportEntryCard(inProfileGroup: true)
           : null,
       key: ValueKey<Object>(
         '${widget.profile.id}_${widget.profile.businessName}_${widget.profile.rif}_${widget.profile.role}_${widget.profile.kycStatus}_${widget.profile.primerosPedidosContadoEntregados}_${widget.profile.creditLimit}_${widget.profile.creditoPreactivadoPorAdmin}_${widget.profile.logoStoragePath}_${widget.profile.fiscalMapsUrl}',

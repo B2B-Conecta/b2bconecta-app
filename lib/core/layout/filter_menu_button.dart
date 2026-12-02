@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -104,7 +105,7 @@ class FilterPillButton extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
+                MaterialLucideIcon(
                   icon,
                   size: 16,
                   color: active ? accent : theme.textSecondary,
@@ -120,7 +121,7 @@ class FilterPillButton extends StatelessWidget {
                 ),
                 if (showChevron) ...[
                   const SizedBox(width: 2),
-                  Icon(
+                  MaterialLucideIcon(
                     open ? Icons.expand_less : Icons.expand_more,
                     size: 18,
                     color: active ? accent : theme.textSecondary,
@@ -158,10 +159,10 @@ class FilterMenuOption extends StatelessWidget {
       leadingIcon: SizedBox(
         width: 18,
         child: selected
-            ? Icon(Icons.check, size: 18, color: theme.brand)
+            ? MaterialLucideIcon(Icons.check, size: 18, color: theme.brand)
             : (icon == null
                 ? null
-                : Icon(icon, size: 16, color: theme.textSecondary)),
+                : MaterialLucideIcon(icon, size: 16, color: theme.textSecondary)),
       ),
       child: Padding(
         padding: const EdgeInsets.only(right: 12),

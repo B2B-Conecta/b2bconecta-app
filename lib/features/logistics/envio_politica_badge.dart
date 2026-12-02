@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -32,7 +33,7 @@ class EnvioPoliticaBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(_icon(code), size: compact ? 12 : 15, color: colors.$2),
+          MaterialLucideIcon(_icon(code), size: compact ? 12 : 15, color: colors.$2),
           const SizedBox(width: 4),
           Flexible(
             child: Text(
@@ -104,7 +105,7 @@ class EnvioPoliticaNotas extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
+                const MaterialLucideIcon(
                   Icons.local_shipping_outlined,
                   size: 16,
                   color: AppColors.brandBlue,

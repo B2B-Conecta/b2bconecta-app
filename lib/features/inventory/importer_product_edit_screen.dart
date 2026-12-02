@@ -1087,8 +1087,6 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
                       onPressed: _saving ? null : _save,
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 48),
-                        backgroundColor: const Color(0xFF004BDD),
-                        foregroundColor: Colors.white,
                         shape: const StadiumBorder(),
                       ),
                       child: Text(

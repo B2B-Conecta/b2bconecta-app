@@ -773,7 +773,6 @@ class _MobileReviewDetail extends StatelessWidget {
               FilledButton(
                 onPressed: () => Navigator.pop(context),
                 style: FilledButton.styleFrom(
-                  backgroundColor: _reputationBlue,
                   foregroundColor: Colors.white,
                   minimumSize: const Size(0, 48),
                   shape: RoundedRectangleBorder(

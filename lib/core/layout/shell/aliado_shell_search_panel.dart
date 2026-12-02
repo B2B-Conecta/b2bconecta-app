@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/cart/cart_product_actions.dart';
@@ -494,7 +495,7 @@ class _AliadoShellSearchPanelState extends State<AliadoShellSearchPanel> {
         onPressed: enabled ? () => widget.onAdd(part) : null,
       style: FilledButton.styleFrom(
         elevation: 0,
-        backgroundColor: inCart ? theme.brandContainer : B2BBrandHero.start,
+        backgroundColor: inCart ? theme.brandContainer : AppColors.primaryAction,
         foregroundColor:
             inCart ? B2BBrandHero.start : B2BBrandHero.foreground,
         disabledBackgroundColor:

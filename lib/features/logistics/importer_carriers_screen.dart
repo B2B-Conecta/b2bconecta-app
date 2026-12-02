@@ -729,7 +729,6 @@ class _CarrierDriversScreenState extends State<_CarrierDriversScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openDriverForm(),
-        backgroundColor: AppColors.brand,
         icon: const Icon(Icons.person_add_outlined),
         label: const Text('Agregar'),
       ),

@@ -178,7 +178,6 @@ class _EntrepreneurStatusBody extends StatelessWidget {
                   MainShellTabController.navigateToProfileKycDocumentation();
                 },
                 style: FilledButton.styleFrom(
-                  backgroundColor: theme.brand,
                   foregroundColor: theme.surfaceCard,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),

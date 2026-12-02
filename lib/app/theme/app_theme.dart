@@ -52,6 +52,9 @@ class AppColors {
 
   /// Tono claro / acento (referencia oficial — modo claro).
   static const brandAccent = Color(0xFF0C47FA);
+
+  /// Fondo de las acciones principales en los flujos de compra e inventario.
+  static const primaryAction = Color(0xFF004BDD);
   static const black = Color(0xFF000000);
   static const white = Color(0xFFFFFFFF);
 
@@ -186,7 +189,7 @@ SnackBarThemeData _snackBarTheme({
       fontWeight: FontWeight.w600,
       height: 1.35,
     ),
-    actionBackgroundColor: const Color(0xFF004BDD),
+    actionBackgroundColor: AppColors.primaryAction,
     actionTextColor: AppColors.white,
     disabledActionTextColor: foreground.withOpacity(0.45),
     closeIconColor: foreground,
@@ -272,7 +275,7 @@ ThemeData buildAppTheme() {
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: primary,
+        backgroundColor: AppColors.primaryAction,
         foregroundColor: AppColors.white,
         elevation: 0,
         padding: const EdgeInsets.symmetric(vertical: 16),
@@ -282,7 +285,7 @@ ThemeData buildAppTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: primary,
+        backgroundColor: AppColors.primaryAction,
         foregroundColor: AppColors.white,
       ),
     ),
@@ -399,8 +402,8 @@ ThemeData buildAppDarkTheme() {
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: primary,
-        foregroundColor: onSurface,
+        backgroundColor: AppColors.primaryAction,
+        foregroundColor: AppColors.white,
         elevation: 0,
         padding: const EdgeInsets.symmetric(vertical: 16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -409,8 +412,8 @@ ThemeData buildAppDarkTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: primary,
-        foregroundColor: onSurface,
+        backgroundColor: AppColors.primaryAction,
+        foregroundColor: AppColors.white,
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -425,5 +428,21 @@ ThemeData buildAppDarkTheme() {
     ),
     cardColor: surface,
     dividerColor: AppDarkTokens.border,
+  );
+}
+
+ThemeData withAdminButtonColors(ThemeData theme) {
+  final colors = theme.colorScheme;
+  final style = FilledButton.styleFrom(
+    backgroundColor: colors.primary,
+    foregroundColor: colors.onPrimary,
+  );
+  return theme.copyWith(
+    filledButtonTheme: FilledButtonThemeData(
+      style: style.merge(theme.filledButtonTheme.style),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: style.merge(theme.elevatedButtonTheme.style),
+    ),
   );
 }

@@ -183,7 +183,6 @@ class AliadoProductCard extends StatelessWidget {
                             onPressed: onTap,
                             style: FilledButton.styleFrom(
                                 minimumSize: Size(0, scaler.scale(42)),
-                                backgroundColor: supplierBlue,
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 8, vertical: 10),
                                 shape: RoundedRectangleBorder(

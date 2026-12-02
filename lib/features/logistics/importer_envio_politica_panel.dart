@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/segmented_filter_bar.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
@@ -155,7 +156,6 @@ class _ImporterEnvioPoliticaPanelState
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    final onBrand = Theme.of(context).colorScheme.onPrimary;
     final undefined = _tipo == EnvioPolitica.noDefinido;
     final mobile = widget.mobilePadding != null;
     const intro =
@@ -163,15 +163,13 @@ class _ImporterEnvioPoliticaPanelState
     final saveButton = FilledButton(
       onPressed: _saving ? null : _save,
       style: FilledButton.styleFrom(
-        backgroundColor: theme.brand,
-        foregroundColor: onBrand,
         minimumSize: Size.fromHeight(mobile ? 46 : 42),
       ),
       child: _saving
           ? SizedBox(
               width: 18,
               height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2, color: onBrand),
+              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.white),
             )
           : const Text('Guardar política'),
     );

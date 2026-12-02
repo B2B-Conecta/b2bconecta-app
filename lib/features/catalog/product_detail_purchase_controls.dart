@@ -326,7 +326,6 @@ class _PurchaseControlsState extends State<ProductDetailPurchaseControls> {
                 ? addAction
                 : null,
         style: FilledButton.styleFrom(
-            backgroundColor: widget.compact ? const Color(0xFF004BDD) : null,
             foregroundColor: widget.compact ? AppColors.white : null,
             minimumSize: const Size(0, 48),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),

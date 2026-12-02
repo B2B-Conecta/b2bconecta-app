@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
@@ -100,8 +101,7 @@ class ChatComposer extends StatelessWidget {
                   builder: (context, _) => Tooltip(
                     message: 'Enviar mensaje',
                     child: Material(
-                      color:
-                          mobileStyle ? const Color(0xFF004BDD) : theme.brand,
+                      color: AppColors.primaryAction,
                       shape: const CircleBorder(),
                       child: InkWell(
                         customBorder: const CircleBorder(),
@@ -120,15 +120,13 @@ class ChatComposer extends StatelessWidget {
                                     height: 18,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: theme.surfaceCard,
+                                      color: AppColors.white,
                                     ),
                                   )
                                 : Icon(
                                     Icons.send_rounded,
                                     size: 18,
-                                    color: mobileStyle
-                                        ? Colors.white
-                                        : theme.surfaceCard,
+                                    color: AppColors.white,
                                   ),
                           ),
                         ),

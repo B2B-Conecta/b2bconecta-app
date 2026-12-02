@@ -1069,7 +1069,6 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
   Widget build(BuildContext context) {
     final tour = _ImporterTourController.instance;
     final theme = B2BThemeExtension.of(context);
-    final onBrand = Theme.of(context).colorScheme.onPrimary;
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = Size(constraints.maxWidth, constraints.maxHeight);
@@ -1308,8 +1307,6 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
                             FilledButton(
                               onPressed: tour.next,
                               style: FilledButton.styleFrom(
-                                backgroundColor: theme.brand,
-                                foregroundColor: onBrand,
                                 minimumSize: const Size(108, 36),
                                 visualDensity: VisualDensity.compact,
                               ),

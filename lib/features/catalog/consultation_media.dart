@@ -101,7 +101,6 @@ PreferredSizeWidget consultationAppBar(
         List<Widget>? actions}) =>
     AppBar(
         automaticallyImplyLeading: automaticallyImplyLeading,
-        backgroundColor: const Color(0xFF004BDD),
         foregroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         toolbarHeight: 72,

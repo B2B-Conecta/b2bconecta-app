@@ -1245,9 +1245,8 @@ class _CartScreenState extends State<CartScreen> {
                               child: FilledButton(
                                 onPressed: canConfirm ? _checkout : null,
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFF004BDD),
                                   disabledBackgroundColor:
-                                      const Color(0xFF004BDD).withOpacity(0.35),
+                                      AppColors.primaryAction.withOpacity(0.35),
                                   minimumSize: const Size(double.infinity, 50),
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 12, vertical: 14),
@@ -1309,9 +1308,8 @@ class _CartScreenState extends State<CartScreen> {
                                   child: FilledButton(
                                     onPressed: canConfirm ? _checkout : null,
                                     style: FilledButton.styleFrom(
-                                      backgroundColor: const Color(0xFF004BDD),
                                       disabledBackgroundColor:
-                                          const Color(0xFF004BDD).withOpacity(0.35),
+                                          AppColors.primaryAction.withOpacity(0.35),
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(14),
                                       ),

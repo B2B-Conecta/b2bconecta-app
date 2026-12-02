@@ -2,9 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:motolink_pro_app/app/theme/app_dark_tokens.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/app/theme/theme_controller.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_chrome.dart';
 
 void main() {
@@ -31,16 +33,57 @@ void main() {
     expect(AppColors.successForeground, AppDarkTokens.successFg);
   });
 
-  test('AdminUsersChrome reacciona a brightness', () {
-    AppColors.brightness = Brightness.light;
+  test('AdminUsersChrome reacciona al modo del tema', () async {
+    SharedPreferences.setMockInitialValues({});
+    final controller = ThemeController.instance;
+    addTearDown(() => controller.setMode(ThemeMode.light));
+    await controller.setMode(ThemeMode.light);
     expect(AdminUsersChrome.brand, const Color(0xFF2563EB));
     expect(AdminUsersChrome.cardColor, Colors.white);
 
-    AppColors.brightness = Brightness.dark;
+    await controller.setMode(ThemeMode.dark);
     expect(AdminUsersChrome.brand, AppDarkTokens.brand);
     expect(AdminUsersChrome.cardColor, AppDarkTokens.surfaceElevated);
     expect(AdminUsersChrome.titleColor, AppDarkTokens.textPrimary);
   });
+
+  for (final theme in [buildAppTheme(), buildAppDarkTheme()]) {
+    testWidgets('primary actions share one blue in ${theme.brightness}',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: theme,
+        home: Scaffold(
+          body: Column(children: [
+            FilledButton(onPressed: () {}, child: const Text('Nuevo producto')),
+            ElevatedButton(onPressed: () {}, child: const Text('Guardar')),
+            const FilledButton(onPressed: null, child: Text('En espera')),
+          ]),
+        ),
+      ));
+
+      Color? fillOf(Finder button) => tester
+          .widget<Material>(
+            find.descendant(of: button, matching: find.byType(Material)).first,
+          )
+          .color;
+
+      const actionBlue = Color(0xFF004BDD);
+      expect(fillOf(find.widgetWithText(FilledButton, 'Nuevo producto')),
+          actionBlue);
+      expect(fillOf(find.byType(ElevatedButton)), actionBlue);
+      expect(fillOf(find.widgetWithText(FilledButton, 'En espera')),
+          isNot(actionBlue));
+      expect(theme.filledButtonTheme.style!.foregroundColor!.resolve({}),
+          Colors.white);
+      expect(_contrastRatio(Colors.white, actionBlue), greaterThan(4.5));
+
+      final admin = withAdminButtonColors(theme);
+      expect(admin.filledButtonTheme.style!.backgroundColor!.resolve({}),
+          theme.colorScheme.primary);
+      expect(admin.elevatedButtonTheme.style!.backgroundColor!.resolve({}),
+          theme.colorScheme.primary);
+    });
+  }
 
   test('texto primario supera umbral AA (4.5:1) sobre surface', () {
     expect(

@@ -1045,7 +1045,6 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                               if (unread > 0) ...[
                                 const SizedBox(width: 6),
                                 Badge(
-                                    backgroundColor: mobileChatBlue,
                                     textColor: Colors.white,
                                     label: Text('$unread'))
                               ]

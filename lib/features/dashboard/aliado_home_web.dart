@@ -1859,9 +1859,9 @@ class _WebAddButton extends StatelessWidget {
                 backgroundColor: WidgetStateProperty.resolveWith((states) {
                   if (added) return theme.brandContainer;
                   if (states.contains(WidgetState.hovered)) {
-                    return Color.lerp(B2BBrandHero.start, B2BBrandHero.end, .28);
+                    return Color.lerp(AppColors.primaryAction, B2BBrandHero.end, .28);
                   }
-                  return B2BBrandHero.start;
+                  return AppColors.primaryAction;
                 }),
                 foregroundColor: WidgetStatePropertyAll(
                   added ? B2BBrandHero.start : B2BBrandHero.foreground,

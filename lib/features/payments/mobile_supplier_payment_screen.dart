@@ -537,12 +537,9 @@ class _MobileSupplierPaymentScreenState
           alignment: Alignment.centerLeft,
           child: FilledButton.icon(
               style: FilledButton.styleFrom(
-                  backgroundColor: _theme.brand,
-                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   minimumSize: const Size(48, 48)),
               onPressed: _openReceipt,
-              icon: Icon(Icons.receipt_long_outlined,
-                  color: Theme.of(context).colorScheme.onPrimary),
+              icon: const Icon(Icons.receipt_long_outlined),
               label: const Text('Ver comprobante'))),
     ]));
   }
@@ -1354,10 +1351,6 @@ class _MobileSupplierPaymentScreenState
                               width: double.infinity,
                               child: FilledButton(
                                 style: FilledButton.styleFrom(
-                                    backgroundColor: _theme.brand,
-                                    foregroundColor: Theme.of(context)
-                                        .colorScheme
-                                        .onPrimary,
                                     disabledBackgroundColor: desktop &&
                                             waitingForInvoice
                                         ? _theme.warningBg

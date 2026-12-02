@@ -171,7 +171,6 @@ extension _MobileSupportTickets on _SupportTicketsScreenState {
               child: FilledButton.icon(
                   onPressed: canCreate ? _openMobileCreate : null,
                   style: FilledButton.styleFrom(
-                      backgroundColor: supportMobileBlue,
                       foregroundColor: Colors.white,
                       minimumSize: const Size(0, 48),
                       padding: const EdgeInsets.all(12)),

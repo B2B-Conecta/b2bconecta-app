@@ -10,6 +10,7 @@ import '../logistics/carrier_eta_format.dart';
 import '../logistics/carrier_flete_pago_modo.dart';
 import '../logistics/envio_politica.dart';
 import '../logistics/importer_carrier_model.dart';
+import '../onboarding/retailer_induction.dart';
 import '../orders/shared/mobile_chat_widgets.dart';
 import '../profile/profile_model.dart';
 import 'cart_service.dart';
@@ -336,16 +337,18 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
           _queryDeliveryOptions(
             'list_importer_carriers_for_checkout',
             () => widget.loadCarriers(id,
-                state:
-                    _profileAddress ? widget.profile.estado : _state.text.trim(),
-                city: _profileAddress ? widget.profile.ciudad : _city.text.trim(),
+                state: _profileAddress
+                    ? widget.profile.estado
+                    : _state.text.trim(),
+                city:
+                    _profileAddress ? widget.profile.ciudad : _city.text.trim(),
                 latitude: _profileAddress ? widget.profile.latitude : null,
                 longitude: _profileAddress ? widget.profile.longitude : null),
           ),
           _queryDeliveryOptions(
             'list_customer_pickup_for_checkout',
-            () async => await widget.loadPickups?.call(id) ??
-                <CheckoutPickupOption>[],
+            () async =>
+                await widget.loadPickups?.call(id) ?? <CheckoutPickupOption>[],
           ),
         ]);
         final options = results[0] as List<ImporterCarrierModel>;
@@ -462,7 +465,9 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
       }
       _go(2);
     } else {
-      if (!_currencyValid || !_deliveryValid) return;
+      if (isRetailerTourFor(widget.profile.id) ||
+          !_currencyValid ||
+          !_deliveryValid) return;
       setState(() {
         _sending = true;
         _error = null;
@@ -626,7 +631,7 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
       ]));
 
   List<Widget> _addressStep() => [
-        _heading('¿Dónde recibes tu pedido?'),
+        RetailerTourTarget(child: _heading('¿Dónde recibes tu pedido?')),
         _card([
           RadioListTile<String>(
               contentPadding: EdgeInsets.zero,
@@ -812,9 +817,12 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
                         textAlign: TextAlign.center))),
           ]),
         ]),
-        const Padding(
+        const RetailerTourTarget(
+          child: Padding(
             padding: EdgeInsets.only(bottom: 12),
-            child: Text('Revisa cómo recibir cada envío.')),
+            child: Text('Revisa cómo recibir cada envío.'),
+          ),
+        ),
         if (_loading)
           const Padding(
               padding: EdgeInsets.all(24),
@@ -1086,7 +1094,7 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
                   ? 'Entrega y costo por confirmar'
                   : 'Transporte: ${_chosen[id]!.companyName}'),
             const Divider(height: 24),
-            _supplierCurrency(id),
+            RetailerTourTarget(child: _supplierCurrency(id)),
           ]),
         Align(
             alignment: Alignment.centerRight,
@@ -1289,93 +1297,113 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
               child: desktop && created
                   ? _desktopSuccess()
                   : DesktopWorkflow(
-                    header: created ? null : _steps(),
-                    body: AbsorbPointer(
-                        absorbing: _sending || _savingAddress,
-                        child: Form(
-                            key: _form,
-                            child: ListView(
-                                controller: _scroll,
-                                padding: const EdgeInsets.all(16),
-                                children: created
-                                    ? _success()
-                                    : _step == 0
-                                        ? _addressStep()
-                                        : _step == 1
-                                            ? _deliveryStep()
-                                            : _reviewStep()))),
-                    actions: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (sideSummary && !created) ...[
-                                Text('Resumen de tu compra',
-                                    style: Theme.of(context).textTheme.titleMedium),
-                                const SizedBox(height: 12),
-                                for (final entry in _totals.suppliers.entries)
-                                  _row(_supplier(entry.key),
-                                      '${formatRefAmount(entry.value.net)} ${entry.value.payUsd ? 'USD' : 'REF'}'),
-                                const Divider(),
-                              ],
-                              if (!created && _step == 1)
-                                _row('Envíos (${_groups.length} proveedores)',
-                                    _shippingLabel,
-                                    bold: true),
-                              if (!created && _step == 2) ...[
-                                _row(
-                                    _totals.mixedCurrencies
-                                        ? 'Productos por moneda'
-                                        : _totals.shippingPending
-                                            ? 'Subtotal productos'
-                                            : 'Total estimado',
-                                    _payableLabel,
-                                    bold: true),
-                                if (_totals.shippingPending)
-                                  const Padding(
-                                      padding: EdgeInsets.only(bottom: 6),
-                                      child: Text('Envíos por confirmar',
-                                          style: TextStyle(fontSize: 12))),
-                              ],
-                              if (_error != null)
-                                Semantics(
-                                    liveRegion: true,
-                                    child: Padding(
-                                        padding: const EdgeInsets.only(bottom: 8),
-                                        child: Text(_error!,
-                                            style: TextStyle(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .error,
-                                                fontSize: 13)))),
-                              if (created)
-                                _successActions(gap: 0)
-                              else
-                                FilledButton(
-                                  onPressed: _sending ||
-                                              _loading ||
-                                              _savingAddress ||
-                                              (_step == 1 && !_deliveryValid) ||
-                                              (_step == 2 && !_currencyValid)
-                                          ? null
-                                          : _next,
-                                  style: FilledButton.styleFrom(
-                                      backgroundColor: mobileChatBlue,
-                                      foregroundColor: Colors.white,
-                                      minimumSize: const Size(0, 50)),
-                                  child: _sending
-                                      ? const SizedBox(
-                                          width: 22,
-                                          height: 22,
-                                          child: CircularProgressIndicator(
-                                              strokeWidth: 2, color: Colors.white))
-                                      : Text([
-                                          'Continuar con la entrega →',
-                                          'Revisar pedido →',
-                                          'Confirmar pedido'
-                                        ][_step])),
-                            ])),
-              )),
+                      header: created ? null : _steps(),
+                      body: RetailerTourScreen(
+                        stop: [
+                          RetailerTourStop.address,
+                          RetailerTourStop.delivery,
+                          RetailerTourStop.review,
+                        ][_step],
+                        enabled: !created,
+                        child: AbsorbPointer(
+                            absorbing: _sending || _savingAddress,
+                            child: Form(
+                                key: _form,
+                                child: ListView(
+                                    controller: _scroll,
+                                    padding: const EdgeInsets.all(16),
+                                    children: created
+                                        ? _success()
+                                        : _step == 0
+                                            ? _addressStep()
+                                            : _step == 1
+                                                ? _deliveryStep()
+                                                : _reviewStep()))),
+                      ),
+                      actions: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (sideSummary && !created) ...[
+                                  Text('Resumen de tu compra',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium),
+                                  const SizedBox(height: 12),
+                                  for (final entry in _totals.suppliers.entries)
+                                    _row(_supplier(entry.key),
+                                        '${formatRefAmount(entry.value.net)} ${entry.value.payUsd ? 'USD' : 'REF'}'),
+                                  const Divider(),
+                                ],
+                                if (!created && _step == 1)
+                                  _row('Envíos (${_groups.length} proveedores)',
+                                      _shippingLabel,
+                                      bold: true),
+                                if (!created && _step == 2) ...[
+                                  _row(
+                                      _totals.mixedCurrencies
+                                          ? 'Productos por moneda'
+                                          : _totals.shippingPending
+                                              ? 'Subtotal productos'
+                                              : 'Total estimado',
+                                      _payableLabel,
+                                      bold: true),
+                                  if (_totals.shippingPending)
+                                    const Padding(
+                                        padding: EdgeInsets.only(bottom: 6),
+                                        child: Text('Envíos por confirmar',
+                                            style: TextStyle(fontSize: 12))),
+                                ],
+                                if (_error != null)
+                                  Semantics(
+                                      liveRegion: true,
+                                      child: Padding(
+                                          padding:
+                                              const EdgeInsets.only(bottom: 8),
+                                          child: Text(_error!,
+                                              style: TextStyle(
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .error,
+                                                  fontSize: 13)))),
+                                if (created)
+                                  _successActions(gap: 0)
+                                else
+                                  ListenableBuilder(
+                                    listenable: retailerTourSession,
+                                    builder: (context, _) => FilledButton(
+                                        onPressed: _sending ||
+                                                _loading ||
+                                                _savingAddress ||
+                                                (_step == 1 &&
+                                                    !_deliveryValid) ||
+                                                (_step == 2 &&
+                                                    (!_currencyValid ||
+                                                        isRetailerTourFor(
+                                                            widget.profile.id)))
+                                            ? null
+                                            : _next,
+                                        style: FilledButton.styleFrom(
+                                            backgroundColor: mobileChatBlue,
+                                            foregroundColor: Colors.white,
+                                            minimumSize: const Size(0, 50)),
+                                        child: _sending
+                                            ? const SizedBox(
+                                                width: 22,
+                                                height: 22,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                        color: Colors.white))
+                                            : Text([
+                                                'Continuar con la entrega →',
+                                                'Revisar pedido →',
+                                                'Confirmar pedido'
+                                              ][_step])),
+                                  ),
+                              ])),
+                    )),
         ));
   }
 }

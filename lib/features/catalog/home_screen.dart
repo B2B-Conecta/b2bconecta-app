@@ -1,4 +1,5 @@
 import '../onboarding/retailer_induction.dart';
+import '../cart/cart_product_actions.dart';
 import 'package:flutter/material.dart';
 
 import 'aliado_catalog_categories.dart';
@@ -1183,15 +1184,39 @@ class _HomeScreenState extends State<HomeScreen>
   Widget build(BuildContext context) {
     final screen = _buildScreen(context);
     if (widget.homeRole != AppHomeRole.aliado) return screen;
-    return RetailerTourScreen(
-      stop: RetailerTourStop.catalog,
-      onNext: _openTourProduct,
-      child: screen,
+    return FutureBuilder<List<PartModel>>(
+      future: _partsFuture,
+      builder: (context, snapshot) => ListenableBuilder(
+        listenable: CartService.instance,
+        child: screen,
+        builder: (context, child) {
+          final loading = snapshot.connectionState != ConnectionState.done;
+          return RetailerTourScreen(
+            stop: RetailerTourStop.catalog,
+            onNext: !loading && !snapshot.hasError && _tourProduct != null
+                ? _openTourProduct
+                : null,
+            catalogHint: loading
+                ? 'Espera a que carguen los repuestos para continuar.'
+                : snapshot.hasError
+                    ? 'Vuelve a cargar el catálogo para continuar con la guía.'
+                    : null,
+            child: child!,
+          );
+        },
+      ),
     );
   }
 
+  PartModel? get _tourProduct => _loadedParts.where((part) =>
+      CartProductActions.blockReason(
+        part: part,
+        profile: widget.profile,
+        cart: CartService.instance,
+      ) == null).firstOrNull;
+
   void _openTourProduct() {
-    final part = _loadedParts.firstOrNull;
+    final part = _tourProduct;
     if (part == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -1306,8 +1331,13 @@ class _HomeScreenState extends State<HomeScreen>
     if (widget.homeRole == AppHomeRole.importador) {
       return Scaffold(
         backgroundColor: AppColors.background,
-        appBar: appBar,
-        body: const ImporterInventoryDashboard(),
+        body: ImporterInventoryDashboard(
+          mobileProfile: widget.embedInDesktopShell ? null : widget.profile,
+          onMessagesTap: widget.onMessagesTap,
+          onNotificationTap: widget.onNotificationTap,
+          unreadMessages: widget.unreadMessages,
+          unreadNotifications: widget.unreadNotifications,
+        ),
       );
     }
 

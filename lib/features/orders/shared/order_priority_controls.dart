@@ -23,7 +23,8 @@ class OrderPriorityControls extends StatelessWidget {
       required this.onPending,
       required this.pendingFirst,
       required this.onSort,
-      this.compact = false});
+      this.compact = false,
+      this.pendingLabel = 'Por gestionar'});
   final PedidosListScope scope;
   final ValueChanged<PedidosListScope> onScope;
   final bool pendingOnly;
@@ -32,6 +33,7 @@ class OrderPriorityControls extends StatelessWidget {
   final bool pendingFirst;
   final ValueChanged<bool> onSort;
   final bool compact;
+  final String pendingLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -108,7 +110,7 @@ class OrderPriorityControls extends StatelessWidget {
           !pendingOnly && scope == PedidosListScope.todos,
           () => onScope(PedidosListScope.todos),
           showCompactIcon: false),
-      chip('Por gestionar', Icons.schedule_outlined, pendingOnly, onPending,
+      chip(pendingLabel, Icons.schedule_outlined, pendingOnly, onPending,
           pending: true, count: pendingCount),
       chip(
           'En curso',

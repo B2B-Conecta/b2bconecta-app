@@ -4,6 +4,8 @@ import 'pago_metodo.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/profile/profile_section_helpers.dart';
 
 /// Importador: métodos aceptados + datos de cuenta para que el aliado transfiera.
@@ -12,10 +14,12 @@ class ImporterAcceptedPagoMetodosSection extends StatefulWidget {
     super.key,
     required this.profile,
     this.onSaved,
+    this.commercialMobile = false,
   });
 
   final ProfileModel profile;
   final VoidCallback? onSaved;
+  final bool commercialMobile;
 
   @override
   State<ImporterAcceptedPagoMetodosSection> createState() =>
@@ -201,10 +205,15 @@ class _ImporterAcceptedPagoMetodosSectionState
   @override
   Widget build(BuildContext context) {
     final showSave = _dirty || _soloDivisasDirty;
+    final mobile = widget.commercialMobile;
+    final theme = B2BThemeExtension.of(context);
 
     return ProfileCollapsibleSection(
       title: 'Métodos de pago y cuentas',
       subtitle: _pagoSectionSubtitle(),
+      leading: mobile
+          ? _PaymentMethodIcon(icon: LucideGlyph.creditCard, theme: theme)
+          : null,
       initiallyExpanded: false,
       infoMessage:
           'Opcional: active los métodos que acepta y, si quiere, los datos de cada cuenta. '
@@ -214,15 +223,17 @@ class _ImporterAcceptedPagoMetodosSectionState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Material(
-            color: Colors.white,
+            color: mobile ? theme.surfaceSubtle : Colors.white,
             borderRadius: AppDecorations.radius12,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: AppDecorations.radius12,
                 border: Border.all(
-                  color: _pagoSoloDivisas
-                      ? Colors.green.shade400
-                      : AppColors.borderSubtle,
+                  color: mobile
+                      ? theme.borderSubtle
+                      : _pagoSoloDivisas
+                          ? Colors.green.shade400
+                          : AppColors.borderSubtle,
                 ),
               ),
               child: Padding(
@@ -234,6 +245,12 @@ class _ImporterAcceptedPagoMetodosSectionState
                         value: _pagoSoloDivisas,
                         onChanged: _saving ? null : _onSoloDivisasChanged,
                         contentPadding: EdgeInsets.zero,
+                        subtitle: mobile
+                            ? const Text(
+                                'Limita las opciones de pago de la tienda a divisas.',
+                                style: TextStyle(fontSize: 12),
+                              )
+                            : null,
                         title: const Text(
                           'Solo pagos en divisas (USD)',
                           style: TextStyle(
@@ -257,12 +274,14 @@ class _ImporterAcceptedPagoMetodosSectionState
           const SizedBox(height: 8),
           ..._visibleMetodos.map(
             (code) => _ImporterPagoMetodoTile(
+              key: ValueKey(code),
               code: code,
+              commercialMobile: mobile,
               checked: _selected.contains(code),
               saving: _saving,
               controller: _instruccionesControllers[code]!,
-              showUsdDiscountInfo: !_pagoSoloDivisas &&
-                  PagoMetodo.qualifiesForUsdDiscount(code),
+              showUsdDiscountInfo:
+                  !_pagoSoloDivisas && PagoMetodo.qualifiesForUsdDiscount(code),
               onCheckedChanged: (v) {
                 setState(() {
                   if (v) {
@@ -303,7 +322,9 @@ class _ImporterAcceptedPagoMetodosSectionState
 
 class _ImporterPagoMetodoTile extends StatefulWidget {
   const _ImporterPagoMetodoTile({
+    super.key,
     required this.code,
+    required this.commercialMobile,
     required this.checked,
     required this.saving,
     required this.controller,
@@ -313,6 +334,7 @@ class _ImporterPagoMetodoTile extends StatefulWidget {
   });
 
   final String code;
+  final bool commercialMobile;
   final bool checked;
   final bool saving;
   final TextEditingController controller;
@@ -321,7 +343,8 @@ class _ImporterPagoMetodoTile extends StatefulWidget {
   final VoidCallback onInstructionsChanged;
 
   @override
-  State<_ImporterPagoMetodoTile> createState() => _ImporterPagoMetodoTileState();
+  State<_ImporterPagoMetodoTile> createState() =>
+      _ImporterPagoMetodoTileState();
 }
 
 class _ImporterPagoMetodoTileState extends State<_ImporterPagoMetodoTile> {
@@ -341,18 +364,32 @@ class _ImporterPagoMetodoTileState extends State<_ImporterPagoMetodoTile> {
   @override
   Widget build(BuildContext context) {
     final hasData = widget.controller.text.trim().isNotEmpty;
+    final mobile = widget.commercialMobile;
+    final theme = B2BThemeExtension.of(context);
+    final detailsLabel =
+        _detailsOpen ? 'Ocultar datos de cuenta' : 'Ver datos de cuenta';
+    final toggleDetails = widget.saving
+        ? null
+        : () => setState(() => _detailsOpen = !_detailsOpen);
+    final methodIcon = switch (widget.code) {
+      PagoMetodo.pagoMovil => LucideGlyph.smartphone,
+      PagoMetodo.transferencia => LucideGlyph.landmark,
+      _ => LucideGlyph.badgeDollarSign,
+    };
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: Colors.white,
+        color: mobile ? theme.surfaceCard : Colors.white,
         borderRadius: AppDecorations.radius12,
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: AppDecorations.radius12,
             border: Border.all(
-              color: widget.checked
-                  ? AppColors.brandBlue.withOpacity(0.35)
-                  : AppColors.borderSubtle,
+              color: mobile
+                  ? theme.borderSubtle
+                  : widget.checked
+                      ? AppColors.brandBlue.withOpacity(0.35)
+                      : AppColors.borderSubtle,
             ),
           ),
           child: Column(
@@ -364,8 +401,19 @@ class _ImporterPagoMetodoTileState extends State<_ImporterPagoMetodoTile> {
                     ? null
                     : (v) => widget.onCheckedChanged(v == true),
                 dense: true,
-                contentPadding: const EdgeInsets.fromLTRB(4, 0, 8, 0),
-                controlAffinity: ListTileControlAffinity.leading,
+                contentPadding: EdgeInsets.fromLTRB(mobile ? 8 : 4, 0, 8, 0),
+                controlAffinity: mobile
+                    ? ListTileControlAffinity.trailing
+                    : ListTileControlAffinity.leading,
+                subtitle: mobile
+                    ? Text(
+                        PagoMetodo.isBolivares(widget.code)
+                            ? 'Bolívares'
+                            : 'Divisas',
+                        style:
+                            TextStyle(fontSize: 12, color: theme.textSecondary),
+                      )
+                    : null,
                 title: Row(
                   children: [
                     Expanded(
@@ -386,23 +434,39 @@ class _ImporterPagoMetodoTileState extends State<_ImporterPagoMetodoTile> {
                       ),
                   ],
                 ),
-                secondary: widget.checked
-                    ? IconButton(
-                        visualDensity: VisualDensity.compact,
-                        tooltip: _detailsOpen
-                            ? 'Ocultar datos de cuenta'
-                            : 'Ver datos de cuenta',
-                        onPressed: widget.saving
-                            ? null
-                            : () => setState(() => _detailsOpen = !_detailsOpen),
-                        icon: Icon(
-                          _detailsOpen ? Icons.expand_less : Icons.expand_more,
-                          color: AppColors.textSecondary,
-                        ),
-                      )
-                    : null,
+                secondary: mobile
+                    ? _PaymentMethodIcon(icon: methodIcon, theme: theme)
+                    : widget.checked
+                        ? IconButton(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: detailsLabel,
+                            onPressed: toggleDetails,
+                            icon: Icon(
+                              _detailsOpen
+                                  ? Icons.expand_less
+                                  : Icons.expand_more,
+                              color: AppColors.textSecondary,
+                            ),
+                          )
+                        : null,
               ),
-              if (widget.checked && !_detailsOpen && hasData)
+              if (mobile && widget.checked)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: toggleDetails,
+                    icon: LucideIcon(
+                      _detailsOpen
+                          ? LucideGlyph.chevronDown
+                          : LucideGlyph.chevronRight,
+                      size: 16,
+                    ),
+                    label: Text(!_detailsOpen && hasData
+                        ? 'Editar datos de cuenta'
+                        : detailsLabel),
+                  ),
+                ),
+              if (!mobile && widget.checked && !_detailsOpen && hasData)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(48, 0, 12, 8),
                   child: Text(
@@ -438,6 +502,25 @@ class _ImporterPagoMetodoTileState extends State<_ImporterPagoMetodoTile> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PaymentMethodIcon extends StatelessWidget {
+  const _PaymentMethodIcon({required this.icon, required this.theme});
+
+  final LucideGlyph icon;
+  final B2BThemeExtension theme;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: theme.brandContainer,
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: LucideIcon(icon, size: 18, color: theme.brand),
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
+import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 import 'importer_sales_product_sheet.dart';
 import 'importer_sales_snapshot.dart';
 
@@ -388,6 +389,16 @@ class _SalesSkuSheet extends StatelessWidget {
 }
 
 Widget _sheetHeader(BuildContext context, String title, String subtitle) {
+  if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        importerPanelHeader(context, title),
+        const SizedBox(height: 8),
+        Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+      ],
+    );
+  }
   final theme = B2BThemeExtension.of(context);
   return Row(
     crossAxisAlignment: CrossAxisAlignment.start,

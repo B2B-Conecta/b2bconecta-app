@@ -1,6 +1,7 @@
 import 'package:crop_your_image/crop_your_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 
 import 'catalog_photo_adjustments.dart';
 import 'catalog_photo_mask_editor.dart';
@@ -228,13 +229,16 @@ class _CatalogPhotoEditorState extends State<CatalogPhotoEditor> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(
-            title: Text(batch == null ? 'Editar foto' : 'Editar $batch fotos')),
+        extendBody: true,
+        appBar: importerWorkflowAppBar(
+          context,
+          batch == null ? 'Editar foto' : 'Editar $batch fotos',
+        ),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               children: [
                 if (batch != null)
                   const Padding(
@@ -440,11 +444,13 @@ class _CatalogPhotoEditorState extends State<CatalogPhotoEditor> {
                   onChangeEnd: disabled ? null : (_) => _render(),
                 ),
                 const Text('Las transparencias se conservan en PNG.'),
+                const SafeArea(top: false, child: SizedBox(height: 20)),
               ],
             ),
           ),
         ),
         bottomNavigationBar: SafeArea(
+          top: false,
           minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: Center(
             heightFactor: 1,
@@ -513,7 +519,7 @@ class _CatalogCropPageState extends State<_CatalogCropPage> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Recortar foto')),
+        appBar: importerWorkflowAppBar(context, 'Recortar foto'),
         body: Column(
           children: [
             Expanded(

@@ -5,8 +5,11 @@ import 'package:flutter/material.dart';
 /// Carga masiva, fotos y la ficha se abren dentro del panel: el rail, la barra
 /// superior y la barra inferior siguen visibles y cambian de sección. Volver a
 /// tocar Inventario cierra esa pila y regresa al catálogo.
-class ShellBodyNavigator extends StatefulWidget {
-  const ShellBodyNavigator({super.key, required this.child});
+class ShellBodyNavigator extends StatelessWidget {
+  const ShellBodyNavigator({
+    super.key,
+    required this.child,
+  });
 
   final Widget child;
 
@@ -19,16 +22,11 @@ class ShellBodyNavigator extends StatefulWidget {
   }
 
   @override
-  State<ShellBodyNavigator> createState() => _ShellBodyNavigatorState();
-}
-
-class _ShellBodyNavigatorState extends State<ShellBodyNavigator> {
-  @override
   Widget build(BuildContext context) {
     return _ShellBodyHost(
-      page: widget.child,
+      page: child,
       child: Navigator(
-        key: ShellBodyNavigator.navKey,
+        key: navKey,
         onGenerateRoute: (settings) {
           return MaterialPageRoute<void>(
             settings: settings,

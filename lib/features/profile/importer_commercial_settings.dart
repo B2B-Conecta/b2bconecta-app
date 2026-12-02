@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/cart/min_order_currency.dart';
 import 'package:motolink_pro_app/features/payments/importer_accepted_pago_metodos_section.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
@@ -80,6 +81,7 @@ class ImporterCommercialSettings extends StatefulWidget {
       ),
     );
   }
+
   @override
   State<ImporterCommercialSettings> createState() =>
       _ImporterCommercialSettingsState();
@@ -147,51 +149,71 @@ class _ImporterCommercialSettingsState
     final desktop =
         MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (desktop)
-          _ImporterMinUsdSection(
-            profile: widget.profile,
-            onChanged: widget.onChanged,
-          )
-        else
-        Form(
-            key: _form,
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Pedido mínimo',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: theme.textPrimary,
-                      )),
-                  const SizedBox(height: 4),
-                  Text('0 = sin mínimo.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: theme.textSecondary,
-                      )),
-                  const SizedBox(height: 12),
-                  SegmentedButton<MinOrderCurrency>(
-                      segments: const [
-                        ButtonSegment(
-                            value: MinOrderCurrency.ref, label: Text('REF')),
-                        ButtonSegment(
-                            value: MinOrderCurrency.usd, label: Text('USD')),
-                      ],
-                      selected: {
-                        _currency
-                      },
-                      onSelectionChanged: _saving
-                          ? null
-                          : (values) =>
-                              setState(() => _currency = values.first)),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                      controller: _amount,
-                      enabled: !_saving,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      decoration: InputDecoration(
+      if (desktop)
+        _ImporterMinUsdSection(
+          profile: widget.profile,
+          onChanged: widget.onChanged,
+        )
+      else
+        _MobileCommercialCard(
+          featured: true,
+          child: Form(
+              key: _form,
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('Pedido mínimo',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: theme.textPrimary,
+                        )),
+                    const SizedBox(height: 4),
+                    Text('0 = sin mínimo.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: theme.textSecondary,
+                        )),
+                    const SizedBox(height: 12),
+                    SegmentedButton<MinOrderCurrency>(
+                        style: ButtonStyle(
+                          backgroundColor: WidgetStateProperty.resolveWith(
+                            (states) => states.contains(WidgetState.selected)
+                                ? theme.brandContainer
+                                : theme.surfaceCard,
+                          ),
+                          foregroundColor: WidgetStateProperty.resolveWith(
+                            (states) => states.contains(WidgetState.selected)
+                                ? theme.brand
+                                : theme.textPrimary,
+                          ),
+                          side: WidgetStatePropertyAll(
+                            BorderSide(color: theme.borderStrong),
+                          ),
+                          shape: WidgetStatePropertyAll(
+                            RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                        segments: const [
+                          ButtonSegment(
+                              value: MinOrderCurrency.ref, label: Text('REF')),
+                          ButtonSegment(
+                              value: MinOrderCurrency.usd, label: Text('USD')),
+                        ],
+                        selected: {_currency},
+                        onSelectionChanged: _saving
+                            ? null
+                            : (values) =>
+                                setState(() => _currency = values.first)),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                        controller: _amount,
+                        enabled: !_saving,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        decoration: InputDecoration(
                           labelText: 'Monto mínimo en ${_currency.unitLabel}',
                           filled: true,
                           fillColor: theme.inputFill,
@@ -199,42 +221,112 @@ class _ImporterCommercialSettingsState
                             borderRadius: BorderRadius.circular(12),
                             borderSide: BorderSide(color: theme.borderSubtle),
                           ),
-                      ),
-                      validator: (_) =>
-                          _value == null || !_value!.isFinite || _value! < 0
-                              ? 'Indique un monto válido, mayor o igual a 0.'
-                              : null),
-                  const SizedBox(height: 12),
-                  Wrap(
-                      alignment: WrapAlignment.end,
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        TextButton(
-                            onPressed: _saving ? null : _cancel,
-                            style: TextButton.styleFrom(
-                              foregroundColor: theme.textSecondary,
-                              minimumSize: const Size(0, 40),
-                            ),
-                            child: const Text('Cancelar')),
-                        FilledButton(
-                            onPressed: _saving ? null : _save,
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 40),
-                            ),
-                            child: Text(
-                                _saving ? 'Guardando…' : 'Guardar mínimo')),
-                      ]),
-                ])),
-        const SizedBox(height: 20),
+                        ),
+                        validator: (_) =>
+                            _value == null || !_value!.isFinite || _value! < 0
+                                ? 'Indique un monto válido, mayor o igual a 0.'
+                                : null),
+                    const SizedBox(height: 12),
+                    _MobileCommercialActions(
+                      onCancel: _saving ? null : _cancel,
+                      onSave: _saving ? null : _save,
+                      saveLabel: _saving ? 'Guardando…' : 'Guardar mínimo',
+                    ),
+                  ])),
+        ),
+      SizedBox(height: desktop ? 20 : 12),
+      if (desktop)
         _ImporterMinUnitsSection(
           profile: widget.profile,
           onChanged: widget.onChanged,
+        )
+      else
+        _MobileCommercialCard(
+          child: _ImporterMinUnitsSection(
+            profile: widget.profile,
+            onChanged: widget.onChanged,
+          ),
         ),
-        const SizedBox(height: 16),
-        ImporterAcceptedPagoMetodosSection(
-            profile: widget.profile, onSaved: widget.onChanged),
-      ]);
+      SizedBox(height: desktop ? 16 : 12),
+      ImporterAcceptedPagoMetodosSection(
+        profile: widget.profile,
+        onSaved: widget.onChanged,
+        commercialMobile: !desktop,
+      ),
+    ]);
+  }
+}
+
+class _MobileCommercialCard extends StatelessWidget {
+  const _MobileCommercialCard({required this.child, this.featured = false});
+
+  final Widget child;
+  final bool featured;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: theme.surfaceCard,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+            color:
+                featured ? theme.brand.withOpacity(.42) : theme.borderSubtle),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _MobileCommercialActions extends StatelessWidget {
+  const _MobileCommercialActions({
+    required this.onCancel,
+    required this.onSave,
+    required this.saveLabel,
+  });
+
+  final VoidCallback? onCancel;
+  final VoidCallback? onSave;
+  final String saveLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    final shape =
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+    const padding = EdgeInsets.symmetric(horizontal: 8, vertical: 10);
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton(
+            onPressed: onCancel,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: theme.brand,
+              side: BorderSide(color: theme.brand.withOpacity(.45)),
+              minimumSize: const Size(0, 44),
+              padding: padding,
+              shape: shape,
+            ),
+            child: const Text('Cancelar', textAlign: TextAlign.center),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: FilledButton.icon(
+            onPressed: onSave,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              padding: padding,
+              shape: shape,
+            ),
+            icon: const LucideIcon(LucideGlyph.check, size: 16),
+            label: Text(saveLabel, textAlign: TextAlign.center),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -286,7 +378,8 @@ class _ImporterMinUsdSectionState extends State<_ImporterMinUsdSection> {
     if (amount == null) return;
     setState(() => _saving = true);
     try {
-      await ProfileService.updateMyMinimumOrder(amount: amount, currency: 'usd');
+      await ProfileService.updateMyMinimumOrder(
+          amount: amount, currency: 'usd');
       if (!mounted) return;
       _savedText = amount <= 0 ? '' : amount.toStringAsFixed(2);
       widget.onChanged?.call();
@@ -470,6 +563,7 @@ class _ImporterMinUnitsSectionState extends State<_ImporterMinUnitsSection> {
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
     final own = _value != null && _value! >= 1;
+    final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
     return Form(
       key: _form,
       child: Column(
@@ -522,26 +616,33 @@ class _ImporterMinUnitsSectionState extends State<_ImporterMinUnitsSection> {
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 12),
-          Wrap(
-            alignment: WrapAlignment.end,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              TextButton(
-                onPressed: _saving ? null : _cancel,
-                style: TextButton.styleFrom(
-                  foregroundColor: theme.textSecondary,
-                  minimumSize: const Size(0, 40),
+          if (mobile)
+            _MobileCommercialActions(
+              onCancel: _saving ? null : _cancel,
+              onSave: _saving ? null : _save,
+              saveLabel: _saving ? 'Guardando…' : 'Guardar unidades',
+            )
+          else
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                TextButton(
+                  onPressed: _saving ? null : _cancel,
+                  style: TextButton.styleFrom(
+                    foregroundColor: theme.textSecondary,
+                    minimumSize: const Size(0, 40),
+                  ),
+                  child: const Text('Cancelar'),
                 ),
-                child: const Text('Cancelar'),
-              ),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-                child: Text(_saving ? 'Guardando…' : 'Guardar unidades'),
-              ),
-            ],
-          ),
+                FilledButton(
+                  onPressed: _saving ? null : _save,
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                  child: Text(_saving ? 'Guardando…' : 'Guardar unidades'),
+                ),
+              ],
+            ),
         ],
       ),
     );

@@ -5,6 +5,7 @@ import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/widgets/product_photo_lightbox.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/core/utils/document_pick_utils.dart';
 import 'package:motolink_pro_app/core/utils/upload_file_guard.dart';
 import 'product_images.dart';
@@ -33,11 +34,13 @@ class ProductImageGalleryEditor extends StatelessWidget {
     required this.slots,
     required this.onChanged,
     this.enabled = true,
+    this.compact = false,
   });
 
   final List<ProductImageEditSlot> slots;
   final ValueChanged<List<ProductImageEditSlot>> onChanged;
   final bool enabled;
+  final bool compact;
 
   Future<void> _pickImage(
     BuildContext context,
@@ -105,6 +108,19 @@ class ProductImageGalleryEditor extends StatelessWidget {
   Widget build(BuildContext context) {
     final count = slots.length;
     final canAdd = count < kMaxProductImages;
+
+    if (compact) {
+      return _CompactGallery(
+        slots: slots,
+        onPreview: (index) => _openZoom(context, index),
+        onRemove: enabled ? _removeAt : null,
+        onAdd: canAdd && enabled ? () => _pickImage(context, count) : null,
+        onCamera: canAdd && enabled
+            ? () =>
+                _pickImage(context, count, channel: DocumentPickChannel.camera)
+            : null,
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -174,7 +190,8 @@ class ProductImageGalleryEditor extends StatelessWidget {
     final hasSlot = index < slots.length && slots[index].hasContent;
     final slot = hasSlot ? slots[index] : null;
     final label = index == 0 ? 'Portada' : '${index + 1}';
-    final canAddHere = enabled && index == slots.length && index < kMaxProductImages;
+    final canAddHere =
+        enabled && index == slots.length && index < kMaxProductImages;
 
     return AspectRatio(
       aspectRatio: 1,
@@ -277,6 +294,219 @@ class ProductImageGalleryEditor extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+class _CompactGallery extends StatefulWidget {
+  const _CompactGallery({
+    required this.slots,
+    required this.onPreview,
+    required this.onRemove,
+    required this.onAdd,
+    required this.onCamera,
+  });
+
+  final List<ProductImageEditSlot> slots;
+  final ValueChanged<int> onPreview;
+  final ValueChanged<int>? onRemove;
+  final VoidCallback? onAdd;
+  final VoidCallback? onCamera;
+
+  @override
+  State<_CompactGallery> createState() => _CompactGalleryState();
+}
+
+class _CompactGalleryState extends State<_CompactGallery> {
+  int _selected = 0;
+
+  @override
+  void didUpdateWidget(covariant _CompactGallery oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.slots.length > oldWidget.slots.length) {
+      _selected = widget.slots.length - 1;
+    } else if (_selected >= widget.slots.length) {
+      _selected = widget.slots.isEmpty ? 0 : widget.slots.length - 1;
+    }
+  }
+
+  Widget _image(
+    BuildContext context, {
+    ProductImageEditSlot? slot,
+    double iconSize = 30,
+  }) {
+    final theme = B2BThemeExtension.of(context);
+    final placeholder = Center(
+      child: LucideIcon(LucideGlyph.image,
+          size: iconSize, color: theme.textSecondary),
+    );
+    final bytes = slot?.pendingBytes;
+    final url = slot?.url;
+    if (bytes != null && bytes.isNotEmpty) {
+      return Image.memory(bytes,
+          fit: BoxFit.contain, errorBuilder: (_, __, ___) => placeholder);
+    }
+    if (url != null && url.isNotEmpty) {
+      return Image.network(url,
+          fit: BoxFit.contain, errorBuilder: (_, __, ___) => placeholder);
+    }
+    return placeholder;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    final slot = widget.slots.isEmpty ? null : widget.slots[_selected];
+    final canPreview = slot?.hasContent == true;
+    final preview = AspectRatio(
+      aspectRatio: 1,
+      child: Material(
+        color: theme.brandContainer,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Semantics(
+              button: true,
+              label: canPreview ? 'Ampliar foto' : 'Agregar foto',
+              child: InkWell(
+                onTap: canPreview
+                    ? () => widget.onPreview(_selected)
+                    : widget.onAdd,
+                child: Padding(
+                  padding: const EdgeInsets.all(7),
+                  child: _image(context, slot: slot),
+                ),
+              ),
+            ),
+            if (canPreview && _selected == 0)
+              Positioned(
+                left: 7,
+                bottom: 7,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(6),
+                      color: theme.surfaceCard,
+                    ),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                      child: Text('Portada', style: TextStyle(fontSize: 10)),
+                    ),
+                  ),
+                ),
+              ),
+            if (canPreview && widget.onRemove != null)
+              Positioned(
+                top: 2,
+                right: 2,
+                child: IconButton(
+                  tooltip: 'Quitar foto',
+                  onPressed: () => widget.onRemove?.call(_selected),
+                  style:
+                      IconButton.styleFrom(backgroundColor: theme.surfaceCard),
+                  icon: const LucideIcon(LucideGlyph.close, size: 16),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    final controls = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Fotos del producto',
+          style:
+              TextStyle(color: theme.textPrimary, fontWeight: FontWeight.w800),
+        ),
+        Text(
+          '${widget.slots.length} de $kMaxProductImages',
+          style: TextStyle(color: theme.textSecondary, fontSize: 12),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 5,
+          runSpacing: 5,
+          children: [
+            for (final (index, entry) in widget.slots.indexed)
+              Semantics(
+                button: true,
+                selected: index == _selected,
+                label: index == 0 ? 'Ver portada' : 'Ver foto ${index + 1}',
+                child: Material(
+                  color: theme.surfaceCard,
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9),
+                    side: BorderSide(
+                      width: index == _selected ? 2 : 1,
+                      color:
+                          index == _selected ? theme.brand : theme.borderStrong,
+                    ),
+                  ),
+                  child: InkWell(
+                    onTap: () => setState(() => _selected = index),
+                    child: SizedBox.square(
+                      dimension: 44,
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: _image(context, slot: entry, iconSize: 18),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (widget.onAdd != null)
+              IconButton.outlined(
+                tooltip: 'Agregar foto',
+                onPressed: widget.onAdd,
+                icon: const LucideIcon(LucideGlyph.plus, size: 19),
+                style: IconButton.styleFrom(
+                  minimumSize: const Size.square(44),
+                  fixedSize: const Size.square(44),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(9)),
+                ),
+              ),
+          ],
+        ),
+        if (widget.onCamera != null)
+          TextButton(
+            onPressed: widget.onCamera,
+            style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 4)),
+            child: const Text('Tomar foto'),
+          ),
+      ],
+    );
+    return LayoutBuilder(builder: (context, constraints) {
+      if (constraints.maxWidth < 260 ||
+          MediaQuery.textScalerOf(context).scale(14) > 21) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 172),
+                child: preview),
+            const SizedBox(height: 10),
+            controls,
+          ],
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+              width: (constraints.maxWidth * .48).clamp(110, 205).toDouble(),
+              child: preview),
+          const SizedBox(width: 12),
+          Expanded(child: controls),
+        ],
+      );
+    });
   }
 }
 

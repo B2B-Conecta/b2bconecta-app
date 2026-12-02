@@ -220,4 +220,39 @@ void main() {
     expect(find.text('2 / 2'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('galería compacta cambia la vista previa y quita la foto elegida',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final bytes = base64Decode(
+      'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+    );
+    final cover = ProductImageEditSlot.pending(bytes, 'gif');
+    final other = ProductImageEditSlot.pending(bytes, 'gif');
+    var slots = [cover, other];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: StatefulBuilder(
+          builder: (_, setState) => ProductImageGalleryEditor(
+            compact: true,
+            slots: slots,
+            onChanged: (value) => setState(() => slots = value),
+          ),
+        ),
+      ),
+    ));
+    expect(find.text('Portada'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Ver foto 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('Portada'), findsNothing);
+    await tester.tap(find.byTooltip('Quitar foto'));
+    await tester.pumpAndSettle();
+    expect(slots, [cover]);
+    expect(find.text('Portada'), findsOneWidget);
+    expect(find.text('1 de 3'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

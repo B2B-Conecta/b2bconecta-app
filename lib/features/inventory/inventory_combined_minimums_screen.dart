@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -54,7 +55,7 @@ class _InventoryCombinedMinimumsScreenState
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Mínimos combinables')),
+        appBar: importerWorkflowAppBar(context, 'Mínimos combinables'),
         body: _MinimumPageWidth(
           child: FutureBuilder(
             future: _data,
@@ -76,7 +77,8 @@ class _InventoryCombinedMinimumsScreenState
                   .where((product) => product.id == widget.suggestedProductId)
                   .firstOrNull;
               return ListView(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.fromLTRB(
+                    16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
                 children: [
                   const Text(
                     'Permite que tus clientes completen un mínimo de compra '
@@ -256,8 +258,10 @@ class _CombinedMinimumEditorState extends State<_CombinedMinimumEditor> {
     }).toList();
     final allSelected = categoryProducts.every(_selected.contains);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.group == null ? 'Crear grupo' : 'Editar grupo'),
+      extendBody: true,
+      appBar: importerWorkflowAppBar(
+        context,
+        widget.group == null ? 'Crear grupo' : 'Editar grupo',
         actions: [
           if (widget.group != null)
             IconButton(
@@ -418,6 +422,12 @@ class _CombinedMinimumEditorState extends State<_CombinedMinimumEditor> {
                     );
                   },
                 ),
+              ),
+              const SliverSafeArea(
+                top: false,
+                left: false,
+                right: false,
+                sliver: SliverToBoxAdapter(child: SizedBox.shrink()),
               ),
             ],
           ),

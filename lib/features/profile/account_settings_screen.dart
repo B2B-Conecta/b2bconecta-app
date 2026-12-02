@@ -39,7 +39,7 @@ class AccountSettingsScreen extends StatefulWidget {
     this.embedded = false,
     this.panel = AccountSettingsPanel.full,
     this.roleLabel,
-    this.guideAlerts = false,
+    this.importerAlerts = false,
     this.extraBottomPadding = 0,
   });
 
@@ -53,8 +53,8 @@ class AccountSettingsScreen extends StatefulWidget {
   final String? roleLabel;
   final double extraBottomPadding;
 
-  /// El recorrido de escritorio del mayorista señala activar avisos.
-  final bool guideAlerts;
+  /// Usa los nombres y descripciones de alertas para el mayorista.
+  final bool importerAlerts;
 
   @override
   State<AccountSettingsScreen> createState() => _AccountSettingsScreenState();
@@ -496,7 +496,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              widget.guideAlerts
+              widget.importerAlerts
                   ? 'Tres avisos dentro del panel. Cada uno se enciende o se apaga por separado.'
                   : 'Avisos mientras usas el panel.',
               style: TextStyle(
@@ -522,10 +522,10 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
               )
             else ...[
               _notifSwitch(
-                title: widget.guideAlerts
+                title: widget.importerAlerts
                     ? 'Pedidos de tiendas'
                     : 'Pedidos aprobados',
-                subtitle: widget.guideAlerts
+                subtitle: widget.importerAlerts
                     ? 'Cuando una tienda te hace un pedido.'
                     : 'Cuando se aprueba un pedido.',
                 value: prefs.orderApproved,
@@ -536,10 +536,10 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
               ),
               Divider(height: 1, color: theme.borderSubtle),
               _notifSwitch(
-                title: widget.guideAlerts
+                title: widget.importerAlerts
                     ? 'Documentos del expediente'
                     : 'Recordatorios KYC',
-                subtitle: widget.guideAlerts
+                subtitle: widget.importerAlerts
                     ? 'Si falta un documento o se acerca un plazo.'
                     : 'Documentos y plazos pendientes.',
                 value: prefs.kycReminders,
@@ -550,10 +550,10 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
               ),
               Divider(height: 1, color: theme.borderSubtle),
               _notifSwitch(
-                title: widget.guideAlerts
+                title: widget.importerAlerts
                     ? 'Mensajes de tiendas'
                     : 'Mensajes de mayoristas',
-                subtitle: widget.guideAlerts
+                subtitle: widget.importerAlerts
                     ? 'Cuando una tienda escribe en el chat de un pedido.'
                     : 'Mensajes nuevos en pedidos.',
                 value: prefs.wholesaleMessages,
@@ -616,7 +616,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        widget.guideAlerts
+                        widget.importerAlerts
                             ? 'Avisos del navegador'
                             : 'Fuera de la página',
                         style: TextStyle(
@@ -943,7 +943,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
             ),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
-            child: widget.guideAlerts
+            child: widget.importerAlerts && width >= AppBreakpoints.mobileMenu
                 ? ImporterTourAnchor(
                     target: ImporterTourTarget.profileAlerts,
                     priority: 2,

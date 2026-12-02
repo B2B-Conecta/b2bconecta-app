@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../catalog/part_model.dart';
@@ -412,7 +413,7 @@ class _InventoryQrScreenState extends State<InventoryQrScreen> {
     return PopScope(
       canPop: _busy == null,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Imprimir etiquetas QR')),
+        appBar: importerWorkflowAppBar(context, 'Imprimir etiquetas QR'),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 820),
@@ -587,6 +588,12 @@ class _InventoryQrScreenState extends State<InventoryQrScreen> {
                       ),
                     );
                   },
+                ),
+                const SliverSafeArea(
+                  top: false,
+                  left: false,
+                  right: false,
+                  sliver: SliverToBoxAdapter(child: SizedBox(height: 16)),
                 ),
               ],
             ),

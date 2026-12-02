@@ -6,6 +6,7 @@ class B2bHeaderTitle extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.signatureColor = Colors.white,
+    this.showSignatureWithSubtitle = false,
   });
 
   static const _signatureSize = 11.0;
@@ -14,6 +15,7 @@ class B2bHeaderTitle extends StatelessWidget {
   final Text title;
   final Text? subtitle;
   final Color signatureColor;
+  final bool showSignatureWithSubtitle;
 
   static double singleLineToolbarHeight(
     BuildContext context, {
@@ -36,9 +38,8 @@ class B2bHeaderTitle extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           title,
-          if (subtitle case final text?)
-            text
-          else ...[
+          if (subtitle case final text?) text,
+          if (subtitle == null || showSignatureWithSubtitle) ...[
             const SizedBox(height: _gap),
             Text.rich(
               semanticsLabel: 'B2B Conecta',

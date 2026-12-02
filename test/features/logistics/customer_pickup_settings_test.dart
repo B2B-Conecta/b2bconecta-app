@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:motolink_pro_app/features/logistics/importer_carriers_screen.dart';
 import 'package:motolink_pro_app/features/logistics/importer_pickup_locations_panel.dart';
 
 void main() {
@@ -55,6 +56,24 @@ void main() {
             ];
           } else if (request.url.path.endsWith('/set_customer_pickup_offer')) {
             enabled = jsonDecode(request.body)['p_enabled'] == true;
+          } else if (request.url.path.endsWith('/list_my_importer_carriers')) {
+            body = [
+              {
+                'id': 'transport-delta',
+                'importador_id': 'supplier',
+                'company_name': 'Transporte Delta',
+                'contact_phone': '0212-1234567',
+                'coverage_estados': ['Miranda'],
+              }
+            ];
+          } else if (request.url.path.endsWith('/profiles')) {
+            body = {
+              'id': 'supplier',
+              'role': 'importador',
+              'envio_tipo': 'APARTE',
+              'monto_minimo_envio_gratis': 150,
+              'envio_gratis_estados': ['Miranda'],
+            };
           }
           return http.Response(jsonEncode(body), 200,
               headers: {'content-type': 'application/json; charset=utf-8'},
@@ -102,6 +121,45 @@ void main() {
       'p_location_id': 'location-one',
       'p_enabled': true,
       'p_instructions': 'Lunes a viernes de 9 a 5'
+    });
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('mobile delivery tabs keep the policy save action visible',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 630);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(home: ImporterCarriersScreen()));
+    await tester.pumpAndSettle();
+    expect(find.text('Transporte Delta'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(Tab, 'Puntos de retiro'));
+    await tester.pumpAndSettle();
+    expect(find.text('Almacén principal'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(Tab, 'Política de envío'));
+    await tester.pumpAndSettle();
+    final save = find.widgetWithText(FilledButton, 'Guardar política');
+    expect(save.hitTestable(), findsOneWidget);
+    final savePosition = tester.getCenter(save);
+    final amount = find.widgetWithText(TextField, 'Monto mínimo (USD)');
+    await tester.ensureVisible(amount);
+    await tester.enterText(amount, '180,50');
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(save), savePosition);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    final request = requests.singleWhere(
+      (request) => request.url.path.endsWith('/importador_set_envio_politica_web'),
+    );
+    expect(jsonDecode(request.body), {
+      'p_tipo': 'APARTE',
+      'p_monto_minimo': 180.5,
+      'p_gratis_todos': false,
+      'p_gratis_estados': ['Miranda'],
     });
     expect(tester.takeException(), isNull);
   });

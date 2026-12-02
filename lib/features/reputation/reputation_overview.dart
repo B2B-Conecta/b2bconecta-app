@@ -44,6 +44,8 @@ class ReputationOverview extends StatefulWidget {
     required this.showHeading,
     required this.onProfileRefresh,
     this.standaloneRetailer = false,
+    this.mobileTabHeader,
+    this.scrollBehindNavigation = false,
   });
 
   final ProfileModel profile;
@@ -51,6 +53,8 @@ class ReputationOverview extends StatefulWidget {
   final bool showHeading;
   final Future<void> Function() onProfileRefresh;
   final bool standaloneRetailer;
+  final Widget? mobileTabHeader;
+  final bool scrollBehindNavigation;
 
   @override
   State<ReputationOverview> createState() => _ReputationOverviewState();
@@ -513,6 +517,7 @@ class _ReputationOverviewState extends State<ReputationOverview> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.mobileTabHeader != null) return _mobileOverview();
     if (!widget.standaloneRetailer) return _legacyOverview();
     if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu) {
       return _mobileOverview();
@@ -525,11 +530,15 @@ class _ReputationOverviewState extends State<ReputationOverview> {
 
   Widget _legacyOverview() => LayoutBuilder(builder: (context, constraints) {
         final wide = constraints.maxWidth >= 760;
+        final navigationInset = widget.scrollBehindNavigation
+            ? MediaQuery.paddingOf(context).bottom
+            : 0.0;
         return RefreshIndicator(
           onRefresh: _refresh,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(wide ? 20 : 16, 8, wide ? 20 : 16, 24),
+            padding: EdgeInsets.fromLTRB(
+                wide ? 20 : 16, 8, wide ? 20 : 16, 24 + navigationInset),
             children: [
               Row(children: [
                 Expanded(

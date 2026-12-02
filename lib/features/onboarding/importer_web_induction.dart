@@ -3,6 +3,7 @@ import 'induction_window.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/features/logistics/importer_carriers_screen.dart';
 import 'package:flutter/rendering.dart';
@@ -19,6 +20,7 @@ import 'package:motolink_pro_app/features/profile/importer_commercial_settings.d
 enum ImporterTourTarget {
   homePriorities,
   navHome,
+  inventorySelection,
   inventoryAvailability,
   inventoryTools,
   navInventory,
@@ -57,9 +59,7 @@ abstract final class ImporterWebInduction {
 
   /// El paso del pedido nuevo quiere la fila de la lista, no la ficha.
   static bool get highlightsPendingRow =>
-      _tour.active &&
-      _tour._script == _TourScript.orders &&
-      _tour.index == 0;
+      _tour.active && _tour._script == _TourScript.orders && _tour.index == 0;
 
   /// Subpestaña de Perfil que el paso activo necesita: 0 datos, 1 alertas.
   static int? get profileSubTab {
@@ -98,6 +98,7 @@ abstract final class ImporterWebInduction {
   }) async {
     _automaticUntil = endsAt;
     if (!context.mounted || !isInductionWindowOpen(endsAt) || isActive) return;
+    if (await isDismissed(profileId) || !context.mounted || isActive) return;
     await show(context: context, profileId: profileId);
   }
 
@@ -168,6 +169,10 @@ abstract final class ImporterWebInduction {
   static void notifyTargetUsed(ImporterTourTarget target) {
     _tour.advanceFromTarget(target);
   }
+
+  static void setMobileInventoryToolsOpen(bool open) {
+    _tour.setMobileInventoryToolsOpen(open);
+  }
 }
 
 /// Botón de un recorrido corto. Solo se coloca en las vistas de escritorio.
@@ -204,18 +209,20 @@ class ImporterSectionInductionButton extends StatelessWidget {
   }
 }
 
-/// Marca un control de escritorio. En el paso activo, tocarlo avanza el recorrido.
+/// Marca un control que la guía puede señalar.
 class ImporterTourAnchor extends StatefulWidget {
   const ImporterTourAnchor({
     super.key,
     required this.target,
     required this.child,
     this.priority = 0,
+    this.advanceOnTap = true,
   });
 
   final ImporterTourTarget target;
   final Widget child;
   final int priority;
+  final bool advanceOnTap;
 
   @override
   State<ImporterTourAnchor> createState() => _ImporterTourAnchorState();
@@ -244,7 +251,9 @@ class _ImporterTourAnchorState extends State<ImporterTourAnchor> {
   Widget build(BuildContext context) {
     return Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerUp: (_) => ImporterWebInduction.notifyTargetUsed(widget.target),
+      onPointerUp: widget.advanceOnTap
+          ? (_) => ImporterWebInduction.notifyTargetUsed(widget.target)
+          : null,
       child: KeyedSubtree(key: _key, child: widget.child),
     );
   }
@@ -265,29 +274,33 @@ class ImporterWebTourLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final routeIsCurrent = ModalRoute.isCurrentOf(context) ?? true;
     return ListenableBuilder(
       listenable: ImporterWebInduction.listenable,
       builder: (context, child) {
         final desktop =
             MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
-        if (!ImporterWebInduction.isActive ||
-            (!desktop && _ImporterTourController.instance._script != _TourScript.welcome)) {
-          return child!;
-        }
+        final tour = _ImporterTourController.instance;
+        final showOverlay = tour.active &&
+            (desktop ||
+                (tour._script == _TourScript.welcome &&
+                    routeIsCurrent &&
+                    !tour.mobileToolsOpen));
         return NotificationListener<ScrollNotification>(
           onNotification: (notification) {
             if (notification is ScrollUpdateNotification ||
                 notification is ScrollEndNotification) {
-              _ImporterTourController.instance._queueRefresh();
+              tour._queueRefresh();
             }
             return false;
           },
           child: Stack(
             children: [
               child!,
-              Positioned.fill(
-                child: _ImporterTourOverlay(viewToken: viewToken),
-              ),
+              if (showOverlay)
+                Positioned.fill(
+                  child: _ImporterTourOverlay(viewToken: viewToken),
+                ),
             ],
           ),
         );
@@ -356,14 +369,15 @@ class _ImporterTourController extends ChangeNotifier {
         ImporterTourTarget.inventoryTools,
         ImporterTourTarget.navInventory,
       ],
-      body:
-          'Abre Herramientas y elige Importar Excel, CSV o PDF. '
+      body: 'Abre Herramientas y elige Importar Excel, CSV o PDF. '
           'Ahí cargas el catálogo de una vez. Este paso espera a que pulses Siguiente.',
     ),
     _TourStep(
       title: 'Acciones del pedido',
       targets: [
         ImporterTourTarget.orderActions,
+        ImporterTourTarget.orderAdvance,
+        ImporterTourTarget.pendingOrder,
         ImporterTourTarget.navOrders,
       ],
       body:
@@ -376,8 +390,7 @@ class _ImporterTourController extends ChangeNotifier {
         ImporterTourTarget.orderChat,
         ImporterTourTarget.notifications,
       ],
-      body:
-          'Abre el chat del pedido: ahí se ve el nombre de tu negocio. '
+      body: 'Abre el chat del pedido: ahí se ve el nombre de tu negocio. '
           'La campana abre cada aviso en la vista que le corresponde.',
     ),
     _TourStep(
@@ -386,8 +399,7 @@ class _ImporterTourController extends ChangeNotifier {
         ImporterTourTarget.reputationSummary,
         ImporterTourTarget.navReputation,
       ],
-      body:
-          'En Reputación ves la nota que te dan las tiendas. '
+      body: 'En Reputación ves la nota que te dan las tiendas. '
           'Cuando un pedido se entrega, también puedes valorar a la tienda minorista desde la ficha.',
     ),
     _TourStep(
@@ -429,8 +441,7 @@ class _ImporterTourController extends ChangeNotifier {
       targets: [
         ImporterTourTarget.profileAlerts,
       ],
-      body:
-          'En Alertas hay dos grupos. En la plataforma: pedidos de tiendas, '
+      body: 'En Alertas hay dos grupos. En la plataforma: pedidos de tiendas, '
           'recordatorios de documentos y mensajes en el chat. '
           'Fuera de la página: Activar en este navegador, para avisos aunque la pestaña esté atrás.',
     ),
@@ -477,8 +488,7 @@ class _ImporterTourController extends ChangeNotifier {
         ImporterTourTarget.orderChat,
         ImporterTourTarget.notifications,
       ],
-      body:
-          'El chat del pedido muestra el nombre de tu negocio. '
+      body: 'El chat del pedido muestra el nombre de tu negocio. '
           'Úsalo para acordar la entrega o resolver una duda de la tienda.',
     ),
   ];
@@ -502,8 +512,7 @@ class _ImporterTourController extends ChangeNotifier {
         ImporterTourTarget.inventoryTools,
         ImporterTourTarget.navInventory,
       ],
-      body:
-          'Abre Herramientas y elige Importar Excel, CSV o PDF. '
+      body: 'Abre Herramientas y elige Importar Excel, CSV o PDF. '
           'Ahí cargas el catálogo de una vez. Este paso espera a que pulses Siguiente.',
     ),
   ];
@@ -513,6 +522,7 @@ class _ImporterTourController extends ChangeNotifier {
   String profileId = '';
   int index = 0;
   bool active = false;
+  bool mobileToolsOpen = false;
   bool queueFirstOrder = false;
   _TourScript _script = _TourScript.welcome;
 
@@ -527,6 +537,12 @@ class _ImporterTourController extends ChangeNotifier {
   int _commercialToken = 0;
 
   bool get commercialKnown => _commercialKnown;
+
+  void setMobileInventoryToolsOpen(bool open) {
+    if (mobileToolsOpen == open) return;
+    mobileToolsOpen = open;
+    if (active) notifyListeners();
+  }
 
   bool get commercialNeedsSetup =>
       _commercialKnown && (!_hasMinAmount || !_hasMinUnits);
@@ -578,7 +594,8 @@ class _ImporterTourController extends ChangeNotifier {
         _TourScript.inventory => _inventorySteps,
       };
 
-  bool get wantsOrderDetail => active &&
+  bool get wantsOrderDetail =>
+      active &&
       switch (_script) {
         _TourScript.orders => index > 0,
         _TourScript.welcome => index == 3 || index == 4,
@@ -631,7 +648,11 @@ class _ImporterTourController extends ChangeNotifier {
     list.removeWhere((anchor) => anchor.key == key);
     list.add(_AnchorRef(key, priority));
     list.sort((a, b) => b.priority.compareTo(a.priority));
-    if (active && step.targets.contains(target)) _queueRefresh();
+    if (active &&
+        (target == ImporterTourTarget.inventorySelection ||
+            step.targets.contains(target))) {
+      _queueRefresh();
+    }
   }
 
   void unregister(ImporterTourTarget target, GlobalKey key) {
@@ -639,7 +660,11 @@ class _ImporterTourController extends ChangeNotifier {
     if (list == null) return;
     list.removeWhere((anchor) => anchor.key == key);
     if (list.isEmpty) _anchors.remove(target);
-    if (active && step.targets.contains(target)) _queueRefresh();
+    if (active &&
+        (target == ImporterTourTarget.inventorySelection ||
+            step.targets.contains(target))) {
+      _queueRefresh();
+    }
   }
 
   /// initState de un ancla puede correr durante el layout. Solo pide
@@ -747,7 +772,8 @@ class _ImporterTourController extends ChangeNotifier {
     final session = _session;
     _session = null;
     if (session != null && !session.isCompleted) session.complete();
-    if (!queued || profileId.isEmpty ||
+    if (!queued ||
+        profileId.isEmpty ||
         !isInductionWindowOpen(ImporterWebInduction._automaticUntil)) return;
     if (await ImporterWebInduction._isFlagDismissed(
       ImporterWebInduction._firstOrderKey(profileId),
@@ -764,23 +790,39 @@ class _ImporterTourController extends ChangeNotifier {
     return null;
   }
 
-  BuildContext? _contextFor(ImporterTourTarget target) {
+  BuildContext? _contextFor(ImporterTourTarget target,
+      {bool requireVisible = true}) {
     for (final anchor in _anchors[target] ?? const <_AnchorRef>[]) {
       final ctx = anchor.key.currentContext;
-      if (ctx != null && ctx.mounted && _isOnScreen(ctx)) return ctx;
+      if (ctx == null || !ctx.mounted) continue;
+      if (_isOnScreen(ctx, requireVisible: requireVisible)) return ctx;
     }
     return null;
   }
 
-  bool _isOnScreen(BuildContext ctx) {
+  bool _isOnScreen(BuildContext ctx, {required bool requireVisible}) {
     final box = _boxOf(ctx);
     if (box == null) return false;
     try {
-      final rect = box.localToGlobal(Offset.zero) & box.size;
-      final screen = Offset.zero & MediaQuery.sizeOf(ctx);
-      final visible = rect.intersect(screen);
-      if (visible.width < 8 || visible.height < 8) return false;
-      if (!_boxIsPainted(box)) return false;
+      if (ModalRoute.isCurrentOf(ctx) == false || !_boxIsPainted(box)) {
+        return false;
+      }
+      if (requireVisible) {
+        final rect = box.localToGlobal(Offset.zero) & box.size;
+        final screen = Offset.zero & MediaQuery.sizeOf(ctx);
+        var visible = rect.intersect(screen);
+        for (RenderObject? ancestor = box.parent;
+            ancestor != null;
+            ancestor = ancestor.parent) {
+          if (ancestor is RenderAbstractViewport) {
+            visible = visible.intersect(MatrixUtils.transformRect(
+              ancestor.getTransformTo(null),
+              ancestor.paintBounds,
+            ));
+          }
+        }
+        if (visible.width < 8 || visible.height < 8) return false;
+      }
       var hidden = false;
       ctx.visitAncestorElements((element) {
         final widget = element.widget;
@@ -878,6 +920,8 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
   int _step = -1;
   bool _measureQueued = false;
   bool _retried = false;
+  bool _inventorySelectionOpen = false;
+  ImporterTourTarget? _revealedProfileTarget;
 
   Future<void> _openCommercialSettings() async {
     final profile = await SupabaseService.fetchMyProfile();
@@ -911,10 +955,11 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
       _step = step;
       _hole = null;
       _retried = false;
+      _revealedProfileTarget = null;
     }
     if (viewChanged) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
+        if (!mounted || _isMobile) return;
         tour.realignSection();
       });
     }
@@ -933,6 +978,9 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
   @override
   void didChangeMetrics() => _measure();
 
+  bool get _isMobile =>
+      MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
+
   /// Un frame después del layout. Si el ancla acaba de montarse, un
   /// segundo frame y nada más.
   void _measure() {
@@ -941,15 +989,43 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _measureQueued = false;
       if (!mounted) return;
-      final next = _holeInOverlay();
-      if (next == null && !_retried) {
+      final tour = _ImporterTourController.instance;
+      final mobile = _isMobile;
+      final selectionOpen = mobile &&
+          tour._contextFor(ImporterTourTarget.inventorySelection,
+                  requireVisible: false) !=
+              null;
+      if (mobile && !selectionOpen) _revealProfileTarget(tour);
+      final next = selectionOpen ? null : _holeInOverlay();
+      if (selectionOpen != _inventorySelectionOpen || next != _hole) {
+        setState(() {
+          _inventorySelectionOpen = selectionOpen;
+          _hole = next;
+        });
+      }
+      if (!selectionOpen && next == null && !_retried) {
         _retried = true;
         _measure();
         return;
       }
       _retried = false;
-      if (next != _hole) setState(() => _hole = next);
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _revealProfileTarget(_ImporterTourController tour) {
+    final target = tour.step.targets.first;
+    if (target == _revealedProfileTarget ||
+        (target != ImporterTourTarget.profileData &&
+            target != ImporterTourTarget.commercialSettings &&
+            target != ImporterTourTarget.shippingSettings)) {
+      return;
+    }
+    final targetContext = tour._contextFor(target, requireVisible: false);
+    if (targetContext == null) return;
+    _revealedProfileTarget = target;
+    unawaited(Scrollable.ensureVisible(targetContext, alignment: .15));
+    _measure();
   }
 
   Rect? _holeInOverlay() {
@@ -997,20 +1073,27 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = Size(constraints.maxWidth, constraints.maxHeight);
+        final mobile = size.width < AppBreakpoints.mobileMenu;
+        if (mobile && _inventorySelectionOpen) return const SizedBox.shrink();
         final hole = _hole;
-        final card = _cardPosition(size, hole);
-        final scrim = theme.textPrimary.withOpacity(0.46);
+        final card = mobile
+            ? _mobileCardPosition(size, hole, MediaQuery.paddingOf(context))
+            : _cardPosition(size, hole);
+        final above = mobile && hole != null && card.bottom <= hole.top;
+        final scrim = mobile
+            ? const Color(0x59091327)
+            : theme.textPrimary.withOpacity(0.46);
         final radius = hole == null
             ? 16.0
             : math.min(16.0, math.min(hole.width, hole.height) / 2);
         final last = tour.index == tour.steps.length - 1;
-        final focused = tour.focusedTarget();
+        final focused = hole == null ? null : tour.focusedTarget();
         return Stack(
           children: [
             Positioned.fill(
               child: _TourScrim(hole: hole, color: scrim, radius: radius),
             ),
-            if (hole != null)
+            if (hole != null && !mobile)
               Positioned.fill(
                 child: IgnorePointer(
                   child: CustomPaint(
@@ -1040,197 +1123,281 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
               ),
             Positioned(
               left: card.left,
-              top: card.top,
+              top: above ? null : card.top,
+              bottom: above ? size.height - card.bottom : null,
               width: card.width,
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxHeight: math.max(160, size.height - card.top - 12),
+                  maxHeight: mobile
+                      ? card.height
+                      : math.max(160, size.height - card.top - 12),
                 ),
                 child: Material(
-                color: theme.dialogSurface,
-                elevation: 8,
-                clipBehavior: Clip.antiAlias,
-                shadowColor: theme.textPrimary.withOpacity(0.18),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: theme.border),
-                ),
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 10, 12),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Paso ${tour.index + 1} de ${tour.steps.length}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: theme.textSecondary,
-                              ),
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: tour.skip,
-                            style: TextButton.styleFrom(
-                              foregroundColor: theme.textSecondary,
-                              visualDensity: VisualDensity.compact,
-                            ),
-                            child: const Text(
-                              'Saltar',
-                              style: TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          for (var i = 0;
-                              i < tour.steps.length;
-                              i++) ...[
-                            if (i > 0) const SizedBox(width: 6),
+                  color: theme.dialogSurface,
+                  elevation: 8,
+                  clipBehavior: Clip.antiAlias,
+                  shadowColor: theme.textPrimary.withOpacity(0.18),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(color: theme.border),
+                  ),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 10, 12),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
                             Expanded(
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 180),
-                                curve: Curves.easeOutCubic,
-                                height: 4,
-                                decoration: BoxDecoration(
-                                  color: i <= tour.index
-                                      ? theme.brand
-                                      : theme.borderSubtle,
-                                  borderRadius: BorderRadius.circular(99),
+                              child: Text(
+                                'Paso ${tour.index + 1} de ${tour.steps.length}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: theme.textSecondary,
                                 ),
                               ),
                             ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        tour.step.title,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: theme.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      if (tour.step.targets
-                          .contains(ImporterTourTarget.commercialSettings)) ...[
-                        if (tour.commercialKnown)
-                          Text(
-                            tour.commercialNeedsSetup
-                                ? 'Aún no están configuradas'
-                                : 'Ya puedes revisarlas aquí',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                              color: tour.commercialNeedsSetup
-                                  ? theme.textPrimary
-                                  : theme.successFg,
-                            ),
-                          ),
-                        if (tour.commercialKnown) const SizedBox(height: 4),
-                        Text(
-                          tour.commercialBody,
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.4,
-                            color: theme.textSecondary,
-                          ),
-                        ),
-                        if (tour.commercialNeedsSetup)
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton(
-                              onPressed: _openCommercialSettings,
+                            TextButton(
+                              onPressed: tour.skip,
                               style: TextButton.styleFrom(
-                                foregroundColor: theme.brand,
+                                foregroundColor: theme.textSecondary,
                                 visualDensity: VisualDensity.compact,
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 0),
                               ),
                               child: const Text(
-                                'Registrar condiciones',
+                                'Saltar',
                                 style: TextStyle(fontWeight: FontWeight.w700),
                               ),
                             ),
-                          ),
-                      ] else
+                          ],
+                        ),
+                        Row(
+                          children: [
+                            for (var i = 0; i < tour.steps.length; i++) ...[
+                              if (i > 0) const SizedBox(width: 6),
+                              Expanded(
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 180),
+                                  curve: Curves.easeOutCubic,
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: i <= tour.index
+                                        ? theme.brand
+                                        : theme.borderSubtle,
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 12),
                         Text(
-                          tour.step.body,
+                          tour.step.title,
                           style: TextStyle(
-                            fontSize: 13,
-                            height: 1.4,
-                            color: theme.textSecondary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: theme.textPrimary,
                           ),
                         ),
-                      if (tour.step.targets.contains(ImporterTourTarget.shippingSettings))
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: TextButton(
-                            onPressed: () => Navigator.of(context).push<void>(
-                              MaterialPageRoute<void>(
-                                builder: (_) => const ImporterCarriersScreen(
-                                  openShippingPolicy: true,
+                        const SizedBox(height: 6),
+                        if (tour.step.targets.contains(
+                            ImporterTourTarget.commercialSettings)) ...[
+                          if (tour.commercialKnown)
+                            Text(
+                              tour.commercialNeedsSetup
+                                  ? 'Aún no están configuradas'
+                                  : 'Ya puedes revisarlas aquí',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: tour.commercialNeedsSetup
+                                    ? theme.textPrimary
+                                    : theme.successFg,
+                              ),
+                            ),
+                          if (tour.commercialKnown) const SizedBox(height: 4),
+                          Text(
+                            tour.commercialBody,
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.4,
+                              color: theme.textSecondary,
+                            ),
+                          ),
+                          if (tour.commercialNeedsSetup && !mobile)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                onPressed: _openCommercialSettings,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: theme.brand,
+                                  visualDensity: VisualDensity.compact,
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 0),
+                                ),
+                                child: const Text(
+                                  'Registrar condiciones',
+                                  style: TextStyle(fontWeight: FontWeight.w700),
                                 ),
                               ),
                             ),
-                            child: const Text('Abrir política de envío'),
+                        ] else
+                          Text(
+                            mobile
+                                ? _mobileBody(tour, focused)
+                                : tour.step.body,
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.4,
+                              color: theme.textSecondary,
+                            ),
                           ),
-                        ),
-                      const SizedBox(height: 6),
-                      Text(
-                        _cue(focused),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: theme.textMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          if (tour.index > 0)
-                            OutlinedButton(
-                              onPressed: tour.previous,
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: theme.textPrimary,
-                                side: BorderSide(color: theme.borderStrong),
-                                minimumSize: const Size(0, 36),
-                                visualDensity: VisualDensity.compact,
+                        if (!mobile &&
+                            tour.step.targets
+                                .contains(ImporterTourTarget.shippingSettings))
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: TextButton(
+                              onPressed: () => Navigator.of(context).push<void>(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const ImporterCarriersScreen(
+                                    openShippingPolicy: true,
+                                  ),
+                                ),
                               ),
-                              child: const Text('Anterior'),
+                              child: const Text('Abrir política de envío'),
                             ),
-                          const Spacer(),
-                          FilledButton(
-                            onPressed: tour.next,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: theme.brand,
-                              foregroundColor: onBrand,
-                              minimumSize: const Size(108, 36),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                            child: Text(
-                              last ? 'Listo' : 'Siguiente',
-                              style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        if (!mobile || focused == null) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            mobile
+                                ? (last
+                                    ? 'Pulsa Listo para cerrar la guía.'
+                                    : 'Pulsa Siguiente para continuar.')
+                                : _cue(focused),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: theme.textSecondary,
                             ),
                           ),
                         ],
-                      ),
-                    ],
+                        const SizedBox(height: 12),
+                        OverflowBar(
+                          alignment: tour.index > 0
+                              ? MainAxisAlignment.spaceBetween
+                              : MainAxisAlignment.end,
+                          overflowAlignment: OverflowBarAlignment.end,
+                          spacing: 8,
+                          overflowSpacing: 8,
+                          children: [
+                            if (tour.index > 0)
+                              OutlinedButton(
+                                onPressed: tour.previous,
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: theme.textPrimary,
+                                  side: BorderSide(color: theme.borderStrong),
+                                  minimumSize: const Size(0, 36),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                child: const Text('Anterior'),
+                              ),
+                            FilledButton(
+                              onPressed: tour.next,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: theme.brand,
+                                foregroundColor: onBrand,
+                                minimumSize: const Size(108, 36),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              child: Text(
+                                last ? 'Listo' : 'Siguiente',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
             ),
           ],
         );
       },
     );
+  }
+
+  String _mobileBody(
+    _ImporterTourController tour,
+    ImporterTourTarget? target,
+  ) {
+    final targets = tour.step.targets;
+    if (targets.contains(ImporterTourTarget.homePriorities)) {
+      return 'En Inicio ves los pedidos por confirmar, las comisiones '
+          'pendientes y la salud del inventario.';
+    }
+    if (targets.contains(ImporterTourTarget.inventoryAvailability)) {
+      return 'Abre Herramientas y elige Publicar o pausar varios. '
+          'También puedes cambiar la visibilidad al editar un producto.';
+    }
+    if (targets.contains(ImporterTourTarget.inventoryTools)) {
+      final formats = kIsWeb ? 'Excel, CSV o PDF' : 'Excel o CSV';
+      return 'En Herramientas, elige Importar catálogo para cargar tus '
+          'productos desde $formats.';
+    }
+    if (target == ImporterTourTarget.pendingOrder) {
+      return 'Abre el pedido resaltado. En su ficha puedes avanzar el estado '
+          'o proponer un ajuste de cantidad.';
+    }
+    if (targets.contains(ImporterTourTarget.orderActions) &&
+        (target == ImporterTourTarget.navOrders || target == null)) {
+      return 'En un pedido por confirmar puedes revisar las acciones '
+          'disponibles según su estado y proponer un ajuste de cantidad.';
+    }
+    if (target == ImporterTourTarget.orderAdvance) {
+      return 'La acción al pie del pedido cambia según su estado. '
+          'Desde la ficha también puedes revisar los ajustes de cantidad.';
+    }
+    if (target == ImporterTourTarget.notifications) {
+      return 'La campana abre tus notificaciones. Puedes abrir el chat '
+          'desde la ficha de un pedido o desde el encabezado.';
+    }
+    if (targets.contains(ImporterTourTarget.profileData)) {
+      return 'En Datos, toca Editar datos para actualizar tu negocio. '
+          'En Seguridad puedes cambiar tu contraseña.';
+    }
+    if (targets.contains(ImporterTourTarget.profileAlerts)) {
+      const intro = 'En Alertas puedes revisar las notificaciones sobre '
+          'pedidos, documentos y mensajes.';
+      return kIsWeb
+          ? '$intro En navegadores compatibles también puedes activarlas '
+              'fuera de la página.'
+          : intro;
+    }
+    return tour.step.body;
+  }
+
+  Rect _mobileCardPosition(Size size, Rect? hole, EdgeInsets safeArea) {
+    const gap = 12.0;
+    final top = safeArea.top + gap;
+    final bottom = math.max(top, size.height - safeArea.bottom - gap);
+    final width = math.max(1.0, size.width - gap * 2);
+    if (hole == null) {
+      final start = math.max(top, bottom - 300);
+      return Rect.fromLTRB(gap, start, gap + width, bottom);
+    }
+    final aboveEnd = (hole.top - gap).clamp(top, bottom).toDouble();
+    final belowStart = (hole.bottom + gap).clamp(top, bottom).toDouble();
+    if (aboveEnd - top >= bottom - belowStart) {
+      return Rect.fromLTRB(gap, top, gap + width, aboveEnd);
+    }
+    return Rect.fromLTRB(gap, belowStart, gap + width, bottom);
   }
 
   String _cue(ImporterTourTarget? target) {
@@ -1243,10 +1410,10 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
         'La flecha señala Pedidos en el menú. Ábrelo o pulsa Siguiente.',
       ImporterTourTarget.navReputation =>
         'La flecha señala Reputación en el menú. Ábrela o pulsa Siguiente.',
-      ImporterTourTarget.inventoryTools =>
-        _ImporterTourController.instance.step.advanceOnTarget
-            ? 'La flecha señala Herramientas. Ahí publicas o pausas varios productos.'
-            : 'La flecha señala Herramientas. Ahí está Importar Excel, CSV o PDF.',
+      ImporterTourTarget.inventoryTools => _ImporterTourController
+              .instance.step.advanceOnTarget
+          ? 'La flecha señala Herramientas. Ahí publicas o pausas varios productos.'
+          : 'La flecha señala Herramientas. Ahí está Importar Excel, CSV o PDF.',
       ImporterTourTarget.profileData =>
         'Aquí están los datos que ven las tiendas. El paso sigue hasta Siguiente.',
       ImporterTourTarget.profileAlerts =>
@@ -1261,7 +1428,8 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
         'La flecha señala Proponer ajuste de cantidad. El paso sigue hasta Siguiente.',
       ImporterTourTarget.notifications =>
         'La flecha señala la campana de notificaciones.',
-      null => 'Puedes seguir con Siguiente si el acceso aún no está a la vista.',
+      null =>
+        'Puedes seguir con Siguiente si el acceso aún no está a la vista.',
       _ => 'La flecha señala el control. Tócalo o usa Siguiente.',
     };
   }
@@ -1277,8 +1445,10 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
     final center = card.center;
     final delta = target - center;
     if (delta.distance < 1) return center;
-    final scaleX = delta.dx == 0 ? double.infinity : (card.width / 2) / delta.dx.abs();
-    final scaleY = delta.dy == 0 ? double.infinity : (card.height / 2) / delta.dy.abs();
+    final scaleX =
+        delta.dx == 0 ? double.infinity : (card.width / 2) / delta.dx.abs();
+    final scaleY =
+        delta.dy == 0 ? double.infinity : (card.height / 2) / delta.dy.abs();
     final scale = scaleX < scaleY ? scaleX : scaleY;
     return center + delta * scale;
   }
@@ -1318,7 +1488,6 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
     }
     return candidates.last;
   }
-
 }
 
 class _TourScrim extends LeafRenderObjectWidget {

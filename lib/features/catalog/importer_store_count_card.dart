@@ -106,21 +106,26 @@ class _ImporterStoreCountCardState extends State<ImporterStoreCountCard> {
       child: Tooltip(
         message: tooltip,
         child: Material(
-          color: theme.surfaceSubtle,
+          color: widget.inline ? theme.brandContainer : theme.surfaceSubtle,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(color: theme.borderSubtle),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: widget.inline
+                ? const EdgeInsets.all(12)
+                : const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: Row(
               children: [
-                _StoreCountIcon(color: theme.successFg),
+                _StoreCountIcon(
+                  size: widget.inline ? 40 : 28,
+                  color: widget.inline ? theme.brand : theme.successFg,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   '$count',
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: widget.inline ? 23 : 15,
                     fontWeight: FontWeight.w800,
                     color: theme.textPrimary,
                     fontFeatures: const [FontFeature.tabularFigures()],

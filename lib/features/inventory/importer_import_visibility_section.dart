@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -110,7 +111,7 @@ class ImporterNewProductsVisibilitySection extends StatelessWidget {
                         color: B2BThemeExtension.of(context).inputFill,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(
+                      child: MaterialLucideIcon(
                         option.icon,
                         size: 20,
                         color: selected

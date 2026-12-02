@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async' show unawaited;
 
 import 'package:flutter/material.dart';
@@ -463,7 +464,7 @@ class _AliadoPendingReviewScreenState extends State<AliadoPendingReviewScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : const Icon(Icons.upload_outlined, size: 18),
+                  : const MaterialLucideIcon(Icons.upload_outlined, size: 18),
               label: Text(busy ? 'Reenviando…' : 'Reenviar documento'),
             ),
           ],

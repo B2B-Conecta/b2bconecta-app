@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import '../../../core/data/supabase_service.dart';
 import 'order_chat_launch.dart';
@@ -145,7 +146,7 @@ class OrderReturnButtons extends StatelessWidget {
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: () => _openReport(context, viewOnly: false),
-              icon: const Icon(Icons.warning_amber_rounded, size: 18),
+              icon: const MaterialLucideIcon(Icons.warning_amber_rounded, size: 18),
               label: const Text('¿Algo pasa con tu pedido?'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.brand,
@@ -156,7 +157,7 @@ class OrderReturnButtons extends StatelessWidget {
           ] else if (canReview)
             OutlinedButton.icon(
               onPressed: () => _openReport(context, viewOnly: true),
-              icon: const Icon(Icons.assignment_outlined, size: 18),
+              icon: const MaterialLucideIcon(Icons.assignment_outlined, size: 18),
               label: const Text('Ver reporte del pedido'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.brand,

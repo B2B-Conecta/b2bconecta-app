@@ -175,7 +175,7 @@ extension _MobileSupportTickets on _SupportTicketsScreenState {
                       foregroundColor: Colors.white,
                       minimumSize: const Size(0, 48),
                       padding: const EdgeInsets.all(12)),
-                  icon: const Icon(Icons.add),
+                  icon: const MaterialLucideIcon(Icons.add),
                   label: const Text('Nuevo reclamo')))),
     );
   }
@@ -228,7 +228,7 @@ extension _MobileSupportTickets on _SupportTicketsScreenState {
                                     fontSize: 12, color: theme.textSecondary)),
                           ])),
                       const SizedBox(width: 4),
-                      Icon(Icons.chevron_right, color: theme.brand),
+                      MaterialLucideIcon(Icons.chevron_right, color: theme.brand),
                     ]),
               )),
         ));

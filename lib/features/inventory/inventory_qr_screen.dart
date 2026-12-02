@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -449,20 +450,20 @@ class _InventoryQrScreenState extends State<InventoryQrScreen> {
                                         .toList()),
                                   )
                               : null,
-                          icon: const Icon(Icons.print_outlined),
+                          icon: const MaterialLucideIcon(Icons.print_outlined),
                           label:
                               Text('Descargar etiquetas (${_selected.length})'),
                         ),
                         if (supportsInventoryPhotoQr)
                           OutlinedButton.icon(
                             onPressed: ready ? _scan : null,
-                            icon: const Icon(Icons.qr_code_scanner),
+                            icon: const MaterialLucideIcon(Icons.qr_code_scanner),
                             label: const Text('Escanear etiqueta'),
                           ),
                         if (supportsInventoryPhotoQr)
                           OutlinedButton.icon(
                             onPressed: ready ? _readBatch : null,
-                            icon: const Icon(Icons.photo_library_outlined),
+                            icon: const MaterialLucideIcon(Icons.photo_library_outlined),
                             label: const Text('Leer QR de fotos o ZIP'),
                           ),
                         OutlinedButton(
@@ -499,7 +500,7 @@ class _InventoryQrScreenState extends State<InventoryQrScreen> {
                               onPressed: ready
                                   ? () => _capture(active, ImageSource.camera)
                                   : null,
-                              icon: const Icon(Icons.photo_camera_outlined),
+                              icon: const MaterialLucideIcon(Icons.photo_camera_outlined),
                               label: const Text('Tomar foto'),
                             ),
                           TextButton(
@@ -522,7 +523,7 @@ class _InventoryQrScreenState extends State<InventoryQrScreen> {
                       const SizedBox(height: 8),
                       TextField(
                         decoration: const InputDecoration(
-                            prefixIcon: Icon(Icons.search),
+                            prefixIcon: MaterialLucideIcon(Icons.search),
                             labelText: 'Buscar repuesto o SKU'),
                         onChanged: (value) => setState(() => _query = value),
                       ),
@@ -582,7 +583,7 @@ class _InventoryQrScreenState extends State<InventoryQrScreen> {
                             ? () => _run('Buscando el repuesto…',
                                 () => _chooseProduct(part.id))
                             : null,
-                        icon: Icon(part.imageUrls.isEmpty
+                        icon: MaterialLucideIcon(part.imageUrls.isEmpty
                             ? Icons.add_a_photo_outlined
                             : Icons.edit_outlined),
                       ),

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 
@@ -222,7 +223,7 @@ class RatingDimensionCard extends StatelessWidget {
                 ),
                 IconButton(
                   onPressed: enabled ? () => _openZoom(context) : null,
-                  icon: const Icon(Icons.zoom_out_map, size: 20),
+                  icon: const MaterialLucideIcon(Icons.zoom_out_map, size: 20),
                   tooltip: 'Ampliar',
                   visualDensity: VisualDensity.compact,
                 ),

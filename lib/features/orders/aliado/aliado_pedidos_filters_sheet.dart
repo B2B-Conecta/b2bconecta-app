@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'aliado_pedidos_filters_draft.dart';
@@ -218,7 +219,7 @@ class _AliadoPedidosFiltersSheetState extends State<AliadoPedidosFiltersSheet> {
                     IconButton(
                       tooltip: 'Cerrar',
                       onPressed: () => Navigator.of(context).maybePop(),
-                      icon: Icon(
+                      icon: MaterialLucideIcon(
                         Icons.close_rounded,
                         color: AppColors.textSecondary,
                       ),
@@ -297,7 +298,7 @@ class _AliadoPedidosFiltersSheetState extends State<AliadoPedidosFiltersSheet> {
                     'Pedidos entregados que aún no tienen el pago aprobado.',
                     style: TextStyle(fontSize: 12),
                   ),
-                  secondary: Icon(
+                  secondary: MaterialLucideIcon(
                     Icons.warning_amber_rounded,
                     color: _morosoOnly
                         ? Colors.red.shade800

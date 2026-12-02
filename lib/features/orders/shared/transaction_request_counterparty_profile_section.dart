@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -263,7 +264,7 @@ class _TransactionRequestCounterpartyProfileSectionState
               SizedBox(height: web ? 4 : 6),
               TextButton.icon(
                 onPressed: _openMaps,
-                icon: Icon(Icons.map_outlined, size: density.buttonIconSize),
+                icon: MaterialLucideIcon(Icons.map_outlined, size: density.buttonIconSize),
                 label: const Text('Ver ubicación en Maps'),
                 style: TextButton.styleFrom(
                   visualDensity: density.buttonVisualDensity,
@@ -304,7 +305,7 @@ class _TransactionRequestCounterpartyProfileSectionState
                   children: [
                     for (final d in _docs)
                       ActionChip(
-                        avatar: Icon(
+                        avatar: MaterialLucideIcon(
                           Icons.description_outlined,
                           size: density.isDesktop ? 14 : 16,
                         ),

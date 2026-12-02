@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -322,7 +323,7 @@ class _PartyMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final path = logoStoragePath?.trim();
-    final fallback = Icon(
+    final fallback = MaterialLucideIcon(
       icon,
       size: size * 0.78,
       color: AppColors.textSecondary,

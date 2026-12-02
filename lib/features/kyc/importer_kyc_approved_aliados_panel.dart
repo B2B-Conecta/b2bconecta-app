@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'kyc_approved_aliado_model.dart';
@@ -55,7 +56,7 @@ Future<void> showImporterActiveStoreSheet(
               IconButton(
                 tooltip: 'Cerrar',
                 onPressed: () => Navigator.pop(ctx),
-                icon: Icon(Icons.close, color: sheet.textPrimary),
+                icon: MaterialLucideIcon(Icons.close, color: sheet.textPrimary),
               ),
             ],
           ),
@@ -151,7 +152,7 @@ Future<void> showImporterAliadoKycDetailSheet(
                 ),
                 IconButton(
                   onPressed: () => Navigator.pop(ctx),
-                  icon: Icon(Icons.close, color: sheet.textPrimary),
+                  icon: MaterialLucideIcon(Icons.close, color: sheet.textPrimary),
                 ),
               ],
             ),
@@ -337,13 +338,13 @@ class _ImporterKycApprovedAliadosPanelState
               ),
               IconButton(
                 onPressed: _loading ? null : _load,
-                icon: Icon(Icons.refresh, size: 18, color: theme.textSecondary),
+                icon: MaterialLucideIcon(Icons.refresh, size: 18, color: theme.textSecondary),
                 tooltip: 'Actualizar',
                 visualDensity: VisualDensity.compact,
               ),
               IconButton(
                 onPressed: () => Navigator.of(context).maybePop(),
-                icon: Icon(Icons.close, size: 18, color: theme.textSecondary),
+                icon: MaterialLucideIcon(Icons.close, size: 18, color: theme.textSecondary),
                 tooltip: 'Cerrar',
                 visualDensity: VisualDensity.compact,
               ),
@@ -379,7 +380,7 @@ class _ImporterKycApprovedAliadosPanelState
               controller: _searchCtrl,
               decoration: InputDecoration(
                 hintText: 'Buscar por nombre, RIF o ciudad…',
-                prefixIcon: const Icon(Icons.search, size: 20),
+                prefixIcon: const MaterialLucideIcon(Icons.search, size: 20),
                 isDense: true,
                 filled: true,
                 fillColor: theme.inputFill,

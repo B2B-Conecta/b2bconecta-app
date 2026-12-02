@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -377,7 +378,7 @@ class _RetailerTourScreenState extends State<RetailerTourScreen> {
                   IconButton(
                     tooltip: 'Cerrar guía',
                     onPressed: () => endRetailerTour(remember: true),
-                    icon: const Icon(Icons.close, size: 19),
+                    icon: const MaterialLucideIcon(Icons.close, size: 19),
                   ),
                 ],
               ),

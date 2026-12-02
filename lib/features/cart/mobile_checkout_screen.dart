@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
@@ -539,7 +540,7 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
             color: warning ? theme.warningBg : theme.brandContainer,
             borderRadius: BorderRadius.circular(12)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(warning ? Icons.info_outline : Icons.info_outline,
+          MaterialLucideIcon(warning ? Icons.info_outline : Icons.info_outline,
               size: 20, color: warning ? theme.warningFg : theme.brand),
           const SizedBox(width: 8),
           Expanded(
@@ -605,7 +606,7 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
                           : i <= _step
                               ? mobileChatBlue
                               : Colors.grey.shade300)),
-              Icon(
+              MaterialLucideIcon(
                   i < _step
                       ? Icons.check_circle
                       : i == _step
@@ -795,7 +796,7 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
   List<Widget> _deliveryStep() => [
         _card([
           Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            const Icon(Icons.location_on_outlined,
+            const MaterialLucideIcon(Icons.location_on_outlined,
                 color: mobileChatBlue, size: 22),
             const SizedBox(width: 8),
             Expanded(
@@ -831,7 +832,7 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
           for (final id in _groups.keys)
             _card([
               Row(children: [
-                const Icon(Icons.storefront_outlined,
+                const MaterialLucideIcon(Icons.storefront_outlined,
                     color: mobileChatBlue, size: 20),
                 const SizedBox(width: 8),
                 Expanded(
@@ -1001,7 +1002,7 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
     final usd = _supplierPaysUsd(id);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        const Icon(Icons.payments_outlined, size: 22),
+        const MaterialLucideIcon(Icons.payments_outlined, size: 22),
         const SizedBox(width: 8),
         Expanded(
             child:
@@ -1169,7 +1170,7 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
 
   List<Widget> _success() => _recoveredOrder
       ? [
-          const Icon(Icons.check_circle_outline, color: Colors.green, size: 64),
+          const MaterialLucideIcon(Icons.check_circle_outline, color: Colors.green, size: 64),
           _heading('Recuperamos tu pedido anterior'),
           Text('Referencia: #${_orderId!.substring(0, 8).toUpperCase()}',
               textAlign: TextAlign.center),
@@ -1179,7 +1180,7 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
       : [
           const Padding(
               padding: EdgeInsets.symmetric(vertical: 16),
-              child: Icon(Icons.check_circle_outline,
+              child: MaterialLucideIcon(Icons.check_circle_outline,
                   color: Colors.green, size: 64)),
           const Text('¡Tu pedido fue enviado!',
               textAlign: TextAlign.center,
@@ -1425,9 +1426,9 @@ class _ProductPhoto extends StatelessWidget {
           width: 54,
           height: 54,
           child: url == null
-              ? const Icon(Icons.inventory_2_outlined)
+              ? const MaterialLucideIcon(Icons.inventory_2_outlined)
               : Image.network(url!,
                   fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) =>
-                      const Icon(Icons.inventory_2_outlined))));
+                      const MaterialLucideIcon(Icons.inventory_2_outlined))));
 }

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -904,14 +905,14 @@ class _ImporterFlexibleImportScreenState
             OutlinedButton.icon(
               onPressed:
                   reviewReady ? () => _reviewPhotos(chooseZip: false) : null,
-              icon: const Icon(Icons.photo_library_outlined),
+              icon: const MaterialLucideIcon(Icons.photo_library_outlined),
               label: const Text('Revisar fotos'),
             ),
           if (name == null)
             OutlinedButton.icon(
               onPressed:
                   reviewReady ? () => _reviewPhotos(chooseZip: true) : null,
-              icon: const Icon(Icons.attach_file),
+              icon: const MaterialLucideIcon(Icons.attach_file),
               label: const Text('Adjuntar ZIP'),
             ),
           if (name != null) ...[
@@ -1480,7 +1481,7 @@ class _ImporterFlexibleImportScreenState
                   value: h,
                   child: Row(
                     children: [
-                      Icon(
+                      MaterialLucideIcon(
                         Icons.view_column_outlined,
                         size: 16,
                         color: _mappedSources.contains(h)
@@ -1543,7 +1544,7 @@ class _ImporterFlexibleImportScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (icon != null) ...[
-                  Icon(icon, size: 20, color: theme.brand),
+                  MaterialLucideIcon(icon, size: 20, color: theme.brand),
                   const SizedBox(width: 8),
                 ],
                 Expanded(
@@ -1639,7 +1640,7 @@ class _ImporterFlexibleImportScreenState
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
+          MaterialLucideIcon(
             status.clean ? Icons.check_circle : Icons.error_outline,
             color: tone,
             size: 22,
@@ -1686,7 +1687,7 @@ class _ImporterFlexibleImportScreenState
             onExpansionChanged: onExpandedChanged,
             tilePadding: const EdgeInsets.fromLTRB(14, 4, 8, 0),
             childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-            leading: Icon(icon, color: theme.brand, size: 22),
+            leading: MaterialLucideIcon(icon, color: theme.brand, size: 22),
             title: Text(
               title,
               maxLines: 1,
@@ -1920,7 +1921,7 @@ class _ImporterFlexibleImportScreenState
                             r.visibleToAliado = false;
                           }
                         }),
-                icon: const Icon(Icons.lock_outline, size: 16),
+                icon: const MaterialLucideIcon(Icons.lock_outline, size: 16),
                 label: const Text('Ocultar todos para tiendas minoristas'),
               ),
               OutlinedButton.icon(
@@ -1931,7 +1932,7 @@ class _ImporterFlexibleImportScreenState
                             r.visibleToAliado = true;
                           }
                         }),
-                icon: const Icon(Icons.visibility_outlined, size: 16),
+                icon: const MaterialLucideIcon(Icons.visibility_outlined, size: 16),
                 label: const Text('Mostrar todos a tiendas minoristas'),
               ),
             ],
@@ -1969,7 +1970,7 @@ class _ImporterFlexibleImportScreenState
                       : () => setState(() {
                             row.visibleToAliado = !row.visibleToAliado;
                           }),
-                  icon: Icon(
+                  icon: MaterialLucideIcon(
                     row.visibleToAliado
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
@@ -2030,7 +2031,7 @@ class _ImporterFlexibleImportScreenState
                       : () => setState(() {
                             _customFieldMappings.removeAt(i);
                           }),
-                  icon: Icon(Icons.close, color: Colors.red.shade400),
+                  icon: MaterialLucideIcon(Icons.close, color: Colors.red.shade400),
                 ),
               ],
             ),
@@ -2047,7 +2048,7 @@ class _ImporterFlexibleImportScreenState
                           ImportCustomFieldMappingRow(fieldLabel: ''),
                         );
                       }),
-              icon: const Icon(Icons.add),
+              icon: const MaterialLucideIcon(Icons.add),
               label: const Text('Agregar campo'),
             ),
             TextButton.icon(
@@ -2069,7 +2070,7 @@ class _ImporterFlexibleImportScreenState
                           );
                         }
                       }),
-              icon: const Icon(Icons.auto_fix_high_outlined),
+              icon: const MaterialLucideIcon(Icons.auto_fix_high_outlined),
               label: const Text('Sugerir columnas libres'),
             ),
           ],
@@ -2090,7 +2091,7 @@ class _ImporterFlexibleImportScreenState
         ),
         child: const Row(
           children: [
-            Icon(Icons.check_circle, color: AppColors.successGreen, size: 18),
+            MaterialLucideIcon(Icons.check_circle, color: AppColors.successGreen, size: 18),
             SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -2116,7 +2117,7 @@ class _ImporterFlexibleImportScreenState
           runSpacing: 6,
           children: unmapped.map((h) {
             return ActionChip(
-              avatar: const Icon(Icons.add, size: 16),
+              avatar: const MaterialLucideIcon(Icons.add, size: 16),
               label: Text(h, style: const TextStyle(fontSize: 11.5)),
               onPressed: _importing ? null : () => _addErpFieldFromColumn(h),
             );
@@ -2230,7 +2231,7 @@ class _ImporterFlexibleImportScreenState
                                 : B2BThemeExtension.of(context).inputFill,
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Icon(
+                          child: MaterialLucideIcon(
                             _upsertModeIcon(mode),
                             size: 20,
                             color: selected
@@ -2464,7 +2465,7 @@ class _ImporterFlexibleImportScreenState
             fontWeight: FontWeight.w700,
           ),
         ),
-        icon: const Icon(Icons.open_in_full_rounded, size: 18),
+        icon: const MaterialLucideIcon(Icons.open_in_full_rounded, size: 18),
         label: const Text('Ver detalles de la carga'),
       ),
     );
@@ -2552,12 +2553,12 @@ class _ImporterFlexibleImportScreenState
         minimumSize: const Size(0, 46),
         padding: const EdgeInsets.symmetric(horizontal: 24),
       ),
-      icon: const Icon(Icons.fact_check_outlined),
+      icon: const MaterialLucideIcon(Icons.fact_check_outlined),
       label: const Text('Simular importación'),
     );
     final statusRow = Row(
       children: [
-        Icon(
+        MaterialLucideIcon(
           status.clean ? Icons.check_circle : Icons.error_outline,
           color: tone,
           size: desktop ? 20 : 18,
@@ -2881,7 +2882,7 @@ class _ImportOptionTile extends StatelessWidget {
               color: B2BThemeExtension.of(context).inputFill,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(
+            child: MaterialLucideIcon(
               data.icon,
               size: 20,
               color: data.value ? AppColors.brandAccent : AppColors.brandBlue,
@@ -3012,7 +3013,7 @@ class _ImportOutcomeCard extends StatelessWidget {
                 child: SizedBox(
                   width: 40,
                   height: 40,
-                  child: Icon(
+                  child: MaterialLucideIcon(
                     clean ? Icons.check_rounded : Icons.error_outline,
                     color: tone,
                   ),
@@ -3245,7 +3246,7 @@ class _PreviewTableState extends State<_PreviewTable> {
               if (isCore || isErp)
                 Padding(
                   padding: const EdgeInsets.only(right: 4),
-                  child: Icon(
+                  child: MaterialLucideIcon(
                     isCore ? Icons.storefront_outlined : Icons.dataset_outlined,
                     size: 14,
                     color: _headerColor(h),

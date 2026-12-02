@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -380,7 +381,7 @@ class _ImporterEnvioPoliticaPanelState
                                                   () => _coverageExpanded =
                                                       !_coverageExpanded,
                                                 ),
-                                        icon: Icon(_coverageExpanded
+                                        icon: MaterialLucideIcon(_coverageExpanded
                                             ? Icons.expand_less
                                             : Icons.expand_more),
                                         label: Text(_todos

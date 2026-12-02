@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import '../shared/order_priority_controls.dart';
 import 'package:flutter/material.dart';
 
@@ -301,7 +302,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
     final color = accent ?? AppColors.brandAccent;
     return InputChip(
       label: Text(label),
-      deleteIcon: const Icon(Icons.close, size: 16),
+      deleteIcon: const MaterialLucideIcon(Icons.close, size: 16),
       onDeleted: onDeleted,
       backgroundColor: color.withOpacity(0.12),
       side: BorderSide(color: color.withOpacity(0.35)),
@@ -1528,7 +1529,7 @@ class _PasarelaPagoMotoLinkCardState extends State<_PasarelaPagoMotoLinkCard> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
+                MaterialLucideIcon(
                   Icons.account_balance_wallet_outlined,
                   size: 22,
                   color: AppColors.brandLink,
@@ -1645,7 +1646,7 @@ class _AliadoShippingCostSummary extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
+            MaterialLucideIcon(
               Icons.local_shipping_outlined,
               size: 20,
               color: AppColors.brandLink,

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
@@ -136,7 +137,7 @@ class _CommissionBox extends StatelessWidget {
           if (!suppressOuterTitle) ...[
             Row(
               children: [
-                Icon(Icons.payments_outlined, size: 18, color: AppColors.brandAccent),
+                MaterialLucideIcon(Icons.payments_outlined, size: 18, color: AppColors.brandAccent),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(

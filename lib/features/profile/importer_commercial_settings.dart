@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -61,7 +62,7 @@ class ImporterCommercialSettings extends StatefulWidget {
                     IconButton(
                       tooltip: 'Cerrar',
                       onPressed: () => Navigator.pop(ctx),
-                      icon: Icon(Icons.close, color: theme.textSecondary),
+                      icon: MaterialLucideIcon(Icons.close, color: theme.textSecondary),
                     ),
                   ],
                 ),

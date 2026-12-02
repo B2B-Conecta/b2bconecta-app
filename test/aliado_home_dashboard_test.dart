@@ -230,6 +230,11 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(find.text('Para tu negocio'), findsOneWidget);
+      final guide = find.byTooltip('Guía de compra');
+      final heading = tester.getRect(find.text('Para tu negocio'));
+      expect(guide, findsOneWidget);
+      expect(tester.getCenter(guide).dy, closeTo(heading.center.dy, 1));
+      expect(tester.getCenter(guide).dx, greaterThan(heading.right));
       expect(find.text('Abastece tu negocio'), findsNothing);
       expect(find.text('Ver seguimiento'), findsNothing);
       expect(find.byType(PageView), count == 1 ? findsNothing : findsOneWidget);

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -40,7 +41,7 @@ class WebPushSettingsCard extends StatelessWidget {
                         color: AppColors.brandBlueContainer,
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Icon(
+                      child: MaterialLucideIcon(
                         status.isActive
                             ? Icons.notifications_active_outlined
                             : Icons.notifications_none_outlined,

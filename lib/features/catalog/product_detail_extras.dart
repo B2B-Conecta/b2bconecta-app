@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -65,7 +66,7 @@ class SupplierRatingBlock extends StatelessWidget {
               if (hasScore)
                 Row(
                   children: [
-                    Icon(Icons.star, size: 16, color: Colors.amber.shade800),
+                    MaterialLucideIcon(Icons.star, size: 16, color: Colors.amber.shade800),
                     const SizedBox(width: 4),
                     Text(
                       '${avg.toStringAsFixed(1)} / 5 · $count valoraciones',
@@ -245,7 +246,7 @@ class _RelatedPlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     return ColoredBox(
       color: AppColors.borderSubtle,
-      child: Icon(
+      child: MaterialLucideIcon(
         Icons.precision_manufacturing_outlined,
         color: AppColors.textMuted,
       ),

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 import 'package:flutter/services.dart';
@@ -96,7 +97,7 @@ class _InventoryCombinedMinimumsScreenState
                       onPressed: products.isEmpty
                           ? null
                           : () => _open(products, suggested: suggested),
-                      icon: const Icon(Icons.add),
+                      icon: const MaterialLucideIcon(Icons.add),
                       label: const Text('Crear grupo'),
                     ),
                   ),
@@ -128,13 +129,13 @@ class _InventoryCombinedMinimumsScreenState
     final includes = suggested?.combinedMinimum?.id == group.id;
     return Card(
       child: ListTile(
-        leading: const Icon(Icons.layers_outlined),
+        leading: const MaterialLucideIcon(Icons.layers_outlined),
         title: Text(group.name),
         subtitle: Text(
           'Mínimo ${group.units} uds · ${members.length} referencias'
           '${suggestion ? '\nSugerido por categoría' : ''}',
         ),
-        trailing: const Icon(Icons.chevron_right),
+        trailing: const MaterialLucideIcon(Icons.chevron_right),
         onTap: () => _open(products,
             group: group, suggested: suggestion || includes ? suggested : null),
       ),
@@ -267,7 +268,7 @@ class _CombinedMinimumEditorState extends State<_CombinedMinimumEditor> {
             IconButton(
               tooltip: 'Eliminar grupo',
               onPressed: _saving ? null : _remove,
-              icon: const Icon(Icons.delete_outline),
+              icon: const MaterialLucideIcon(Icons.delete_outline),
             ),
         ],
       ),
@@ -331,7 +332,7 @@ class _CombinedMinimumEditorState extends State<_CombinedMinimumEditor> {
                                   ? null
                                   : () => setState(
                                       () => _selected.add(suggested.id)),
-                              icon: const Icon(Icons.add),
+                              icon: const MaterialLucideIcon(Icons.add),
                               label: Text('Incluir ${suggested.nombre}'),
                             ),
                           ),
@@ -374,7 +375,7 @@ class _CombinedMinimumEditorState extends State<_CombinedMinimumEditor> {
                         enabled: !_saving,
                         decoration: const InputDecoration(
                           labelText: 'Buscar por nombre o SKU',
-                          prefixIcon: Icon(Icons.search),
+                          prefixIcon: MaterialLucideIcon(Icons.search),
                         ),
                         onChanged: (value) =>
                             setState(() => _query = value.trim().toLowerCase()),

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -182,7 +183,7 @@ class _StepperRow extends StatelessWidget {
           IconButton(
             tooltip: 'Menos',
             onPressed: onMinus,
-            icon: const Icon(Icons.remove_circle_outline),
+            icon: const MaterialLucideIcon(Icons.remove_circle_outline),
           ),
           SizedBox(
             width: 28,
@@ -199,7 +200,7 @@ class _StepperRow extends StatelessWidget {
           IconButton(
             tooltip: 'Más',
             onPressed: onPlus,
-            icon: const Icon(Icons.add_circle_outline),
+            icon: const MaterialLucideIcon(Icons.add_circle_outline),
           ),
         ],
       ),

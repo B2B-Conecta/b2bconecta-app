@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'importer_commission_volume_context.dart';
@@ -39,7 +40,7 @@ class CommissionVolumeTierBanner extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
+            MaterialLucideIcon(
               Icons.stacked_line_chart,
               size: 18,
               color: AppColors.brandAccent,
@@ -74,7 +75,7 @@ class CommissionVolumeTierBanner extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
+              MaterialLucideIcon(
                 Icons.calendar_month_outlined,
                 size: 20,
                 color: AppColors.brandAccent,

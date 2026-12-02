@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -134,7 +135,7 @@ class _ImporterOrderShippingSectionState
           children: [
             Row(
               children: [
-                Icon(Icons.local_shipping_outlined,
+                MaterialLucideIcon(Icons.local_shipping_outlined,
                     size: 20, color: AppColors.brandLink),
                 const SizedBox(width: 8),
                 Expanded(

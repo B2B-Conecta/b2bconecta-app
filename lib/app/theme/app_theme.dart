@@ -2,6 +2,14 @@ import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_dark_tokens.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
+
+final _actionIconTheme = ActionIconThemeData(
+  backButtonIconBuilder: (_) => const MaterialLucideIcon(Icons.arrow_back),
+  closeButtonIconBuilder: (_) => const MaterialLucideIcon(Icons.close),
+  drawerButtonIconBuilder: (_) => const MaterialLucideIcon(Icons.menu),
+  endDrawerButtonIconBuilder: (_) => const MaterialLucideIcon(Icons.menu),
+);
 
 /// Paleta B2B Conecta — claro + oscuro (WCAG 2.1 AA).
 ///
@@ -208,6 +216,7 @@ ThemeData buildAppTheme() {
   const accent = AppColors.brandAccent;
   final snackBg = Color.lerp(AppColors.black, primary, 0.22)!;
   return ThemeData(
+    actionIconTheme: _actionIconTheme,
     useMaterial3: true,
     brightness: Brightness.light,
     extensions: const <ThemeExtension<dynamic>>[B2BThemeExtension.light],
@@ -314,6 +323,7 @@ ThemeData buildAppDarkTheme() {
   const outline = AppDarkTokens.borderStrong;
 
   return ThemeData(
+    actionIconTheme: _actionIconTheme,
     useMaterial3: true,
     brightness: Brightness.dark,
     extensions: const <ThemeExtension<dynamic>>[B2BThemeExtension.dark],

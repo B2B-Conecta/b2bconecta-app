@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -833,7 +834,7 @@ class _DesktopSideRailState extends State<_DesktopSideRail> {
                               minimumSize: const Size(40, 40),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
-                            icon: Icon(
+                            icon: MaterialLucideIcon(
                               Icons.menu_open,
                               color: colors.toggleIcon,
                               size: 22,
@@ -853,7 +854,7 @@ class _DesktopSideRailState extends State<_DesktopSideRail> {
                               minimumSize: const Size(40, 40),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
-                            icon: Icon(
+                            icon: MaterialLucideIcon(
                               Icons.menu,
                               color: colors.toggleIcon,
                               size: 22,
@@ -1100,7 +1101,7 @@ class _RailNavTile extends StatelessWidget {
     if (glyph != null) {
       return LucideIcon(glyph, size: 22, color: color);
     }
-    return Icon(
+    return MaterialLucideIcon(
       active ? destination.selectedIcon : destination.icon,
       size: 22,
       color: color,
@@ -1229,7 +1230,7 @@ class _RailNestedNavTile extends StatelessWidget {
     if (glyph != null) {
       return LucideIcon(glyph, size: 18, color: color);
     }
-    return Icon(
+    return MaterialLucideIcon(
       selected ? destination.selectedIcon : destination.icon,
       size: 18,
       color: color,

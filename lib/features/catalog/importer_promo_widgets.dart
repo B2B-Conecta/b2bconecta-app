@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'promo_campaign_model.dart';
@@ -49,7 +50,7 @@ class ImporterPedidoPromoChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
+          MaterialLucideIcon(
             Icons.campaign_outlined,
             size: compact ? 14 : 15,
             color: AppColors.brand,

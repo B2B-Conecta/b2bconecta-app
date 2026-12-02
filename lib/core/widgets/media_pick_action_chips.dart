@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -85,7 +86,7 @@ class MediaPickActionChips extends StatelessWidget {
     final theme = B2BThemeExtension.of(context);
     final button = OutlinedButton.icon(
       onPressed: pick,
-      icon: Icon(
+      icon: MaterialLucideIcon(
         compact ? Icons.upload_outlined : Icons.attach_file,
         size: compact ? 16 : 18,
       ),
@@ -139,7 +140,7 @@ class MediaPickActionChips extends StatelessWidget {
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
+              leading: const MaterialLucideIcon(Icons.photo_camera_outlined),
               title: const Text('Tomar foto'),
               onTap: () {
                 Navigator.of(ctx).pop();
@@ -147,7 +148,7 @@ class MediaPickActionChips extends StatelessWidget {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
+              leading: const MaterialLucideIcon(Icons.photo_library_outlined),
               title: const Text('Elegir de galería'),
               onTap: () {
                 Navigator.of(ctx).pop();
@@ -155,7 +156,7 @@ class MediaPickActionChips extends StatelessWidget {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.upload_file_outlined),
+              leading: const MaterialLucideIcon(Icons.upload_file_outlined),
               title: Text(imagesOnly ? 'Elegir archivo de imagen' : fileLabel),
               subtitle: Text(
                 imagesOnly ? 'JPG, PNG o WEBP' : 'PDF, JPG, PNG o WEBP',
@@ -221,7 +222,7 @@ class _MediaPickIconButton extends StatelessWidget {
                   return SizedBox(
                     width: box,
                     height: box,
-                    child: Icon(icon, size: compact ? 18 : 20, color: color),
+                    child: MaterialLucideIcon(icon, size: compact ? 18 : 20, color: color),
                   );
                 },
               ),

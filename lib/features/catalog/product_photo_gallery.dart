@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -135,7 +136,7 @@ class ProductPhotoGalleryState extends State<ProductPhotoGallery> {
               IconButton(
                 tooltip: 'Foto anterior',
                 onPressed: _index > 0 ? () => _go(_index - 1) : null,
-                icon: const Icon(Icons.chevron_left_rounded),
+                icon: const MaterialLucideIcon(Icons.chevron_left_rounded),
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               ),
               for (var i = 0; i < _urls.length; i++)
@@ -171,7 +172,7 @@ class ProductPhotoGalleryState extends State<ProductPhotoGallery> {
                                 excludeFromSemantics: true,
                                 errorBuilder: (_, __, ___) => ColoredBox(
                                   color: AppColors.surfaceTinted,
-                                  child: Icon(Icons.broken_image_outlined,
+                                  child: MaterialLucideIcon(Icons.broken_image_outlined,
                                       color: AppColors.textMuted),
                                 ),
                               ),
@@ -186,7 +187,7 @@ class ProductPhotoGalleryState extends State<ProductPhotoGallery> {
                 tooltip: 'Foto siguiente',
                 onPressed:
                     _index < _urls.length - 1 ? () => _go(_index + 1) : null,
-                icon: const Icon(Icons.chevron_right_rounded),
+                icon: const MaterialLucideIcon(Icons.chevron_right_rounded),
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               ),
             ]),
@@ -251,7 +252,7 @@ class _ProductPhotoState extends State<_ProductPhoto> {
                     onPressed: widget.onOpen,
                     constraints:
                         const BoxConstraints(minWidth: 48, minHeight: 48),
-                    icon: const Icon(Icons.open_in_full_rounded, size: 20),
+                    icon: const MaterialLucideIcon(Icons.open_in_full_rounded, size: 20),
                   ),
                 ),
             ]);
@@ -278,7 +279,7 @@ class _PhotoStatus extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.image_outlined,
+            MaterialLucideIcon(Icons.image_outlined,
                 size: 40, color: AppColors.textMutedFor(b)),
             const SizedBox(height: 8),
             Text(message,
@@ -287,7 +288,7 @@ class _PhotoStatus extends StatelessWidget {
             if (onRetry != null)
               TextButton.icon(
                 onPressed: onRetry,
-                icon: const Icon(Icons.refresh_rounded),
+                icon: const MaterialLucideIcon(Icons.refresh_rounded),
                 label: const Text('Reintentar'),
               ),
           ]),

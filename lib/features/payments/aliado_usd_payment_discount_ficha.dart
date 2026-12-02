@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'pago_metodo.dart';
@@ -40,7 +41,7 @@ class AliadoUsdPaymentDiscountFichaBanner extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
+              MaterialLucideIcon(
                 Icons.savings_outlined,
                 size: compact ? 18 : 20,
                 color: AppColors.successGreen,
@@ -74,7 +75,7 @@ class AliadoUsdPaymentDiscountFichaBanner extends StatelessWidget {
                             decorationColor: AppColors.textSecondary,
                           ),
                         ),
-                        Icon(
+                        MaterialLucideIcon(
                           Icons.arrow_forward,
                           size: 14,
                           color: AppColors.successGreen,

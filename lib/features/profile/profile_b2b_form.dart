@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async' show unawaited;
 
 import 'package:flutter/material.dart';
@@ -462,7 +463,7 @@ class _ProfileB2BFormState extends State<ProfileB2BForm> {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           child: Row(
             children: [
-              Icon(Icons.star_outline, color: Colors.amber.shade800, size: 20),
+              MaterialLucideIcon(Icons.star_outline, color: Colors.amber.shade800, size: 20),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
@@ -478,7 +479,7 @@ class _ProfileB2BFormState extends State<ProfileB2BForm> {
                     'Valoraciones recibidas, cierres semanales y comentarios están en la pestaña Reputación.',
                 title: 'Reputación',
               ),
-              Icon(Icons.chevron_right, color: AppColors.textSecondary, size: 20),
+              MaterialLucideIcon(Icons.chevron_right, color: AppColors.textSecondary, size: 20),
             ],
           ),
         ),
@@ -854,7 +855,7 @@ class _ProfileB2BFormState extends State<ProfileB2BForm> {
               Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.close),
+                    icon: const MaterialLucideIcon(Icons.close),
                     onPressed: widget.onClose,
                     color: AppColors.textPrimary,
                   ),
@@ -1716,7 +1717,7 @@ class _ProfileB2BFormState extends State<ProfileB2BForm> {
           const SizedBox(height: 8),
             if (!widget.editingOnly) TextButton.icon(
               onPressed: _saving ? null : _signOut,
-              icon: Icon(Icons.logout, color: AppColors.textSecondary, size: 20),
+              icon: MaterialLucideIcon(Icons.logout, color: AppColors.textSecondary, size: 20),
               label: Text(
                 mobile ? 'Salir' : 'Cerrar Sesión',
                 style: TextStyle(
@@ -2060,7 +2061,7 @@ class _RoleChoiceTile extends StatelessWidget {
           ? Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 22, color: accent),
+                MaterialLucideIcon(icon, size: 22, color: accent),
                 const SizedBox(height: 4),
                 Text(
                   label,
@@ -2079,7 +2080,7 @@ class _RoleChoiceTile extends StatelessWidget {
           : Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 20, color: accent),
+                MaterialLucideIcon(icon, size: 20, color: accent),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
@@ -2133,7 +2134,7 @@ class _EnterAppBanner extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.check_circle, color: AppColors.successGreen, size: 22),
+              MaterialLucideIcon(Icons.check_circle, color: AppColors.successGreen, size: 22),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -2162,7 +2163,7 @@ class _EnterAppBanner extends StatelessWidget {
               backgroundColor: AppColors.successGreen,
               padding: const EdgeInsets.symmetric(vertical: 12),
             ),
-            icon: const Icon(Icons.dashboard_outlined, size: 20),
+            icon: const MaterialLucideIcon(Icons.dashboard_outlined, size: 20),
             label: const Text(
               'Entrar a B2B Conecta',
               style: TextStyle(fontWeight: FontWeight.w700),

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -96,7 +97,7 @@ class OrderDetailSection extends StatelessWidget {
           Row(
             children: [
               if (icon != null) ...[
-                Icon(icon, size: compact ? 17 : 19, color: theme.brand),
+                MaterialLucideIcon(icon, size: compact ? 17 : 19, color: theme.brand),
                 const SizedBox(width: 8),
               ],
               Expanded(

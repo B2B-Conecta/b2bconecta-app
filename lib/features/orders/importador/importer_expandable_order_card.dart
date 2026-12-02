@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_branded_header.dart';
@@ -232,7 +233,7 @@ class ImporterExpandableOrderCard extends StatelessWidget {
                       aliado:
                           TransactionRequestAliadoContactSection.kycModelPara(
                               lines.first)),
-                  icon: const Icon(Icons.verified_user_outlined, size: 18),
+                  icon: const MaterialLucideIcon(Icons.verified_user_outlined, size: 18),
                   label: const Text('Ver expediente KYC')),
           ]));
       final payment = OrderDetailSection(
@@ -259,7 +260,7 @@ class ImporterExpandableOrderCard extends StatelessWidget {
           canNotifyQtyAdjustment || qtyAdjustmentDisabledHint != null
               ? OutlinedButton.icon(
                   onPressed: onNotifyQtyAdjustment,
-                  icon: const Icon(Icons.inventory_2_outlined, size: 19),
+                  icon: const MaterialLucideIcon(Icons.inventory_2_outlined, size: 19),
                   label: const Text('Proponer ajuste de cantidad'),
                 )
               : null;
@@ -507,7 +508,7 @@ class ImporterExpandableOrderCard extends StatelessWidget {
                 children: [
                   OutlinedButton.icon(
                     onPressed: onNotifyQtyAdjustment,
-                    icon: const Icon(Icons.inventory_2_outlined, size: 19),
+                    icon: const MaterialLucideIcon(Icons.inventory_2_outlined, size: 19),
                     label: const Text('Proponer ajuste de cantidad'),
                   ),
                   if (qtyAdjustmentDisabledHint != null &&
@@ -611,7 +612,7 @@ class ImporterExpandableOrderCard extends StatelessWidget {
                                   aliado: TransactionRequestAliadoContactSection
                                       .kycModelPara(lines.first),
                                 ),
-                                icon: const Icon(
+                                icon: const MaterialLucideIcon(
                                   Icons.verified_user_outlined,
                                   size: 18,
                                 ),
@@ -720,7 +721,7 @@ class ImporterExpandableOrderCard extends StatelessWidget {
                             child: TextButton.icon(
                               onPressed: onToggle,
                               icon:
-                                  const Icon(Icons.keyboard_arrow_up, size: 20),
+                                  const MaterialLucideIcon(Icons.keyboard_arrow_up, size: 20),
                               label: const Text('Ocultar detalle'),
                               style: TextButton.styleFrom(
                                 foregroundColor: AppColors.textSecondary,
@@ -822,7 +823,7 @@ class ImporterExpandableOrderCard extends StatelessWidget {
                       child: CircularProgressIndicator(
                           strokeWidth: 2, color: Colors.white),
                     )
-                  : const Icon(Icons.more_horiz, color: Colors.white),
+                  : const MaterialLucideIcon(Icons.more_horiz, color: Colors.white),
             ),
           const SizedBox(width: 6),
         ],
@@ -974,7 +975,7 @@ class _DetailSummaryStrip extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.local_shipping_outlined,
+              MaterialLucideIcon(Icons.local_shipping_outlined,
                   size: 15, color: AppColors.textSecondary),
               const SizedBox(width: 6),
               Expanded(
@@ -1101,7 +1102,7 @@ class _OrderCreditNotice extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
         child: Row(
           children: [
-            const Icon(
+            const MaterialLucideIcon(
               Icons.account_balance_wallet_outlined,
               size: 18,
               color: AppColors.brand,
@@ -1174,7 +1175,7 @@ class _ImporterContactActions extends StatelessWidget {
             minimumSize: const Size(0, 40),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-          icon: Icon(icon, size: 18),
+          icon: MaterialLucideIcon(icon, size: 18),
           label: Text(
             label,
             maxLines: 1,

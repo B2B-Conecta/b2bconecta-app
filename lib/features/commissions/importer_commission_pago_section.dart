@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:motolink_pro_app/core/utils/document_pick_utils.dart';
 import 'package:flutter/material.dart';
 
@@ -176,13 +177,13 @@ class _ImporterCommissionPagoSectionState
                   if (s.tieneFacturaPdf)
                     OutlinedButton.icon(
                       onPressed: _busy ? null : _abrirFacturaPdf,
-                      icon: const Icon(Icons.picture_as_pdf, size: 18),
+                      icon: const MaterialLucideIcon(Icons.picture_as_pdf, size: 18),
                       label: const Text('Ver factura PDF'),
                     ),
                   if (s.tieneComprobantePago)
                     OutlinedButton.icon(
                       onPressed: _busy ? null : _abrirComprobante,
-                      icon: const Icon(Icons.receipt_long, size: 18),
+                      icon: const MaterialLucideIcon(Icons.receipt_long, size: 18),
                       label: const Text('Ver comprobante de pago'),
                     ),
                   if (s.importadorPuedeRegistrarPago)
@@ -194,7 +195,7 @@ class _ImporterCommissionPagoSectionState
                               height: 18,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(Icons.upload_file, size: 18),
+                          : const MaterialLucideIcon(Icons.upload_file, size: 18),
                       label: Text(
                         s.tieneComprobantePago && s.pagoRechazado
                             ? 'Enviar nuevo comprobante'

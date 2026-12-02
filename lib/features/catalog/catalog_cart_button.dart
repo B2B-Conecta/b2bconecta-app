@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/cart/cart_product_actions.dart';
@@ -101,7 +102,7 @@ class CatalogCartButton extends StatelessWidget {
                               style: IconButton.styleFrom(
                                   minimumSize: const Size(44, 44),
                                   padding: EdgeInsets.zero),
-                              icon: const Icon(Icons.remove, size: 18)),
+                              icon: const MaterialLucideIcon(Icons.remove, size: 18)),
                           Expanded(
                               child: CartQuantityField(
                                   key: ValueKey(
@@ -122,7 +123,7 @@ class CatalogCartButton extends StatelessWidget {
                               style: IconButton.styleFrom(
                                   minimumSize: const Size(44, 44),
                                   padding: EdgeInsets.zero),
-                              icon: const Icon(Icons.add, size: 18)),
+                              icon: const MaterialLucideIcon(Icons.add, size: 18)),
                         ]))));
             return picker;
           }

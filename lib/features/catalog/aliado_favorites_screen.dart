@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -138,7 +139,7 @@ class _FavoritesEmpty extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.favorite_border, size: 48, color: AppColors.brand),
+            const MaterialLucideIcon(Icons.favorite_border, size: 48, color: AppColors.brand),
             const SizedBox(height: 12),
             Text(
               'Aún no tienes favoritos',
@@ -307,7 +308,7 @@ class _FavoriteThumb extends StatelessWidget {
   Widget build(BuildContext context) {
     return ColoredBox(
       color: AppColors.borderSubtle,
-      child: Icon(
+      child: MaterialLucideIcon(
         Icons.precision_manufacturing_outlined,
         color: AppColors.textMuted,
       ),

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -355,7 +356,7 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                                         },
                                                         tooltip:
                                                             'Volver a pedidos',
-                                                        icon: const Icon(
+                                                        icon: const MaterialLucideIcon(
                                                             Icons.arrow_back)),
                                                     Expanded(
                                                         child: Text(
@@ -445,7 +446,7 @@ class _OrdersEmpty extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
+                    MaterialLucideIcon(
                       Icons.search_off,
                       size: 32,
                       color: AppColors.textSecondary,
@@ -505,7 +506,7 @@ class OrderFulfilmentProgress extends StatelessWidget {
               SizedBox(
                   width: constraints.maxWidth / columns,
                   child: Row(children: [
-                    Icon(
+                    MaterialLucideIcon(
                         i < current || done
                             ? Icons.check_circle
                             : i == current

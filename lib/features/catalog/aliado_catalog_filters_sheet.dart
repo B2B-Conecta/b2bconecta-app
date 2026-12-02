@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 
@@ -179,7 +180,7 @@ class _AliadoCatalogFiltersSheetState extends State<AliadoCatalogFiltersSheet> {
                 color: AppColors.brandBlueContainer,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icon, size: 18, color: AppColors.brandBlue),
+              child: MaterialLucideIcon(icon, size: 18, color: AppColors.brandBlue),
             ),
             const SizedBox(width: 10),
           ],
@@ -263,7 +264,7 @@ class _AliadoCatalogFiltersSheetState extends State<AliadoCatalogFiltersSheet> {
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      prefixIcon: icon == null ? null : Icon(icon, size: 22),
+      prefixIcon: icon == null ? null : MaterialLucideIcon(icon, size: 22),
       filled: true,
       fillColor: AppColors.fieldFill,
       border: OutlineInputBorder(
@@ -304,7 +305,7 @@ class _AliadoCatalogFiltersSheetState extends State<AliadoCatalogFiltersSheet> {
                   color: selected ? AppColors.brandBlue : AppColors.card,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(
+                child: MaterialLucideIcon(
                   mode.iconData,
                   color: selected ? Colors.white : AppColors.brandBlue,
                   size: 22,
@@ -336,7 +337,7 @@ class _AliadoCatalogFiltersSheetState extends State<AliadoCatalogFiltersSheet> {
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(
+              MaterialLucideIcon(
                 selected
                     ? Icons.radio_button_checked_rounded
                     : Icons.radio_button_off_rounded,
@@ -422,7 +423,7 @@ class _AliadoCatalogFiltersSheetState extends State<AliadoCatalogFiltersSheet> {
                     IconButton(
                       tooltip: 'Cerrar',
                       onPressed: () => Navigator.of(context).maybePop(),
-                      icon: Icon(
+                      icon: MaterialLucideIcon(
                         Icons.close_rounded,
                         color: AppColors.textSecondary,
                       ),

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/layout/adaptive_admin_sheet.dart';
@@ -79,7 +80,7 @@ Future<ProductDeleteOutcomeAction> showProductDeleteOutcomeSheet({
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
+                    MaterialLucideIcon(
                       Icons.link_off_rounded,
                       size: 16,
                       color: Colors.orange.shade800,
@@ -152,7 +153,7 @@ Future<ProductDeleteOutcomeAction> showProductDeleteOutcomeSheet({
                 style: FilledButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                icon: const Icon(Icons.pause_circle_outline, size: 20),
+                icon: const MaterialLucideIcon(Icons.pause_circle_outline, size: 20),
                 label: Text(
                   result.blockedCount == 1
                       ? 'Pausar este producto'

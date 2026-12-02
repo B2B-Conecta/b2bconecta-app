@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'aliado_doc_type.dart';
@@ -95,7 +96,7 @@ class AliadoProfileRequirementsBanner extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
+            MaterialLucideIcon(
               ok
                   ? Icons.check_circle
                   : (showErr

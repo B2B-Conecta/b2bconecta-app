@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -68,7 +69,7 @@ class HeaderIconButton extends StatelessWidget {
                   height: 1,
                 ),
               ),
-              child: iconWidget ?? Icon(icon, size: 22, color: color),
+              child: iconWidget ?? MaterialLucideIcon(icon, size: 22, color: color),
             ),
           ),
         );

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -45,7 +46,7 @@ class InventoryProductTile extends StatelessWidget {
   Widget _placeholder() => ColoredBox(
       color: AppColors.fieldFill,
       child:
-          Icon(Icons.image_outlined, color: AppColors.textSecondary, size: 24));
+          MaterialLucideIcon(Icons.image_outlined, color: AppColors.textSecondary, size: 24));
 
   @override
   Widget build(BuildContext context) {
@@ -129,7 +130,7 @@ class InventoryProductTile extends StatelessWidget {
         ? const SizedBox.shrink()
         : PopupMenuButton<String>(
             tooltip: 'Opciones de ${part.nombre}',
-            icon: const Icon(Icons.more_horiz),
+            icon: const MaterialLucideIcon(Icons.more_horiz),
             constraints: const BoxConstraints(minWidth: 180),
             onSelected: (action) {
               switch (action) {
@@ -232,7 +233,7 @@ class InventoryProductTile extends StatelessWidget {
                                     alignment: Alignment.centerLeft,
                                     child: TextButton.icon(
                                         onPressed: onEdit,
-                                        icon: const Icon(
+                                        icon: const MaterialLucideIcon(
                                             Icons.add_photo_alternate_outlined,
                                             size: 17),
                                         label: const Text('Agregar foto'),

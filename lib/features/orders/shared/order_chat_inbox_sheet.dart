@@ -1,3 +1,4 @@
+import '../../direct_admin/direct_admin_inbox.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -154,6 +155,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
   final _scroll = ScrollController();
   final _provider = NotificationProvider.active;
   OrderChatInboxFilter _filter = OrderChatInboxFilter.all;
+  String _section = 'pedidos';
   _ChatKind _kind = _ChatKind.pedidos;
   _DatePreset _datePreset = _DatePreset.all;
   DateTime? _customFrom;
@@ -565,10 +567,30 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
         );
       }),
     );
+    final sections = Column(children: [
+      SafeArea(bottom: false, child: Wrap(alignment: WrapAlignment.center, spacing: 6, children: [
+        if (_section != 'pedidos' && MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu)
+          BackButton(onPressed: () => Navigator.maybePop(context)),
+        for (final (value, label) in [('todos','Todos'), ('pedidos', _isAdmin ? 'Pedidos' : 'Pedidos y consultas'), ('directos','Directos')])
+          ChoiceChip(label: Text(label), selected: _section == value,
+            onSelected: (_) => setState(() => _section = value)),
+      ])),
+      Expanded(child: _section == 'pedidos' ? content : DirectAdminInbox(
+        key: ValueKey(_section), admin: _isAdmin, others: _section != 'todos' ? null : [
+          for (final t in _threads)
+            (title: t.counterpartName, subtitle: 'Pedido ${t.reference}', at: _activity(t),
+             unread: _orderUnread(t.requestIds), open: () => openOrderChatFromInbox(
+               context: context, role: widget.homeRole, thread: t, onThreadChanged: _scheduleRefresh)),
+          for (final c in _consultas)
+            (title: c.thread.titleFor(SupabaseAccess.currentUserId),
+             subtitle: 'Consulta · ${c.lastBody ?? ""}', at: c.lastAt, unread: _directUnread(c.thread.id),
+             open: () => openStoreSupplierChat(c.thread.id)),
+        ])),
+    ]);
     return widget.asPage
-        ? SafeArea(top: false, child: content)
+        ? SafeArea(top: false, child: sections)
         : SizedBox(
-            height: MediaQuery.sizeOf(context).height * .82, child: content);
+            height: MediaQuery.sizeOf(context).height * .82, child: sections);
   }
 
   Widget _inbox(bool wide) {

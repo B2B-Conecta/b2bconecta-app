@@ -54,6 +54,7 @@ extension _MobileSupportTickets on _SupportTicketsScreenState {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(16),
                 children: [
+                  const DirectContactButton(),
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Container(
                         width: 54,

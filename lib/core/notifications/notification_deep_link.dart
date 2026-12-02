@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/features/direct_admin/direct_admin_chat.dart';
 import 'package:motolink_pro_app/features/catalog/store_supplier_chat.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_hub_section.dart';
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
@@ -15,6 +16,10 @@ void navigateFromNotificationPayload({
   MainShellTabController.setPendingNotificationType(type);
   final t0 = type.trim();
 
+  if (t0 == 'admin_directo') {
+    openDirectNotification((relatedId ?? '').trim());
+    return;
+  }
   if (t0 == 'soporte') {
     MainShellTabController.setPendingSupportTicketId(relatedId);
     switch (homeRole) {

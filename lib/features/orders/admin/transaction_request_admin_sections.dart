@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/features/direct_admin/direct_admin_chat.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/core/utils/stored_file_page.dart';
@@ -107,7 +108,7 @@ class TransactionRequestPartiesContactSection extends StatelessWidget {
     );
     final importers = _importerAnchors();
     final importadorCards = [
-      for (final line in importers)
+      for (final line in importers) ...[
         TransactionRequestCounterpartyProfileSection(
           key: ValueKey('party-importer-${line.ownerId}'),
           profileId: line.ownerId,
@@ -124,6 +125,9 @@ class TransactionRequestPartiesContactSection extends StatelessWidget {
           catalogVerifiedAt: line.ownerCatalogVerifiedAt,
           loadApprovedDocuments: false,
         ),
+        DirectContactButton(merchant: line.ownerId, request: line.id, reference: line.checkoutGroupId,
+          label: 'Contactar mayorista en privado'),
+      ],
     ];
 
     final gap = importers.length > 1 ? 12.0 : 10.0;
@@ -132,6 +136,8 @@ class TransactionRequestPartiesContactSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           aliadoProfile,
+          DirectContactButton(merchant: r.aliadoId, request: r.id, reference: r.checkoutGroupId,
+            label: 'Contactar minorista en privado'),
           for (final card in importadorCards) ...[
             SizedBox(height: gap),
             card,
@@ -153,6 +159,8 @@ class TransactionRequestPartiesContactSection extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         aliadoProfile,
+          DirectContactButton(merchant: r.aliadoId, request: r.id, reference: r.checkoutGroupId,
+            label: 'Contactar minorista en privado'),
         for (final card in importadorCards) ...[
           const SizedBox(height: 10),
           card,

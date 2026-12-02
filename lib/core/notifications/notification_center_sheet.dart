@@ -391,6 +391,7 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
         bg = Colors.indigo.shade700;
         break;
       case 'mensaje':
+      case 'admin_directo':
       case 'mensaje_directo':
         glyph = const LucideIcon(LucideGlyph.messageCircle,
             color: Colors.white, size: 18);

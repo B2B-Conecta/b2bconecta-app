@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/features/direct_admin/direct_admin_chat.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -70,6 +71,8 @@ class OwnerAccountDossier extends StatelessWidget {
             if (isSelf) 'su cuenta',
           ].join(' · '),
         ),
+        if (!isSelf && (_isAliado || _isImportador))
+          DirectContactButton(merchant: profile.id, label: 'Enviar mensaje privado'),
         if (showAuthEmail)
           _CopyRow(
             label: 'Correo',

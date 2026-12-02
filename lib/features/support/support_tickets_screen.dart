@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/features/direct_admin/direct_admin_chat.dart';
 import 'package:flutter/material.dart';
 
 import 'support_ticket_category.dart';
@@ -160,6 +161,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                       children: [
+                        const DirectContactButton(),
                         _supportSummary(),
                         const SizedBox(height: 16),
                         Wrap(spacing: 8, children: [

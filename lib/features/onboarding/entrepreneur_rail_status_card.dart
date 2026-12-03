@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -50,7 +51,7 @@ class EntrepreneurRailStatusCard extends StatelessWidget {
               child: SizedBox(
                 width: 48,
                 height: 48,
-                child: Icon(
+                child: MaterialLucideIcon(
                   summary.icon,
                   size: 20,
                   color: theme.brand,
@@ -79,7 +80,7 @@ class EntrepreneurRailStatusCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: Row(
               children: [
-                Icon(
+                MaterialLucideIcon(
                   summary.icon,
                   size: 18,
                   color: theme.brand,
@@ -303,7 +304,7 @@ class _EntrepreneurHomeBanner extends StatelessWidget {
                   color: theme.surfaceCard,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(summary.icon, size: 20, color: theme.brand),
+                child: MaterialLucideIcon(summary.icon, size: 20, color: theme.brand),
               ),
               const SizedBox(width: 12),
               Expanded(

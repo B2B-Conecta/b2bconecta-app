@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'transaction_request_model.dart';
@@ -230,7 +231,7 @@ class _ProductValidatedOrdersListState extends State<ProductValidatedOrdersList>
                     onSelected: (_) => _openDateFilters(),
                     selectedColor: AppColors.brandBlue.withOpacity(0.18),
                     checkmarkColor: AppColors.brandBlue,
-                    avatar: Icon(
+                    avatar: MaterialLucideIcon(
                       Icons.calendar_month_outlined,
                       size: 16,
                       color: _hasDateFilter

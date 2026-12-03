@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:math';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -391,7 +392,7 @@ class _MobileSupplierPaymentScreenState
                                   child: Column(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                    const Icon(Icons.picture_as_pdf_outlined,
+                                    const MaterialLucideIcon(Icons.picture_as_pdf_outlined,
                                         size: 64),
                                     Text(proof.fileName),
                                   ]))),
@@ -454,7 +455,7 @@ class _MobileSupplierPaymentScreenState
           color: warning ? _theme.warningBg : _theme.brandContainer,
           borderRadius: BorderRadius.circular(12)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(Icons.info_outline,
+        MaterialLucideIcon(Icons.info_outline,
             size: 20, color: warning ? _theme.warningFg : _theme.textPrimary),
         const SizedBox(width: 9),
         Expanded(
@@ -537,12 +538,9 @@ class _MobileSupplierPaymentScreenState
           alignment: Alignment.centerLeft,
           child: FilledButton.icon(
               style: FilledButton.styleFrom(
-                  backgroundColor: _theme.brand,
-                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   minimumSize: const Size(48, 48)),
               onPressed: _openReceipt,
-              icon: Icon(Icons.receipt_long_outlined,
-                  color: Theme.of(context).colorScheme.onPrimary),
+              icon: const MaterialLucideIcon(Icons.receipt_long_outlined),
               label: const Text('Ver comprobante'))),
     ]));
   }
@@ -581,7 +579,7 @@ class _MobileSupplierPaymentScreenState
   }
   Widget _supplier() =>
       _panel(Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(Icons.storefront_outlined, color: _accent, size: 25),
+        MaterialLucideIcon(Icons.storefront_outlined, color: _accent, size: 25),
         const SizedBox(width: 10),
         Expanded(
             child:
@@ -635,11 +633,11 @@ class _MobileSupplierPaymentScreenState
               width: 52,
               height: 52,
               child: line.productImageUrls.isEmpty
-                  ? const Icon(Icons.inventory_2_outlined)
+                  ? const MaterialLucideIcon(Icons.inventory_2_outlined)
                   : Image.network(line.productImageUrls.first,
                       fit: BoxFit.contain,
                       errorBuilder: (_, __, ___) =>
-                          const Icon(Icons.inventory_2_outlined))),
+                          const MaterialLucideIcon(Icons.inventory_2_outlined))),
           const SizedBox(width: 10),
           Expanded(child: LayoutBuilder(builder: (context, constraints) {
             final narrow = constraints.maxWidth < 235 ||
@@ -681,7 +679,7 @@ class _MobileSupplierPaymentScreenState
         _panel(
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(Icons.description_outlined, color: _accent, size: 30),
+            MaterialLucideIcon(Icons.description_outlined, color: _accent, size: 30),
             const SizedBox(width: 10),
             Expanded(
                 child: Column(
@@ -704,11 +702,11 @@ class _MobileSupplierPaymentScreenState
           Wrap(spacing: 8, runSpacing: 4, children: [
             OutlinedButton.icon(
                 onPressed: () => _file(line),
-                icon: const Icon(Icons.visibility_outlined, size: 18),
+                icon: const MaterialLucideIcon(Icons.visibility_outlined, size: 18),
                 label: const Text('Ver factura')),
             OutlinedButton.icon(
                 onPressed: () => _file(line, download: true),
-                icon: const Icon(Icons.download_outlined, size: 18),
+                icon: const MaterialLucideIcon(Icons.download_outlined, size: 18),
                 label: const Text('Descargar')),
           ]),
         ])),
@@ -786,7 +784,7 @@ class _MobileSupplierPaymentScreenState
                       side: BorderSide(
                           color: _method == method ? _blue : _theme.border)),
                   title: Row(children: [
-                    Icon(_methodIcon(method),
+                    MaterialLucideIcon(_methodIcon(method),
                         color: _theme.textPrimary, size: 22),
                     const SizedBox(width: 10),
                     Expanded(
@@ -835,11 +833,11 @@ class _MobileSupplierPaymentScreenState
                 IconButton(
                     tooltip: 'Copiar $item',
                     onPressed: () => _copy(item),
-                    icon: const Icon(Icons.copy_outlined, size: 19)),
+                    icon: const MaterialLucideIcon(Icons.copy_outlined, size: 19)),
               ]),
             TextButton.icon(
                 onPressed: () => _copy(details),
-                icon: const Icon(Icons.copy_all_outlined, size: 18),
+                icon: const MaterialLucideIcon(Icons.copy_all_outlined, size: 18),
                 label: const Text('Copiar todos los datos')),
           ],
         ])),
@@ -874,10 +872,10 @@ class _MobileSupplierPaymentScreenState
                         child: Image.memory(_proof!.bytes,
                             fit: BoxFit.contain,
                             errorBuilder: (_, __, ___) =>
-                                const Icon(Icons.image_outlined, size: 50)))
+                                const MaterialLucideIcon(Icons.image_outlined, size: 50)))
                     : Padding(
                         padding: const EdgeInsets.all(16),
-                        child: Icon(Icons.picture_as_pdf_outlined,
+                        child: MaterialLucideIcon(Icons.picture_as_pdf_outlined,
                             size: 42, color: _accent))),
             const SizedBox(width: 12),
             Expanded(
@@ -894,7 +892,7 @@ class _MobileSupplierPaymentScreenState
                           TextStyle(fontSize: 12, color: _theme.textSecondary)),
                   TextButton.icon(
                       onPressed: _showProof,
-                      icon: const Icon(Icons.visibility_outlined, size: 18),
+                      icon: const MaterialLucideIcon(Icons.visibility_outlined, size: 18),
                       label: const Text('Revisar archivo')),
                 ])),
           ])),
@@ -903,17 +901,17 @@ class _MobileSupplierPaymentScreenState
             OutlinedButton.icon(
                 onPressed:
                     _picking ? null : () => _pick(DocumentPickChannel.file),
-                icon: const Icon(Icons.attach_file, size: 18),
+                icon: const MaterialLucideIcon(Icons.attach_file, size: 18),
                 label: Text(_proof == null ? 'Adjuntar archivo' : 'Cambiar')),
             OutlinedButton.icon(
                 onPressed:
                     _picking ? null : () => _pick(DocumentPickChannel.camera),
-                icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                icon: const MaterialLucideIcon(Icons.photo_camera_outlined, size: 18),
                 label: const Text('Cámara')),
             OutlinedButton.icon(
                 onPressed:
                     _picking ? null : () => _pick(DocumentPickChannel.gallery),
-                icon: const Icon(Icons.photo_library_outlined, size: 18),
+                icon: const MaterialLucideIcon(Icons.photo_library_outlined, size: 18),
                 label: const Text('Galería')),
           ]),
         const SizedBox(height: 16),
@@ -948,7 +946,7 @@ class _MobileSupplierPaymentScreenState
                       });
                     }
                   },
-            icon: const Icon(Icons.calendar_today_outlined, size: 18),
+            icon: const MaterialLucideIcon(Icons.calendar_today_outlined, size: 18),
             label: Text('Fecha del pago: ${formatEsShortDate(_paidOn)}')),
         const SizedBox(height: 12),
         TextFormField(
@@ -1021,7 +1019,7 @@ class _MobileSupplierPaymentScreenState
       Center(
           child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 14),
-              child: Icon(
+              child: MaterialLucideIcon(
                   confirmed
                       ? Icons.check_circle_outline
                       : rejected
@@ -1092,12 +1090,12 @@ class _MobileSupplierPaymentScreenState
           if (_ref.hasProveedorFactura)
             OutlinedButton.icon(
                 onPressed: () => _file(_ref),
-                icon: const Icon(Icons.description_outlined, size: 18),
+                icon: const MaterialLucideIcon(Icons.description_outlined, size: 18),
                 label: const Text('Ver factura')),
           if (_ref.hasComprobantePago || _hasSubmission)
             OutlinedButton.icon(
                 onPressed: _openReceipt,
-                icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                icon: const MaterialLucideIcon(Icons.receipt_long_outlined, size: 18),
                 label: const Text('Ver comprobante')),
         ]),
       ])),
@@ -1139,7 +1137,7 @@ class _MobileSupplierPaymentScreenState
       if (widget.loadLines != null)
         OutlinedButton.icon(
             onPressed: _refreshing ? null : _refresh,
-            icon: const Icon(Icons.refresh),
+            icon: const MaterialLucideIcon(Icons.refresh),
             label: Text(_refreshing ? 'Actualizando…' : 'Actualizar estado')),
       if (_canEdit)
         TextButton(
@@ -1169,7 +1167,7 @@ class _MobileSupplierPaymentScreenState
         SizedBox(
             width: 22,
             child: Column(children: [
-              Icon(
+              MaterialLucideIcon(
                   attention
                       ? Icons.error_outline
                       : done
@@ -1323,7 +1321,7 @@ class _MobileSupplierPaymentScreenState
                                         TextButton.icon(
                                             onPressed:
                                                 _refreshing ? null : _refresh,
-                                            icon: const Icon(Icons.refresh),
+                                            icon: const MaterialLucideIcon(Icons.refresh),
                                             label: const Text(
                                                 'Reintentar actualización')),
                                       _supplier(),
@@ -1331,7 +1329,7 @@ class _MobileSupplierPaymentScreenState
                                       if (widget.onMessage != null) ...[
                                         TextButton.icon(
                                             onPressed: widget.onMessage,
-                                            icon: const Icon(
+                                            icon: const MaterialLucideIcon(
                                                 Icons.chat_bubble_outline,
                                                 size: 20),
                                             label: const Text(
@@ -1354,10 +1352,6 @@ class _MobileSupplierPaymentScreenState
                               width: double.infinity,
                               child: FilledButton(
                                 style: FilledButton.styleFrom(
-                                    backgroundColor: _theme.brand,
-                                    foregroundColor: Theme.of(context)
-                                        .colorScheme
-                                        .onPrimary,
                                     disabledBackgroundColor: desktop &&
                                             waitingForInvoice
                                         ? _theme.warningBg
@@ -1492,7 +1486,7 @@ class _PaymentReceiptViewState extends State<_PaymentReceiptView> {
                   IconButton(
                       tooltip: 'Cerrar',
                       onPressed: () => Navigator.of(context).maybePop(),
-                      icon: Icon(Icons.close, color: theme.textPrimary)),
+                      icon: MaterialLucideIcon(Icons.close, color: theme.textPrimary)),
                 ])),
           if (!widget.fullscreen) const Divider(height: 1),
           Expanded(

@@ -343,6 +343,12 @@ void main() {
     await tester.tap(quickAdd);
     await tester.pumpAndSettle();
     expect(cart.lines.single.quantity, product.minOrderQtyEffective);
+    final notice = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text('Añadido a tu bolsa'),
+    );
+    expect(notice.hitTestable(), findsOneWidget);
+    expect(find.text('Ver bolsa').hitTestable(), findsOneWidget);
     final inCart =
         find.byTooltip('${product.nombre} ya está en el carrito').hitTestable();
     expect(
@@ -369,6 +375,48 @@ void main() {
     await tester.pumpAndSettle();
     expect(iconAsset(quickAdd), 'assets/handbag_plus/light-normal.svg');
   });
+
+  for (final desktop in [false, true]) {
+    testWidgets('Inicio confirms a direct add to the bag, desktop=$desktop',
+        (tester) async {
+      tester.view.physicalSize = Size(desktop ? 1440 : 390, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final cart = CartService.instance..clear();
+      addTearDown(cart.clear);
+      await tester.pumpWidget(MaterialApp(
+        home: AliadoHomeDashboard(
+          profile: profile,
+          embedInDesktopShell: desktop,
+          loader: () async => const AliadoHomeData(buyAgain: [product]),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final notice = find.text('Añadido a tu bolsa');
+      expect(notice, findsNothing);
+      final add = find.byTooltip('Agregar ${product.nombre}');
+      await tester.scrollUntilVisible(add, 120,
+          scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(add);
+      await tester.pumpAndSettle();
+      await tester.tap(add.hitTestable());
+      await tester.pumpAndSettle();
+      expect(cart.itemCount, product.minOrderQtyEffective);
+      expect(notice.hitTestable(), findsOneWidget);
+      if (desktop) {
+        final cartAction = find.text('Ver carrito').hitTestable();
+        expect(cartAction, findsOneWidget);
+        expect(tester.getBottomLeft(notice).dy,
+            lessThan(tester.getTopLeft(cartAction).dy));
+      } else {
+        expect(find.text('Ver bolsa').hitTestable(), findsOneWidget);
+      }
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(notice, findsNothing);
+    });
+  }
 
   test('category shortcuts group real values and prioritize common supplies',
       () {

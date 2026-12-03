@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -18,6 +19,7 @@ Future<void> openNotificationCenter({
   required BuildContext context,
   required NotificationProvider provider,
   BuildContext? anchorContext,
+  bool importer = false,
 }) async {
   final theme = B2BThemeExtension.of(context);
   final width = MediaQuery.sizeOf(context).width;
@@ -37,7 +39,10 @@ Future<void> openNotificationCenter({
           constraints: BoxConstraints(
             maxHeight: MediaQuery.sizeOf(ctx).height * 0.9,
           ),
-          child: NotificationCenterSheet(provider: provider),
+          child: NotificationCenterSheet(
+            provider: provider,
+            importer: importer,
+          ),
         ),
       ),
     );
@@ -294,7 +299,7 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
                     IconButton(
                       tooltip: 'Cerrar notificaciones',
                       onPressed: widget.onClose,
-                      icon: const Icon(Icons.close, size: 18),
+                      icon: const MaterialLucideIcon(Icons.close, size: 18),
                     ),
                   ],
                 ),

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -9,6 +10,7 @@ import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/features/catalog/importer_catalog_seals.dart';
 import 'package:motolink_pro_app/features/onboarding/entrepreneur_badge_chip.dart';
 import 'b2b_orders_panel_layout.dart';
+import 'order_contact_actions.dart';
 import 'package:motolink_pro_app/features/kyc/kyc_status_highlight_widgets.dart';
 
 /// Perfil fiscal de la contraparte en un pedido; KYC solo para aliados.
@@ -263,7 +265,7 @@ class _TransactionRequestCounterpartyProfileSectionState
               SizedBox(height: web ? 4 : 6),
               TextButton.icon(
                 onPressed: _openMaps,
-                icon: Icon(Icons.map_outlined, size: density.buttonIconSize),
+                icon: MaterialLucideIcon(Icons.map_outlined, size: density.buttonIconSize),
                 label: const Text('Ver ubicación en Maps'),
                 style: TextButton.styleFrom(
                   visualDensity: density.buttonVisualDensity,
@@ -272,6 +274,13 @@ class _TransactionRequestCounterpartyProfileSectionState
                 ),
               ),
             ],
+            OrderContactActions(
+              businessName: widget.businessName,
+              rif: widget.rif,
+              phone: widget.phone,
+              fiscalAddress: dirLine,
+              mapsUri: orderContactMapsUri(widget.fiscalMapsUrl),
+            ),
             if (widget.loadApprovedDocuments && !_isImportador) ...[
               SizedBox(height: web ? 8 : 10),
               Text(
@@ -304,7 +313,7 @@ class _TransactionRequestCounterpartyProfileSectionState
                   children: [
                     for (final d in _docs)
                       ActionChip(
-                        avatar: Icon(
+                        avatar: MaterialLucideIcon(
                           Icons.description_outlined,
                           size: density.isDesktop ? 14 : 16,
                         ),

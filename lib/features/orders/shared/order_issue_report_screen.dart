@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../app/theme/b2b_theme_extension.dart';
@@ -467,7 +468,7 @@ class _OrderIssueReportScreenState extends State<OrderIssueReportScreen> {
           title:
               Text(showForm ? 'Reportar inconveniente' : 'Reporte del pedido'),
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
+            icon: const MaterialLucideIcon(Icons.arrow_back),
             onPressed: () => Navigator.of(context).pop(_changed),
           ),
         ),
@@ -539,7 +540,7 @@ class _OrderIssueReportScreenState extends State<OrderIssueReportScreen> {
                         child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                          Icon(Icons.storefront_outlined, color: theme.brand),
+                          MaterialLucideIcon(Icons.storefront_outlined, color: theme.brand),
                           const SizedBox(width: 10),
                           Expanded(
                               child: Column(
@@ -558,11 +559,11 @@ class _OrderIssueReportScreenState extends State<OrderIssueReportScreen> {
                       if (_formError!.contains('cargar el reporte'))
                         TextButton.icon(
                             onPressed: _loadingSaved ? null : _loadSaved,
-                            icon: const Icon(Icons.refresh),
+                            icon: const MaterialLucideIcon(Icons.refresh),
                             label: const Text('Reintentar carga')),
                     ],
                     if (_submitted) ...[
-                      Icon(Icons.check_circle_outline,
+                      MaterialLucideIcon(Icons.check_circle_outline,
                           color: theme.successFg, size: 64),
                       const SizedBox(height: 12),
                       const Text('Reporte registrado',
@@ -605,7 +606,6 @@ class _OrderIssueReportScreenState extends State<OrderIssueReportScreen> {
                     width: double.infinity,
                     child: FilledButton(
                         style: FilledButton.styleFrom(
-                            backgroundColor: mobileOrderActionBlue,
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14)),
@@ -647,7 +647,7 @@ class _OrderIssueReportScreenState extends State<OrderIssueReportScreen> {
                 (Icons.video_library_outlined, 'Elegir video')
               ].asMap().entries)
                 ListTile(
-                    leading: Icon(option.value.$1),
+                    leading: MaterialLucideIcon(option.value.$1),
                     title: Text(option.value.$2),
                     onTap: () => Navigator.pop(sheet, option.key)),
             ])));
@@ -784,7 +784,7 @@ class _OrderIssueReportScreenState extends State<OrderIssueReportScreen> {
                     child: item.isVideo
                         ? ColoredBox(
                             color: AppColors.brandBlueContainer,
-                            child: const Icon(
+                            child: const MaterialLucideIcon(
                               Icons.videocam_outlined,
                               color: AppColors.brand,
                             ),
@@ -792,7 +792,7 @@ class _OrderIssueReportScreenState extends State<OrderIssueReportScreen> {
                         : Image.memory(item.bytes,
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => const Center(
-                                child: Icon(Icons.broken_image_outlined))),
+                                child: MaterialLucideIcon(Icons.broken_image_outlined))),
                   ),
                 ),
                 Positioned(
@@ -803,7 +803,7 @@ class _OrderIssueReportScreenState extends State<OrderIssueReportScreen> {
                     onPressed: !_editable
                         ? null
                         : () => setState(() => _evidence.removeAt(index)),
-                    icon: const Icon(Icons.close, size: 16),
+                    icon: const MaterialLucideIcon(Icons.close, size: 16),
                     style: IconButton.styleFrom(
                       backgroundColor: OrderListColors.of(context).surface,
                       foregroundColor: OrderListColors.of(context).ink,
@@ -842,7 +842,7 @@ class _OrderIssueReportScreenState extends State<OrderIssueReportScreen> {
                                 ? Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                        Icon(Icons.play_circle_outline,
+                                        MaterialLucideIcon(Icons.play_circle_outline,
                                             size: 36, color: theme.brand),
                                         const SizedBox(height: 6),
                                         const Text('Video adjunto',
@@ -851,7 +851,7 @@ class _OrderIssueReportScreenState extends State<OrderIssueReportScreen> {
                                 : Image.memory(_evidence[index].bytes,
                                     fit: BoxFit.cover,
                                     errorBuilder: (_, __, ___) => const Center(
-                                        child: Icon(
+                                        child: MaterialLucideIcon(
                                             Icons.broken_image_outlined))))),
                     Positioned(
                         top: 0,
@@ -862,7 +862,7 @@ class _OrderIssueReportScreenState extends State<OrderIssueReportScreen> {
                                 ? () =>
                                     setState(() => _evidence.removeAt(index))
                                 : null,
-                            icon: const Icon(Icons.close, size: 18),
+                            icon: const MaterialLucideIcon(Icons.close, size: 18),
                             style: IconButton.styleFrom(
                                 backgroundColor: theme.surfaceCard,
                                 foregroundColor: theme.textPrimary))),
@@ -882,7 +882,7 @@ class _OrderIssueReportScreenState extends State<OrderIssueReportScreen> {
                       child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.add_a_photo_outlined,
+                            MaterialLucideIcon(Icons.add_a_photo_outlined,
                                 color: theme.brand, size: 28),
                             const SizedBox(height: 8),
                             const Text('Agregar foto o video',
@@ -1025,14 +1025,14 @@ class _ProductRow extends StatelessWidget {
                   IconButton(
                     onPressed:
                         !enabled || qty <= 1 ? null : () => onQty(qty - 1),
-                    icon: const Icon(Icons.remove_circle_outline),
+                    icon: const MaterialLucideIcon(Icons.remove_circle_outline),
                     tooltip: 'Menos unidades',
                   ),
                   IconButton(
                     onPressed: !enabled || qty >= line.cantidad
                         ? null
                         : () => onQty(qty + 1),
-                    icon: const Icon(Icons.add_circle_outline),
+                    icon: const MaterialLucideIcon(Icons.add_circle_outline),
                     tooltip: 'Más unidades',
                   ),
                 ],
@@ -1135,7 +1135,7 @@ class _Preview extends StatelessWidget {
                       child: item.isVideo
                           ? ColoredBox(
                               color: AppColors.brandBlueContainer,
-                              child: const Icon(
+                              child: const MaterialLucideIcon(
                                 Icons.videocam_outlined,
                                 color: AppColors.brand,
                               ),

@@ -327,19 +327,22 @@ class OrdersService {
 
   /// Importador: pedidos simples (vista unificada con histórico).
   static Future<List<TransactionRequestModel>>
-      fetchUnifiedTransactionRequestsForImporter() async {
+      fetchUnifiedTransactionRequestsForImporter({int? limit}) async {
     final uid = SupabaseAccess.currentUserId;
     if (uid == null) return [];
 
-    final response = await _readOrders((fields) => SupabaseAccess.client
-        .from('transaction_requests')
-        .select(fields)
-        .eq('importador_id', uid)
-        .inFilter(
-          'status',
-          TransactionRequestStatus.motoconectaImporterOrdersUnifiedStatuses,
-        )
-        .order('updated_at', ascending: false));
+    final response = await _readOrders((fields) {
+      final query = SupabaseAccess.client
+          .from('transaction_requests')
+          .select(fields)
+          .eq('importador_id', uid)
+          .inFilter(
+            'status',
+            TransactionRequestStatus.motoconectaImporterOrdersUnifiedStatuses,
+          )
+          .order('updated_at', ascending: false);
+      return limit == null ? query : query.limit(limit);
+    });
     final list = response as List<dynamic>;
     return list
         .map((row) => TransactionRequestModel.fromJson(

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
@@ -274,7 +275,7 @@ class _TransactionRequestDetailScreenState
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.payments_outlined, color: Colors.deepOrange.shade800),
+            MaterialLucideIcon(Icons.payments_outlined, color: Colors.deepOrange.shade800),
             const SizedBox(width: 12),
             const Expanded(
               child: Text(
@@ -311,7 +312,7 @@ class _TransactionRequestDetailScreenState
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.notifications_active_outlined,
+            MaterialLucideIcon(Icons.notifications_active_outlined,
                 color: Colors.teal.shade900),
             const SizedBox(width: 12),
             Expanded(
@@ -340,7 +341,7 @@ class _TransactionRequestDetailScreenState
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.check_circle_outline, color: Colors.green.shade800),
+            MaterialLucideIcon(Icons.check_circle_outline, color: Colors.green.shade800),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -368,7 +369,7 @@ class _TransactionRequestDetailScreenState
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.warning_amber_rounded, color: Colors.red.shade800),
+            MaterialLucideIcon(Icons.warning_amber_rounded, color: Colors.red.shade800),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -763,7 +764,7 @@ class _TransactionRequestDetailScreenState
             isLabelVisible: hasNota,
             smallSize: 7,
             backgroundColor: AppColors.brand,
-            child: const Icon(
+            child: const MaterialLucideIcon(
               Icons.info_outline_rounded,
               color: AppColors.brandBlue,
             ),

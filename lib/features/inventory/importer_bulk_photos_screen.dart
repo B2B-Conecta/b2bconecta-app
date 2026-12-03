@@ -1,5 +1,7 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 
 import 'product_image_bulk_result.dart';
 import 'product_image_bulk_orchestrator.dart';
@@ -175,15 +177,20 @@ class _ImporterBulkPhotosScreenState extends State<ImporterBulkPhotosScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: const Text('Carga masiva de fotos'),
-        backgroundColor: AppColors.surfaceTinted,
-        surfaceTintColor: Colors.transparent,
+      appBar: importerWorkflowAppBar(
+        context,
+        'Carga masiva de fotos',
+        desktop: () => AppBar(
+          title: const Text('Carga masiva de fotos'),
+          backgroundColor: AppColors.surfaceTinted,
+          surfaceTintColor: Colors.transparent,
+        ),
       ),
       body: Stack(
         children: [
           SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+            padding: EdgeInsets.fromLTRB(
+                16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -201,16 +208,15 @@ class _ImporterBulkPhotosScreenState extends State<ImporterBulkPhotosScreen> {
                   FilledButton.icon(
                     onPressed: _importing ? null : _runImport,
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.brandBlue,
                       minimumSize: const Size(double.infinity, 48),
                     ),
-                    icon: const Icon(Icons.cloud_upload_outlined),
+                    icon: const MaterialLucideIcon(Icons.cloud_upload_outlined),
                     label: const Text('Subir fotos'),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: _importing ? null : _pickZip,
-                    icon: const Icon(Icons.folder_open_outlined),
+                    icon: const MaterialLucideIcon(Icons.folder_open_outlined),
                     label: const Text('Elegir otro ZIP'),
                   ),
                 ],
@@ -272,7 +278,7 @@ class _ImporterBulkPhotosScreenState extends State<ImporterBulkPhotosScreen> {
           ),
           child: Column(
             children: [
-              Icon(
+              MaterialLucideIcon(
                 Icons.photo_library_outlined,
                 size: 48,
                 color: AppColors.brandBlue.withOpacity(0.85),
@@ -348,7 +354,7 @@ class _ImporterBulkPhotosScreenState extends State<ImporterBulkPhotosScreen> {
       padding: const EdgeInsets.only(bottom: 4),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: color ?? AppColors.textSecondary),
+          MaterialLucideIcon(icon, size: 18, color: color ?? AppColors.textSecondary),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

@@ -105,10 +105,12 @@ class _HomeAddButton extends StatelessWidget {
       {required this.part,
       required this.profile,
       required this.onDetails,
+      required this.onAdded,
       this.showLabel = false});
   final PartModel part;
   final ProfileModel profile;
   final VoidCallback onDetails;
+  final void Function(BuildContext, int) onAdded;
   final bool showLabel;
 
   @override
@@ -116,7 +118,7 @@ class _HomeAddButton extends StatelessWidget {
     final cart = CartService.instance;
     return ListenableBuilder(
         listenable: cart,
-        builder: (_, __) {
+        builder: (context, _) {
           final added = CartProductActions.lineFor(part, cart) != null;
           final blocked = CartProductActions.blockReason(
               part: part, profile: profile, cart: cart);
@@ -131,8 +133,9 @@ class _HomeAddButton extends StatelessWidget {
                       ? 'Ver detalle'
                       : 'Agregar';
           void add() {
-            CartProductActions.addMinimum(
+            final units = CartProductActions.addMinimum(
                 part: part, profile: profile, cart: cart);
+            onAdded(context, units);
           }
 
           final action = added
@@ -148,7 +151,6 @@ class _HomeAddButton extends StatelessWidget {
                   ? FilledButton.icon(
                       onPressed: action,
                       style: FilledButton.styleFrom(
-                          backgroundColor: _homeNavy,
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           textStyle: const TextStyle(
                               fontSize: 12, fontWeight: FontWeight.w700),
@@ -237,34 +239,53 @@ class _HandbagPlusButtonState extends State<_HandbagPlusButton> {
 
 class _HomePicker extends StatelessWidget {
   const _HomePicker(
-      {required this.title, required this.count, required this.itemBuilder});
+      {required this.title,
+      required this.count,
+      required this.itemBuilder,
+      this.showCartNotices = false});
   final String title;
   final int count;
   final IndexedWidgetBuilder itemBuilder;
+  final bool showCartNotices;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
+  Widget build(BuildContext context) {
+    final list = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Row(children: [
+            Expanded(
+              child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+            ),
+            IconButton(
+              tooltip: 'Cerrar',
+              onPressed: () => Navigator.pop(context),
+              icon: const LucideIcon(LucideGlyph.close),
+            ),
+          ]),
+        ),
+        Expanded(
+          child: ListView.builder(itemCount: count, itemBuilder: itemBuilder),
+        ),
+      ],
+    );
+    return SafeArea(
       top: false,
       child: SizedBox(
         height: MediaQuery.sizeOf(context).height * .62,
-        child:
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              child: Row(children: [
-                Expanded(
-                    child: Text(title,
-                        style: Theme.of(context).textTheme.titleLarge)),
-                IconButton(
-                    tooltip: 'Cerrar',
-                    onPressed: () => Navigator.pop(context),
-                    icon: const LucideIcon(LucideGlyph.close)),
-              ])),
-          Expanded(
-              child:
-                  ListView.builder(itemCount: count, itemBuilder: itemBuilder)),
-        ]),
-      ));
+        child: showCartNotices
+            ? ScaffoldMessenger(
+                child: Scaffold(
+                  backgroundColor: Colors.transparent,
+                  body: list,
+                ),
+              )
+            : list,
+      ),
+    );
+  }
 }
 
 class _HomeRecentSection extends StatefulWidget {
@@ -602,9 +623,9 @@ extension on _AliadoHomeDashboardState {
                   else if (EntrepreneurRailStatusCard.homeBanner(widget.profile)
                       case final entrepreneurBanner?)
                     _block(entrepreneurBanner, top: 12),
-                  _block(const Align(
+                  _block(Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: RetailerTourButton(),
+                    child: RetailerTourButton(profileId: widget.profile.id),
                   ), top: 12),
                   if (snapshot.connectionState != ConnectionState.done &&
                       data == null)
@@ -1143,7 +1164,7 @@ extension on _AliadoHomeDashboardState {
                 Flexible(
                   child: DecoratedBox(
                     decoration: const ShapeDecoration(
-                      color: _homeNavy,
+                      color: AppColors.primaryAction,
                       shape: StadiumBorder(),
                     ),
                     child: Padding(
@@ -1265,6 +1286,7 @@ extension on _AliadoHomeDashboardState {
         builder: (_) => _HomePicker(
             title: title,
             count: products.length,
+            showCartNotices: true,
             itemBuilder: (_, index) => Padding(
                 padding: const EdgeInsets.all(8),
                 child: _compactProduct(products[index]))),
@@ -1339,6 +1361,7 @@ extension on _AliadoHomeDashboardState {
           _HomeAddButton(
               part: part,
               profile: widget.profile,
+              onAdded: _confirmBagAddition,
               onDetails: () => _openPart(part)),
         ]),
         const SizedBox(height: 6),
@@ -1370,6 +1393,7 @@ extension on _AliadoHomeDashboardState {
       _HomeAddButton(
           part: part,
           profile: widget.profile,
+          onAdded: _confirmBagAddition,
           onDetails: () => _openPart(part)),
     ]);
   }
@@ -1394,6 +1418,7 @@ extension on _AliadoHomeDashboardState {
         _HomeAddButton(
             part: part,
             profile: widget.profile,
+            onAdded: _confirmBagAddition,
             showLabel: true,
             onDetails: () => _openPart(part)),
       ]));
@@ -1444,6 +1469,7 @@ extension on _AliadoHomeDashboardState {
             _HomeAddButton(
                 part: part,
                 profile: widget.profile,
+                onAdded: _confirmBagAddition,
                 showLabel: true,
                 onDetails: () => _openPart(part)),
           ]),

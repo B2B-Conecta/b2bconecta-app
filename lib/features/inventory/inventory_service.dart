@@ -14,6 +14,7 @@ import 'package:motolink_pro_app/features/inventory/product_image_bulk_result.da
 import 'package:motolink_pro_app/features/inventory/product_images.dart';
 import 'package:motolink_pro_app/features/inventory/product_min_order_qty.dart';
 import 'package:motolink_pro_app/features/inventory/importer_sales_snapshot.dart';
+import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
 
 class InventoryService {
   InventoryService._();
@@ -307,6 +308,57 @@ class InventoryService {
     return const ImporterSalesProductPage();
   }
 
+  /// Uses the sales summary's date and revenue fields, grouped by time interval.
+  static Future<ImporterSalesTrend> fetchMySalesTrend(
+      {required int days}) async {
+    final uid = SupabaseAccess.currentUserId;
+    if (uid == null) {
+      return (orderCount: 0, buckets: const <ImporterSalesBucket>[]);
+    }
+    final end = DateTime.now().toUtc();
+    final period = days.clamp(1, 90).toInt();
+    final start = end.subtract(Duration(days: period));
+    final bucketCount = period == 7 ? 7 : 6;
+    final bucketMillis = end.difference(start).inMilliseconds ~/ bucketCount;
+    final revenue = List<double>.filled(bucketCount, 0);
+    final orders = <String>{};
+    const pageSize = 500;
+    String? lastId;
+    while (true) {
+      var query = SupabaseAccess.client
+          .from('transaction_requests')
+          .select('id, checkout_group_id, status, created_at, precio_total_usd')
+          .eq('importador_id', uid)
+          .gte('created_at', start.toIso8601String())
+          .lte('created_at', end.toIso8601String());
+      if (lastId != null) query = query.gt('id', lastId);
+      final rows = await query.order('id', ascending: true).limit(pageSize);
+      if (rows.isEmpty) break;
+      for (final row in rows) {
+        if (row['status'] == TransactionRequestStatus.rechazado) continue;
+        final createdAt = DateTime.parse(row['created_at'] as String);
+        final index =
+            (createdAt.difference(start).inMilliseconds ~/ bucketMillis)
+                .clamp(0, bucketCount - 1)
+                .toInt();
+        final rawAmount = row['precio_total_usd'];
+        revenue[index] += double.tryParse('$rawAmount') ?? 0;
+        orders.add((row['checkout_group_id'] ?? row['id']).toString());
+      }
+      lastId = rows.last['id'] as String;
+    }
+
+    DateTime boundary(int i) =>
+        start.add(Duration(milliseconds: i * bucketMillis));
+    return (
+      orderCount: orders.length,
+      buckets: [
+        for (var i = 0; i < bucketCount; i++)
+          (from: boundary(i), to: boundary(i + 1), revenueRef: revenue[i]),
+      ],
+    );
+  }
+
   /// Cuántos productos coinciden con los mismos filtros que [fetchMyInventory].
   ///
   /// El conteo es el total real, no el tamaño del lote ya descargado.
@@ -527,8 +579,7 @@ class InventoryService {
 
   /// Elimina productos uno a uno para poder reportar éxitos vs bloqueados por FK.
   ///
-  /// Ante `23503` (p. ej. `replacement_orders_product_id_fkey`) el SKU se marca
-  /// como bloqueado; no se tocan tablas de historial.
+  /// Reporta los bloqueos por integridad o historial de checkout por producto.
   static Future<ProductDeleteBatchResult> deleteProductsBulk({
     required List<String> productIds,
     Map<String, String>? labelsById,
@@ -542,16 +593,21 @@ class InventoryService {
 
     for (final id in ids) {
       try {
-        await SupabaseAccess.client.from('products').delete().eq('id', id);
-        deleted.add(id);
+        final removed = await SupabaseAccess.client
+            .from('products')
+            .delete()
+            .eq('id', id)
+            .select('id');
+        if (removed.isNotEmpty) deleted.add(id);
       } on PostgrestException catch (error) {
-        if (!ProductDeleteErrors.isForeignKeyViolation(error)) rethrow;
+        final reason = ProductDeleteErrors.classify(error);
+        if (reason == ProductDeleteBlockReason.other) rethrow;
         final label = labelsById?[id]?.trim();
         blocked.add(
           ProductDeleteBlockedItem(
             id: id,
             label: (label != null && label.isNotEmpty) ? label : id,
-            reason: ProductDeleteErrors.classify(error),
+            reason: reason,
           ),
         );
       }

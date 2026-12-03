@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -88,7 +89,7 @@ class _WebPushEnableBannerState extends State<WebPushEnableBanner> {
             children: [
               const Padding(
                 padding: EdgeInsets.only(top: 2),
-                child: Icon(
+                child: MaterialLucideIcon(
                   Icons.notifications_active_outlined,
                   color: AppColors.brandBlue,
                   size: 22,
@@ -137,7 +138,7 @@ class _WebPushEnableBannerState extends State<WebPushEnableBanner> {
               IconButton(
                 tooltip: 'Cerrar',
                 onPressed: _dismiss,
-                icon: const Icon(Icons.close, size: 18),
+                icon: const MaterialLucideIcon(Icons.close, size: 18),
               ),
             ],
           ),

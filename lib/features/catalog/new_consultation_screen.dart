@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/widgets/desktop_workflow.dart';
@@ -247,14 +248,14 @@ class _NewConsultationScreenState extends State<NewConsultationScreen> {
                                             onPressed: _picking
                                                 ? null
                                                 : () => _pick(false),
-                                            icon: const Icon(Icons.attach_file),
+                                            icon: const MaterialLucideIcon(Icons.attach_file),
                                             label: const Text('Agregar foto')),
                                         IconButton(
                                             tooltip: 'Tomar foto',
                                             onPressed: _picking
                                                 ? null
                                                 : () => _pick(true),
-                                            icon: const Icon(
+                                            icon: const MaterialLucideIcon(
                                                 Icons.photo_camera_outlined))
                                       ]),
                                       if (_picking)
@@ -280,7 +281,7 @@ class _NewConsultationScreenState extends State<NewConsultationScreen> {
                                                             newConsultationMessageId();
                                                       }),
                                                   icon:
-                                                      const Icon(Icons.cancel))
+                                                      const MaterialLucideIcon(Icons.cancel))
                                             ])),
                                       const SizedBox(height: 16),
                                       TextFormField(
@@ -299,7 +300,7 @@ class _NewConsultationScreenState extends State<NewConsultationScreen> {
                                           enabled: !_sending,
                                           onChanged: (_) => setState(() {}),
                                           decoration: const InputDecoration(
-                                              prefixIcon: Icon(Icons.search),
+                                              prefixIcon: MaterialLucideIcon(Icons.search),
                                               hintText: 'Buscar proveedor…')),
                                       const SizedBox(height: 16),
                                       const Text(
@@ -427,7 +428,7 @@ class _NewConsultationScreenState extends State<NewConsultationScreen> {
                                                             strokeWidth: 2,
                                                             color:
                                                                 Colors.white))
-                                                : Icon(_choosing
+                                                : MaterialLucideIcon(_choosing
                                                     ? Icons.send_rounded
                                                     : Icons.arrow_forward),
                                             label: Text(_sending

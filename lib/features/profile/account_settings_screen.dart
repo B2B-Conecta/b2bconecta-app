@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async' show unawaited;
 
 import 'package:flutter/foundation.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:motolink_pro_app/app/app_scaffold_messenger.dart';
+import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/auth/auth_service.dart';
 import 'package:motolink_pro_app/core/notifications/web_push_service.dart';
@@ -39,7 +41,7 @@ class AccountSettingsScreen extends StatefulWidget {
     this.embedded = false,
     this.panel = AccountSettingsPanel.full,
     this.roleLabel,
-    this.guideAlerts = false,
+    this.importerAlerts = false,
     this.extraBottomPadding = 0,
   });
 
@@ -53,8 +55,8 @@ class AccountSettingsScreen extends StatefulWidget {
   final String? roleLabel;
   final double extraBottomPadding;
 
-  /// El recorrido de escritorio del mayorista señala activar avisos.
-  final bool guideAlerts;
+  /// Usa los nombres y descripciones de alertas para el mayorista.
+  final bool importerAlerts;
 
   @override
   State<AccountSettingsScreen> createState() => _AccountSettingsScreenState();
@@ -253,13 +255,17 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
 
   InputDecoration _inputDecoration({
     required String hint,
-    required IconData prefixIcon,
     Widget? suffixIcon,
   }) {
     final theme = B2BThemeExtension.of(context);
     return InputDecoration(
       hintText: hint,
-      prefixIcon: Icon(prefixIcon, color: theme.textSecondary),
+      prefixIcon: const Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: LucideIcon(LucideGlyph.lockKeyhole, size: 17),
+      ),
+      prefixIconColor: theme.textSecondary,
       suffixIcon: suffixIcon,
       filled: true,
       fillColor: theme.inputFill,
@@ -332,12 +338,10 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
       onSubmitted: onSubmitted,
       decoration: _inputDecoration(
         hint: hint,
-        prefixIcon: Icons.lock_outline,
         suffixIcon: IconButton(
-          icon: Icon(
-            obscure
-                ? Icons.visibility_outlined
-                : Icons.visibility_off_outlined,
+          icon: LucideIcon(
+            obscure ? LucideGlyph.eye : LucideGlyph.eyeOff,
+            size: 18,
             color: theme.textSecondary,
           ),
           onPressed: onToggleObscure,
@@ -496,7 +500,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              widget.guideAlerts
+              widget.importerAlerts
                   ? 'Tres avisos dentro del panel. Cada uno se enciende o se apaga por separado.'
                   : 'Avisos mientras usas el panel.',
               style: TextStyle(
@@ -522,10 +526,10 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
               )
             else ...[
               _notifSwitch(
-                title: widget.guideAlerts
+                title: widget.importerAlerts
                     ? 'Pedidos de tiendas'
                     : 'Pedidos aprobados',
-                subtitle: widget.guideAlerts
+                subtitle: widget.importerAlerts
                     ? 'Cuando una tienda te hace un pedido.'
                     : 'Cuando se aprueba un pedido.',
                 value: prefs.orderApproved,
@@ -536,10 +540,10 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
               ),
               Divider(height: 1, color: theme.borderSubtle),
               _notifSwitch(
-                title: widget.guideAlerts
+                title: widget.importerAlerts
                     ? 'Documentos del expediente'
                     : 'Recordatorios KYC',
-                subtitle: widget.guideAlerts
+                subtitle: widget.importerAlerts
                     ? 'Si falta un documento o se acerca un plazo.'
                     : 'Documentos y plazos pendientes.',
                 value: prefs.kycReminders,
@@ -550,12 +554,22 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
               ),
               Divider(height: 1, color: theme.borderSubtle),
               _notifSwitch(
-                title: widget.guideAlerts
+                title: 'Alertas de Administración',
+                subtitle: 'Avisos manuales sobre un pedido activo.',
+                value: prefs.orderAlerts,
+                onChanged: (v) {
+                  setState(() => prefs.orderAlerts = v);
+                  unawaited(prefs.save());
+                },
+              ),
+              Divider(height: 1, color: theme.borderSubtle),
+              _notifSwitch(
+                title: widget.importerAlerts
                     ? 'Mensajes de tiendas'
                     : 'Mensajes de mayoristas',
-                subtitle: widget.guideAlerts
-                    ? 'Cuando una tienda escribe en el chat de un pedido.'
-                    : 'Mensajes nuevos en pedidos.',
+                subtitle: widget.importerAlerts
+                    ? 'Cuando una tienda escribe, y el recordatorio si queda pendiente.'
+                    : 'Mensajes nuevos y el recordatorio si quedan pendientes.',
                 value: prefs.wholesaleMessages,
                 onChanged: (v) {
                   setState(() => prefs.wholesaleMessages = v);
@@ -616,7 +630,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        widget.guideAlerts
+                        widget.importerAlerts
                             ? 'Avisos del navegador'
                             : 'Fuera de la página',
                         style: TextStyle(
@@ -810,8 +824,6 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                 onPressed:
                     _saving || !_canUpdatePassword ? null : _updatePassword,
                 style: FilledButton.styleFrom(
-                  backgroundColor: theme.brand,
-                  foregroundColor: theme.surfaceCard,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -822,7 +834,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                         width: 22,
                         child: CircularProgressIndicator(
                           strokeWidth: 2.5,
-                          color: theme.surfaceCard,
+                          color: AppColors.white,
                         ),
                       )
                     : const Text(
@@ -850,7 +862,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
             child: Row(
               children: [
-                Icon(Icons.logout, color: danger, size: 22),
+                MaterialLucideIcon(Icons.logout, color: danger, size: 22),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -875,7 +887,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right, color: theme.textMuted),
+                MaterialLucideIcon(Icons.chevron_right, color: theme.textMuted),
               ],
             ),
           ),
@@ -943,7 +955,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
             ),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 640),
-            child: widget.guideAlerts
+            child: widget.importerAlerts && width >= AppBreakpoints.mobileMenu
                 ? ImporterTourAnchor(
                     target: ImporterTourTarget.profileAlerts,
                     priority: 2,

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -36,6 +37,8 @@ class OrderWorkspace extends StatefulWidget {
       this.emptyMessage,
       this.canCancelGroup,
       this.onCancelGroup,
+      this.mobileDetailBuilder,
+      this.paymentShortcutBuilder,
       this.headerBuilder});
   final List<List<TransactionRequestModel>> groups;
   final String? selectedKey;
@@ -43,6 +46,8 @@ class OrderWorkspace extends StatefulWidget {
   final VoidCallback onClose;
   final Widget controls;
   final Widget Function(List<TransactionRequestModel>) detailBuilder;
+  final Widget Function(List<TransactionRequestModel>)? mobileDetailBuilder;
+  final Widget? Function(List<TransactionRequestModel>)? paymentShortcutBuilder;
   final Future<void> Function() onRefresh;
   final Object resetKey;
   final VoidCallback onClearFilters;
@@ -92,6 +97,7 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
           :emptyMessage,
           :onRefresh,
           :detailBuilder,
+          :mobileDetailBuilder,
           :canCancelGroup,
           :onCancelGroup,
           :headerBuilder
@@ -107,8 +113,9 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
             constraints.maxWidth >= AppBreakpoints.mobileMenu;
         final mobileRetailer =
             headerBuilder != null && viewerRole == AppHomeRole.aliado;
+        final compactCards = mobileRetailer || mobileDetailBuilder != null;
         final navigationInset =
-            mobileRetailer ? MediaQuery.paddingOf(context).bottom : 0.0;
+            compactCards ? MediaQuery.paddingOf(context).bottom : 0.0;
         return ScrollCompactLayout(
             resetKey: (selectedKey, resetKey),
             scrollProgress:
@@ -128,11 +135,15 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                     child: AnimatedPadding(
                       duration: ScrollCompactLayout.motionDuration(context),
                       curve: Curves.easeOutCubic,
-                      padding: EdgeInsets.fromLTRB(
-                          constraints.maxWidth >= 700 ? 20 : 12,
-                          compact ? 4 : (constraints.maxWidth >= 700 ? 20 : 12),
-                          constraints.maxWidth >= 700 ? 20 : 12,
-                          detailOpen ? 20 : 4),
+                      padding: detailOpen && mobileDetailBuilder != null
+                          ? EdgeInsets.zero
+                          : EdgeInsets.fromLTRB(
+                              constraints.maxWidth >= 700 ? 20 : 12,
+                              compact
+                                  ? 4
+                                  : (constraints.maxWidth >= 700 ? 20 : 12),
+                              constraints.maxWidth >= 700 ? 20 : 12,
+                              detailOpen ? 20 : 4),
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -140,8 +151,7 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                               const LinearProgressIndicator(minHeight: 2),
                             if (!detailOpen) ...[
                               controls,
-                              SizedBox(
-                                  height: mobileRetailer || compact ? 4 : 12)
+                              SizedBox(height: compactCards || compact ? 4 : 12)
                             ],
                             Expanded(
                                 child: Row(
@@ -195,11 +205,7 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                                             20;
                                                 final guideImporterRow =
                                                     viewerRole ==
-                                                            AppHomeRole
-                                                                .importador &&
-                                                        constraints.maxWidth >=
-                                                            AppBreakpoints
-                                                                .mobileMenu;
+                                                        AppHomeRole.importador;
                                                 var guidedPending = false;
                                                 return Column(
                                                     crossAxisAlignment:
@@ -238,12 +244,12 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                                                   pagerAtBottom:
                                                                       true,
                                                                   compactPageBar:
-                                                                      mobileRetailer,
+                                                                      compactCards,
                                                                   scrollPageBar:
                                                                       navigationInset >
                                                                           0,
                                                                   pageSizeOptions:
-                                                                      mobileRetailer
+                                                                      compactCards
                                                                           ? const [
                                                                               10
                                                                             ]
@@ -258,14 +264,15 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                                                   resetKey:
                                                                       resetKey,
                                                                   padding: EdgeInsets.only(
-                                                                      top: mobileRetailer
+                                                                      top: compactCards
                                                                           ? 2
                                                                           : 8,
                                                                       bottom: 8 +
                                                                           navigationInset),
                                                                   onRefresh:
                                                                       onRefresh,
-                                                                  itemBuilder: (g) {
+                                                                  itemBuilder:
+                                                                      (g) {
                                                                     final entry =
                                                                         OrderListEntry(
                                                                             g,
@@ -284,11 +291,12 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                                                           entry,
                                                                       table:
                                                                           table,
-                                                                      retailerCard: headerBuilder !=
-                                                                              null &&
-                                                                          viewerRole ==
-                                                                              AppHomeRole
-                                                                                  .aliado,
+                                                                      retailerCard:
+                                                                          compactCards,
+                                                                      paymentAction: widget
+                                                                          .paymentShortcutBuilder
+                                                                          ?.call(
+                                                                              g),
                                                                       guidePending:
                                                                           guide,
                                                                       selected:
@@ -302,7 +310,16 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                                                 )),
                                                     ]);
                                               }))))),
-                                  if (selected != null) ...[
+                                  if (selected != null &&
+                                      mobileDetailBuilder != null)
+                                    Expanded(
+                                      child: KeyedSubtree(
+                                        key: ValueKey(_keyOf(selected)),
+                                        child: mobileDetailBuilder(selected),
+                                      ),
+                                    ),
+                                  if (selected != null &&
+                                      mobileDetailBuilder == null) ...[
                                     Expanded(
                                         flex: 1,
                                         child: Column(
@@ -339,7 +356,7 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                                         },
                                                         tooltip:
                                                             'Volver a pedidos',
-                                                        icon: const Icon(
+                                                        icon: const MaterialLucideIcon(
                                                             Icons.arrow_back)),
                                                     Expanded(
                                                         child: Text(
@@ -378,12 +395,13 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ValueListenableBuilder<double>(
-                    valueListenable: _scrollProgress,
-                    builder: (context, progress, _) =>
-                        buildHeader(progress, detailOpen),
-                  ),
-                  Expanded(child: body),
+                  if (!detailOpen || mobileDetailBuilder == null)
+                    ValueListenableBuilder<double>(
+                      valueListenable: _scrollProgress,
+                      builder: (context, progress, _) =>
+                          buildHeader(progress, detailOpen),
+                    ),
+                  Expanded(key: const ValueKey('order-workspace'), child: body),
                 ],
               );
             });
@@ -428,7 +446,7 @@ class _OrdersEmpty extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
+                    MaterialLucideIcon(
                       Icons.search_off,
                       size: 32,
                       color: AppColors.textSecondary,
@@ -488,7 +506,7 @@ class OrderFulfilmentProgress extends StatelessWidget {
               SizedBox(
                   width: constraints.maxWidth / columns,
                   child: Row(children: [
-                    Icon(
+                    MaterialLucideIcon(
                         i < current || done
                             ? Icons.check_circle
                             : i == current

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -44,6 +45,8 @@ class ReputationOverview extends StatefulWidget {
     required this.showHeading,
     required this.onProfileRefresh,
     this.standaloneRetailer = false,
+    this.mobileTabHeader,
+    this.scrollBehindNavigation = false,
   });
 
   final ProfileModel profile;
@@ -51,6 +54,8 @@ class ReputationOverview extends StatefulWidget {
   final bool showHeading;
   final Future<void> Function() onProfileRefresh;
   final bool standaloneRetailer;
+  final Widget? mobileTabHeader;
+  final bool scrollBehindNavigation;
 
   @override
   State<ReputationOverview> createState() => _ReputationOverviewState();
@@ -184,7 +189,7 @@ class _ReputationOverviewState extends State<ReputationOverview> {
                   tooltip: 'Cerrar',
                   visualDensity: VisualDensity.compact,
                   onPressed: () => Navigator.pop(ctx),
-                  icon: Icon(Icons.close, size: 18, color: theme.textSecondary),
+                  icon: MaterialLucideIcon(Icons.close, size: 18, color: theme.textSecondary),
                 ),
               ],
             ),
@@ -274,7 +279,7 @@ class _ReputationOverviewState extends State<ReputationOverview> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Row(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.star_rounded, size: 32, color: Color(0xFFF5A400)),
+            const MaterialLucideIcon(Icons.star_rounded, size: 32, color: Color(0xFFF5A400)),
             const SizedBox(width: 8),
             Flexible(
                 child: Text(
@@ -342,7 +347,7 @@ class _ReputationOverviewState extends State<ReputationOverview> {
   Widget _loadState(bool hasError) => hasError
       ? TextButton.icon(
           onPressed: _refreshing ? null : _refresh,
-          icon: const Icon(Icons.refresh),
+          icon: const MaterialLucideIcon(Icons.refresh),
           label: const Text('No se pudo cargar. Reintentar'))
       : const LinearProgressIndicator();
 
@@ -492,7 +497,7 @@ class _ReputationOverviewState extends State<ReputationOverview> {
           if (comment.isNotEmpty || review.answers.isNotEmpty)
             IconButton(
               tooltip: 'Ver detalle de la valoración',
-              icon: const Icon(Icons.chevron_right, size: 20),
+              icon: const MaterialLucideIcon(Icons.chevron_right, size: 20),
               color: AppColors.textSecondary,
               onPressed: () => _showDetails(
                 'Detalle de la valoración',
@@ -513,6 +518,7 @@ class _ReputationOverviewState extends State<ReputationOverview> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.mobileTabHeader != null) return _mobileOverview();
     if (!widget.standaloneRetailer) return _legacyOverview();
     if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu) {
       return _mobileOverview();
@@ -525,11 +531,15 @@ class _ReputationOverviewState extends State<ReputationOverview> {
 
   Widget _legacyOverview() => LayoutBuilder(builder: (context, constraints) {
         final wide = constraints.maxWidth >= 760;
+        final navigationInset = widget.scrollBehindNavigation
+            ? MediaQuery.paddingOf(context).bottom
+            : 0.0;
         return RefreshIndicator(
           onRefresh: _refresh,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(wide ? 20 : 16, 8, wide ? 20 : 16, 24),
+            padding: EdgeInsets.fromLTRB(
+                wide ? 20 : 16, 8, wide ? 20 : 16, 24 + navigationInset),
             children: [
               Row(children: [
                 Expanded(
@@ -541,7 +551,7 @@ class _ReputationOverviewState extends State<ReputationOverview> {
                 IconButton(
                     tooltip: 'Actualizar reputación',
                     onPressed: _refreshing ? null : _refresh,
-                    icon: const Icon(Icons.refresh)),
+                    icon: const MaterialLucideIcon(Icons.refresh)),
               ]),
               widget.isImporter && wide
                   ? ImporterTourAnchor(

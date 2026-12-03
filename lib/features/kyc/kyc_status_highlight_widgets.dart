@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'document_review_status.dart';
@@ -117,7 +118,7 @@ class KycDocumentReviewStatusHighlight extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 22, color: foregroundColor),
+            MaterialLucideIcon(icon, size: 22, color: foregroundColor),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -220,7 +221,7 @@ class KycAliadoGlobalStatusHighlight extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 22, color: foregroundColor),
+              MaterialLucideIcon(icon, size: 22, color: foregroundColor),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(

@@ -214,11 +214,13 @@ class OrderChatIconButton extends StatelessWidget {
     required this.relatedOrderIds,
     required this.onOpen,
     this.showLabel = false,
+    this.iconColor,
   });
 
   final List<String> relatedOrderIds;
   final VoidCallback onOpen;
   final bool showLabel;
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -268,7 +270,8 @@ class OrderChatIconButton extends StatelessWidget {
             ),
             child: LucideIcon(
               LucideGlyph.messageSquare,
-              color: unread > 0 ? theme.brand : theme.textSecondary,
+              color:
+                  iconColor ?? (unread > 0 ? theme.brand : theme.textSecondary),
             ),
           ),
         );
@@ -323,8 +326,7 @@ class OrderOpenChatButton extends StatelessWidget {
               ),
             ),
             label: Text(
-              label ??
-                  (unread > 0 ? 'Abrir chat ($unread)' : 'Abrir chat'),
+              label ?? (unread > 0 ? 'Abrir chat ($unread)' : 'Abrir chat'),
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 13,

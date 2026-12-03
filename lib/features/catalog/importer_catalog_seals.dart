@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -36,7 +37,7 @@ class ImporterCatalogSealChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: compact ? 11 : 13, color: fg),
+          MaterialLucideIcon(icon, size: compact ? 11 : 13, color: fg),
           if (!compact) ...[
             const SizedBox(width: 4),
             Text(

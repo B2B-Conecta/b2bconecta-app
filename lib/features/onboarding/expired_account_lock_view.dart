@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/app_notice_message.dart';
 
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
+import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
@@ -114,8 +115,6 @@ class _ExpiredAccountLockViewState extends State<ExpiredAccountLockView> {
               MainShellTabController.navigateToProfileKycDocumentation();
             },
             style: FilledButton.styleFrom(
-              backgroundColor: theme.brand,
-              foregroundColor: theme.surfaceCard,
               minimumSize: const Size.fromHeight(46),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -291,10 +290,8 @@ class _ExpiredAccountLockViewState extends State<ExpiredAccountLockView> {
                       FilledButton.icon(
                         onPressed: _busy ? null : _requestReactivation,
                         style: FilledButton.styleFrom(
-                          backgroundColor: theme.brand,
-                          foregroundColor: theme.surfaceCard,
                           disabledBackgroundColor:
-                              theme.brand.withOpacity(0.45),
+                              AppColors.primaryAction.withOpacity(0.45),
                           minimumSize: const Size.fromHeight(48),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),

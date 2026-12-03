@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -110,7 +111,7 @@ class PedidosScopeBar extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             if (!narrow) ...[
-                              Icon(icons[i],
+                              MaterialLucideIcon(icons[i],
                                   size: 17,
                                   color: selected.index == i
                                       ? colors.accent

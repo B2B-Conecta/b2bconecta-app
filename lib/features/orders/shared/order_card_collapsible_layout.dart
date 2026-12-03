@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 
@@ -150,7 +151,7 @@ class OrderCardCompactNoticeChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Chip(
-      avatar: Icon(icon, size: 14, color: color),
+      avatar: MaterialLucideIcon(icon, size: 14, color: color),
       label: Text(
         label,
         style: TextStyle(

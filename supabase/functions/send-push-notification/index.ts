@@ -113,6 +113,7 @@ type FcmSendResult = {
   success: number;
   failure: number;
   dropTokens: string[];
+  acceptedTokens: string[];
 };
 
 function fcmErrorCode(body: string): string {
@@ -189,10 +190,18 @@ async function sendFcmLegacy(
       if (token) dropTokens.push(token);
     }
   });
+  const acceptedTokens = results.flatMap(
+    (result: { error?: string }, index: number) => {
+      const token = tokens[index];
+      const error = (result?.error ?? "").toLowerCase();
+      return error === "" && token ? [token] : [];
+    },
+  );
   return {
     success: Number(payload.success ?? 0),
     failure: Number(payload.failure ?? 0),
     dropTokens,
+    acceptedTokens,
   };
 }
 
@@ -207,6 +216,7 @@ async function sendFcmV1(
   let success = 0;
   let failure = 0;
   const dropTokens: string[] = [];
+  const acceptedTokens: string[] = [];
 
   for (const token of tokens) {
     const res = await fetch(
@@ -244,6 +254,7 @@ async function sendFcmV1(
 
     if (res.ok) {
       success += 1;
+      acceptedTokens.push(token);
     } else {
       failure += 1;
       const text = await res.text();
@@ -253,7 +264,7 @@ async function sendFcmV1(
     }
   }
 
-  return { success, failure, dropTokens };
+  return { success, failure, dropTokens, acceptedTokens };
 }
 
 Deno.serve(async (req) => {
@@ -303,10 +314,18 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: "user_id required" }, 400);
   }
 
-  const title = payload.title?.trim() || "B2B Conecta";
-  const body = payload.body?.trim() || title;
   const type = payload.type?.trim() || "mensaje";
+  const genericLockScreen = type === "alerta_pedido" || type === "recordatorio_mensaje";
+  const title = genericLockScreen
+    ? "B2B Conecta"
+    : (payload.title?.trim() || "B2B Conecta");
+  const body = genericLockScreen
+    ? (type === "alerta_pedido"
+      ? "Tienes un aviso de Administración."
+      : "Tienes mensajes pendientes.")
+    : (payload.body?.trim() || title);
   const relatedId = payload.related_id?.trim() ?? "";
+  const notificationId = payload.notification_id?.trim() ?? "";
 
   const supabase = createClient(supabaseUrl, serviceKey);
   const { data: rows, error } = await supabase
@@ -319,9 +338,24 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: error.message }, 500);
   }
 
+  const acceptedDevices = new Set<string>();
+  if (notificationId) {
+    const { data: prior } = await supabase
+      .from("notification_delivery_log")
+      .select("channel, device_key")
+      .eq("notification_id", notificationId)
+      .eq("kind", "aceptado");
+    for (const row of prior ?? []) {
+      const channel = (row as { channel?: string }).channel?.trim();
+      const key = (row as { device_key?: string }).device_key?.trim();
+      if (channel && key) acceptedDevices.add(`${channel}:${key}`);
+    }
+  }
+
   const tokens = (rows ?? [])
     .map((r) => (r as { token?: string }).token?.trim())
-    .filter((t): t is string => !!t);
+    .filter((t): t is string => !!t)
+    .filter((token) => !acceptedDevices.has(`fcm:${token}`));
 
   const { data: webRows, error: webError } = await supabase
     .from("web_push_subscriptions")
@@ -341,7 +375,8 @@ Deno.serve(async (req) => {
       endpoint: r.endpoint!.trim(),
       p256dh: r.p256dh!.trim(),
       auth: r.auth!.trim(),
-    }));
+    }))
+    .filter((sub) => !acceptedDevices.has(`web_push:${sub.endpoint}`));
 
   if (tokens.length === 0 && webSubs.length === 0) {
     console.log(JSON.stringify({
@@ -356,19 +391,30 @@ Deno.serve(async (req) => {
     type,
     related_id: relatedId,
   };
-  if (payload.notification_id?.trim()) {
-    data.notification_id = payload.notification_id.trim();
-  }
+  if (notificationId) data.notification_id = notificationId;
 
   const webPayload = {
     title,
     body,
     type,
     related_id: relatedId,
-    notification_id: payload.notification_id?.trim() ?? "",
+    notification_id: notificationId,
   };
 
-  let fcmResult: FcmSendResult = { success: 0, failure: 0, dropTokens: [] };
+  async function recordChannel(channel: string, deviceKey: string, accepted: boolean) {
+    if (!notificationId) return;
+    const { error: recordError } = await supabase.rpc("record_push_channel_result", {
+      p_notification: notificationId,
+      p_channel: channel,
+      p_device_key: deviceKey,
+      p_accepted: accepted,
+    });
+    if (recordError) {
+      console.error(`record_push_channel_result failed: ${recordError.code ?? ""}`);
+    }
+  }
+
+  let fcmResult: FcmSendResult = { success: 0, failure: 0, dropTokens: [], acceptedTokens: [] };
   let webResult = { success: 0, failure: 0, gone: 0 };
 
   try {
@@ -385,6 +431,9 @@ Deno.serve(async (req) => {
         );
       } else {
         fcmResult = await sendFcmLegacy(fcmLegacyKey!, tokens, title, body, data);
+      }
+      for (const token of fcmResult.acceptedTokens) {
+        await recordChannel("fcm", token, true);
       }
       for (const dead of fcmResult.dropTokens) {
         const { error: dropError } = await supabase.rpc(
@@ -410,6 +459,7 @@ Deno.serve(async (req) => {
             });
           } else {
             webResult.success += 1;
+            await recordChannel("web_push", sub.endpoint, true);
           }
         } catch (e) {
           webResult.failure += 1;

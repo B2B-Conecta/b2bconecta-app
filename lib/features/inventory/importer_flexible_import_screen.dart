@@ -1,6 +1,8 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 
 import 'catalog_import/catalog_import_field.dart';
 import 'catalog_import/catalog_import_mapping.dart';
@@ -139,7 +141,7 @@ class _ImporterFlexibleImportScreenState
         'Precio de lista (en catálogo: REF, o USD si su cuenta es solo divisas).',
     CatalogImportField.salePriceUsd:
         'Precio promocional en USD, si aplica. Debe ser menor al precio de lista.',
-        CatalogImportField.stock: '0 si está agotado.',
+    CatalogImportField.stock: '0 si está agotado.',
     CatalogImportField.minOrderQty:
         'Mínimo por pedido. Vacío = ${ProductMinOrderQty.platformDefault}.',
     CatalogImportField.category:
@@ -320,7 +322,8 @@ class _ImporterFlexibleImportScreenState
         _newProductsVisibility.name,
         '$_captureUnmapped',
         _corrections.entries
-            .map((e) => '${e.key}:${e.value.entries.map((c) => '${c.key}=${c.value}').join(',')}')
+            .map((e) =>
+                '${e.key}:${e.value.entries.map((c) => '${c.key}=${c.value}').join(',')}')
             .join(';'),
         '$_includedPhotos',
         '$_detectedPhotos',
@@ -366,7 +369,8 @@ class _ImporterFlexibleImportScreenState
 
   void _applyEmptyStock(int value) {
     setState(() => _emptyStockFill = value);
-    _showMessage('Stock vacío = $value. El estado de validación ya se actualizó.');
+    _showMessage(
+        'Stock vacío = $value. El estado de validación ya se actualizó.');
   }
 
   Future<void> _askFixedStock() async {
@@ -459,7 +463,8 @@ class _ImporterFlexibleImportScreenState
             const SizedBox(height: 12),
             TextField(
               controller: controller,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
                 labelText: 'Precio',
                 filled: true,
@@ -565,9 +570,8 @@ class _ImporterFlexibleImportScreenState
         ),
         ActionChip(
           label: const Text('Mapear otra columna'),
-          onPressed: _importing
-              ? null
-              : () => _remapColumn(CatalogImportField.stock),
+          onPressed:
+              _importing ? null : () => _remapColumn(CatalogImportField.stock),
         ),
       ]);
     }
@@ -767,7 +771,8 @@ class _ImporterFlexibleImportScreenState
           final key = sku.trim().toLowerCase();
           if (key.isEmpty) return;
           final current = catalog[key];
-          if (current == null || (current.name.isEmpty && name.trim().isNotEmpty)) {
+          if (current == null ||
+              (current.name.isEmpty && name.trim().isNotEmpty)) {
             catalog[key] = CatalogSkuChoice(
               sku: sku.trim(),
               name: name.trim(),
@@ -900,14 +905,14 @@ class _ImporterFlexibleImportScreenState
             OutlinedButton.icon(
               onPressed:
                   reviewReady ? () => _reviewPhotos(chooseZip: false) : null,
-              icon: const Icon(Icons.photo_library_outlined),
+              icon: const MaterialLucideIcon(Icons.photo_library_outlined),
               label: const Text('Revisar fotos'),
             ),
           if (name == null)
             OutlinedButton.icon(
               onPressed:
                   reviewReady ? () => _reviewPhotos(chooseZip: true) : null,
-              icon: const Icon(Icons.attach_file),
+              icon: const MaterialLucideIcon(Icons.attach_file),
               label: const Text('Adjuntar ZIP'),
             ),
           if (name != null) ...[
@@ -1125,7 +1130,8 @@ class _ImporterFlexibleImportScreenState
         builder: (ctx) {
           final height = MediaQuery.sizeOf(ctx).height * (expand ? 0.92 : 0.72);
           return Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+            padding:
+                EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
             child: SizedBox(
               height: expand ? height : null,
               child: SafeArea(child: builder(ctx)),
@@ -1140,8 +1146,10 @@ class _ImporterFlexibleImportScreenState
         final height = MediaQuery.sizeOf(ctx).height * (expand ? 0.86 : 0.7);
         return Dialog(
           backgroundColor: theme.dialogSurface,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxWidth: maxWidth,
@@ -1180,7 +1188,8 @@ class _ImporterFlexibleImportScreenState
               ),
             ),
             const SizedBox(height: 8),
-            Text(body, style: TextStyle(color: theme.textSecondary, height: 1.4)),
+            Text(body,
+                style: TextStyle(color: theme.textSecondary, height: 1.4)),
             const SizedBox(height: 16),
             Row(
               children: [
@@ -1311,8 +1320,8 @@ class _ImporterFlexibleImportScreenState
     while (true) {
       if (!pageContext.mounted) return;
       final theme = B2BThemeExtension.of(pageContext);
-      final mobile = MediaQuery.sizeOf(pageContext).width <
-          AppBreakpoints.mobileMenu;
+      final mobile =
+          MediaQuery.sizeOf(pageContext).width < AppBreakpoints.mobileMenu;
       final notes = <String>[
         if (products.inserted > 0 && !_newProductsVisibility.isActive)
           'Los repuestos nuevos quedan en pausa.',
@@ -1338,9 +1347,8 @@ class _ImporterFlexibleImportScreenState
           notes: notes,
           canRetryPhotos: photos.pending.isNotEmpty,
           onClose: () => Navigator.pop(ctx, false),
-          onRetry: photos.pending.isEmpty
-              ? null
-              : () => Navigator.pop(ctx, true),
+          onRetry:
+              photos.pending.isEmpty ? null : () => Navigator.pop(ctx, true),
         );
       }
 
@@ -1473,7 +1481,7 @@ class _ImporterFlexibleImportScreenState
                   value: h,
                   child: Row(
                     children: [
-                      Icon(
+                      MaterialLucideIcon(
                         Icons.view_column_outlined,
                         size: 16,
                         color: _mappedSources.contains(h)
@@ -1536,7 +1544,7 @@ class _ImporterFlexibleImportScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (icon != null) ...[
-                  Icon(icon, size: 20, color: theme.brand),
+                  MaterialLucideIcon(icon, size: 20, color: theme.brand),
                   const SizedBox(width: 8),
                 ],
                 Expanded(
@@ -1632,7 +1640,7 @@ class _ImporterFlexibleImportScreenState
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
+          MaterialLucideIcon(
             status.clean ? Icons.check_circle : Icons.error_outline,
             color: tone,
             size: 22,
@@ -1679,7 +1687,7 @@ class _ImporterFlexibleImportScreenState
             onExpansionChanged: onExpandedChanged,
             tilePadding: const EdgeInsets.fromLTRB(14, 4, 8, 0),
             childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-            leading: Icon(icon, color: theme.brand, size: 22),
+            leading: MaterialLucideIcon(icon, color: theme.brand, size: 22),
             title: Text(
               title,
               maxLines: 1,
@@ -1694,7 +1702,8 @@ class _ImporterFlexibleImportScreenState
               subtitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, height: 1.3, color: theme.textSecondary),
+              style: TextStyle(
+                  fontSize: 12, height: 1.3, color: theme.textSecondary),
             ),
             children: [child],
           ),
@@ -1912,7 +1921,7 @@ class _ImporterFlexibleImportScreenState
                             r.visibleToAliado = false;
                           }
                         }),
-                icon: const Icon(Icons.lock_outline, size: 16),
+                icon: const MaterialLucideIcon(Icons.lock_outline, size: 16),
                 label: const Text('Ocultar todos para tiendas minoristas'),
               ),
               OutlinedButton.icon(
@@ -1923,7 +1932,7 @@ class _ImporterFlexibleImportScreenState
                             r.visibleToAliado = true;
                           }
                         }),
-                icon: const Icon(Icons.visibility_outlined, size: 16),
+                icon: const MaterialLucideIcon(Icons.visibility_outlined, size: 16),
                 label: const Text('Mostrar todos a tiendas minoristas'),
               ),
             ],
@@ -1961,7 +1970,7 @@ class _ImporterFlexibleImportScreenState
                       : () => setState(() {
                             row.visibleToAliado = !row.visibleToAliado;
                           }),
-                  icon: Icon(
+                  icon: MaterialLucideIcon(
                     row.visibleToAliado
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
@@ -2022,7 +2031,7 @@ class _ImporterFlexibleImportScreenState
                       : () => setState(() {
                             _customFieldMappings.removeAt(i);
                           }),
-                  icon: Icon(Icons.close, color: Colors.red.shade400),
+                  icon: MaterialLucideIcon(Icons.close, color: Colors.red.shade400),
                 ),
               ],
             ),
@@ -2039,7 +2048,7 @@ class _ImporterFlexibleImportScreenState
                           ImportCustomFieldMappingRow(fieldLabel: ''),
                         );
                       }),
-              icon: const Icon(Icons.add),
+              icon: const MaterialLucideIcon(Icons.add),
               label: const Text('Agregar campo'),
             ),
             TextButton.icon(
@@ -2061,7 +2070,7 @@ class _ImporterFlexibleImportScreenState
                           );
                         }
                       }),
-              icon: const Icon(Icons.auto_fix_high_outlined),
+              icon: const MaterialLucideIcon(Icons.auto_fix_high_outlined),
               label: const Text('Sugerir columnas libres'),
             ),
           ],
@@ -2082,7 +2091,7 @@ class _ImporterFlexibleImportScreenState
         ),
         child: const Row(
           children: [
-            Icon(Icons.check_circle, color: AppColors.successGreen, size: 18),
+            MaterialLucideIcon(Icons.check_circle, color: AppColors.successGreen, size: 18),
             SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -2108,7 +2117,7 @@ class _ImporterFlexibleImportScreenState
           runSpacing: 6,
           children: unmapped.map((h) {
             return ActionChip(
-              avatar: const Icon(Icons.add, size: 16),
+              avatar: const MaterialLucideIcon(Icons.add, size: 16),
               label: Text(h, style: const TextStyle(fontSize: 11.5)),
               onPressed: _importing ? null : () => _addErpFieldFromColumn(h),
             );
@@ -2222,7 +2231,7 @@ class _ImporterFlexibleImportScreenState
                                 : B2BThemeExtension.of(context).inputFill,
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Icon(
+                          child: MaterialLucideIcon(
                             _upsertModeIcon(mode),
                             size: 20,
                             color: selected
@@ -2303,9 +2312,7 @@ class _ImporterFlexibleImportScreenState
       icon: Icons.sync,
       title: 'Códigos ya registrados',
       subtitle: 'Si el SKU ya está en tu inventario.',
-      child: desktop
-          ? _upsertModeCards()
-          : _upsertModeDropdown(compact: true),
+      child: desktop ? _upsertModeCards() : _upsertModeDropdown(compact: true),
     );
     final visibility = _sectionCard(
       icon: Icons.visibility_outlined,
@@ -2458,7 +2465,7 @@ class _ImporterFlexibleImportScreenState
             fontWeight: FontWeight.w700,
           ),
         ),
-        icon: const Icon(Icons.open_in_full_rounded, size: 18),
+        icon: const MaterialLucideIcon(Icons.open_in_full_rounded, size: 18),
         label: const Text('Ver detalles de la carga'),
       ),
     );
@@ -2468,9 +2475,7 @@ class _ImporterFlexibleImportScreenState
     final estimate = widget.preview.totalDataRowsEstimate;
     final rows = matchMapping
         ? _reviewedSampleRows.take(_previewRowLimit).toList()
-        : _reviewedSampleRows
-            .take(catalogMappingPreviewInitialRows)
-            .toList();
+        : _reviewedSampleRows.take(catalogMappingPreviewInitialRows).toList();
     final total = estimate ?? widget.preview.sampleRows.length;
     return _sectionCard(
       icon: Icons.table_chart_outlined,
@@ -2548,12 +2553,12 @@ class _ImporterFlexibleImportScreenState
         minimumSize: const Size(0, 46),
         padding: const EdgeInsets.symmetric(horizontal: 24),
       ),
-      icon: const Icon(Icons.fact_check_outlined),
+      icon: const MaterialLucideIcon(Icons.fact_check_outlined),
       label: const Text('Simular importación'),
     );
     final statusRow = Row(
       children: [
-        Icon(
+        MaterialLucideIcon(
           status.clean ? Icons.check_circle : Icons.error_outline,
           color: tone,
           size: desktop ? 20 : 18,
@@ -2578,21 +2583,21 @@ class _ImporterFlexibleImportScreenState
       ],
     );
 
-    return Material(
-      color: theme.surfaceCard,
-      child: Container(
-        width: double.infinity,
-        padding: EdgeInsets.fromLTRB(
-          desktop ? 24 : 16,
-          12,
-          desktop ? 24 : 16,
-          desktop ? 14 : 12,
-        ),
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: theme.borderSubtle)),
-        ),
-        child: SafeArea(
-          top: false,
+    return SafeArea(
+      top: false,
+      child: Material(
+        color: theme.surfaceCard,
+        child: Container(
+          width: double.infinity,
+          padding: EdgeInsets.fromLTRB(
+            desktop ? 24 : 16,
+            12,
+            desktop ? 24 : 16,
+            desktop ? 14 : 12,
+          ),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: theme.borderSubtle)),
+          ),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: _maxContentWidth),
@@ -2619,14 +2624,20 @@ class _ImporterFlexibleImportScreenState
     );
   }
 
-  Widget _buildBody(bool desktop) {
+  Widget _buildBody(BuildContext context, bool desktop,
+      {required bool actionsOverlay}) {
     final horizontal = desktop ? 24.0 : 16.0;
 
     return Column(
       children: [
         Expanded(
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(horizontal, 16, horizontal, 16),
+            padding: EdgeInsets.fromLTRB(
+              horizontal,
+              16,
+              horizontal,
+              16 + (actionsOverlay ? MediaQuery.paddingOf(context).bottom : 0),
+            ),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: _maxContentWidth),
@@ -2706,7 +2717,7 @@ class _ImporterFlexibleImportScreenState
             ),
           ),
         ),
-        _actionBar(desktop: desktop),
+        if (!actionsOverlay) _actionBar(desktop: desktop),
       ],
     );
   }
@@ -2716,6 +2727,8 @@ class _ImporterFlexibleImportScreenState
     final theme = B2BThemeExtension.of(context);
     final desktop =
         MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
+    final actionsOverlay = MediaQuery.paddingOf(context).bottom >
+        MediaQuery.viewPaddingOf(context).bottom;
 
     if (desktop) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _syncPreviewHeight());
@@ -2724,32 +2737,43 @@ class _ImporterFlexibleImportScreenState
     return PopScope(
       canPop: !_importing,
       child: Scaffold(
+        extendBody: actionsOverlay,
         backgroundColor: theme.background,
-        appBar: AppBar(
-          backgroundColor: theme.surfaceCard,
-          surfaceTintColor: Colors.transparent,
-          foregroundColor: theme.textPrimary,
-          title: const Text('Carga masiva'),
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(28),
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Text(
-                'Mapea columnas y revisa antes de guardar',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: theme.textSecondary,
+        appBar: importerWorkflowAppBar(
+          context,
+          'Carga masiva',
+          subtitle: 'Mapea columnas y revisa antes de guardar',
+          desktop: () => AppBar(
+            backgroundColor: theme.surfaceCard,
+            surfaceTintColor: Colors.transparent,
+            foregroundColor: theme.textPrimary,
+            title: const Text('Carga masiva'),
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(28),
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  'Mapea columnas y revisa antes de guardar',
+                  style: TextStyle(fontSize: 12, color: theme.textSecondary),
                 ),
               ),
             ),
           ),
         ),
-        body: Stack(
-          children: [
-            _buildBody(desktop),
-            if (_importing) _buildProgressOverlay(),
-          ],
+        body: Builder(
+          builder: (context) => Stack(
+            children: [
+              _buildBody(context, desktop, actionsOverlay: actionsOverlay),
+              if (_importing) _buildProgressOverlay(),
+            ],
+          ),
         ),
+        bottomNavigationBar: actionsOverlay
+            ? IgnorePointer(
+                ignoring: _importing,
+                child: _actionBar(desktop: desktop),
+              )
+            : null,
       ),
     );
   }
@@ -2813,7 +2837,6 @@ class _ImporterFlexibleImportScreenState
   }
 }
 
-
 class _ImportOptionTileData {
   const _ImportOptionTileData({
     required this.icon,
@@ -2859,7 +2882,7 @@ class _ImportOptionTile extends StatelessWidget {
               color: B2BThemeExtension.of(context).inputFill,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(
+            child: MaterialLucideIcon(
               data.icon,
               size: 20,
               color: data.value ? AppColors.brandAccent : AppColors.brandBlue,
@@ -2931,9 +2954,7 @@ const catalogMappingPreviewRowHeight = 36.0;
       height: catalogMappingPreviewInitialHeight,
     );
   }
-  final fit = ((available -
-              catalogMappingPreviewHeaderHeight -
-              gutter) /
+  final fit = ((available - catalogMappingPreviewHeaderHeight - gutter) /
           catalogMappingPreviewRowHeight)
       .floor();
   if (fit <= catalogMappingPreviewInitialRows) {
@@ -2992,7 +3013,7 @@ class _ImportOutcomeCard extends StatelessWidget {
                 child: SizedBox(
                   width: 40,
                   height: 40,
-                  child: Icon(
+                  child: MaterialLucideIcon(
                     clean ? Icons.check_rounded : Icons.error_outline,
                     color: tone,
                   ),
@@ -3225,7 +3246,7 @@ class _PreviewTableState extends State<_PreviewTable> {
               if (isCore || isErp)
                 Padding(
                   padding: const EdgeInsets.only(right: 4),
-                  child: Icon(
+                  child: MaterialLucideIcon(
                     isCore ? Icons.storefront_outlined : Icons.dataset_outlined,
                     size: 14,
                     color: _headerColor(h),

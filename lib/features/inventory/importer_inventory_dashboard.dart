@@ -1,5 +1,7 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:motolink_pro_app/features/catalog/catalog_browse_layout.dart';
 
 import 'catalog_import/catalog_import_mapping.dart';
@@ -22,6 +24,9 @@ import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/adaptive_admin_sheet.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
+import 'package:motolink_pro_app/core/widgets/aliado_header_metrics.dart';
+import 'package:motolink_pro_app/core/widgets/aliado_header_search.dart';
+import 'package:motolink_pro_app/core/widgets/importer_mobile_header.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
 import 'package:motolink_pro_app/core/utils/excel_file_export.dart';
@@ -34,11 +39,26 @@ import 'product_delete_outcome_sheet.dart';
 import 'product_delete_result.dart';
 import 'product_images.dart';
 
+part 'importer_inventory_mobile.dart';
+
 enum _InventorySelectionMode { none, visibility, delete }
 
 /// Gestión de productos, precios, stock y publicación del importador.
 class ImporterInventoryDashboard extends StatefulWidget {
-  const ImporterInventoryDashboard({super.key});
+  const ImporterInventoryDashboard({
+    super.key,
+    this.mobileProfile,
+    this.onMessagesTap,
+    this.onNotificationTap,
+    this.unreadMessages = 0,
+    this.unreadNotifications = 0,
+  });
+
+  final ProfileModel? mobileProfile;
+  final VoidCallback? onMessagesTap;
+  final VoidCallback? onNotificationTap;
+  final int unreadMessages;
+  final int unreadNotifications;
 
   @override
   State<ImporterInventoryDashboard> createState() =>
@@ -48,6 +68,7 @@ class ImporterInventoryDashboard extends StatefulWidget {
 class _ImporterInventoryDashboardState
     extends State<ImporterInventoryDashboard> {
   final _searchController = TextEditingController();
+  final _searchFocus = FocusNode();
   final _inventoryScrollController = ScrollController();
   Future<InventoryMetrics>? _metricsFuture;
   Future<List<PartModel>>? _partsFuture;
@@ -103,6 +124,7 @@ class _ImporterInventoryDashboardState
     MainShellTabController.importerInventoryRequest
         .removeListener(_onInventoryRequest);
     _searchController.dispose();
+    _searchFocus.dispose();
     _inventoryScrollController.dispose();
     super.dispose();
   }
@@ -710,7 +732,7 @@ class _ImporterInventoryDashboardState
             child: Stack(
               alignment: Alignment.center,
               children: [
-                Icon(icon, size: 20, color: AppColors.brandBlue),
+                MaterialLucideIcon(icon, size: 20, color: AppColors.brandBlue),
                 Positioned(
                   right: 2,
                   top: 2,
@@ -781,7 +803,7 @@ class _ImporterInventoryDashboardState
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: AppColors.brandBlue),
+          MaterialLucideIcon(icon, size: 20, color: AppColors.brandBlue),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -812,8 +834,7 @@ class _ImporterInventoryDashboardState
   }
 
   Future<void> _downloadImportTemplate() async {
-    final wide =
-        MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
+    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
     final theme = B2BThemeExtension.of(context);
     Widget choices(BuildContext ctx) {
       return Column(
@@ -827,13 +848,13 @@ class _ImporterInventoryDashboardState
             ),
           ),
           ListTile(
-            leading: const Icon(Icons.table_chart_outlined),
+            leading: const MaterialLucideIcon(Icons.table_chart_outlined),
             title: const Text('Excel (.xlsx)'),
             subtitle: const Text('Mínimo, variantes e imagen'),
             onTap: () => Navigator.pop(ctx, 'xlsx'),
           ),
           ListTile(
-            leading: const Icon(Icons.description_outlined),
+            leading: const MaterialLucideIcon(Icons.description_outlined),
             title: const Text('CSV (.csv)'),
             subtitle: const Text('Mismo layout, separado por coma'),
             onTap: () => Navigator.pop(ctx, 'csv'),
@@ -911,8 +932,7 @@ class _ImporterInventoryDashboardState
     route = DialogRoute<void>(
       context: context,
       barrierDismissible: false,
-      barrierColor:
-          B2BThemeExtension.of(context).textPrimary.withOpacity(0.35),
+      barrierColor: B2BThemeExtension.of(context).textPrimary.withOpacity(0.35),
       builder: (_) => PopScope(
         canPop: false,
         child: _CatalogReadProgressDialog(
@@ -1269,7 +1289,7 @@ class _ImporterInventoryDashboardState
   Widget _thumbPlaceholder(double size) {
     return ColoredBox(
       color: AppColors.fieldFill,
-      child: Icon(
+      child: MaterialLucideIcon(
         Icons.precision_manufacturing_outlined,
         size: size * 0.42,
         color: Colors.grey.shade500,
@@ -1284,6 +1304,7 @@ class _ImporterInventoryDashboardState
   }) {
     return InventoryProductTile(
         part: p,
+        compactMobile: widget.mobileProfile != null,
         guideAvailability: guideAvailability,
         soloDivisas: _pagoSoloDivisas,
         selecting: _inSelectionMode,
@@ -1297,11 +1318,11 @@ class _ImporterInventoryDashboardState
             : (v) => _toggleActive(p, v));
   }
 
-  void _shareStoreQr() {
+  Future<void> _shareStoreQr() async {
     final id = SupabaseService.currentUserId;
     if (id == null || id.isEmpty) return;
     final name = _priorityProfile?.businessName?.trim();
-    showShareQrSheet(
+    await showShareQrSheet(
       context,
       title: (name == null || name.isEmpty) ? 'Mi vitrina' : name,
       url: ImporterStoreShareLink.urlFor(id),
@@ -1409,7 +1430,7 @@ class _ImporterInventoryDashboardState
                   IconButton(
                     tooltip: 'Cerrar filtros',
                     onPressed: () => Navigator.pop(ctx),
-                    icon: Icon(Icons.close, color: theme.textPrimary),
+                    icon: MaterialLucideIcon(Icons.close, color: theme.textPrimary),
                   ),
                 ]),
                 const SizedBox(height: 4),
@@ -1438,7 +1459,8 @@ class _ImporterInventoryDashboardState
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
                       'No se pudieron cargar todas las categorías. Actualiza el inventario para reintentar.',
-                      style: TextStyle(color: theme.textSecondary, fontSize: 12),
+                      style:
+                          TextStyle(color: theme.textSecondary, fontSize: 12),
                     ),
                   ),
                 const SizedBox(height: 14),
@@ -1505,42 +1527,44 @@ class _ImporterInventoryDashboardState
     _reloadInventory(refreshMetrics: false);
   }
 
-  Widget _toolsMenu({required bool compact}) => PopupMenuButton<String>(
-        icon: compact ? const Icon(Icons.more_horiz) : null,
-        tooltip: 'Herramientas de inventario',
-        onSelected: (action) async {
-          switch (action) {
-            case 'import':
-              _startBulkImport();
-            case 'photos':
-              _startBulkPhotos();
-            case 'labels':
-              Navigator.of(context).push<void>(MaterialPageRoute(
-                builder: (_) => InventoryQrScreen(
-                  onInventoryChanged: () {
-                    if (mounted) _reload();
-                  },
-                ),
-              ));
-            case 'combined-minimums':
-              await Navigator.of(context).push<void>(MaterialPageRoute(
-                builder: (_) => const InventoryCombinedMinimumsScreen(),
-              ));
+  Future<void> _runInventoryTool(String action) async {
+    switch (action) {
+      case 'import':
+        await _startBulkImport();
+      case 'photos':
+        await _startBulkPhotos();
+      case 'labels':
+        await Navigator.of(context).push<void>(MaterialPageRoute(
+          builder: (_) => InventoryQrScreen(
+            onInventoryChanged: () {
               if (mounted) _reload();
-            case 'template':
-              _downloadImportTemplate();
-            case 'export':
-              _exportRegisteredInventory();
-            case 'share':
-              _shareStoreQr();
-            case 'select':
-              _setSelectionMode(_InventorySelectionMode.visibility);
-            case 'delete':
-              _setSelectionMode(_InventorySelectionMode.delete);
-            case 'help':
-              _showHelpDialog();
-          }
-        },
+            },
+          ),
+        ));
+      case 'combined-minimums':
+        await Navigator.of(context).push<void>(MaterialPageRoute(
+          builder: (_) => const InventoryCombinedMinimumsScreen(),
+        ));
+        if (mounted) _reload();
+      case 'template':
+        await _downloadImportTemplate();
+      case 'export':
+        await _exportRegisteredInventory();
+      case 'share':
+        await _shareStoreQr();
+      case 'select':
+        _setSelectionMode(_InventorySelectionMode.visibility);
+      case 'delete':
+        _setSelectionMode(_InventorySelectionMode.delete);
+      case 'help':
+        await _showHelpDialog();
+    }
+  }
+
+  Widget _toolsMenu({required bool compact}) => PopupMenuButton<String>(
+        icon: compact ? const MaterialLucideIcon(Icons.more_horiz) : null,
+        tooltip: 'Herramientas de inventario',
+        onSelected: _runInventoryTool,
         itemBuilder: (menuCtx) {
           final theme = B2BThemeExtension.of(menuCtx);
           PopupMenuEntry<String> header(String label) => PopupMenuItem<String>(
@@ -1578,7 +1602,8 @@ class _ImporterInventoryDashboardState
             ),
             const PopupMenuDivider(),
             header('Compartir'),
-            const PopupMenuItem(value: 'export', child: Text('Exportar a Excel')),
+            const PopupMenuItem(
+                value: 'export', child: Text('Exportar a Excel')),
             const PopupMenuItem(
               value: 'share',
               child: Text('Compartir vitrina / QR'),
@@ -1595,7 +1620,8 @@ class _ImporterInventoryDashboardState
               value: 'select',
               child: Text('Publicar o pausar varios'),
             ),
-            const PopupMenuItem(value: 'delete', child: Text('Eliminar varios')),
+            const PopupMenuItem(
+                value: 'delete', child: Text('Eliminar varios')),
           ];
         },
         child: compact
@@ -1603,7 +1629,7 @@ class _ImporterInventoryDashboardState
             : const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8, vertical: 12),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.more_horiz, size: 20),
+                  MaterialLucideIcon(Icons.more_horiz, size: 20),
                   SizedBox(width: 6),
                   Text('Herramientas'),
                 ])),
@@ -1647,17 +1673,16 @@ class _ImporterInventoryDashboardState
               if (isDesktop)
                 ImporterSectionInductionButton(
                   label: 'Inducción de inventario',
-                  onPressed: () =>
-                      ImporterWebInduction.showInventory(context),
+                  onPressed: () => ImporterWebInduction.showInventory(context),
                 ),
               IconButton(
                   tooltip: 'Actualizar inventario',
                   onPressed: _reload,
-                  icon: const Icon(Icons.refresh, size: 21)),
+                  icon: const MaterialLucideIcon(Icons.refresh, size: 21)),
               const SizedBox(width: 4),
               FilledButton.icon(
                   onPressed: _inSelectionMode ? null : () => _openEditor(null),
-                  icon: const Icon(Icons.add, size: 18),
+                  icon: const MaterialLucideIcon(Icons.add, size: 18),
                   label: const Text('Agregar'),
                   style:
                       FilledButton.styleFrom(minimumSize: const Size(44, 44))),
@@ -1681,7 +1706,7 @@ class _ImporterInventoryDashboardState
                           _reloadInventory(refreshMetrics: false),
                       decoration: InputDecoration(
                           hintText: 'Buscar nombre o SKU…',
-                          prefixIcon: const Icon(Icons.search, size: 20),
+                          prefixIcon: const MaterialLucideIcon(Icons.search, size: 20),
                           filled: true,
                           fillColor: AppColors.fieldFill,
                           suffixIcon: _searchController.text.isEmpty
@@ -1692,7 +1717,7 @@ class _ImporterInventoryDashboardState
                                     _searchController.clear();
                                     _reloadInventory(refreshMetrics: false);
                                   },
-                                  icon: const Icon(Icons.close, size: 20)),
+                                  icon: const MaterialLucideIcon(Icons.close, size: 20)),
                           contentPadding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 12),
                           border: OutlineInputBorder(
@@ -1706,7 +1731,7 @@ class _ImporterInventoryDashboardState
                   icon: Badge(
                       isLabelVisible: _advancedFilterCount > 0,
                       label: Text('$_advancedFilterCount'),
-                      child: const Icon(Icons.tune, size: 20))),
+                      child: const MaterialLucideIcon(Icons.tune, size: 20))),
             ]),
             const SizedBox(height: 6),
           ],
@@ -1808,7 +1833,7 @@ class _ImporterInventoryDashboardState
               const Text('No se pudieron cargar los productos.'),
               TextButton.icon(
                   onPressed: _reload,
-                  icon: const Icon(Icons.refresh),
+                  icon: const MaterialLucideIcon(Icons.refresh),
                   label: const Text('Reintentar')),
             ]),
           ),
@@ -1836,7 +1861,7 @@ class _ImporterInventoryDashboardState
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
+                  MaterialLucideIcon(
                     Icons.inventory_2_outlined,
                     size: 48,
                     color: Colors.grey.shade400,
@@ -1872,7 +1897,7 @@ class _ImporterInventoryDashboardState
                         backgroundColor: AppColors.successGreen,
                         minimumSize: const Size(0, 44),
                       ),
-                      icon: const Icon(Icons.upload_file),
+                      icon: const MaterialLucideIcon(Icons.upload_file),
                       label: const Text('Importar productos'),
                     ),
                   ],
@@ -1938,7 +1963,10 @@ class _ImporterInventoryDashboardState
     ];
   }
 
-  Widget _buildSelectionBottomBar({required bool isDesktop}) {
+  Widget _buildSelectionBottomBar({
+    required bool isDesktop,
+    bool overlay = true,
+  }) {
     final allSelected = _loadedParts.isNotEmpty &&
         !_hasMoreInventory &&
         _loadedParts.every((p) => _selectedIds.contains(p.id));
@@ -1947,114 +1975,119 @@ class _ImporterInventoryDashboardState
         ? 'Marca los productos que quieres eliminar.'
         : 'Toca filas o casillas para cambiar visibilidad.';
 
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 0,
+    final bar = SafeArea(
+      top: false,
       child: Material(
         elevation: 12,
         color: AppColors.surfaceTinted,
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              isDesktop ? 24 : 12,
-              10,
-              isDesktop ? 24 : 12,
-              12,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            isDesktop ? 24 : 12,
+            10,
+            isDesktop ? 24 : 12,
+            12,
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: isDesktop
+                  ? AppBreakpoints.productDetailMaxWidth
+                  : double.infinity,
             ),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: isDesktop
-                    ? AppBreakpoints.productDetailMaxWidth
-                    : double.infinity,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          _selectedIds.isEmpty
-                              ? hint
-                              : '${_selectedIds.length} seleccionados',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
-                          ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      flex: overlay ? 1 : 2,
+                      child: Text(
+                        _selectedIds.isEmpty && overlay
+                            ? hint
+                            : '${_selectedIds.length} seleccionados',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
                         ),
                       ),
-                      if (_loadedParts.isNotEmpty)
-                        TextButton(
+                    ),
+                    if (_loadedParts.isNotEmpty)
+                      Flexible(
+                        flex: overlay ? 3 : 2,
+                        child: TextButton(
                           onPressed: _loadingMoreInventory
                               ? null
                               : _toggleSelectAllProducts,
                           child: Text(
                             allSelected ? 'Quitar todo' : 'Seleccionar todo',
+                            textAlign: TextAlign.center,
                           ),
                         ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (isDelete)
+                  FilledButton.icon(
+                    onPressed:
+                        _selectedIds.isEmpty ? null : _deleteSelectedBulk,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.red.shade700,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    icon: const MaterialLucideIcon(Icons.delete_outline, size: 18),
+                    label: Text(
+                      _selectedIds.isEmpty
+                          ? 'Eliminar seleccionados'
+                          : 'Eliminar ${_selectedIds.length}',
+                    ),
+                  )
+                else ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _selectedIds.isEmpty
+                              ? null
+                              : () => _applyBulkVisibility(isActive: true),
+                          icon: const MaterialLucideIcon(
+                            Icons.visibility_outlined,
+                            size: 18,
+                          ),
+                          label: Text(
+                              overlay ? 'Activar visibilidad' : 'Publicar'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _selectedIds.isEmpty
+                              ? null
+                              : () => _applyBulkVisibility(isActive: false),
+                          icon: const MaterialLucideIcon(
+                            Icons.pause_circle_outline,
+                            size: 18,
+                          ),
+                          label: const Text('Pausar'),
+                        ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  if (isDelete)
-                    FilledButton.icon(
-                      onPressed:
-                          _selectedIds.isEmpty ? null : _deleteSelectedBulk,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.red.shade700,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      icon: const Icon(Icons.delete_outline, size: 18),
-                      label: Text(
-                        _selectedIds.isEmpty
-                            ? 'Eliminar seleccionados'
-                            : 'Eliminar ${_selectedIds.length}',
-                      ),
-                    )
-                  else ...[
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _selectedIds.isEmpty
-                                ? null
-                                : () => _applyBulkVisibility(isActive: true),
-                            icon: const Icon(
-                              Icons.visibility_outlined,
-                              size: 18,
-                            ),
-                            label: const Text('Activar visibilidad'),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: FilledButton.icon(
-                            onPressed: _selectedIds.isEmpty
-                                ? null
-                                : () => _applyBulkVisibility(isActive: false),
-                            icon: const Icon(
-                              Icons.pause_circle_outline,
-                              size: 18,
-                            ),
-                            label: const Text('Pausar'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
                 ],
-              ),
+              ],
             ),
           ),
         ),
       ),
     );
+    return overlay ? Positioned(left: 0, right: 0, bottom: 0, child: bar) : bar;
   }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.mobileProfile case final profile?) {
+      return _mobileInventory(profile);
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -2122,8 +2155,7 @@ class _CatalogReadProgressDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    final mobile =
-        MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
+    final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
     final bottom = MediaQuery.viewPaddingOf(context).bottom;
     return Dialog(
       backgroundColor: theme.dialogSurface,

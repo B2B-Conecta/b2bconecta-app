@@ -1,4 +1,6 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -43,8 +45,7 @@ class ProfileOverview extends StatelessWidget {
 
   void _open(BuildContext context, String title, Widget child) {
     final theme = B2BThemeExtension.of(context);
-    final wide =
-        MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
+    final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
     if (wide) {
       showDialog<void>(
         context: context,
@@ -86,7 +87,7 @@ class ProfileOverview extends StatelessWidget {
                       IconButton(
                         tooltip: 'Cerrar',
                         onPressed: () => Navigator.pop(ctx),
-                        icon: Icon(Icons.close, color: theme.textSecondary),
+                        icon: MaterialLucideIcon(Icons.close, color: theme.textSecondary),
                       ),
                     ],
                   ),
@@ -105,11 +106,17 @@ class ProfileOverview extends StatelessWidget {
       return;
     }
     Navigator.of(context).push<void>(MaterialPageRoute(
-      builder: (_) => Scaffold(
-        appBar: AppBar(title: Text(title)),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: child,
+      builder: (routeContext) => Scaffold(
+        appBar: profile.isImportador
+            ? importerWorkflowAppBar(routeContext, title)
+            : AppBar(title: Text(title)),
+        backgroundColor: profile.isImportador ? theme.background : null,
+        body: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(profile.isImportador ? 14 : 20),
+            child: child,
+          ),
         ),
       ),
     ));
@@ -153,7 +160,7 @@ class ProfileOverview extends StatelessWidget {
                   spacing: 5,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Icon(
+                    MaterialLucideIcon(
                       Icons.check_circle_outline,
                       size: 16,
                       color: theme.successFg,
@@ -217,6 +224,11 @@ class ProfileOverview extends StatelessWidget {
     }
 
     Widget businessCard({required bool twoByTwo}) {
+      final edit = TextButton.icon(
+        onPressed: onEdit,
+        icon: const MaterialLucideIcon(Icons.edit_outlined, size: 18),
+        label: const Text('Editar datos'),
+      );
       return _surface(
         context,
         Column(
@@ -240,11 +252,17 @@ class ProfileOverview extends StatelessWidget {
                     ),
                   ),
                 ),
-                TextButton.icon(
-                  onPressed: onEdit,
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: const Text('Editar datos'),
-                ),
+                if (profile.isImportador &&
+                    MediaQuery.sizeOf(context).width <
+                        AppBreakpoints.mobileMenu)
+                  ImporterTourAnchor(
+                    target: ImporterTourTarget.profileData,
+                    priority: 2,
+                    advanceOnTap: false,
+                    child: edit,
+                  )
+                else
+                  edit,
               ],
             ),
             businessFields(twoByTwo: twoByTwo),
@@ -313,10 +331,9 @@ class ProfileOverview extends StatelessWidget {
                 LucideGlyph.sparkles,
                 'Guía de compra',
                 'Del catálogo a tu primer pedido',
-                () => showRetailerInduction(context),
+                () => showRetailerInduction(context, profileId: profile.id),
                 lucide: true,
               ),
-
               _entry(
                 context,
                 Icons.star_rounded,
@@ -422,7 +439,7 @@ class ProfileOverview extends StatelessWidget {
             child: TextButton.icon(
               onPressed: onSignOut,
               style: TextButton.styleFrom(foregroundColor: theme.textSecondary),
-              icon: const Icon(Icons.logout, size: 20),
+              icon: const MaterialLucideIcon(Icons.logout, size: 20),
               label: const Text('Cerrar sesión'),
             ),
           ),
@@ -501,9 +518,6 @@ class ProfileOverview extends StatelessWidget {
         ),
       ),
     );
-    if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu) {
-      return tile;
-    }
     return ImporterTourAnchor(
       target: ImporterTourTarget.commercialSettings,
       priority: 2,
@@ -526,7 +540,7 @@ class ProfileOverview extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       leading: lucide
           ? LucideIcon(icon as LucideGlyph, size: 22, color: color)
-          : Icon(icon as IconData, color: color),
+          : MaterialLucideIcon(icon as IconData, color: color),
       title: Text(
         title,
         maxLines: 1,
@@ -543,7 +557,7 @@ class ProfileOverview extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(fontSize: 12, color: theme.textSecondary),
       ),
-      trailing: Icon(Icons.chevron_right, size: 20, color: theme.textMuted),
+      trailing: MaterialLucideIcon(Icons.chevron_right, size: 20, color: theme.textMuted),
       onTap: onTap,
     );
   }

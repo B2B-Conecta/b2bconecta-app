@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -350,7 +351,7 @@ class _LocationChoice extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, color: AppColors.brand),
+              MaterialLucideIcon(icon, color: AppColors.brand),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -375,7 +376,7 @@ class _LocationChoice extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
+              MaterialLucideIcon(
                 selected ? Icons.radio_button_checked : Icons.radio_button_off,
                 color: selected ? AppColors.brand : AppColors.textSecondary,
               ),

@@ -1,5 +1,7 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
+import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
@@ -100,8 +102,7 @@ class ChatComposer extends StatelessWidget {
                   builder: (context, _) => Tooltip(
                     message: 'Enviar mensaje',
                     child: Material(
-                      color:
-                          mobileStyle ? const Color(0xFF004BDD) : theme.brand,
+                      color: AppColors.primaryAction,
                       shape: const CircleBorder(),
                       child: InkWell(
                         customBorder: const CircleBorder(),
@@ -120,15 +121,13 @@ class ChatComposer extends StatelessWidget {
                                     height: 18,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: theme.surfaceCard,
+                                      color: AppColors.white,
                                     ),
                                   )
-                                : Icon(
+                                : MaterialLucideIcon(
                                     Icons.send_rounded,
                                     size: 18,
-                                    color: mobileStyle
-                                        ? Colors.white
-                                        : theme.surfaceCard,
+                                    color: AppColors.white,
                                   ),
                           ),
                         ),
@@ -174,7 +173,7 @@ class ChatConversationNotice extends StatelessWidget {
                     size: 28,
                     color: theme.textMuted,
                   )
-                : Icon(icon, size: 28, color: theme.textMuted),
+                : MaterialLucideIcon(icon, size: 28, color: theme.textMuted),
             const SizedBox(height: 10),
             Text(
               title,

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -153,7 +154,7 @@ Future<CatalogSortMode?> showAliadoCatalogSortSheet({
             for (final mode in CatalogSortMode.values)
               ListTile(
                 selected: mode == selected,
-                leading: Icon(mode.iconData,
+                leading: MaterialLucideIcon(mode.iconData,
                     color: mode == selected
                         ? AppColors.brandBlue
                         : AppColors.textSecondary),

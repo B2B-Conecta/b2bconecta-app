@@ -1,16 +1,14 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'kyc_approved_aliado_model.dart';
-import 'kyc_status.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
-import 'package:motolink_pro_app/features/orders/shared/order_flow_copy/order_section_help.dart';
 import 'package:motolink_pro_app/features/profile/profile_section_helpers.dart';
-import 'package:motolink_pro_app/features/orders/shared/transaction_request_counterparty_profile_section.dart';
 
 /// Ficha de una tienda activa: nombre, RIF, ubicación y contacto.
 /// El sello «Activa» vive en el listado, no se repite aquí.
@@ -55,7 +53,7 @@ Future<void> showImporterActiveStoreSheet(
               IconButton(
                 tooltip: 'Cerrar',
                 onPressed: () => Navigator.pop(ctx),
-                icon: Icon(Icons.close, color: sheet.textPrimary),
+                icon: MaterialLucideIcon(Icons.close, color: sheet.textPrimary),
               ),
             ],
           ),
@@ -100,107 +98,6 @@ Future<void> showImporterActiveStoreSheet(
         ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
-          child: body(ctx),
-        ),
-      ),
-    );
-    return;
-  }
-  await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: theme.dialogSurface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
-    builder: body,
-  );
-}
-
-Future<void> showImporterAliadoKycDetailSheet(
-  BuildContext context, {
-  required KycApprovedAliadoModel aliado,
-}) async {
-  final theme = B2BThemeExtension.of(context);
-  final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
-  Widget body(BuildContext ctx) {
-    final bottom = MediaQuery.viewInsetsOf(ctx).bottom;
-    final sheet = B2BThemeExtension.of(ctx);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 12, 20, bottom + 20),
-      child: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Expediente KYC',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 18,
-                      color: sheet.textPrimary,
-                    ),
-                  ),
-                ),
-                const ProfileInfoIcon(
-                  title: 'Expediente KYC',
-                  message: OrderSectionHelp.aliadoKycCredit,
-                ),
-                IconButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  icon: Icon(Icons.close, color: sheet.textPrimary),
-                ),
-              ],
-            ),
-            if (aliado.ratingAsPayerAvgRolling100 != null &&
-                (aliado.ratingAsPayerCountRolling100 ?? 0) > 0) ...[
-              Text(
-                'Reputación como pagador: '
-                '${aliado.ratingAsPayerAvgRolling100!.toStringAsFixed(1)} / 5 '
-                '(${aliado.ratingAsPayerCountRolling100} valoraciones)',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: sheet.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 10),
-            ],
-            TransactionRequestCounterpartyProfileSection(
-              profileId: aliado.id,
-              partyLabel: 'Tienda minorista',
-              businessName: aliado.businessName,
-              rif: aliado.rif,
-              phone: aliado.phone,
-              estado: aliado.estado,
-              ciudad: aliado.ciudad,
-              direccion: aliado.direccion,
-              fiscalMapsUrl: aliado.fiscalMapsUrl,
-              logoStoragePath: aliado.logoStoragePath,
-              kycStatus: aliado.kycStatus ?? KycStatus.aprobado,
-              loadApprovedDocuments: true,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  if (wide) {
-    await showDialog<void>(
-      context: context,
-      barrierColor: theme.textPrimary.withOpacity(0.45),
-      builder: (ctx) => Dialog(
-        backgroundColor: theme.dialogSurface,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: 560,
-            maxHeight: MediaQuery.sizeOf(ctx).height * 0.82,
-          ),
           child: body(ctx),
         ),
       ),
@@ -337,13 +234,13 @@ class _ImporterKycApprovedAliadosPanelState
               ),
               IconButton(
                 onPressed: _loading ? null : _load,
-                icon: Icon(Icons.refresh, size: 18, color: theme.textSecondary),
+                icon: MaterialLucideIcon(Icons.refresh, size: 18, color: theme.textSecondary),
                 tooltip: 'Actualizar',
                 visualDensity: VisualDensity.compact,
               ),
               IconButton(
                 onPressed: () => Navigator.of(context).maybePop(),
-                icon: Icon(Icons.close, size: 18, color: theme.textSecondary),
+                icon: MaterialLucideIcon(Icons.close, size: 18, color: theme.textSecondary),
                 tooltip: 'Cerrar',
                 visualDensity: VisualDensity.compact,
               ),
@@ -379,7 +276,7 @@ class _ImporterKycApprovedAliadosPanelState
               controller: _searchCtrl,
               decoration: InputDecoration(
                 hintText: 'Buscar por nombre, RIF o ciudad…',
-                prefixIcon: const Icon(Icons.search, size: 20),
+                prefixIcon: const MaterialLucideIcon(Icons.search, size: 20),
                 isDense: true,
                 filled: true,
                 fillColor: theme.inputFill,

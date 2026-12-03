@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -147,7 +148,7 @@ class _ImporterRatingWebDialog extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.star_rounded, color: theme.brand, size: 22),
+                  MaterialLucideIcon(Icons.star_rounded, color: theme.brand, size: 22),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -180,7 +181,7 @@ class _ImporterRatingWebDialog extends StatelessWidget {
                   IconButton(
                     tooltip: 'Cerrar',
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.close, color: theme.textSecondary),
+                    icon: MaterialLucideIcon(Icons.close, color: theme.textSecondary),
                   ),
                 ],
               ),
@@ -255,7 +256,7 @@ class _OrderRatingSheetScaffold extends StatelessWidget {
                         color: accentColor.withOpacity(0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(Icons.star_rounded, color: accentColor, size: 26),
+                      child: MaterialLucideIcon(Icons.star_rounded, color: accentColor, size: 26),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -283,7 +284,7 @@ class _OrderRatingSheetScaffold extends StatelessWidget {
                     ),
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close),
+                      icon: const MaterialLucideIcon(Icons.close),
                       tooltip: 'Cerrar',
                     ),
                   ],
@@ -791,7 +792,7 @@ class OrderRatingPendingBar extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.star_rounded, color: Colors.amber.shade800, size: 28),
+                      MaterialLucideIcon(Icons.star_rounded, color: Colors.amber.shade800, size: 28),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -817,7 +818,7 @@ class OrderRatingPendingBar extends StatelessWidget {
                           ],
                         ),
                       ),
-                      Icon(Icons.chevron_right, color: Colors.amber.shade900),
+                      MaterialLucideIcon(Icons.chevron_right, color: Colors.amber.shade900),
                     ],
                   ),
                 ),
@@ -825,7 +826,7 @@ class OrderRatingPendingBar extends StatelessWidget {
             )
           : OutlinedButton.icon(
               onPressed: onTapView,
-              icon: const Icon(Icons.check_circle_outline, size: 20),
+              icon: const MaterialLucideIcon(Icons.check_circle_outline, size: 20),
               label: Text(completedSummary ?? viewLabel),
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.green.shade800,

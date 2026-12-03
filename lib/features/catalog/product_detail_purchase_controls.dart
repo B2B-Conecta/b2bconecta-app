@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import '../onboarding/retailer_induction.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -289,7 +290,7 @@ class _PurchaseControlsState extends State<ProductDetailPurchaseControls> {
                   style: IconButton.styleFrom(
                       minimumSize: const Size(44, 48),
                       padding: EdgeInsets.zero),
-                  icon: const Icon(Icons.remove_rounded, size: 18)),
+                  icon: const MaterialLucideIcon(Icons.remove_rounded, size: 18)),
               Expanded(
                   child: CartQuantityField(
                       key: _quantityKey,
@@ -306,7 +307,7 @@ class _PurchaseControlsState extends State<ProductDetailPurchaseControls> {
                   style: IconButton.styleFrom(
                       minimumSize: const Size(44, 48),
                       padding: EdgeInsets.zero),
-                  icon: const Icon(Icons.add_rounded, size: 18)),
+                  icon: const MaterialLucideIcon(Icons.add_rounded, size: 18)),
             ])));
     final multiFamily = widget.variantFamily.length > 1
         ? widget.variantFamily
@@ -326,7 +327,6 @@ class _PurchaseControlsState extends State<ProductDetailPurchaseControls> {
                 ? addAction
                 : null,
         style: FilledButton.styleFrom(
-            backgroundColor: widget.compact ? const Color(0xFF004BDD) : null,
             foregroundColor: widget.compact ? AppColors.white : null,
             minimumSize: const Size(0, 48),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),

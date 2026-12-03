@@ -92,6 +92,8 @@ class MainShellTabController {
   static String? _pendingImporterCatalogSearch;
   static String? _pendingNotificationType;
   static bool _pendingOpenOrderChat = false;
+  static bool _pendingUnreadInbox = false;
+  static void Function(bool unreadOnly)? _openMessageInbox;
   static VoidCallback? _notificationsReload;
   static GlobalKey? _kycDocumentationSectionKey;
   static void Function(int index)? _aliadoProfileSubTab;
@@ -177,6 +179,8 @@ class MainShellTabController {
     _pendingImporterCatalogSearch = null;
     _pendingNotificationType = null;
     _pendingOpenOrderChat = false;
+    _pendingUnreadInbox = false;
+    _openMessageInbox = null;
     _notificationsReload = null;
     _kycDocumentationSectionKey = null;
     _aliadoProfileSubTab = null;
@@ -370,6 +374,22 @@ class MainShellTabController {
   static bool consumePendingOpenOrderChat() {
     final value = _pendingOpenOrderChat;
     _pendingOpenOrderChat = false;
+    return value;
+  }
+
+  static void registerMessageInboxOpener(void Function(bool unreadOnly)? opener) {
+    _openMessageInbox = opener;
+  }
+
+  /// Varios hilos pendientes: Mensajes con el filtro de no leídos.
+  static void openPendingMessagesInbox() {
+    _pendingUnreadInbox = true;
+    _openMessageInbox?.call(true);
+  }
+
+  static bool consumePendingUnreadInbox() {
+    final value = _pendingUnreadInbox;
+    _pendingUnreadInbox = false;
     return value;
   }
 

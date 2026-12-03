@@ -1,4 +1,6 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -54,7 +56,7 @@ class _InventoryCombinedMinimumsScreenState
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Mínimos combinables')),
+        appBar: importerWorkflowAppBar(context, 'Mínimos combinables'),
         body: _MinimumPageWidth(
           child: FutureBuilder(
             future: _data,
@@ -76,7 +78,8 @@ class _InventoryCombinedMinimumsScreenState
                   .where((product) => product.id == widget.suggestedProductId)
                   .firstOrNull;
               return ListView(
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.fromLTRB(
+                    16, 16, 16, 16 + MediaQuery.paddingOf(context).bottom),
                 children: [
                   const Text(
                     'Permite que tus clientes completen un mínimo de compra '
@@ -94,7 +97,7 @@ class _InventoryCombinedMinimumsScreenState
                       onPressed: products.isEmpty
                           ? null
                           : () => _open(products, suggested: suggested),
-                      icon: const Icon(Icons.add),
+                      icon: const MaterialLucideIcon(Icons.add),
                       label: const Text('Crear grupo'),
                     ),
                   ),
@@ -126,13 +129,13 @@ class _InventoryCombinedMinimumsScreenState
     final includes = suggested?.combinedMinimum?.id == group.id;
     return Card(
       child: ListTile(
-        leading: const Icon(Icons.layers_outlined),
+        leading: const MaterialLucideIcon(Icons.layers_outlined),
         title: Text(group.name),
         subtitle: Text(
           'Mínimo ${group.units} uds · ${members.length} referencias'
           '${suggestion ? '\nSugerido por categoría' : ''}',
         ),
-        trailing: const Icon(Icons.chevron_right),
+        trailing: const MaterialLucideIcon(Icons.chevron_right),
         onTap: () => _open(products,
             group: group, suggested: suggestion || includes ? suggested : null),
       ),
@@ -256,14 +259,16 @@ class _CombinedMinimumEditorState extends State<_CombinedMinimumEditor> {
     }).toList();
     final allSelected = categoryProducts.every(_selected.contains);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.group == null ? 'Crear grupo' : 'Editar grupo'),
+      extendBody: true,
+      appBar: importerWorkflowAppBar(
+        context,
+        widget.group == null ? 'Crear grupo' : 'Editar grupo',
         actions: [
           if (widget.group != null)
             IconButton(
               tooltip: 'Eliminar grupo',
               onPressed: _saving ? null : _remove,
-              icon: const Icon(Icons.delete_outline),
+              icon: const MaterialLucideIcon(Icons.delete_outline),
             ),
         ],
       ),
@@ -327,7 +332,7 @@ class _CombinedMinimumEditorState extends State<_CombinedMinimumEditor> {
                                   ? null
                                   : () => setState(
                                       () => _selected.add(suggested.id)),
-                              icon: const Icon(Icons.add),
+                              icon: const MaterialLucideIcon(Icons.add),
                               label: Text('Incluir ${suggested.nombre}'),
                             ),
                           ),
@@ -370,7 +375,7 @@ class _CombinedMinimumEditorState extends State<_CombinedMinimumEditor> {
                         enabled: !_saving,
                         decoration: const InputDecoration(
                           labelText: 'Buscar por nombre o SKU',
-                          prefixIcon: Icon(Icons.search),
+                          prefixIcon: MaterialLucideIcon(Icons.search),
                         ),
                         onChanged: (value) =>
                             setState(() => _query = value.trim().toLowerCase()),
@@ -418,6 +423,12 @@ class _CombinedMinimumEditorState extends State<_CombinedMinimumEditor> {
                     );
                   },
                 ),
+              ),
+              const SliverSafeArea(
+                top: false,
+                left: false,
+                right: false,
+                sliver: SliverToBoxAdapter(child: SizedBox.shrink()),
               ),
             ],
           ),

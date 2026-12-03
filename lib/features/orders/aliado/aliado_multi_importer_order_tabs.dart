@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
@@ -62,7 +63,7 @@ class AliadoPedidoMaestroHeader extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.hub_outlined,
+              const MaterialLucideIcon(Icons.hub_outlined,
                   color: AppColors.brandBlue, size: 22),
               const SizedBox(width: 10),
               Expanded(

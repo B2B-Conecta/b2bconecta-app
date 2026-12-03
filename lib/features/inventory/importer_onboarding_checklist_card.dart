@@ -10,11 +10,13 @@ class ImporterOnboardingChecklistCard extends StatefulWidget {
     required this.checklist,
     required this.onOpenProfile,
     required this.onAddProduct,
+    this.compact = false,
   });
 
   final ImporterOnboardingChecklist checklist;
   final VoidCallback onOpenProfile;
   final VoidCallback onAddProduct;
+  final bool compact;
 
   @override
   State<ImporterOnboardingChecklistCard> createState() =>
@@ -33,6 +35,16 @@ class _ImporterOnboardingChecklistCardState
     }
     widget.onOpenProfile();
   }
+
+  Widget _progress(B2BThemeExtension theme) => ClipRRect(
+        borderRadius: BorderRadius.circular(99),
+        child: LinearProgressIndicator(
+          value: widget.checklist.progress,
+          minHeight: 6,
+          backgroundColor: theme.brandContainer,
+          color: theme.brand,
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +72,11 @@ class _ImporterOnboardingChecklistCardState
                 children: [
                   Row(
                     children: [
+                      if (widget.compact) ...[
+                        LucideIcon(LucideGlyph.settings,
+                            size: 19, color: theme.brand),
+                        const SizedBox(width: 8),
+                      ],
                       Expanded(
                         child: Text(
                           'Configuración de tienda',
@@ -90,7 +107,7 @@ class _ImporterOnboardingChecklistCardState
                       ),
                     ],
                   ),
-                  if (next != null) ...[
+                  if (next != null && (!widget.compact || _open)) ...[
                     const SizedBox(height: 4),
                     Text(
                       'Siguiente: ${next.title}',
@@ -103,16 +120,30 @@ class _ImporterOnboardingChecklistCardState
                     ),
                   ],
                   const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(99),
-                    child: LinearProgressIndicator(
-                      value: checklist.progress,
-                      minHeight: 6,
-                      backgroundColor: theme.brandContainer,
-                      color: theme.brand,
-                    ),
-                  ),
-                  if (next != null) ...[
+                  if (widget.compact && next != null)
+                    Row(
+                      children: [
+                        Expanded(child: _progress(theme)),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              style: TextButton.styleFrom(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                                foregroundColor: theme.brand,
+                              ),
+                              onPressed: () => _openStep(next),
+                              child: const Text('Completar'),
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    _progress(theme),
+                  if (!widget.compact && next != null) ...[
                     const SizedBox(height: 8),
                     Align(
                       alignment: Alignment.centerLeft,

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'importer_carrier_model.dart';
@@ -265,7 +266,7 @@ class _AliadoPedidoCarrierSelectionSectionState
             style: OutlinedButton.styleFrom(
               minimumSize: b2bActionButtonMinSize(context),
             ),
-            icon: const Icon(Icons.storefront_outlined),
+            icon: const MaterialLucideIcon(Icons.storefront_outlined),
             label: const Text(OrderPickupFlowCopy.aliadoSkipBoton),
           ),
         ],
@@ -282,7 +283,6 @@ class _AliadoPedidoCarrierSelectionSectionState
       visualDensity: density.buttonVisualDensity,
     );
     final filledStyle = FilledButton.styleFrom(
-      backgroundColor: AppColors.brandBlue,
       minimumSize: density.actionButtonMinSize,
       padding: density.buttonPadding,
       textStyle: TextStyle(fontSize: density.buttonTextSize),
@@ -293,7 +293,7 @@ class _AliadoPedidoCarrierSelectionSectionState
       secondary: OutlinedButton.icon(
         onPressed: _selecting ? null : _skipCarrier,
         style: outlinedStyle,
-        icon: const Icon(Icons.storefront_outlined),
+        icon: const MaterialLucideIcon(Icons.storefront_outlined),
         label: const Text(OrderPickupFlowCopy.aliadoSkipBoton),
       ),
       primary: FilledButton.icon(
@@ -308,7 +308,7 @@ class _AliadoPedidoCarrierSelectionSectionState
                   color: Colors.white,
                 ),
               )
-            : Icon(selected ? Icons.swap_horiz : Icons.local_shipping_outlined),
+            : MaterialLucideIcon(selected ? Icons.swap_horiz : Icons.local_shipping_outlined),
         label: Text(
           selected
               ? OrderPickupFlowCopy.aliadoCambiarTransportista
@@ -378,9 +378,6 @@ class _AliadoPedidoCarrierSelectionSectionState
             else
               FilledButton.icon(
                 onPressed: _selecting ? null : _openPicker,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.brandBlue,
-                ),
                 icon: _selecting
                     ? const SizedBox(
                         width: 18,
@@ -390,7 +387,7 @@ class _AliadoPedidoCarrierSelectionSectionState
                           color: Colors.white,
                         ),
                       )
-                    : const Icon(Icons.swap_horiz),
+                    : const MaterialLucideIcon(Icons.swap_horiz),
                 label:
                     const Text(OrderPickupFlowCopy.aliadoCambiarTransportista),
               ),
@@ -478,7 +475,7 @@ class _CarrierPickerSheetState extends State<_CarrierPickerSheet> {
               ),
               IconButton(
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close),
+                icon: const MaterialLucideIcon(Icons.close),
               ),
             ],
           ),
@@ -553,7 +550,6 @@ class _CarrierPickerSheetState extends State<_CarrierPickerSheet> {
                         fletePagoModo: _fletePagoModo,
                       ),
                     ),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.brand),
             child: const Text('Usar este transportista'),
           ),
         ],
@@ -676,7 +672,7 @@ class _CarrierOptionCard extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: AppColors.textSecondary),
+        MaterialLucideIcon(icon, size: 14, color: AppColors.textSecondary),
         const SizedBox(width: 4),
         Text(text, style: const TextStyle(fontSize: 11.5)),
       ],

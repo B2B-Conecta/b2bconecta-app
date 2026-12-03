@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,8 @@ import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
+import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'importer_sales_snapshot.dart';
 
 Future<void> showImporterSalesProductSheet({
@@ -67,7 +70,8 @@ class _ImporterSalesProductSheet extends StatefulWidget {
       _ImporterSalesProductSheetState();
 }
 
-class _ImporterSalesProductSheetState extends State<_ImporterSalesProductSheet> {
+class _ImporterSalesProductSheetState
+    extends State<_ImporterSalesProductSheet> {
   static const _pageSize = 25;
   final _searchCtrl = TextEditingController();
   final _scroll = ScrollController();
@@ -156,155 +160,173 @@ class _ImporterSalesProductSheetState extends State<_ImporterSalesProductSheet> 
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
+    final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
+    final brandedHeader = mobile && !_isTop;
     return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  _title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 18,
-                    color: theme.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _total == 0
-                      ? 'Últimos ${widget.days} días'
-                      : '$_total resultados · últimos ${widget.days} días',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: theme.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _searchCtrl,
-                  decoration: InputDecoration(
-                    isDense: true,
-                    hintText: 'Buscar por nombre o SKU…',
-                    prefixIcon: const Icon(Icons.search, size: 20),
-                    suffixIcon: _searchCtrl.text.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Limpiar',
-                            onPressed: () => _searchCtrl.clear(),
-                            icon: const Icon(Icons.close, size: 18),
-                          ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _error != null
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_error!),
-                            TextButton(
-                              onPressed: () => _load(reset: true),
-                              child: const Text('Reintentar'),
-                            ),
-                          ],
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (brandedHeader) importerPanelHeader(context, _title),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!brandedHeader)
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _title,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 18,
+                          color: theme.textPrimary,
                         ),
-                      )
-                    : _items.isEmpty
-                        ? Center(
-                            child: Text(
-                              _searchCtrl.text.trim().isEmpty
-                                  ? 'No hay productos en este listado.'
-                                  : 'Ningún SKU coincide con la búsqueda.',
-                              style: TextStyle(color: AppColors.textSecondary),
-                            ),
-                          )
-                        : ListView.separated(
-                            controller: _scroll,
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                            itemCount: _items.length + (_loadingMore ? 1 : 0),
-                            separatorBuilder: (_, __) =>
-                                Divider(height: 1, color: AppColors.divider),
-                            itemBuilder: (context, i) {
-                              if (i >= _items.length) {
-                                return const Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 16),
-                                  child: Center(
-                                    child: SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
+                      ),
+                    ),
+                    if (mobile)
+                      IconButton(
+                        tooltip: 'Cerrar más vendidos',
+                        onPressed: () => Navigator.maybePop(context),
+                        icon: const LucideIcon(LucideGlyph.close, size: 20),
+                      ),
+                  ],
+                ),
+              const SizedBox(height: 2),
+              Text(
+                _total == 0
+                    ? 'Últimos ${widget.days} días'
+                    : '$_total resultados · últimos ${widget.days} días',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: theme.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _searchCtrl,
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: 'Buscar por nombre o SKU…',
+                  prefixIcon: const MaterialLucideIcon(Icons.search, size: 20),
+                  suffixIcon: _searchCtrl.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Limpiar',
+                          onPressed: () => _searchCtrl.clear(),
+                          icon: const MaterialLucideIcon(Icons.close, size: 18),
+                        ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : _error != null
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(_error!),
+                          TextButton(
+                            onPressed: () => _load(reset: true),
+                            child: const Text('Reintentar'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : _items.isEmpty
+                      ? Center(
+                          child: Text(
+                            _searchCtrl.text.trim().isEmpty
+                                ? 'No hay productos en este listado.'
+                                : 'Ningún SKU coincide con la búsqueda.',
+                            style: TextStyle(color: AppColors.textSecondary),
+                          ),
+                        )
+                      : ListView.separated(
+                          controller: _scroll,
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                          itemCount: _items.length + (_loadingMore ? 1 : 0),
+                          separatorBuilder: (_, __) =>
+                              Divider(height: 1, color: AppColors.divider),
+                          itemBuilder: (context, i) {
+                            if (i >= _items.length) {
+                              return const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 16),
+                                child: Center(
+                                  child: SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
                                     ),
-                                  ),
-                                );
-                              }
-                              final p = _items[i];
-                              final trailing = _isTop
-                                  ? '${p.units} uds · ${formatRefAmount(p.revenue)} REF'
-                                  : (p.units == 0 ? 'Sin ventas' : '${p.units} uds');
-                              return ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                dense: true,
-                                leading: CircleAvatar(
-                                  radius: 14,
-                                  backgroundColor:
-                                      AppColors.brandAccent.withOpacity(0.12),
-                                  child: Text(
-                                    '${i + 1}',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w900,
-                                      color: AppColors.brandBlue,
-                                    ),
-                                  ),
-                                ),
-                                title: Text(
-                                  p.name,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13.5,
-                                    color: theme.textPrimary,
-                                  ),
-                                ),
-                                subtitle: p.sku.trim().isEmpty
-                                    ? null
-                                    : Text(
-                                        'SKU ${p.sku.trim()}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: theme.textSecondary,
-                                        ),
-                                      ),
-                                trailing: Text(
-                                  trailing,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textSecondary,
                                   ),
                                 ),
                               );
-                            },
-                          ),
-          ),
-        ],
+                            }
+                            final p = _items[i];
+                            final trailing = _isTop
+                                ? '${p.units} uds · ${formatRefAmount(p.revenue)} REF'
+                                : (p.units == 0
+                                    ? 'Sin ventas'
+                                    : '${p.units} uds');
+                            return ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              dense: true,
+                              leading: CircleAvatar(
+                                radius: 14,
+                                backgroundColor:
+                                    AppColors.brandAccent.withOpacity(0.12),
+                                child: Text(
+                                  '${i + 1}',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.brandBlue,
+                                  ),
+                                ),
+                              ),
+                              title: Text(
+                                p.name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13.5,
+                                  color: theme.textPrimary,
+                                ),
+                              ),
+                              subtitle: p.sku.trim().isEmpty
+                                  ? null
+                                  : Text(
+                                      'SKU ${p.sku.trim()}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: theme.textSecondary,
+                                      ),
+                                    ),
+                              trailing: Text(
+                                trailing,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+        ),
+      ],
     );
   }
 }

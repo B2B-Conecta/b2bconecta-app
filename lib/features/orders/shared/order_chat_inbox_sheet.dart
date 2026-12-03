@@ -1,3 +1,5 @@
+import '../../direct_admin/direct_admin_inbox.dart';
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -9,6 +11,7 @@ import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/core/data/supabase_access.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/notifications/notification_provider.dart';
+import 'package:motolink_pro_app/core/notifications/notifications_service.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/widgets/app_date_picker.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
@@ -58,9 +61,11 @@ Future<void> showOrderChatInboxSheet({
   required AppHomeRole homeRole,
   Future<List<TransactionRequestModel>> Function()? fetchOrders,
   bool Function()? hasSession,
+  bool initialUnreadOnly = false,
 }) {
   final theme = B2BThemeExtension.of(context);
   final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
+  unawaited(NotificationsService.noteMessageAttention('uso'));
 
   if (mobile) {
     return Navigator.of(context)
@@ -72,6 +77,7 @@ Future<void> showOrderChatInboxSheet({
                   fetchOrders: fetchOrders,
                   hasSession: hasSession,
                   asPage: true,
+                  initialUnreadOnly: initialUnreadOnly,
                 ))))
         .whenComplete(() {
       NotificationProvider.active?.reload();
@@ -118,6 +124,7 @@ Future<void> showOrderChatInboxSheet({
                 fetchOrders: fetchOrders,
                 hasSession: hasSession,
                 asPage: true,
+                initialUnreadOnly: initialUnreadOnly,
               ),
             ),
           ),
@@ -138,12 +145,14 @@ class OrderChatInboxSheet extends StatefulWidget {
     this.fetchOrders,
     this.hasSession,
     this.asPage = false,
+    this.initialUnreadOnly = false,
   });
 
   final AppHomeRole homeRole;
   final Future<List<TransactionRequestModel>> Function()? fetchOrders;
   final bool Function()? hasSession;
   final bool asPage;
+  final bool initialUnreadOnly;
 
   @override
   State<OrderChatInboxSheet> createState() => _OrderChatInboxSheetState();
@@ -154,6 +163,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
   final _scroll = ScrollController();
   final _provider = NotificationProvider.active;
   OrderChatInboxFilter _filter = OrderChatInboxFilter.all;
+  String _section = 'pedidos';
   _ChatKind _kind = _ChatKind.pedidos;
   _DatePreset _datePreset = _DatePreset.all;
   DateTime? _customFrom;
@@ -166,7 +176,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
   bool _consultasError = false;
   bool _previewError = false;
   bool _signedOut = false;
-  bool _unreadOnly = false;
+  late bool _unreadOnly;
   String? _selectedId;
   Timer? _refreshTimer;
   Set<String> _seenMessageNotifications = {};
@@ -181,6 +191,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
   @override
   void initState() {
     super.initState();
+    _unreadOnly = widget.initialUnreadOnly;
     _seenMessageNotifications = _messageNotificationIds();
     _provider?.addListener(_onNotifications);
     _load();
@@ -565,10 +576,30 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
         );
       }),
     );
+    final sections = Column(children: [
+      SafeArea(bottom: false, child: Wrap(alignment: WrapAlignment.center, spacing: 6, children: [
+        if (_section != 'pedidos' && MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu)
+          BackButton(onPressed: () => Navigator.maybePop(context)),
+        for (final (value, label) in [('todos','Todos'), ('pedidos', _isAdmin ? 'Pedidos' : 'Pedidos y consultas'), ('directos','Directos')])
+          ChoiceChip(label: Text(label), selected: _section == value,
+            onSelected: (_) => setState(() => _section = value)),
+      ])),
+      Expanded(child: _section == 'pedidos' ? content : DirectAdminInbox(
+        key: ValueKey(_section), admin: _isAdmin, others: _section != 'todos' ? null : [
+          for (final t in _threads)
+            (title: t.counterpartName, subtitle: 'Pedido ${t.reference}', at: _activity(t),
+             unread: _orderUnread(t.requestIds), open: () => openOrderChatFromInbox(
+               context: context, role: widget.homeRole, thread: t, onThreadChanged: _scheduleRefresh)),
+          for (final c in _consultas)
+            (title: c.thread.titleFor(SupabaseAccess.currentUserId),
+             subtitle: 'Consulta · ${c.lastBody ?? ""}', at: c.lastAt, unread: _directUnread(c.thread.id),
+             open: () => openStoreSupplierChat(c.thread.id)),
+        ])),
+    ]);
     return widget.asPage
-        ? SafeArea(top: false, child: content)
+        ? SafeArea(top: false, child: sections)
         : SizedBox(
-            height: MediaQuery.sizeOf(context).height * .82, child: content);
+            height: MediaQuery.sizeOf(context).height * .82, child: sections);
   }
 
   Widget _inbox(bool wide) {
@@ -649,7 +680,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                       hintText: isOrders
                           ? 'Pedido, negocio, producto o SKU'
                           : 'Buscar negocio o producto',
-                      prefixIcon: const Icon(Icons.search, size: 20),
+                      prefixIcon: const MaterialLucideIcon(Icons.search, size: 20),
                       isDense: true,
                       filled: true,
                       fillColor: AppColors.fieldFill,
@@ -661,7 +692,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                   IconButton(
                     tooltip: 'Actualizar chats',
                     onPressed: _loading ? null : _load,
-                    icon: const Icon(Icons.refresh),
+                    icon: const MaterialLucideIcon(Icons.refresh),
                   ),
                 ]),
                 const SizedBox(height: 8),
@@ -678,7 +709,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                     ),
                     TextButton.icon(
                       onPressed: _editFilters,
-                      icon: const Icon(Icons.tune, size: 18),
+                      icon: const MaterialLucideIcon(Icons.tune, size: 18),
                       label: const Text('Filtros'),
                     ),
                     if (isOrders && _filter != OrderChatInboxFilter.all)
@@ -724,7 +755,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
           child: _signedOut
               ? _notice('Sesión vencida',
                   'Vuelve a iniciar sesión para ver tus mensajes.',
-                  glyph: Icon(Icons.lock_outline,
+                  glyph: MaterialLucideIcon(Icons.lock_outline,
                       size: 28, color: AppColors.textSecondary))
               : _loading && !hasData
                   ? const Center(child: Text('Cargando conversaciones…'))
@@ -887,7 +918,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                         Padding(
                             padding: const EdgeInsets.only(top: 5),
                             child: Row(children: [
-                              Icon(Icons.lock_outline,
+                              MaterialLucideIcon(Icons.lock_outline,
                                   size: 13, color: theme.textSecondary),
                               const SizedBox(width: 4),
                               Text('Solo lectura', style: muted),
@@ -965,7 +996,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                           onPressed: _loading ? null : _load,
                           color: Colors.white,
                           disabledColor: Colors.white70,
-                          icon: const Icon(Icons.refresh)),
+                          icon: const MaterialLucideIcon(Icons.refresh)),
                     ]),
                     if (!_signedOut)
                       Padding(
@@ -981,7 +1012,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                                     : 'Buscar negocio o producto…',
                                 hintStyle:
                                     const TextStyle(color: Color(0xFF52617A)),
-                                prefixIcon: const Icon(Icons.search,
+                                prefixIcon: const MaterialLucideIcon(Icons.search,
                                     color: Color(0xFF52617A)),
                                 filled: true,
                                 fillColor: Colors.white,
@@ -1045,7 +1076,6 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                               if (unread > 0) ...[
                                 const SizedBox(width: 6),
                                 Badge(
-                                    backgroundColor: mobileChatBlue,
                                     textColor: Colors.white,
                                     label: Text('$unread'))
                               ]
@@ -1055,7 +1085,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                                 setState(() => _unreadOnly = value)),
                         OutlinedButton.icon(
                             onPressed: _editFilters,
-                            icon: const Icon(Icons.tune, size: 18),
+                            icon: const MaterialLucideIcon(Icons.tune, size: 18),
                             label: const Text('Filtros')),
                         if (isOrders && _filter != OrderChatInboxFilter.all)
                           InputChip(

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async' show unawaited;
 
 import 'package:flutter/material.dart';
@@ -322,7 +323,6 @@ class _AliadoPendingReviewScreenState extends State<AliadoPendingReviewScreen> {
                           );
                         },
                         style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.brand,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
                         child: const Text('Corregir y reenviar registro'),
@@ -452,7 +452,6 @@ class _AliadoPendingReviewScreenState extends State<AliadoPendingReviewScreen> {
             const SizedBox(height: 8),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.brand,
                 minimumSize: const Size.fromHeight(44),
               ),
               onPressed: busy ? null : () => _replaceRejected(type),
@@ -465,7 +464,7 @@ class _AliadoPendingReviewScreenState extends State<AliadoPendingReviewScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : const Icon(Icons.upload_outlined, size: 18),
+                  : const MaterialLucideIcon(Icons.upload_outlined, size: 18),
               label: Text(busy ? 'Reenviando…' : 'Reenviar documento'),
             ),
           ],

@@ -1,8 +1,10 @@
+import '../../features/direct_admin/direct_admin_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'in_app_notification_model.dart';
+import 'notifications_service.dart';
 import 'notification_deep_link.dart';
 import 'push_notification_service.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
@@ -30,9 +32,31 @@ class NotificationProvider extends ChangeNotifier {
   bool get isReady => _ready;
   int get unreadCount => _items.where((n) => !n.isRead).length;
 
+  /// El recordatorio y la alerta manual no suman al badge de mensajes reales.
+  static bool countsTowardMessageBadge(String type) {
+    return const {'mensaje', 'mensaje_directo'}.contains(type.trim());
+  }
+
+  /// El contador de pedidos cuenta filas de pedido, no avisos.
+  static bool countsTowardOrderBadge(String type) {
+    return const <String>{}.contains(type.trim());
+  }
+
   /// No leídos de pedidos y consultas directas.
-  int get unreadChatCount => _items.where((n) {
-        return !n.isRead && const {'mensaje', 'mensaje_directo'}.contains(n.type.trim());
+  int _privateUnread = 0;
+  int _privateGeneration = 0;
+  Future<void> _refreshPrivateUnread() async {
+    final generation = ++_privateGeneration;
+    try {
+      final count = await DirectAdminService.unread();
+      if (generation == _privateGeneration) _privateUnread = count;
+    } catch (_) {
+      // The original inbox remains usable while the migration is rolling out.
+    }
+  }
+
+  int get unreadChatCount => _privateUnread + _items.where((n) {
+        return !n.isRead && countsTowardMessageBadge(n.type);
       }).length;
 
   /// No leídos de reclamos de soporte (`type = soporte`).
@@ -83,6 +107,7 @@ class NotificationProvider extends ChangeNotifier {
       _items
         ..clear()
         ..addAll(list);
+      await _refreshPrivateUnread();
       await _enrichOrderContext();
       _channel = SupabaseService.subscribeToMyNotifications(
         onInsert: _onRealtimeInsert,
@@ -99,6 +124,7 @@ class NotificationProvider extends ChangeNotifier {
     _items
       ..clear()
       ..addAll(list);
+    await _refreshPrivateUnread();
     await _enrichOrderContext();
     notifyListeners();
   }
@@ -166,6 +192,7 @@ class NotificationProvider extends ChangeNotifier {
   static const messageNotificationTypes = <String>[
     'mensaje',
     'mensaje_directo',
+    'admin_directo',
   ];
 
   Future<void> deleteMessageNotifications() async {
@@ -186,6 +213,7 @@ class NotificationProvider extends ChangeNotifier {
 
   Future<void> handleTap(InAppNotificationModel n) async {
     await markAsRead(n.id);
+    await NotificationsService.recordNotificationOpened(n.id);
     navigateFromNotificationPayload(
       homeRole: homeRole,
       type: n.type,
@@ -194,7 +222,11 @@ class NotificationProvider extends ChangeNotifier {
     );
   }
 
-  void _onRealtimeInsert(InAppNotificationModel n) {
+  void _onRealtimeInsert(InAppNotificationModel n) async {
+    if (n.type == 'admin_directo') {
+      await _refreshPrivateUnread();
+      if (!identical(active, this)) return;
+    }
     _items.insert(0, n);
     _enrichOrderContext();
     notifyListeners();

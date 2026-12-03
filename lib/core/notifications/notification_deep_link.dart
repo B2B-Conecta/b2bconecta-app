@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/features/direct_admin/direct_admin_chat.dart';
 import 'package:motolink_pro_app/features/catalog/store_supplier_chat.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_hub_section.dart';
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
@@ -15,6 +16,10 @@ void navigateFromNotificationPayload({
   MainShellTabController.setPendingNotificationType(type);
   final t0 = type.trim();
 
+  if (t0 == 'admin_directo') {
+    openDirectNotification((relatedId ?? '').trim());
+    return;
+  }
   if (t0 == 'soporte') {
     MainShellTabController.setPendingSupportTicketId(relatedId);
     switch (homeRole) {
@@ -80,6 +85,39 @@ void navigateFromNotificationPayload({
       return;
     }
     MainShellTabController.navigateToHomeTab();
+    return;
+  }
+  if (t0 == 'alerta_pedido') {
+    switch (homeRole) {
+      case AppHomeRole.aliado:
+      case AppHomeRole.importador:
+        MainShellTabController.navigateToPedidosForNotification();
+        return;
+      case AppHomeRole.administrador:
+        MainShellTabController.navigateToAdminActivosForNotification();
+        return;
+    }
+  }
+  if (t0 == 'recordatorio_mensaje') {
+    final raw = (relatedId ?? '').trim();
+    if (raw.startsWith('pedido:')) {
+      final orderId = raw.substring('pedido:'.length).trim();
+      MainShellTabController.setPendingNotificationRelatedId(orderId);
+      MainShellTabController.setPendingOpenOrderChat(true);
+      MainShellTabController.navigateToPedidosForNotification();
+      return;
+    }
+    if (raw.startsWith('directo:')) {
+      openDirectNotification(raw.substring('directo:'.length).trim());
+      return;
+    }
+    if (raw.startsWith('consulta:')) {
+      openStoreSupplierChat(raw.substring('consulta:'.length).trim());
+      return;
+    }
+    MainShellTabController.setPendingNotificationRelatedId(null);
+    MainShellTabController.setPendingOpenOrderChat(false);
+    MainShellTabController.openPendingMessagesInbox();
     return;
   }
   if (t0 == 'mensaje_directo') {

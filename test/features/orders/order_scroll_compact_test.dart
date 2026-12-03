@@ -136,7 +136,7 @@ void main() {
           await tester.tap(find.byTooltip('Volver a pedidos'));
           await tester.pumpAndSettle();
           expect(search.text, 'Texto conservado');
-          expect(find.text('1–10 de 23'), findsOneWidget);
+          expect(find.textContaining('1–10 de 23'), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
       }

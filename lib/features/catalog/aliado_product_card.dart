@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -157,7 +158,7 @@ class AliadoProductCard extends StatelessWidget {
                                                     : supplierBlue))),
                                     if (hasRating) ...[
                                       const SizedBox(width: 6),
-                                      Icon(Icons.star_rounded,
+                                      MaterialLucideIcon(Icons.star_rounded,
                                           size: 15,
                                           color: Colors.amber.shade600),
                                       const SizedBox(width: 2),
@@ -183,7 +184,6 @@ class AliadoProductCard extends StatelessWidget {
                             onPressed: onTap,
                             style: FilledButton.styleFrom(
                                 minimumSize: Size(0, scaler.scale(42)),
-                                backgroundColor: supplierBlue,
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 8, vertical: 10),
                                 shape: RoundedRectangleBorder(
@@ -395,7 +395,7 @@ class _PhotoPlaceholder extends StatelessWidget {
             child: Padding(
                 padding: const EdgeInsets.all(8),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(
+                  MaterialLucideIcon(
                       failed
                           ? Icons.broken_image_outlined
                           : Icons.image_outlined,
@@ -454,7 +454,7 @@ class _ShippingIncludedChip extends StatelessWidget {
       decoration: BoxDecoration(
           color: AppColors.card, borderRadius: BorderRadius.circular(6)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.local_shipping_outlined,
+        const MaterialLucideIcon(Icons.local_shipping_outlined,
             size: 12, color: AppColors.successGreen),
         const SizedBox(width: 4),
         Flexible(

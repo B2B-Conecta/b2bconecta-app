@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -73,7 +74,7 @@ class ThemeModeBubble extends StatelessWidget {
                                 )
                               : null,
                         ),
-                        child: Icon(
+                        child: MaterialLucideIcon(
                           _icon(m),
                           size: 20,
                           color: mode == m
@@ -111,7 +112,7 @@ class ThemeModeBubble extends StatelessWidget {
                       ),
                     ],
             ),
-            child: Icon(
+            child: MaterialLucideIcon(
               controller.currentIcon,
               size: compact ? 18 : 20,
               color: iconColor ?? theme.brand,

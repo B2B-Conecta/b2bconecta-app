@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/theme/b2b_theme_extension.dart';
@@ -208,7 +209,7 @@ class _CartCombinedMinimumDialogState extends State<CartCombinedMinimumDialog> {
                 }
               }
             : null,
-        icon: const Icon(Icons.add),
+        icon: const MaterialLucideIcon(Icons.add),
       ),
     );
   }

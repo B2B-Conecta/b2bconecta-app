@@ -160,7 +160,8 @@ class _BcvRateBadgeState extends State<BcvRateBadge>
       tooltip: tip,
       onPressed: _openDetails,
       icon: widget.icon,
-      iconWidget: widget.iconWidget,
+      iconWidget: widget.iconWidget ??
+          Icon(widget.icon, size: 22, color: widget.iconColor),
       iconColor: widget.iconColor,
       size: widget.size,
     );

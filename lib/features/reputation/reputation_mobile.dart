@@ -39,9 +39,7 @@ AppBar _reputationAppBar(BuildContext context, String title,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
-              color: Colors.white,
-              fontSize: 19,
-              fontWeight: FontWeight.w800)),
+              color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
     ),
     actions: actions,
   );
@@ -63,6 +61,16 @@ class _MobileRatingPanel extends StatelessWidget {
 
 LucideGlyph _criterionIcon(String id) {
   final key = id.toLowerCase();
+  switch (key) {
+    case 'product_quality':
+      return LucideGlyph.shieldCheck;
+    case 'dispatch_time':
+      return LucideGlyph.truck;
+    case 'packaging_condition':
+      return LucideGlyph.package;
+    case 'supplier_b2b_experience':
+      return LucideGlyph.users;
+  }
   if (key.contains('pago') || key.contains('pay')) {
     return LucideGlyph.creditCard;
   }
@@ -77,29 +85,41 @@ extension on _ReputationOverviewState {
     final theme = B2BThemeExtension.of(context);
     final profile = widget.profile;
     final name = profile.businessName?.trim() ?? '';
-    return Scaffold(
-      backgroundColor: theme.surfaceCard,
-      appBar: _reputationAppBar(context, 'Mi reputación', actions: [
-        IconButton(
-          tooltip: 'Actualizar reputación',
-          onPressed: _refreshing ? null : _refresh,
-          icon: const LucideIcon(LucideGlyph.refreshCw,
-              size: 21, color: Colors.white),
-        ),
-        const SizedBox(width: 8),
-      ]),
-      body: SafeArea(
-        top: false,
-        child: RefreshIndicator(
-          onRefresh: _refresh,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            children: [
+    final header = widget.mobileTabHeader;
+    final navigationInset = widget.scrollBehindNavigation
+        ? MediaQuery.paddingOf(context).bottom
+        : 0.0;
+    final refresh = IconButton(
+      tooltip: 'Actualizar reputación',
+      onPressed: _refreshing ? null : _refresh,
+      icon: LucideIcon(LucideGlyph.refreshCw,
+          size: 21, color: header == null ? Colors.white : theme.brand),
+    );
+    final content = SafeArea(
+      top: false,
+      bottom: !widget.scrollBehindNavigation,
+      child: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + navigationInset),
+          children: [
+            if (header != null)
+              Row(children: [
+                Expanded(
+                  child: Text('Mi reputación',
+                      style: _reputationHeading(context, size: 20)),
+                ),
+                refresh,
+              ])
+            else ...[
               Row(children: [
                 ClipOval(
-                    child: ImporterCatalogLogo(
-                        storagePath: profile.logoStoragePath, size: 60)),
+                  child: ImporterCatalogLogo(
+                    storagePath: profile.logoStoragePath,
+                    size: 60,
+                  ),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -108,36 +128,57 @@ extension on _ReputationOverviewState {
                       Text(name.isEmpty ? 'Mi tienda' : name,
                           style: _reputationHeading(context, size: 20)),
                       Text(
-                          profile.isEntrepreneurRetailer
-                              ? 'Tienda emprendedora'
-                              : 'Tienda minorista',
-                          style: TextStyle(color: theme.textSecondary)),
+                        profile.isEntrepreneurRetailer
+                            ? 'Tienda emprendedora'
+                            : 'Tienda minorista',
+                        style: TextStyle(color: theme.textSecondary),
+                      ),
                     ],
                   ),
                 ),
               ]),
               const SizedBox(height: 12),
-              _mobileScore(),
-              const SizedBox(height: 16),
-              FutureBuilder<_ReviewData>(
-                future: _reviews,
-                builder: (context, snapshot) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text('Por criterio', style: _reputationHeading(context)),
-                    const SizedBox(height: 8),
-                    _mobileCriteria(snapshot),
-                    const SizedBox(height: 14),
-                    _mobileWeek(),
-                    const SizedBox(height: 14),
-                    _mobileRecent(snapshot),
-                  ],
-                ),
-              ),
             ],
-          ),
+            if (header != null)
+              ImporterTourAnchor(
+                target: ImporterTourTarget.reputationSummary,
+                advanceOnTap: false,
+                child: _mobileScore(),
+              )
+            else
+              _mobileScore(),
+            const SizedBox(height: 16),
+            FutureBuilder<_ReviewData>(
+              future: _reviews,
+              builder: (context, snapshot) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Por criterio', style: _reputationHeading(context)),
+                  const SizedBox(height: 8),
+                  _mobileCriteria(snapshot),
+                  const SizedBox(height: 14),
+                  _mobileWeek(),
+                  const SizedBox(height: 14),
+                  _mobileRecent(snapshot),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
+    );
+    return Scaffold(
+      backgroundColor: theme.surfaceCard,
+      appBar: header == null
+          ? _reputationAppBar(context, 'Mi reputación',
+              actions: [refresh, const SizedBox(width: 8)])
+          : null,
+      body: header == null
+          ? content
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [header, Expanded(child: content)],
+            ),
     );
   }
 
@@ -156,7 +197,7 @@ extension on _ReputationOverviewState {
         );
         final score =
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Icon(Icons.star_rounded, size: 42, color: Color(0xFFF5A400)),
+          const MaterialLucideIcon(Icons.star_rounded, size: 42, color: Color(0xFFF5A400)),
           const SizedBox(width: 9),
           Expanded(
               child: Column(
@@ -249,26 +290,38 @@ extension on _ReputationOverviewState {
                 LucideIcon(LucideGlyph.calendar, size: 23, color: theme.brand),
                 const SizedBox(width: 10),
                 Expanded(
+                    flex: 3,
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                      Text('Último cierre semanal',
-                          style: _reputationHeading(context, size: 15)),
-                      if (latest != null)
-                        Text(formatEsWeekRange(latest.weekStart),
-                            style: TextStyle(color: theme.textSecondary)),
-                    ])),
+                          Text('Último cierre semanal',
+                              style: _reputationHeading(context, size: 15)),
+                          if (latest != null)
+                            Text(formatEsWeekRange(latest.weekStart),
+                                style: TextStyle(color: theme.textSecondary)),
+                        ])),
                 if (latest != null) ...[
                   const SizedBox(width: 8),
-                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Text(
-                        latest.avgOverall == null
-                            ? '—'
-                            : '${_score(latest.avgOverall!)} / 5',
-                        style: _reputationHeading(context)),
-                    Text(_ratingCountLabel(latest.ratingCount),
-                        style: const TextStyle(fontSize: 12)),
-                  ]),
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          latest.avgOverall == null
+                              ? '—'
+                              : '${_score(latest.avgOverall!)} / 5',
+                          textAlign: TextAlign.end,
+                          style: _reputationHeading(context),
+                        ),
+                        Text(
+                          _ratingCountLabel(latest.ratingCount),
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ]),
               if (weeks == null) ...[
@@ -300,28 +353,43 @@ extension on _ReputationOverviewState {
           TextButton(
             onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute(
                 builder: (_) => _MobileRatingList(
-                    reviews: reviews, questionnaire: data.questionnaire))),
+                    reviews: reviews,
+                    questionnaire: data.questionnaire,
+                    isImporter: widget.isImporter))),
             child: const Text('Ver todas'),
           ),
       ]),
       if (data == null)
         _loadState(snapshot.hasError)
       else if (reviews.isEmpty)
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
-          child: Text('Aquí aparecerán las valoraciones de tus proveedores.'),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(widget.isImporter
+              ? 'Aquí aparecerán las valoraciones de las tiendas minoristas.'
+              : 'Aquí aparecerán las valoraciones de tus proveedores.'),
         )
       else
-        for (final review in reviews.take(3))
-          _MobileReviewRow(review: review, questionnaire: data.questionnaire),
+        for (final (index, review) in reviews.take(3).indexed) ...[
+          if (widget.isImporter && index > 0) const SizedBox(height: 8),
+          _MobileReviewRow(
+            review: review,
+            questionnaire: data.questionnaire,
+            isImporter: widget.isImporter,
+          ),
+        ],
     ]);
   }
 }
 
 class _MobileRatingList extends StatefulWidget {
-  const _MobileRatingList({required this.reviews, required this.questionnaire});
+  const _MobileRatingList({
+    required this.reviews,
+    required this.questionnaire,
+    this.isImporter = false,
+  });
   final List<_Review> reviews;
   final RatingQuestionnaireModel questionnaire;
+  final bool isImporter;
 
   @override
   State<_MobileRatingList> createState() => _MobileRatingListState();
@@ -423,11 +491,13 @@ class _MobileRatingListState extends State<_MobileRatingList> {
                             controller: _scroll,
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                             itemCount: results.length,
-                            separatorBuilder: (_, __) =>
-                                Divider(height: 1, color: theme.border),
+                            separatorBuilder: (_, __) => widget.isImporter
+                                ? const SizedBox(height: 8)
+                                : Divider(height: 1, color: theme.border),
                             itemBuilder: (_, index) => _MobileReviewRow(
                                 review: results[index],
                                 questionnaire: widget.questionnaire,
+                                isImporter: widget.isImporter,
                                 returnLabel: 'Volver a valoraciones',
                                 onTap: wide
                                     ? () => setState(
@@ -448,6 +518,7 @@ class _MobileRatingListState extends State<_MobileRatingList> {
                           key: ObjectKey(selected),
                           review: selected,
                           questionnaire: widget.questionnaire,
+                          isImporter: widget.isImporter,
                           returnLabel: 'Volver a valoraciones',
                           embedded: true,
                         )),
@@ -461,12 +532,14 @@ class _MobileReviewRow extends StatelessWidget {
   const _MobileReviewRow({
     required this.review,
     required this.questionnaire,
+    this.isImporter = false,
     this.returnLabel = 'Volver al resumen',
     this.onTap,
     this.selected = false,
   });
   final _Review review;
   final RatingQuestionnaireModel questionnaire;
+  final bool isImporter;
   final String returnLabel;
   final VoidCallback? onTap;
   final bool selected;
@@ -475,17 +548,30 @@ class _MobileReviewRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
     final comment = review.comment.trim();
+    final radius = BorderRadius.circular(14);
     return Ink(
-      color: selected ? theme.brand.withOpacity(0.08) : null,
+      decoration: BoxDecoration(
+        color: selected
+            ? theme.brand.withOpacity(0.08)
+            : isImporter
+                ? _reputationPanelColor(context)
+                : null,
+        borderRadius: isImporter ? radius : null,
+      ),
       child: InkWell(
+        borderRadius: isImporter ? radius : null,
         onTap: onTap ??
             () => Navigator.of(context).push<void>(MaterialPageRoute(
                 builder: (_) => _MobileReviewDetail(
                     review: review,
                     questionnaire: questionnaire,
+                    isImporter: isImporter,
                     returnLabel: returnLabel))),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: EdgeInsets.symmetric(
+            vertical: 10,
+            horizontal: isImporter ? 12 : 0,
+          ),
           child: Row(children: [
             _AnonymousReviewerAvatar(
                 size:
@@ -553,7 +639,7 @@ class _MobileStars extends StatelessWidget {
         child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.star_rounded,
+              const MaterialLucideIcon(Icons.star_rounded,
                   size: 16, color: Color(0xFFF5A400)),
               const SizedBox(width: 2),
               Text('$score / $max',
@@ -568,10 +654,12 @@ class _MobileReviewDetail extends StatelessWidget {
       required this.review,
       required this.questionnaire,
       required this.returnLabel,
+      this.isImporter = false,
       this.embedded = false});
   final _Review review;
   final RatingQuestionnaireModel questionnaire;
   final String returnLabel;
+  final bool isImporter;
   final bool embedded;
 
   @override
@@ -614,34 +702,44 @@ class _MobileReviewDetail extends StatelessWidget {
             ]),
             const SizedBox(height: 16),
             _MobileRatingPanel(
-                child: Column(children: [
-              Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    const Icon(Icons.star_rounded,
-                        size: 46, color: Color(0xFFF5A400)),
-                    Text('${review.stars} / 5',
-                        style: _reputationHeading(context, size: 38)),
-                  ]),
-              const SizedBox(height: 8),
-              Text(
-                  comment.isEmpty
-                      ? 'Sin comentario escrito'
-                      : 'Comentario del proveedor',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: theme.textSecondary)),
-              if (comment.isNotEmpty) ...[
-                const SizedBox(height: 5),
-                Text(comment,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        fontSize: 18,
-                        height: 1.3,
-                        fontWeight: FontWeight.w700)),
-              ],
-            ])),
+                child: Column(
+                    crossAxisAlignment: isImporter
+                        ? CrossAxisAlignment.stretch
+                        : CrossAxisAlignment.center,
+                    children: [
+                  Wrap(
+                      alignment: isImporter
+                          ? WrapAlignment.start
+                          : WrapAlignment.center,
+                      spacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const MaterialLucideIcon(Icons.star_rounded,
+                            size: 46, color: Color(0xFFF5A400)),
+                        Text('${review.stars} / 5',
+                            style: _reputationHeading(context, size: 38)),
+                      ]),
+                  const SizedBox(height: 8),
+                  Text(
+                      comment.isEmpty
+                          ? 'Sin comentario escrito'
+                          : isImporter
+                              ? 'Comentario de la tienda'
+                              : 'Comentario del proveedor',
+                      textAlign:
+                          isImporter ? TextAlign.start : TextAlign.center,
+                      style: TextStyle(color: theme.textSecondary)),
+                  if (comment.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Text(comment,
+                        textAlign:
+                            isImporter ? TextAlign.start : TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 18,
+                            height: 1.3,
+                            fontWeight: FontWeight.w700)),
+                  ],
+                ])),
             if (criteria.isNotEmpty) ...[
               const SizedBox(height: 12),
               _MobileRatingPanel(
@@ -675,7 +773,6 @@ class _MobileReviewDetail extends StatelessWidget {
               FilledButton(
                 onPressed: () => Navigator.pop(context),
                 style: FilledButton.styleFrom(
-                  backgroundColor: _reputationBlue,
                   foregroundColor: Colors.white,
                   minimumSize: const Size(0, 48),
                   shape: RoundedRectangleBorder(

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import '../shared/order_detail_layout.dart';
 export '../shared/order_detail_layout.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/payments/motolink_volume_discount.dart';
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../shared/order_contact_actions.dart';
 import '../shared/order_list_colors.dart';
 import '../shared/order_list_entry.dart';
 import '../shared/order_delivery_stepper.dart';
@@ -103,7 +105,7 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
             : EdgeInsets.zero,
         childrenPadding:
             EdgeInsets.fromLTRB(compact ? 10 : 0, 4, compact ? 10 : 0, 6),
-        leading: compact ? const Icon(Icons.schedule_outlined, size: 19) : null,
+        leading: compact ? const MaterialLucideIcon(Icons.schedule_outlined, size: 19) : null,
         title: Text(compact ? 'Historial del pedido' : 'Historial del envío',
             style: TextStyle(
                 fontSize: 13, fontWeight: compact ? FontWeight.w700 : null)),
@@ -198,7 +200,7 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
                   color: colors.accent.withOpacity(.10),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(Icons.location_on_outlined,
+                child: MaterialLucideIcon(Icons.location_on_outlined,
                     size: 22, color: colors.accent),
               ),
               const SizedBox(width: 9),
@@ -238,7 +240,7 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
           Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                  icon: const Icon(Icons.location_on_outlined, size: 18),
+                  icon: const MaterialLucideIcon(Icons.location_on_outlined, size: 18),
                   label: const Text('Ver ubicación de entrega'),
                   onPressed: () async {
                     final uri = Uri.tryParse(maps);
@@ -269,7 +271,7 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
                         contentPadding:
                             const EdgeInsets.symmetric(horizontal: 10),
                         leading:
-                            const Icon(Icons.receipt_long_outlined, size: 19),
+                            const MaterialLucideIcon(Icons.receipt_long_outlined, size: 19),
                         title: Text('Pago y factura',
                             style: TextStyle(
                                 fontWeight: FontWeight.w800,
@@ -277,7 +279,7 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
                         subtitle: Text(sections.paymentStatus,
                             style: TextStyle(
                                 fontSize: 12, color: colors.secondary)),
-                        trailing: const Icon(Icons.chevron_right),
+                        trailing: const MaterialLucideIcon(Icons.chevron_right),
                         onTap: sections.onOpenPayment,
                       )
                     : ExpansionTile(
@@ -290,7 +292,7 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
                         childrenPadding:
                             const EdgeInsets.fromLTRB(10, 0, 10, 10),
                         leading:
-                            const Icon(Icons.receipt_long_outlined, size: 19),
+                            const MaterialLucideIcon(Icons.receipt_long_outlined, size: 19),
                         title: Text('Pago y factura',
                             style: TextStyle(
                                 fontWeight: FontWeight.w800,
@@ -319,7 +321,7 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
                       alignment: AlignmentDirectional.centerStart,
                       child: TextButton.icon(
                         onPressed: openPayment,
-                        icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                        icon: const MaterialLucideIcon(Icons.receipt_long_outlined, size: 18),
                         label: const Text('Ver factura y opciones'),
                       ),
                     )
@@ -491,7 +493,7 @@ class _ProviderSelector extends StatelessWidget {
                         width: 240,
                         padding: const EdgeInsets.all(12),
                         child: Row(children: [
-                          Icon(
+                          MaterialLucideIcon(
                               selected
                                   ? Icons.check_circle
                                   : Icons.storefront_outlined,
@@ -580,6 +582,14 @@ class _SupplierContact extends StatelessWidget {
     }
   }
 
+  Widget _contactActions(String address, Uri? map) => OrderContactActions(
+        businessName: request.ownerBusinessName,
+        rif: request.ownerRif,
+        phone: request.ownerPhone,
+        fiscalAddress: address,
+        mapsUri: map,
+      );
+
   Widget _compactContact(BuildContext context, String address, Uri? map) {
     final colors = OrderListColors.of(context);
     final name = request.ownerBusinessName?.trim();
@@ -590,7 +600,7 @@ class _SupplierContact extends StatelessWidget {
     Widget detail(IconData icon, Widget value) => Column(children: [
           Divider(height: 12, color: colors.border),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, size: 17, color: colors.ink),
+            MaterialLucideIcon(icon, size: 17, color: colors.ink),
             const SizedBox(width: 9),
             Expanded(child: value),
           ]),
@@ -646,11 +656,12 @@ class _SupplierContact extends StatelessWidget {
               TextButton.icon(
                 onPressed: () =>
                     _launch(context, map, 'No se pudo abrir la ubicación.'),
-                icon: const Icon(Icons.location_on_outlined, size: 16),
+                icon: const MaterialLucideIcon(Icons.location_on_outlined, size: 16),
                 label: const Text('Ver ubicación'),
               ),
           ]),
         ],
+        _contactActions(address, map),
         if (profile != null && request.ownerId.trim().isNotEmpty) ...[
           Divider(height: 10, color: colors.border),
           Center(
@@ -662,7 +673,7 @@ class _SupplierContact extends StatelessWidget {
             child: const Row(mainAxisSize: MainAxisSize.min, children: [
               Text('Ver tienda'),
               SizedBox(width: 5),
-              Icon(Icons.arrow_forward, size: 16),
+              MaterialLucideIcon(Icons.arrow_forward, size: 16),
             ]),
           )),
         ],
@@ -682,13 +693,8 @@ class _SupplierContact extends StatelessWidget {
         .map((v) => v.trim())
         .where((v) => v.isNotEmpty)
         .join(', ');
-    final map = Uri.tryParse(request.ownerFiscalMapsUrl?.trim() ?? '');
-    if (compact) {
-      final validMap = map != null &&
-          (map.scheme == 'http' || map.scheme == 'https') &&
-          map.hasAuthority;
-      return _compactContact(context, address, validMap ? map : null);
-    }
+    final map = orderContactMapsUri(request.ownerFiscalMapsUrl);
+    if (compact) return _compactContact(context, address, map);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(
           request.ownerBusinessName?.trim().isNotEmpty == true
@@ -707,7 +713,7 @@ class _SupplierContact extends StatelessWidget {
       if (request.ownerPhone?.trim().isNotEmpty == true) ...[
         const SizedBox(height: 12),
         Row(children: [
-          Icon(Icons.phone_outlined, size: 16, color: colors.accent),
+          MaterialLucideIcon(Icons.phone_outlined, size: 16, color: colors.accent),
           const SizedBox(width: 8),
           Expanded(
               child: SelectableText(request.ownerPhone!,
@@ -722,7 +728,7 @@ class _SupplierContact extends StatelessWidget {
         Text(address,
             style: TextStyle(fontSize: 13, height: 1.5, color: colors.ink)),
       ],
-      if (map != null && (map.scheme == 'http' || map.scheme == 'https')) ...[
+      if (map != null) ...[
         const SizedBox(height: 8),
         Align(
             alignment: Alignment.centerLeft,
@@ -735,11 +741,12 @@ class _SupplierContact extends StatelessWidget {
                         content: Text('No se pudo abrir la ubicación.')));
                   }
                 },
-                icon: const Icon(Icons.map_outlined, size: 18),
+                icon: const MaterialLucideIcon(Icons.map_outlined, size: 18),
                 label: const Text('Ver ubicación'),
                 style: TextButton.styleFrom(
                     foregroundColor: colors.accent, padding: EdgeInsets.zero))),
       ],
+      _contactActions(address, map),
     ]);
   }
 }

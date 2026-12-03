@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'promo_campaign_model.dart';
@@ -49,7 +50,7 @@ class ImporterPedidoPromoChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
+          MaterialLucideIcon(
             Icons.campaign_outlined,
             size: compact ? 14 : 15,
             color: AppColors.brand,
@@ -117,10 +118,15 @@ class _ImporterThirdPartyAdsCarouselState
 
 /// Banner importador: campañas activas en catálogo aliado.
 class ImporterActivePromoBanner extends StatefulWidget {
-  const ImporterActivePromoBanner({super.key, this.padding});
+  const ImporterActivePromoBanner({
+    super.key,
+    this.padding,
+    this.compact = false,
+  });
 
   /// Si es null, el aviso usa su margen habitual.
   final EdgeInsetsGeometry? padding;
+  final bool compact;
 
   @override
   State<ImporterActivePromoBanner> createState() =>
@@ -168,7 +174,11 @@ class _ImporterActivePromoBannerState extends State<ImporterActivePromoBanner> {
             color: theme.surfaceCard,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: theme.brand.withOpacity(0.45)),
+              side: BorderSide(
+                color: widget.compact
+                    ? theme.borderSubtle
+                    : theme.brand.withOpacity(0.45),
+              ),
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -176,10 +186,12 @@ class _ImporterActivePromoBannerState extends State<ImporterActivePromoBanner> {
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: widget.compact
+                      ? CrossAxisAlignment.center
+                      : CrossAxisAlignment.start,
                   children: [
                     LucideIcon(
-                      LucideGlyph.megaphone,
+                      widget.compact ? LucideGlyph.tag : LucideGlyph.megaphone,
                       color: theme.brand,
                       size: 20,
                     ),
@@ -188,52 +200,75 @@ class _ImporterActivePromoBannerState extends State<ImporterActivePromoBanner> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Promociones activas',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 13.5,
-                              color: theme.textPrimary,
+                          if (!widget.compact || campaigns.isNotEmpty)
+                            Text(
+                              'Promociones activas',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13.5,
+                                color: theme.textPrimary,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            countLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: theme.brand,
+                          if (widget.compact && campaigns.isEmpty)
+                            Text(
+                              countLabel,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                color: theme.textPrimary,
+                              ),
+                            )
+                          else ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              countLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: theme.brand,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            detail,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1.35,
-                              color: theme.textSecondary,
+                          ],
+                          if (!widget.compact) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              detail,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                height: 1.35,
+                                color: theme.textSecondary,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            campaigns.isEmpty
-                                ? 'Ver promociones'
-                                : 'Editar o revisar',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: theme.brand,
+                            const SizedBox(height: 6),
+                            Text(
+                              campaigns.isEmpty
+                                  ? 'Ver promociones'
+                                  : 'Editar o revisar',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: theme.brand,
+                              ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ),
+                    if (widget.compact) ...[
+                      const SizedBox(width: 8),
+                      Text(
+                        'Ver',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: theme.brand,
+                        ),
+                      ),
+                    ],
                     LucideIcon(
                       LucideGlyph.chevronRight,
                       size: 18,
@@ -264,13 +299,25 @@ class _ImporterActivePromoBannerState extends State<ImporterActivePromoBanner> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Sus promociones activas',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 18,
-                    color: theme.textPrimary,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        wide ? 'Sus promociones activas' : 'Promociones activas',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 18,
+                          color: theme.textPrimary,
+                        ),
+                      ),
+                    ),
+                    if (!wide)
+                      IconButton(
+                        tooltip: 'Cerrar promociones',
+                        onPressed: () => Navigator.maybePop(ctx),
+                        icon: const LucideIcon(LucideGlyph.close, size: 20),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 Text(

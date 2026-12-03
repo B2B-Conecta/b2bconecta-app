@@ -7,7 +7,9 @@ import 'package:motolink_pro_app/features/cart/mobile_checkout_model.dart';
 import 'package:motolink_pro_app/features/cart/mobile_checkout_screen.dart';
 import 'package:motolink_pro_app/features/catalog/part_model.dart';
 import 'package:motolink_pro_app/features/logistics/importer_carrier_model.dart';
+import 'package:motolink_pro_app/features/onboarding/retailer_induction.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const profile = ProfileModel(
     id: 'ally',
@@ -113,6 +115,37 @@ void main() {
     expect(totals.quotedShippingUsd, 6);
     expect(totals.shippingPending, isTrue);
     expect(totals.estimatedTotal, isNull);
+  });
+
+  testWidgets('purchase guide ends in review before order confirmation',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(() => endRetailerTour());
+    var submissions = 0;
+    await open(tester, width: 320, scale: 1.6, submit: (_) async {
+      submissions++;
+      return 'order-12345678';
+    });
+    await showRetailerInductionIfNeeded(
+      tester.element(find.byType(MobileCheckoutScreen)),
+      profileId: profile.id,
+      endsAt: DateTime.now().add(const Duration(hours: 1)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('7 de 9 · Dirección'), findsOneWidget);
+    await press(tester, 'Continuar con la entrega →');
+    expect(find.text('8 de 9 · Entrega por proveedor'), findsOneWidget);
+    await press(tester, 'Revisar pedido →');
+    expect(find.text('9 de 9 · Revisión'), findsOneWidget);
+
+    final confirm = find.widgetWithText(FilledButton, 'Confirmar pedido');
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await press(tester, 'Terminar guía');
+    expect(find.text('9 de 9 · Revisión'), findsNothing);
+    expect(find.text('Revisa tu pedido'), findsOneWidget);
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+    expect(submissions, 0);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(

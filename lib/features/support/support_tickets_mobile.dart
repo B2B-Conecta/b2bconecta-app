@@ -54,6 +54,7 @@ extension _MobileSupportTickets on _SupportTicketsScreenState {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(16),
                 children: [
+                  const DirectContactButton(),
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Container(
                         width: 54,
@@ -171,11 +172,10 @@ extension _MobileSupportTickets on _SupportTicketsScreenState {
               child: FilledButton.icon(
                   onPressed: canCreate ? _openMobileCreate : null,
                   style: FilledButton.styleFrom(
-                      backgroundColor: supportMobileBlue,
                       foregroundColor: Colors.white,
                       minimumSize: const Size(0, 48),
                       padding: const EdgeInsets.all(12)),
-                  icon: const Icon(Icons.add),
+                  icon: const MaterialLucideIcon(Icons.add),
                   label: const Text('Nuevo reclamo')))),
     );
   }
@@ -228,7 +228,7 @@ extension _MobileSupportTickets on _SupportTicketsScreenState {
                                     fontSize: 12, color: theme.textSecondary)),
                           ])),
                       const SizedBox(width: 4),
-                      Icon(Icons.chevron_right, color: theme.brand),
+                      MaterialLucideIcon(Icons.chevron_right, color: theme.brand),
                     ]),
               )),
         ));

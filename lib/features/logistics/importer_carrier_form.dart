@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'importer_carrier_model.dart';
@@ -229,7 +230,7 @@ class _ImporterCarrierFormState extends State<_ImporterCarrierForm> {
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      prefixIcon: icon != null ? Icon(icon, color: AppColors.textSecondary) : null,
+      prefixIcon: icon != null ? MaterialLucideIcon(icon, color: AppColors.textSecondary) : null,
       filled: true,
       fillColor: AppColors.fieldFill,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
@@ -448,7 +449,7 @@ class _ImporterCarrierFormState extends State<_ImporterCarrierForm> {
                 ),
                 IconButton(
                   onPressed: _saving ? null : () => Navigator.pop(context),
-                  icon: const Icon(Icons.close),
+                  icon: const MaterialLucideIcon(Icons.close),
                 ),
               ],
             ),
@@ -483,8 +484,6 @@ class _ImporterCarrierFormState extends State<_ImporterCarrierForm> {
                 FilledButton(
                   onPressed: _saving ? null : (_step == 0 ? _siguiente : _save),
                   style: FilledButton.styleFrom(
-                    backgroundColor: theme.brand,
-                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 22,
                       vertical: 14,
@@ -496,7 +495,7 @@ class _ImporterCarrierFormState extends State<_ImporterCarrierForm> {
                           width: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Theme.of(context).colorScheme.onPrimary,
+                            color: AppColors.white,
                           ),
                         )
                       : Text(

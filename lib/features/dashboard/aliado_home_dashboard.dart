@@ -10,6 +10,7 @@ import '../../app/main_shell_tab.dart';
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/b2b_theme_extension.dart';
 import '../../core/widgets/ios_chrome.dart';
+import '../../core/widgets/app_notice_message.dart';
 import '../../core/data/supabase_service.dart';
 import '../../core/widgets/bandeja_sheet.dart';
 import '../../core/widgets/bcv_rate_badge.dart';
@@ -137,6 +138,23 @@ class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
 
   void _cart() => Navigator.of(context).push<void>(MaterialPageRoute(
       builder: (_) => CartScreen(profile: widget.profile, liveTasaBcv: null)));
+
+  void _confirmBagAddition(BuildContext origin, int added) {
+    if (added == 0 || !origin.mounted) return;
+    final messenger = ScaffoldMessenger.of(origin)..clearSnackBars();
+    const message = AppNoticeMessage.success('Añadido a tu bolsa');
+    messenger.showSnackBar(widget.embedInDesktopShell
+        ? const SnackBar(
+            content: message,
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 3),
+          )
+        : appActionNotice(
+            content: message,
+            actionLabel: 'Ver bolsa',
+            onAction: _cart,
+          ));
+  }
 
   void _promotion(PromoCampaignModel campaign) =>
       MainShellTabController.navigateToAliadoCatalog(campaign: campaign);

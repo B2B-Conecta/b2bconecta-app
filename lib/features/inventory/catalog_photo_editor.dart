@@ -1,6 +1,8 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:crop_your_image/crop_your_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 
 import 'catalog_photo_adjustments.dart';
 import 'catalog_photo_mask_editor.dart';
@@ -228,13 +230,16 @@ class _CatalogPhotoEditorState extends State<CatalogPhotoEditor> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(
-            title: Text(batch == null ? 'Editar foto' : 'Editar $batch fotos')),
+        extendBody: true,
+        appBar: importerWorkflowAppBar(
+          context,
+          batch == null ? 'Editar foto' : 'Editar $batch fotos',
+        ),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               children: [
                 if (batch != null)
                   const Padding(
@@ -256,7 +261,7 @@ class _CatalogPhotoEditorState extends State<CatalogPhotoEditor> {
                           ? Center(
                               child: _busy
                                   ? const CircularProgressIndicator()
-                                  : const Icon(Icons.broken_image_outlined))
+                                  : const MaterialLucideIcon(Icons.broken_image_outlined))
                           : Image.memory(bytes,
                               fit: BoxFit.contain, gaplessPlayback: true),
                     ),
@@ -280,7 +285,7 @@ class _CatalogPhotoEditorState extends State<CatalogPhotoEditor> {
                   FilledButton.tonalIcon(
                     onPressed:
                         _busy || _preview == null ? null : _prepareForCatalog,
-                    icon: const Icon(Icons.auto_fix_high_outlined),
+                    icon: const MaterialLucideIcon(Icons.auto_fix_high_outlined),
                     label: const Text('Preparar foto para el catálogo'),
                   ),
                 if (prepared) ...[
@@ -331,7 +336,7 @@ class _CatalogPhotoEditorState extends State<CatalogPhotoEditor> {
                       onPressed: _busy
                           ? null
                           : () => setState(() => _compare = !_compare),
-                      icon: const Icon(Icons.compare_outlined),
+                      icon: const MaterialLucideIcon(Icons.compare_outlined),
                       label: Text(_compare ? 'Ver resultado' : 'Ver original'),
                     ),
                   ),
@@ -342,7 +347,7 @@ class _CatalogPhotoEditorState extends State<CatalogPhotoEditor> {
                     children: [
                       OutlinedButton.icon(
                         onPressed: disabled || prepared ? null : _crop,
-                        icon: const Icon(Icons.crop),
+                        icon: const MaterialLucideIcon(Icons.crop),
                         label: const Text('Recortar'),
                       ),
                       OutlinedButton.icon(
@@ -352,7 +357,7 @@ class _CatalogPhotoEditorState extends State<CatalogPhotoEditor> {
                                 setState(() => _turns = (_turns + 1) % 4);
                                 _render();
                               },
-                        icon: const Icon(Icons.rotate_right),
+                        icon: const MaterialLucideIcon(Icons.rotate_right),
                         label: const Text('Girar 90°'),
                       ),
                       if (widget.current != null)
@@ -440,11 +445,13 @@ class _CatalogPhotoEditorState extends State<CatalogPhotoEditor> {
                   onChangeEnd: disabled ? null : (_) => _render(),
                 ),
                 const Text('Las transparencias se conservan en PNG.'),
+                const SafeArea(top: false, child: SizedBox(height: 20)),
               ],
             ),
           ),
         ),
         bottomNavigationBar: SafeArea(
+          top: false,
           minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: Center(
             heightFactor: 1,
@@ -513,7 +520,7 @@ class _CatalogCropPageState extends State<_CatalogCropPage> {
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Recortar foto')),
+        appBar: importerWorkflowAppBar(context, 'Recortar foto'),
         body: Column(
           children: [
             Expanded(

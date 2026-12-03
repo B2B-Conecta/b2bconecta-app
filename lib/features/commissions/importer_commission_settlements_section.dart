@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -191,7 +192,7 @@ class _ImporterCommissionSettlementsSectionState
             isExpanded: true,
             decoration: const InputDecoration(
               labelText: 'Período',
-              prefixIcon: Icon(Icons.date_range_outlined, size: 20),
+              prefixIcon: MaterialLucideIcon(Icons.date_range_outlined, size: 20),
               contentPadding:
                   EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             ),
@@ -485,7 +486,7 @@ class _ImporterCommissionSettlementsSectionState
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
                     onPressed: _load,
-                    icon: const Icon(Icons.refresh, size: 18),
+                    icon: const MaterialLucideIcon(Icons.refresh, size: 18),
                     label: const Text('Actualizar'),
                   ),
                 ),

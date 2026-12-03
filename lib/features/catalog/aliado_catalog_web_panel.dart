@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/cart/cart_product_actions.dart';
@@ -474,11 +475,11 @@ class AliadoCatalogWebAddButton extends StatelessWidget {
               ),
               backgroundColor: WidgetStateProperty.resolveWith((states) {
                 if (added) return theme.brandContainer;
-                if (!enabled) return B2BBrandHero.start.withOpacity(0.35);
+                if (!enabled) return AppColors.primaryAction.withOpacity(0.35);
                 if (states.contains(WidgetState.hovered)) {
-                  return Color.lerp(B2BBrandHero.start, B2BBrandHero.end, .28);
+                  return Color.lerp(AppColors.primaryAction, B2BBrandHero.end, .28);
                 }
-                return B2BBrandHero.start;
+                return AppColors.primaryAction;
               }),
               foregroundColor: WidgetStatePropertyAll(
                 added ? B2BBrandHero.start : B2BBrandHero.foreground,

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/cart/cart_product_actions.dart';
@@ -45,25 +46,65 @@ class CatalogCartButton extends StatelessWidget {
     CartProductActions.addMinimum(part: part, profile: profile, cart: service);
   }
 
+  Widget _animateControl(BuildContext context, Widget child) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 280),
+      reverseDuration: const Duration(milliseconds: 185),
+      switchInCurve: Curves.easeOutCubic,
+      layoutBuilder: (current, outgoing) => ClipRect(
+        child: Stack(
+          alignment: Alignment.center,
+          fit: StackFit.passthrough,
+          children: [
+            for (final previous in outgoing)
+              ExcludeFocus(
+                key: previous.key,
+                child: IgnorePointer(child: ExcludeSemantics(child: previous)),
+              ),
+            if (current != null) current,
+          ],
+        ),
+      ),
+      transitionBuilder: (child, animation) {
+        final quantity = child.key == const ValueKey('catalog-quantity');
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: Offset(0, quantity ? .24 : -.18),
+              end: Offset.zero,
+            ).animate(animation),
+            child: ScaleTransition(
+              scale: Tween<double>(begin: quantity ? .88 : .96, end: 1)
+                  .animate(animation),
+              child: child,
+            ),
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final service = cart ?? CartService.instance;
     return ListenableBuilder(
         listenable: service,
         builder: (context, _) {
-          const ctaBlue = Color(0xFF004BDD);
           final ctaShape = RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(storefront ? 12 : 999));
           final ctaStyle = FilledButton.styleFrom(
               minimumSize: const Size(0, 42),
-              backgroundColor: ctaBlue,
-              foregroundColor: AppColors.white,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              tapTargetSize: MaterialTapTargetSize.padded,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               shape: ctaShape,
               textStyle: TextStyle(
-                  fontFamily: Theme.of(context).textTheme.labelLarge?.fontFamily,
-                  fontSize: 13.5, fontWeight: FontWeight.w800));
+                  fontFamily:
+                      Theme.of(context).textTheme.labelLarge?.fontFamily,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800));
           if (part.variantChoices.isNotEmpty) {
             return FilledButton.icon(
                 onPressed: () => _openVariantPicker(context, service),
@@ -85,7 +126,12 @@ class CatalogCartButton extends StatelessWidget {
             final editable = blocked == null && maximum >= minimum;
             void update(int value) => CartProductActions.setQuantity(
                 part: part, profile: profile, cart: service, quantity: value);
+            final stepStyle = IconButton.styleFrom(
+                minimumSize: const Size(44, 44),
+                tapTargetSize: MaterialTapTargetSize.padded,
+                padding: EdgeInsets.zero);
             final picker = Tooltip(
+                key: const ValueKey('catalog-quantity'),
                 message: blocked ?? '${line.quantity} unidades en tu carrito',
                 child: Semantics(
                     container: true,
@@ -101,10 +147,9 @@ class CatalogCartButton extends StatelessWidget {
                               onPressed: editable && line.quantity > minimum
                                   ? () => update(line.quantity - 1)
                                   : null,
-                              style: IconButton.styleFrom(
-                                  minimumSize: const Size(44, 44),
-                                  padding: EdgeInsets.zero),
-                              icon: const Icon(Icons.remove, size: 18)),
+                              style: stepStyle,
+                              icon: const MaterialLucideIcon(Icons.remove,
+                                  size: 18)),
                           Expanded(
                               child: CartQuantityField(
                                   key: ValueKey(
@@ -122,12 +167,11 @@ class CatalogCartButton extends StatelessWidget {
                               onPressed: editable && line.quantity < maximum
                                   ? () => update(line.quantity + 1)
                                   : null,
-                              style: IconButton.styleFrom(
-                                  minimumSize: const Size(44, 44),
-                                  padding: EdgeInsets.zero),
-                              icon: const Icon(Icons.add, size: 18)),
+                              style: stepStyle,
+                              icon: const MaterialLucideIcon(Icons.add,
+                                  size: 18)),
                         ]))));
-            return picker;
+            return _animateControl(context, picker);
           }
           final label = service.restoring
               ? 'Recuperando…'
@@ -143,6 +187,7 @@ class CatalogCartButton extends StatelessWidget {
                                   ? 'No disponible'
                                   : 'Agregar';
           final button = Tooltip(
+              key: const ValueKey('catalog-add'),
               message: blocked ??
                   'Agregar el mínimo de ${part.minOrderQtyEffective} unidades',
               child: FilledButton(
@@ -159,7 +204,7 @@ class CatalogCartButton extends StatelessWidget {
                       Flexible(child: Text(label, textAlign: TextAlign.center)),
                     ]))),
               ));
-          return button;
+          return _animateControl(context, button);
         });
   }
 }

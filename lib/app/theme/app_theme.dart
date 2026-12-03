@@ -2,6 +2,14 @@ import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_dark_tokens.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
+
+final _actionIconTheme = ActionIconThemeData(
+  backButtonIconBuilder: (_) => const MaterialLucideIcon(Icons.arrow_back),
+  closeButtonIconBuilder: (_) => const MaterialLucideIcon(Icons.close),
+  drawerButtonIconBuilder: (_) => const MaterialLucideIcon(Icons.menu),
+  endDrawerButtonIconBuilder: (_) => const MaterialLucideIcon(Icons.menu),
+);
 
 /// Paleta B2B Conecta — claro + oscuro (WCAG 2.1 AA).
 ///
@@ -52,6 +60,9 @@ class AppColors {
 
   /// Tono claro / acento (referencia oficial — modo claro).
   static const brandAccent = Color(0xFF0C47FA);
+
+  /// Fondo de las acciones principales en los flujos de compra e inventario.
+  static const primaryAction = Color(0xFF004BDD);
   static const black = Color(0xFF000000);
   static const white = Color(0xFFFFFFFF);
 
@@ -186,7 +197,7 @@ SnackBarThemeData _snackBarTheme({
       fontWeight: FontWeight.w600,
       height: 1.35,
     ),
-    actionBackgroundColor: const Color(0xFF004BDD),
+    actionBackgroundColor: AppColors.primaryAction,
     actionTextColor: AppColors.white,
     disabledActionTextColor: foreground.withOpacity(0.45),
     closeIconColor: foreground,
@@ -205,6 +216,7 @@ ThemeData buildAppTheme() {
   const accent = AppColors.brandAccent;
   final snackBg = Color.lerp(AppColors.black, primary, 0.22)!;
   return ThemeData(
+    actionIconTheme: _actionIconTheme,
     useMaterial3: true,
     brightness: Brightness.light,
     extensions: const <ThemeExtension<dynamic>>[B2BThemeExtension.light],
@@ -272,7 +284,7 @@ ThemeData buildAppTheme() {
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: primary,
+        backgroundColor: AppColors.primaryAction,
         foregroundColor: AppColors.white,
         elevation: 0,
         padding: const EdgeInsets.symmetric(vertical: 16),
@@ -282,7 +294,7 @@ ThemeData buildAppTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: primary,
+        backgroundColor: AppColors.primaryAction,
         foregroundColor: AppColors.white,
       ),
     ),
@@ -311,6 +323,7 @@ ThemeData buildAppDarkTheme() {
   const outline = AppDarkTokens.borderStrong;
 
   return ThemeData(
+    actionIconTheme: _actionIconTheme,
     useMaterial3: true,
     brightness: Brightness.dark,
     extensions: const <ThemeExtension<dynamic>>[B2BThemeExtension.dark],
@@ -399,8 +412,8 @@ ThemeData buildAppDarkTheme() {
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: primary,
-        foregroundColor: onSurface,
+        backgroundColor: AppColors.primaryAction,
+        foregroundColor: AppColors.white,
         elevation: 0,
         padding: const EdgeInsets.symmetric(vertical: 16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -409,8 +422,8 @@ ThemeData buildAppDarkTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: primary,
-        foregroundColor: onSurface,
+        backgroundColor: AppColors.primaryAction,
+        foregroundColor: AppColors.white,
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -425,5 +438,21 @@ ThemeData buildAppDarkTheme() {
     ),
     cardColor: surface,
     dividerColor: AppDarkTokens.border,
+  );
+}
+
+ThemeData withAdminButtonColors(ThemeData theme) {
+  final colors = theme.colorScheme;
+  final style = FilledButton.styleFrom(
+    backgroundColor: colors.primary,
+    foregroundColor: colors.onPrimary,
+  );
+  return theme.copyWith(
+    filledButtonTheme: FilledButtonThemeData(
+      style: style.merge(theme.filledButtonTheme.style),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: style.merge(theme.elevatedButtonTheme.style),
+    ),
   );
 }

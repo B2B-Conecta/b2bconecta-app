@@ -4,6 +4,7 @@ import 'package:motolink_pro_app/core/layout/aliado_bottom_nav.dart';
 import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_workspace.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
+import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 
 TransactionRequestModel fixture(String id,
         {String mode = 'DIVISAS', String status = 'pendiente'}) =>
@@ -32,50 +33,60 @@ TransactionRequestModel fixture(String id,
     });
 
 void main() {
-  testWidgets('orders scroll behind navigation and the pager stays reachable',
-      (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        extendBody: true,
-        bottomNavigationBar: AliadoBottomNav(currentIndex: 1, onTap: (_) {}),
-        body: OrderWorkspace(
-          groups: List.generate(15, (index) => [fixture('sample-$index')]),
-          selectedKey: null,
-          onSelect: (_) {},
-          onClose: () {},
-          controls: const SizedBox.shrink(),
-          detailBuilder: (_) => const SizedBox.shrink(),
-          onRefresh: () async {},
-          resetKey: 'orders',
-          onClearFilters: () {},
-          headerBuilder: (_, __) => const SizedBox(height: 56),
+  for (final role in [AppHomeRole.aliado, AppHomeRole.importador]) {
+    testWidgets('$role orders scroll behind navigation and the pager works',
+        (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          extendBody: true,
+          bottomNavigationBar: role == AppHomeRole.importador
+              ? AliadoBottomNav.importer(currentIndex: 2, onTap: (_) {})
+              : AliadoBottomNav(currentIndex: 1, onTap: (_) {}),
+          body: OrderWorkspace(
+            viewerRole: role,
+            groups: List.generate(15, (index) => [fixture('sample-$index')]),
+            selectedKey: null,
+            onSelect: (_) {},
+            onClose: () {},
+            controls: const SizedBox.shrink(),
+            detailBuilder: (_) => const SizedBox.shrink(),
+            mobileDetailBuilder: role == AppHomeRole.importador
+                ? (_) => const SizedBox.shrink()
+                : null,
+            onRefresh: () async {},
+            resetKey: 'orders',
+            onClearFilters: () {},
+            headerBuilder: (_, __) => const SizedBox(height: 56),
+          ),
         ),
-      ),
-    ));
-    await tester.pumpAndSettle();
-    final navigation = tester.getRect(find.byType(AliadoBottomNav));
-    final list = find.byType(ListView);
-    expect(tester.getRect(list).bottom, greaterThan(navigation.top));
-    final position = tester
-        .state<ScrollableState>(
-          find.descendant(of: list, matching: find.byType(Scrollable)).first,
-        )
-        .position;
-    position.jumpTo(position.maxScrollExtent);
-    await tester.pumpAndSettle();
-    expect(tester.getRect(find.byTooltip('Siguiente')).bottom,
-        lessThanOrEqualTo(navigation.top));
-    await tester.tap(find.byTooltip('Siguiente'));
-    await tester.pumpAndSettle();
-    expect(position.pixels, 0);
-    position.jumpTo(position.maxScrollExtent);
-    await tester.pumpAndSettle();
-    expect(tester.widget<ListPageBar>(find.byType(ListPageBar)).pageIndex, 1);
-  });
+      ));
+      await tester.pumpAndSettle();
+      final navigation = tester.getRect(find.byType(AliadoBottomNav));
+      final list = find.byType(ListView);
+      expect(tester.getRect(list).bottom, greaterThan(navigation.top));
+      final position = tester
+          .state<ScrollableState>(
+            find.descendant(of: list, matching: find.byType(Scrollable)).first,
+          )
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(find.text('1–10 de 15'), findsOneWidget);
+      expect(tester.getRect(find.byTooltip('Siguiente')).bottom,
+          lessThanOrEqualTo(navigation.top));
+      await tester.tap(find.byTooltip('Siguiente'));
+      await tester.pumpAndSettle();
+      expect(position.pixels, 0);
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(find.text('11–15 de 15'), findsOneWidget);
+      expect(tester.widget<ListPageBar>(find.byType(ListPageBar)).pageIndex, 1);
+    });
+  }
 
   test('order projection keeps USD offers separate from the REF conversion',
       () {

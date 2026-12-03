@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/material.dart';
@@ -304,7 +305,7 @@ class _SupplierDirectoryScreenState extends State<SupplierDirectoryScreen> {
                       onSubmitted: (_) => _load(),
                       decoration: const InputDecoration(
                           hintText: 'Busca por negocio, marca, SKU o repuesto…',
-                          prefixIcon: Icon(Icons.search)),
+                          prefixIcon: MaterialLucideIcon(Icons.search)),
                     )),
                 Expanded(child: _directoryBody()),
               ]),
@@ -553,7 +554,7 @@ class _SupplierCard extends StatelessWidget {
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            Icon(Icons.location_on_outlined,
+                                            MaterialLucideIcon(Icons.location_on_outlined,
                                                 size: 17,
                                                 color: colors.onSurfaceVariant),
                                             const SizedBox(width: 3),

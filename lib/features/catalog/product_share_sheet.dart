@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -58,7 +59,7 @@ Future<void> showProductShareSheet(
                 ),
               ),
               ListTile(
-                leading: const Icon(Icons.ios_share_rounded, color: AppColors.brand),
+                leading: const MaterialLucideIcon(Icons.ios_share_rounded, color: AppColors.brand),
                 title: Text(
                   includeDevLink ? 'Compartir enlace real' : 'Compartir enlace',
                 ),
@@ -73,7 +74,7 @@ Future<void> showProductShareSheet(
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.qr_code_2, color: AppColors.brand),
+                leading: const MaterialLucideIcon(Icons.qr_code_2, color: AppColors.brand),
                 title: const Text('Mostrar QR del producto'),
                 subtitle: const Text(
                   'Muéstralo o compártelo. Es el mismo QR de las etiquetas impresas.',
@@ -90,7 +91,7 @@ Future<void> showProductShareSheet(
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.link, color: AppColors.brand),
+                leading: const MaterialLucideIcon(Icons.link, color: AppColors.brand),
                 title: Text(
                   includeDevLink ? 'Copiar enlace real' : 'Copiar enlace',
                 ),
@@ -110,7 +111,7 @@ Future<void> showProductShareSheet(
               ),
               if (includeDevLink)
                 ListTile(
-                  leading: const Icon(Icons.science_outlined, color: AppColors.brand),
+                  leading: const MaterialLucideIcon(Icons.science_outlined, color: AppColors.brand),
                   title: const Text('Copiar enlace de prueba'),
                   subtitle: const Text(
                     'Solo para revisar en el sitio de pruebas. No se lo envíe a un cliente.',
@@ -123,7 +124,7 @@ Future<void> showProductShareSheet(
                 ),
               if (image != null && image.isNotEmpty) ...[
                 ListTile(
-                  leading: const Icon(Icons.image_outlined, color: AppColors.brand),
+                  leading: const MaterialLucideIcon(Icons.image_outlined, color: AppColors.brand),
                   title: const Text('Compartir foto'),
                   subtitle: const Text(
                     'Para historias o estados, que no juntan foto y enlace',
@@ -134,7 +135,7 @@ Future<void> showProductShareSheet(
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Icons.download_outlined, color: AppColors.brand),
+                  leading: const MaterialLucideIcon(Icons.download_outlined, color: AppColors.brand),
                   title: const Text('Descargar foto'),
                   onTap: () async {
                     Navigator.of(ctx).pop();

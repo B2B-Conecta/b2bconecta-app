@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -529,7 +530,7 @@ class _OrderMotolinkThreadSectionState
     return PopupMenuButton<_ChatAttachment>(
       tooltip: 'Adjuntar foto o video',
       enabled: !_sending && !_pickingAttachment,
-      icon: Icon(Icons.attach_file_rounded, color: theme.textSecondary),
+      icon: MaterialLucideIcon(Icons.attach_file_rounded, color: theme.textSecondary),
       position: PopupMenuPosition.over,
       onSelected: (attachment) => _pickAttachment(
         video: attachment == _ChatAttachment.videoCamera ||
@@ -682,7 +683,7 @@ class _OrderMotolinkThreadSectionState
                       if (attachment != null)
                         Row(
                           children: [
-                            const Icon(Icons.attach_file_rounded, size: 18),
+                            const MaterialLucideIcon(Icons.attach_file_rounded, size: 18),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -696,7 +697,7 @@ class _OrderMotolinkThreadSectionState
                               onPressed: _sending || _pickingAttachment
                                   ? null
                                   : () => setState(() => _attachment = null),
-                              icon: const Icon(Icons.close, size: 18),
+                              icon: const MaterialLucideIcon(Icons.close, size: 18),
                             ),
                           ],
                         ),

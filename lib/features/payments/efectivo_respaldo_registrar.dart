@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
@@ -98,7 +99,7 @@ class _EfectivoRespaldoRegistrarState extends State<EfectivoRespaldoRegistrar> {
                       color: Colors.white,
                     ),
                   )
-                : const Icon(Icons.photo_camera_outlined, size: 20),
+                : const MaterialLucideIcon(Icons.photo_camera_outlined, size: 20),
             label: Text(
               _busy ? 'Subiendo…' : 'Registrar cobro en efectivo',
             ),

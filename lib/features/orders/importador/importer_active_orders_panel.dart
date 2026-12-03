@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
@@ -5,6 +6,10 @@ import 'package:motolink_pro_app/core/layout/scroll_compact_layout.dart';
 import '../shared/order_priority_controls.dart';
 import 'package:motolink_pro_app/features/orders/shared/orders_list_heading.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:motolink_pro_app/core/widgets/aliado_header_search.dart';
+import 'package:motolink_pro_app/core/widgets/importer_mobile_header.dart';
+import 'package:motolink_pro_app/features/profile/profile_model.dart';
 
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
@@ -16,6 +21,8 @@ import 'package:motolink_pro_app/features/orders/shared/aliado_order_grouping.da
 import 'package:motolink_pro_app/core/notifications/notification_related_order_match.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_filter_utils.dart';
 import 'importer_expandable_order_card.dart';
+import 'importer_mobile_order_payment_screen.dart';
+import 'importer_order_payment_status.dart';
 import 'package:motolink_pro_app/features/catalog/importer_promo_widgets.dart';
 import 'importer_cancelar_pedido_dialog.dart';
 import 'importer_order_invoice_section.dart';
@@ -29,6 +36,7 @@ import 'package:motolink_pro_app/features/orders/shared/importer_order_date.dart
 import 'importer_pedidos_filters_sheet.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_chat_launch.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_list_filter_bar.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_list_row.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_signal_filters.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_workspace.dart';
 import 'package:motolink_pro_app/features/orders/shared/pedidos_scope_bar.dart';
@@ -38,7 +46,20 @@ import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 
 /// Pedidos del importador: ingreso directo, filtros rápidos y ciclo completo en una sola vista.
 class ImporterActiveOrdersPanel extends StatefulWidget {
-  const ImporterActiveOrdersPanel({super.key});
+  const ImporterActiveOrdersPanel({
+    super.key,
+    this.mobileProfile,
+    this.onMessagesTap,
+    this.onNotificationTap,
+    this.unreadMessages = 0,
+    this.unreadNotifications = 0,
+  });
+
+  final ProfileModel? mobileProfile;
+  final VoidCallback? onMessagesTap;
+  final VoidCallback? onNotificationTap;
+  final int unreadMessages;
+  final int unreadNotifications;
 
   @override
   State<ImporterActiveOrdersPanel> createState() =>
@@ -101,7 +122,8 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     _tourOpenedDetail = true;
     List<TransactionRequestModel>? pending;
     for (final group in groups) {
-      if (group.any((row) => row.status == TransactionRequestStatus.pendiente)) {
+      if (group
+          .any((row) => row.status == TransactionRequestStatus.pendiente)) {
         pending = group;
         break;
       }
@@ -389,7 +411,7 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     final color = accent ?? AppColors.brandAccent;
     return InputChip(
       label: Text(label),
-      deleteIcon: const Icon(Icons.close, size: 16),
+      deleteIcon: const MaterialLucideIcon(Icons.close, size: 16),
       onDeleted: onDeleted,
       backgroundColor: color.withOpacity(0.12),
       side: BorderSide(color: color.withOpacity(0.35)),
@@ -684,13 +706,89 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     }
   }
 
+  Widget _headerSearch({
+    bool autofocus = false,
+    VoidCallback? onSearch,
+    VoidCallback? onFilters,
+  }) =>
+      AliadoHeaderSearch(
+        controller: _searchCtrl,
+        hint: 'Buscar pedido, SKU o tienda…',
+        searchLabel: 'Buscar pedidos',
+        filterLabel: 'Filtros de pedidos',
+        filterCount: _currentFiltersDraft().activePanelFilterCount,
+        autofocus: autofocus,
+        onSearch: onSearch ?? () => FocusScope.of(context).unfocus(),
+        onFilters: onFilters ?? _openPedidosFiltersSheet,
+        onChanged: (_) => setState(() => _expandedRequestId = null),
+        onClear: () => setState(() {
+          _searchCtrl.clear();
+          _expandedRequestId = null;
+        }),
+      );
+
+  Future<void> _openCompactSearch() async {
+    final openFilters = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: Padding(
+          padding:
+              EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheet).bottom),
+          child: _headerSearch(
+            autofocus: true,
+            onSearch: () => Navigator.pop(sheet, false),
+            onFilters: () => Navigator.pop(sheet, true),
+          ),
+        ),
+      ),
+    );
+    if (mounted && openFilters == true) await _openPedidosFiltersSheet();
+  }
+
+  Widget _mobileHeader(ProfileModel profile, double progress) =>
+      ImporterMobileHeader(
+        profile: profile,
+        search: _headerSearch(),
+        onSearch: _openCompactSearch,
+        collapseProgress: progress,
+        searchActionLabel: 'Abrir búsqueda de pedidos',
+        onMessagesTap: widget.onMessagesTap,
+        onNotificationTap: widget.onNotificationTap,
+        unreadMessages: widget.unreadMessages,
+        unreadNotifications: widget.unreadNotifications,
+      );
+
+  Widget _withMobileHeader(Widget body) {
+    final profile = widget.mobileProfile;
+    if (profile == null) return body;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [_mobileHeader(profile, 0), Expanded(child: body)],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final profile = widget.mobileProfile;
+    final body = _buildWorkspace(context, profile);
+    if (profile == null) return body;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(
+        statusBarColor: Colors.transparent,
+      ),
+      child: body,
+    );
+  }
+
+  Widget _buildWorkspace(BuildContext context, ProfileModel? profile) {
     if (_loading && _rows.isEmpty) {
-      return const AdminListSkeleton();
+      return _withMobileHeader(const AdminListSkeleton());
     }
     if (_error != null) {
-      return Center(
+      return _withMobileHeader(Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -701,9 +799,9 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
             TextButton(onPressed: _load, child: const Text('Reintentar')),
           ],
         ),
-      );
+      ));
     }
-    if (_rows.isEmpty) {
+    if (_rows.isEmpty && profile == null) {
       return RefreshIndicator(
         onRefresh: _load,
         child: ListView(
@@ -745,6 +843,107 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
       MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu,
     );
 
+    final workspace = OrderWorkspace(
+      viewerRole: AppHomeRole.importador,
+      groups: groups,
+      selectedKey: _expandedRequestId,
+      groupKey: _displayGroupKey,
+      onSelect: (key) => setState(() => _expandedRequestId = key),
+      onClose: () => setState(() => _expandedRequestId = null),
+      onClearFilters: _clearFilters,
+      loading: _loading,
+      onRefresh: _load,
+      resetKey: Object.hash(
+        _scope,
+        _onlyNuevos,
+        _pendingFirst,
+        _morosoOnly,
+        _creditOnly,
+        _replacementOnly,
+        _dateFrom,
+        _dateTo,
+        _searchCtrl.text,
+      ),
+      detailBuilder: (group) => _orderCard(context, group),
+      mobileDetailBuilder: profile == null
+          ? null
+          : (group) => _orderCard(context, group, mobileLayout: true),
+      paymentShortcutBuilder: profile == null
+          ? null
+          : (group) {
+              final label = importerPaymentShortcut(group);
+              if (label == null) return null;
+              return OrderPaymentShortcutButton(
+                onPressed: () => _openMobilePayment(group),
+                label: label,
+              );
+            },
+      headerBuilder: profile == null
+          ? null
+          : (progress, _) => _mobileHeader(profile, progress),
+      emptyMessage: _rows.isEmpty ? 'Sin pedidos asignados' : null,
+      controls: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (profile != null) ...[
+            Builder(
+              builder: (context) => ScrollCompactState.of(context)
+                  ? const SizedBox.shrink()
+                  : const ImporterThirdPartyAdsCarousel(
+                      padding: EdgeInsets.only(bottom: 10),
+                    ),
+            ),
+            OrdersListHeading(
+              count: groups.length,
+              mobileTitle: 'Pedidos recibidos',
+            ),
+          ] else if (MediaQuery.sizeOf(context).width >=
+              AppBreakpoints.mobileMenu)
+            Row(
+              children: [
+                Expanded(
+                  child: OrdersListHeading(count: groups.length),
+                ),
+                ImporterSectionInductionButton(
+                  label: 'Inducción de pedidos',
+                  onPressed: () => ImporterWebInduction.showOrders(context),
+                ),
+              ],
+            )
+          else
+            OrdersListHeading(count: groups.length),
+          if (profile == null)
+            OrderListFilterBar(
+              softStyle: true,
+              searchController: _searchCtrl,
+              onSearchChanged: (_) => setState(() {
+                _expandedRequestId = null;
+              }),
+              hintText: 'Buscar por producto, SKU o tienda minorista…',
+              padding: const EdgeInsets.only(bottom: 8),
+              onFilters: _openPedidosFiltersSheet,
+              activeFilterCount: filterBadge,
+            ),
+          OrderPriorityControls(
+            compact: profile != null,
+            pendingLabel: profile != null ? 'Por confirmar' : 'Por gestionar',
+            scope: _scope,
+            onScope: _onScopeChanged,
+            pendingOnly: _onlyNuevos,
+            pendingCount: pendingCount,
+            onPending: () => setState(() {
+              _expandedRequestId = null;
+              _scope = PedidosListScope.enCurso;
+              _onlyNuevos = true;
+            }),
+            pendingFirst: _pendingFirst,
+            onSort: (value) => setState(() => _pendingFirst = value),
+          ),
+          if (activeFilterChips != null) activeFilterChips,
+        ],
+      ),
+    );
+    if (profile != null) return workspace;
     return ScrollCompactLayout(
         resetKey: _expandedRequestId,
         builder: (context, compact) => Column(
@@ -754,87 +953,35 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
                   const ImporterThirdPartyAdsCarousel(
                     padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
                   ),
-                Expanded(
-                  child: OrderWorkspace(
-                    viewerRole: AppHomeRole.importador,
-                    groups: groups,
-                    selectedKey: _expandedRequestId,
-                    groupKey: _displayGroupKey,
-                    onSelect: (key) => setState(() => _expandedRequestId = key),
-                    onClose: () => setState(() => _expandedRequestId = null),
-                    onClearFilters: _clearFilters,
-                    loading: _loading,
-                    onRefresh: _load,
-                    resetKey: Object.hash(
-                      _scope,
-                      _onlyNuevos,
-                      _pendingFirst,
-                      _morosoOnly,
-                      _creditOnly,
-                      _replacementOnly,
-                      _dateFrom,
-                      _dateTo,
-                      _searchCtrl.text,
-                    ),
-                    detailBuilder: (group) => _orderCard(context, group),
-                    controls: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (MediaQuery.sizeOf(context).width >=
-                            AppBreakpoints.mobileMenu)
-                          Row(
-                            children: [
-                              Expanded(
-                                child: OrdersListHeading(count: groups.length),
-                              ),
-                              ImporterSectionInductionButton(
-                                label: 'Inducción de pedidos',
-                                onPressed: () =>
-                                    ImporterWebInduction.showOrders(context),
-                              ),
-                            ],
-                          )
-                        else
-                          OrdersListHeading(count: groups.length),
-                        OrderListFilterBar(
-                          softStyle: true,
-                          searchController: _searchCtrl,
-                          onSearchChanged: (_) => setState(() {
-                            _expandedRequestId = null;
-                          }),
-                          hintText:
-                              'Buscar por producto, SKU o tienda minorista…',
-                          padding: const EdgeInsets.only(bottom: 8),
-                          onFilters: _openPedidosFiltersSheet,
-                          activeFilterCount: filterBadge,
-                        ),
-                        OrderPriorityControls(
-                          scope: _scope,
-                          onScope: _onScopeChanged,
-                          pendingOnly: _onlyNuevos,
-                          pendingCount: pendingCount,
-                          onPending: () => setState(() {
-                            _expandedRequestId = null;
-                            _scope = PedidosListScope.enCurso;
-                            _onlyNuevos = true;
-                          }),
-                          pendingFirst: _pendingFirst,
-                          onSort: (value) =>
-                              setState(() => _pendingFirst = value),
-                        ),
-                        if (activeFilterChips != null) activeFilterChips,
-                      ],
-                    ),
-                  ),
-                ),
+                Expanded(child: workspace),
               ],
             ));
   }
 
+  void _openMobilePayment(List<TransactionRequestModel> group) {
+    Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (_) => ImporterMobileOrderPaymentScreen(
+        initialLines: group,
+        loadLines: () async => (await Future.wait(group.map(
+                (line) => OrdersService.fetchTransactionRequestById(line.id))))
+            .whereType<TransactionRequestModel>()
+            .toList(),
+        onLoaded: (lines) {
+          if (!mounted) return;
+          final byId = {for (final line in lines) line.id: line};
+          setState(() {
+            _rows = [for (final row in _rows) byId[row.id] ?? row];
+          });
+        },
+      ),
+    ));
+  }
+
   Widget _orderCard(
     BuildContext context,
-    List<TransactionRequestModel> g,
-  ) {
+    List<TransactionRequestModel> g, {
+    bool mobileLayout = false,
+  }) {
     final primary = g.first;
     final isBundle = g.length > 1;
     final nextBase = TransactionRequestStatus.nextForImporter(primary.status);
@@ -850,8 +997,11 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     final canCancel = _canCancelGroup(g) &&
         !g.any((line) => line.qtyAdjustmentProposalId != null);
     final showQtyAdj = _showQtyAdjustmentSection(g);
+    final desktop = !mobileLayout &&
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
     return ImporterExpandableOrderCard(
       workspaceDetail: true,
+      mobileLayout: mobileLayout,
       request: primary,
       checkoutGroupLines: isBundle ? g : null,
       ratingBar: g.any(
@@ -902,43 +1052,45 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
         children: [
           ImporterOrderShippingSection(
             lines: g,
-            embedded:
-                MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu,
+            embedded: desktop,
             onChanged: () => _load(silent: true),
           ),
         ],
       ),
-      expandedFooter: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (g.length == 1) ...[
-            ImporterOrderPagoVerificationSection(
-              compactHelp: true,
-              request: g.single,
-              onChanged: _load,
+      onOpenPayment: mobileLayout ? () => _openMobilePayment(g) : null,
+      expandedFooter: mobileLayout
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (g.length == 1) ...[
+                  ImporterOrderPagoVerificationSection(
+                    compactHelp: true,
+                    request: g.single,
+                    onChanged: _load,
+                  ),
+                  ImporterOrderInvoiceSection(
+                    useCompactHelp: true,
+                    request: g.single,
+                    onChanged: _load,
+                  ),
+                ] else ...[
+                  ImporterOrderPagoVerificationSection(
+                    compactHelp: true,
+                    request: g.first,
+                    bundleLines: g,
+                    onChanged: _load,
+                  ),
+                  const SizedBox(height: 12),
+                  ImporterOrderInvoiceSection(
+                    useCompactHelp: true,
+                    request: g.first,
+                    invoiceBundleLines: g,
+                    onChanged: _load,
+                  ),
+                ],
+              ],
             ),
-            ImporterOrderInvoiceSection(
-              useCompactHelp: true,
-              request: g.single,
-              onChanged: _load,
-            ),
-          ] else ...[
-            ImporterOrderPagoVerificationSection(
-              compactHelp: true,
-              request: g.first,
-              bundleLines: g,
-              onChanged: _load,
-            ),
-            const SizedBox(height: 12),
-            ImporterOrderInvoiceSection(
-              useCompactHelp: true,
-              request: g.first,
-              invoiceBundleLines: g,
-              onChanged: _load,
-            ),
-          ],
-        ],
-      ),
     );
   }
 }

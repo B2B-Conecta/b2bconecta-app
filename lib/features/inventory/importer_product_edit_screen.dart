@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -11,6 +12,8 @@ import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/adaptive_admin_sheet.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/profile/profile_service.dart';
 import 'product_min_order_qty.dart';
 import 'product_custom_fields_section.dart';
@@ -187,7 +190,25 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_saving) return;
+    final valid = _formKey.currentState?.validate() ?? false;
+    final missingSku = _skuController.text.trim().isEmpty;
+    final missingName = _nameController.text.trim().isEmpty;
+    if (!valid || missingSku || missingName) {
+      if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu) {
+        final message = switch ((missingSku, missingName)) {
+          (true, true) => 'Completa el SKU y el nombre.',
+          (true, false) => 'Completa el SKU.',
+          (false, true) => 'Completa el nombre.',
+          (false, false) => 'Revisa los campos marcados.',
+        };
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message)),
+        );
+      }
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
     final price = double.tryParse(
       _priceController.text.trim().replaceAll(',', '.'),
     );
@@ -205,12 +226,11 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
       return;
     }
     final minRaw = _minOrderQtyController.text.trim();
-    final minParsed =
-        minRaw.isEmpty ? null : int.tryParse(minRaw);
+    final minParsed = minRaw.isEmpty ? null : int.tryParse(minRaw);
     if (minRaw.isNotEmpty &&
         (minParsed == null || minParsed < ProductMinOrderQty.absoluteFloor)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+        const SnackBar(
           content: Text(
             'La cantidad mínima de pedido no puede ser menor a ${ProductMinOrderQty.absoluteFloor}.',
           ),
@@ -467,13 +487,13 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: OutlinedButton.icon(
         onPressed: () => showProductShareSheet(context, product),
-        icon: const Icon(Icons.ios_share_rounded, size: 18),
+        icon: const MaterialLucideIcon(Icons.ios_share_rounded, size: 18),
         label: const Text('Compartir producto'),
       ),
     );
   }
 
-  Widget _buildVisibilitySwitch() {
+  Widget _buildVisibilitySwitch({bool compact = false}) {
     return SwitchTheme(
       data: SwitchThemeData(
         trackOutlineColor: WidgetStateProperty.resolveWith((states) {
@@ -500,7 +520,13 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
         }),
       ),
       child: SwitchListTile(
-        contentPadding: EdgeInsets.zero,
+        contentPadding: compact
+            ? const EdgeInsets.symmetric(horizontal: 12, vertical: 2)
+            : EdgeInsets.zero,
+        tileColor: compact ? B2BThemeExtension.of(context).surfaceCard : null,
+        shape: compact
+            ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))
+            : null,
         title: Text(
           _isActive ? 'Publicado' : 'Pausado',
           style: TextStyle(
@@ -518,15 +544,93 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
     );
   }
 
-  Widget _buildImageSection() {
+  Widget _buildImageSection({bool compact = false}) {
     return ProductImageGalleryEditor(
       slots: _imageSlots,
       enabled: !_saving,
+      compact: compact,
       onChanged: (next) => setState(() => _imageSlots = next),
     );
   }
 
-  Widget _buildMainFields({bool technical = true}) {
+  Widget _buildMainFields({bool technical = true, bool compact = false}) {
+    const gap = SizedBox(height: 12);
+    final priceLabel = _pagoSoloDivisas ? 'Precio USD' : 'Precio REF';
+    final price = TextFormField(
+      controller: _priceController,
+      decoration: _dec(priceLabel),
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
+      ],
+    );
+    final stock = TextFormField(
+      controller: _stockController,
+      decoration: _dec('Stock'),
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+    );
+    final combined = widget.initial?.combinedMinimum;
+    final minimumHelp = combined == null
+        ? 'Vacío = desde ${ProductMinOrderQty.platformDefault} unidad.'
+        : 'Se aplica si quitas la referencia del grupo.';
+    final minimum = TextFormField(
+      controller: _minOrderQtyController,
+      decoration: _dec(
+        compact ? 'Mínimo' : 'Mínimo individual por referencia',
+        hint: compact ? null : 'Vacío = 1',
+      ).copyWith(helperText: compact ? null : minimumHelp),
+      keyboardType: TextInputType.number,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      validator: (v) {
+        final raw = v?.trim() ?? '';
+        if (raw.isEmpty) return null;
+        final n = int.tryParse(raw);
+        if (n == null || n < ProductMinOrderQty.absoluteFloor) {
+          return 'Mínimo ${ProductMinOrderQty.absoluteFloor}';
+        }
+        return null;
+      },
+    );
+    final priceDetails = <Widget>[
+      if (!_pagoSoloDivisas) ...[
+        TextFormField(
+          controller: _salePriceController,
+          enabled: !_saving,
+          decoration: _dec(
+            'Precio USD',
+            hint: 'Opcional · promoción, menor que el REF',
+          ).copyWith(helperText: 'Opcional. Vacío = solo REF.'),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
+          ],
+        ),
+        gap,
+        TextFormField(
+          controller: _bsPriceController,
+          readOnly: true,
+          enableInteractiveSelection: true,
+          decoration: _dec(
+            'Precio (Bs)',
+            hint: _tasaBcv == null ? 'No disponible' : null,
+          ).copyWith(helperText: 'Calculado sobre el REF.'),
+        ),
+        gap,
+      ],
+      ImporterProductPricePreview(
+        listPriceUsd: parsePreviewMoney(_priceController.text),
+        salePriceUsd: _pagoSoloDivisas
+            ? null
+            : parsePreviewMoney(_salePriceController.text),
+        quantity: combined != null
+            ? ProductMinOrderQty.platformFloor
+            : ProductMinOrderQty.resolve(
+                int.tryParse(_minOrderQtyController.text.trim())),
+        pagoSoloDivisas: _pagoSoloDivisas,
+      ),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -539,7 +643,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
             return null;
           },
         ),
-        const SizedBox(height: 12),
+        gap,
         TextFormField(
           controller: _nameController,
           decoration: _dec('Nombre'),
@@ -549,90 +653,45 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
             return null;
           },
         ),
-        const SizedBox(height: 12),
-        TextFormField(
-          controller: _priceController,
-          decoration: _dec(
-            _pagoSoloDivisas ? 'Precio USD' : 'Precio REF',
-          ),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
-          ],
-        ),
-        if (!_pagoSoloDivisas) ...[
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _salePriceController,
-            enabled: !_saving,
-            decoration: _dec(
-              'Precio USD',
-              hint: 'Opcional · promoción, menor que el REF',
-            ).copyWith(
-              helperText: 'Opcional. Vacío = solo REF.',
-            ),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
-            ],
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _bsPriceController,
-            readOnly: true,
-            enableInteractiveSelection: true,
-            decoration: _dec(
-              'Precio (Bs)',
-              hint: _tasaBcv == null ? 'No disponible' : null,
-            ).copyWith(
-              helperText: 'Calculado sobre el REF.',
-            ),
-          ),
-        ],
-        const SizedBox(height: 12),
-        ImporterProductPricePreview(
-          listPriceUsd: parsePreviewMoney(_priceController.text),
-          // En solo-divisas el precio de lista ya es USD; no se ofrece promoción.
-          salePriceUsd: _pagoSoloDivisas
-              ? null
-              : parsePreviewMoney(_salePriceController.text),
-          quantity: widget.initial?.combinedMinimum != null
-              ? ProductMinOrderQty.platformFloor
-              : ProductMinOrderQty.resolve(
-                  int.tryParse(_minOrderQtyController.text.trim())),
-          pagoSoloDivisas: _pagoSoloDivisas,
-        ),
-        const SizedBox(height: 12),
-        TextFormField(
-          controller: _stockController,
-          decoration: _dec('Stock'),
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        ),
-        const SizedBox(height: 12),
-        TextFormField(
-          controller: _minOrderQtyController,
-          decoration: _dec(
-            'Mínimo individual por referencia',
-            hint: 'Vacío = 1',
-          ).copyWith(
-            helperText: widget.initial?.combinedMinimum == null
-                ? 'Vacío = desde ${ProductMinOrderQty.platformDefault} unidad.'
-                : 'Se aplica si quitas la referencia del grupo.',
-          ),
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          validator: (v) {
-            final raw = v?.trim() ?? '';
-            if (raw.isEmpty) return null;
-            final n = int.tryParse(raw);
-            if (n == null || n < ProductMinOrderQty.absoluteFloor) {
-              return 'Mínimo ${ProductMinOrderQty.absoluteFloor}';
+        gap,
+        if (compact)
+          LayoutBuilder(builder: (context, constraints) {
+            if (constraints.maxWidth < 272 ||
+                MediaQuery.textScalerOf(context).scale(14) > 19) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [price, gap, stock, gap, minimum],
+              );
             }
-            return null;
-          },
-        ),
-        if (widget.initial?.combinedMinimum case final combined?)
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 4, child: price),
+                const SizedBox(width: 8),
+                Expanded(flex: 3, child: stock),
+                const SizedBox(width: 8),
+                Expanded(flex: 4, child: minimum),
+              ],
+            );
+          })
+        else ...[
+          price,
+          gap,
+          ...priceDetails,
+          gap,
+          stock,
+          gap,
+          minimum,
+        ],
+        if (compact)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'Mínimo individual. $minimumHelp',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        if (combined != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
@@ -640,6 +699,21 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
+        if (compact) ...[
+          const SizedBox(height: 8),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(bottom: 10),
+            expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+            title: Text(
+              _pagoSoloDivisas
+                  ? 'Vista previa del precio'
+                  : 'Precios y descuentos',
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            children: priceDetails,
+          ),
+        ],
         if (technical) ...[
           const SizedBox(height: 8),
           _technicalBlock(inline: false),
@@ -704,8 +778,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
         value: _categoryFamily,
         isExpanded: true,
         decoration: _dec('Categoría'),
-        validator: (value) =>
-            value == null ? 'Selecciona una categoría' : null,
+        validator: (value) => value == null ? 'Selecciona una categoría' : null,
         items: [
           for (final family in catalogTaxonomy.keys)
             DropdownMenuItem(
@@ -765,7 +838,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
     ];
   }
 
-  Widget _buildFormActions({required bool desktop}) {
+  Widget _buildFormActions({required bool desktop, bool showSave = true}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -787,7 +860,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
                     const SizedBox(width: 12),
                     OutlinedButton.icon(
                       onPressed: _saving ? null : _deleteProduct,
-                      icon: Icon(Icons.delete_outline,
+                      icon: MaterialLucideIcon(Icons.delete_outline,
                           color: Colors.red.shade700),
                       label: Text(
                         'Eliminar',
@@ -807,15 +880,17 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ElevatedButton(
-                    onPressed: _saving ? null : _save,
-                    child: Text(_isEdit ? 'Guardar cambios' : 'Crear producto'),
-                  ),
+                  if (showSave)
+                    ElevatedButton(
+                      onPressed: _saving ? null : _save,
+                      child:
+                          Text(_isEdit ? 'Guardar cambios' : 'Crear producto'),
+                    ),
                   if (_isEdit) ...[
-                    const SizedBox(height: 12),
+                    if (showSave) const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: _saving ? null : _deleteProduct,
-                      icon: Icon(Icons.delete_outline,
+                      icon: MaterialLucideIcon(Icons.delete_outline,
                           color: Colors.red.shade700),
                       label: Text(
                         'Eliminar producto',
@@ -858,7 +933,11 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
     );
   }
 
-  Widget _buildFormContent({required bool desktop}) {
+  Widget _buildFormContent({
+    required bool desktop,
+    required bool compact,
+    required double bottomInset,
+  }) {
     if (desktop) {
       return Form(
         key: _formKey,
@@ -872,7 +951,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
                   maxWidth: AppBreakpoints.productDetailMaxWidth,
                 ),
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(28, 20, 28, 32),
+                  padding: EdgeInsets.fromLTRB(28, 20, 28, 32 + bottomInset),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -908,57 +987,120 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
     return Form(
       key: _formKey,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: compact
+            ? EdgeInsets.fromLTRB(14, 12, 14, 20 + bottomInset)
+            : EdgeInsets.fromLTRB(20, 16, 20, 32 + bottomInset),
         children: [
-          _buildVisibilitySwitch(),
-          const SizedBox(height: 8),
-          _buildImageSection(),
+          if (compact) ...[
+            _buildImageSection(compact: true),
+            const SizedBox(height: 12),
+            _buildVisibilitySwitch(compact: true),
+          ] else ...[
+            _buildVisibilitySwitch(),
+            const SizedBox(height: 8),
+            _buildImageSection(),
+          ],
           const SizedBox(height: 12),
-          _buildMainFields(),
-          _buildFormActions(desktop: false),
+          _buildMainFields(compact: compact),
+          if (!compact || _isEdit)
+            _buildFormActions(desktop: false, showSave: !compact),
         ],
       ),
     );
   }
 
-  Widget _buildFormBody() {
+  Widget _buildFormBody({required bool compact}) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final desktop = constraints.maxWidth >= AppBreakpoints.b2bDesktop;
-        return _buildFormContent(desktop: desktop);
+        return _buildFormContent(
+          desktop: desktop,
+          compact: compact,
+          bottomInset: MediaQuery.paddingOf(context).bottom,
+        );
       },
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final wide =
-        MediaQuery.sizeOf(context).width >= AppBreakpoints.b2bDesktop;
+    final width = MediaQuery.sizeOf(context).width;
+    final wide = width >= AppBreakpoints.b2bDesktop;
+    final compact = width < AppBreakpoints.mobileMenu;
+    final label = _isEdit ? 'Editar producto' : 'Añadir producto';
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final actions = <Widget>[
+      if (_isEdit && !wide)
+        IconButton(
+          tooltip: 'Imprimir etiqueta QR',
+          onPressed: _saving || _exportingLabel ? null : _downloadQrLabel,
+          icon: compact
+              ? const LucideIcon(LucideGlyph.scanLine, size: 21)
+              : const MaterialLucideIcon(Icons.qr_code_2),
+        ),
+      if (_isEdit)
+        IconButton(
+          tooltip: 'Compartir producto',
+          onPressed: () => showProductShareSheet(
+            context,
+            widget.initial!,
+          ),
+          icon: const MaterialLucideIcon(Icons.ios_share_rounded),
+        ),
+    ];
     return Scaffold(
+      extendBody: compact,
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surfaceTinted,
-        surfaceTintColor: Colors.transparent,
-        title: Text(_isEdit ? 'Editar producto' : 'Añadir producto'),
-        actions: [
-          if (_isEdit && !wide)
-            IconButton(
-              tooltip: 'Imprimir etiqueta QR',
-              onPressed: _saving || _exportingLabel ? null : _downloadQrLabel,
-              icon: const Icon(Icons.qr_code_2),
-            ),
-          if (_isEdit)
-            IconButton(
-              tooltip: 'Compartir producto',
-              onPressed: () => showProductShareSheet(
-                context,
-                widget.initial!,
-              ),
-              icon: const Icon(Icons.ios_share_rounded),
-            ),
-        ],
+      appBar: importerWorkflowAppBar(
+        context,
+        label,
+        desktop: () => AppBar(
+          backgroundColor: AppColors.surfaceTinted,
+          surfaceTintColor: Colors.transparent,
+          title: Text(label),
+          actions: actions,
+        ),
+        actions: actions,
       ),
-      body: _buildFormBody(),
+      body: _buildFormBody(compact: compact),
+      bottomNavigationBar: compact
+          ? SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    shape: const StadiumBorder(),
+                    shadows: [
+                      if (!_saving)
+                        BoxShadow(
+                          color: dark
+                              ? const Color(0x66000000)
+                              : const Color(0x40003280),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                    ],
+                  ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _saving ? null : _save,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Text(
+                        _saving
+                            ? 'Guardando…'
+                            : (_isEdit ? 'Guardar cambios' : 'Crear producto'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : null,
     );
   }
 }

@@ -1,4 +1,7 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 
 import 'importer_carrier_driver_model.dart';
 import 'importer_carrier_model.dart';
@@ -142,26 +145,43 @@ class _ImporterCarriersScreenState extends State<ImporterCarriersScreen> {
     final padding =
         EdgeInsets.fromLTRB(horizontalPadding, 16, horizontalPadding, 24);
 
+    final width = MediaQuery.sizeOf(context).width;
+    final mobile = width < AppBreakpoints.mobileMenu;
+    final scrollTabs =
+        mobile && width < MediaQuery.textScalerOf(context).scale(12) * 26;
+    final tabs = TabBar(
+      isScrollable: mobile ? scrollTabs : !isWide,
+      tabAlignment: scrollTabs ? TabAlignment.start : null,
+      labelPadding: mobile ? const EdgeInsets.symmetric(horizontal: 8) : null,
+      labelStyle: mobile
+          ? const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)
+          : null,
+      indicatorSize: mobile ? TabBarIndicatorSize.tab : null,
+      labelColor: mobile ? Colors.white : null,
+      unselectedLabelColor: mobile ? Colors.white70 : null,
+      indicatorColor: mobile ? Colors.white : null,
+      dividerColor: mobile ? Colors.transparent : null,
+      tabs: const [
+        Tab(text: 'Transportistas'),
+        Tab(text: 'Puntos de retiro'),
+        Tab(text: 'Política de envío'),
+      ],
+    );
+
     return DefaultTabController(
       length: 3,
       initialIndex: widget.openShippingPolicy ? 2 : 0,
       child: Scaffold(
         backgroundColor: theme.background,
-        appBar: AppBar(
-          title: const Text('Envíos y retiro'),
+        appBar: importerWorkflowAppBar(
+          context,
+          'Envíos y retiro',
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(48),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 960),
-                child: TabBar(
-                  isScrollable: !isWide,
-                  tabs: const [
-                    Tab(text: 'Transportistas'),
-                    Tab(text: 'Puntos de retiro'),
-                    Tab(text: 'Política de envío'),
-                  ],
-                ),
+                child: tabs,
               ),
             ),
           ),
@@ -174,12 +194,30 @@ class _ImporterCarriersScreenState extends State<ImporterCarriersScreen> {
                 ListView(
                   padding: padding,
                   children: [
-                    if (!_loading && _error == null && _carriers.isNotEmpty)
+                    if (mobile) ...[
+                      Text(
+                        'Transportistas',
+                        style: TextStyle(
+                          color: theme.textPrimary,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      if (!_loading && _error == null && _carriers.isNotEmpty)
+                        OutlinedButton.icon(
+                          onPressed: () => _openCarrierForm(),
+                          icon: const LucideIcon(LucideGlyph.plus, size: 18),
+                          label: const Text('Nuevo transportista'),
+                        ),
+                    ] else if (!_loading &&
+                        _error == null &&
+                        _carriers.isNotEmpty)
                       Align(
                         alignment: AlignmentDirectional.centerEnd,
                         child: FilledButton.icon(
                           onPressed: () => _openCarrierForm(),
-                          icon: const Icon(Icons.local_shipping_outlined),
+                          icon: const MaterialLucideIcon(Icons.local_shipping_outlined),
                           label: const Text('Nuevo transportista'),
                         ),
                       ),
@@ -204,6 +242,7 @@ class _ImporterCarriersScreenState extends State<ImporterCarriersScreen> {
                           padding: const EdgeInsets.only(bottom: 12),
                           child: _CarrierCard(
                             carrier: carrier,
+                            mobile: mobile,
                             onEdit: () => _openCarrierForm(carrier),
                             onDrivers: () => _openDrivers(carrier),
                             onDeactivate: carrier.isActive
@@ -220,7 +259,7 @@ class _ImporterCarriersScreenState extends State<ImporterCarriersScreen> {
                   padding: padding,
                   children: const [ImporterPickupLocationsPanel()],
                 ),
-                _ShippingPolicyTab(padding: padding),
+                _ShippingPolicyTab(padding: padding, mobile: mobile),
               ],
             ),
           ),
@@ -231,9 +270,10 @@ class _ImporterCarriersScreenState extends State<ImporterCarriersScreen> {
 }
 
 class _ShippingPolicyTab extends StatefulWidget {
-  const _ShippingPolicyTab({required this.padding});
+  const _ShippingPolicyTab({required this.padding, required this.mobile});
 
   final EdgeInsets padding;
+  final bool mobile;
 
   @override
   State<_ShippingPolicyTab> createState() => _ShippingPolicyTabState();
@@ -247,6 +287,9 @@ class _ShippingPolicyTabState extends State<_ShippingPolicyTab>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    if (widget.mobile) {
+      return ImporterEnvioPoliticaPanel(mobilePadding: widget.padding);
+    }
     return ListView(
       padding: widget.padding,
       children: const [ImporterEnvioPoliticaPanel()],
@@ -269,7 +312,7 @@ class _EmptyCarriersState extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
+              MaterialLucideIcon(
                 Icons.local_shipping_outlined,
                 size: 56,
                 color: AppColors.brandBlue.withOpacity(0.55),
@@ -293,7 +336,7 @@ class _EmptyCarriersState extends StatelessWidget {
               const SizedBox(height: 20),
               FilledButton.icon(
                 onPressed: onCreate,
-                icon: const Icon(Icons.add),
+                icon: const MaterialLucideIcon(Icons.add),
                 label: const Text('Agregar transportista'),
               ),
             ],
@@ -322,6 +365,7 @@ String _tarifaLabel(ImporterCarrierModel carrier) {
 class _CarrierCard extends StatelessWidget {
   const _CarrierCard({
     required this.carrier,
+    required this.mobile,
     required this.onEdit,
     required this.onDrivers,
     this.onDeactivate,
@@ -329,6 +373,7 @@ class _CarrierCard extends StatelessWidget {
   });
 
   final ImporterCarrierModel carrier;
+  final bool mobile;
   final VoidCallback onEdit;
   final VoidCallback onDrivers;
   final VoidCallback? onDeactivate;
@@ -336,6 +381,7 @@ class _CarrierCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
     final contactParts = <String>[
       if (carrier.contactName?.isNotEmpty == true) carrier.contactName!,
       carrier.contactPhone,
@@ -344,13 +390,14 @@ class _CarrierCard extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: mobile ? theme.surfaceCard : Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: AppDecorations.cardShadow,
+        border: Border.all(
+            color: mobile ? theme.borderSubtle : Colors.grey.shade200),
+        boxShadow: mobile ? null : AppDecorations.cardShadow,
       ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(mobile ? 12 : 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -360,13 +407,16 @@ class _CarrierCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: AppColors.brandBlueContainer,
+                    color: mobile
+                        ? theme.brandContainer
+                        : AppColors.brandBlueContainer,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(
-                    Icons.local_shipping_outlined,
-                    color: AppColors.brandBlue,
-                  ),
+                  child: mobile
+                      ? LucideIcon(LucideGlyph.truck,
+                          color: theme.brand, size: 21)
+                      : const MaterialLucideIcon(Icons.local_shipping_outlined,
+                          color: AppColors.brandBlue),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -378,13 +428,20 @@ class _CarrierCard extends StatelessWidget {
                           Expanded(
                             child: Text(
                               carrier.companyName,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w800,
-                                fontSize: 16,
+                                fontSize: mobile ? 15 : 16,
+                                color: mobile ? theme.textPrimary : null,
                               ),
                             ),
                           ),
-                          if (!carrier.isActive)
+                          if (mobile && carrier.isActive)
+                            _StatusChip(
+                              label: 'Activo',
+                              color: theme.successFg,
+                              background: theme.successBg,
+                            )
+                          else if (!carrier.isActive)
                             _StatusChip(
                               label: 'Inactivo',
                               color: AppColors.textSecondary,
@@ -405,7 +462,10 @@ class _CarrierCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            if (mobile)
+              Divider(height: 22, color: theme.borderSubtle)
+            else
+              const SizedBox(height: 12),
             _InfoRow(
               icon: Icons.map_outlined,
               label: 'Cobertura',
@@ -415,7 +475,7 @@ class _CarrierCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.payments_outlined,
+                MaterialLucideIcon(Icons.payments_outlined,
                     size: 16, color: AppColors.textSecondary),
                 const SizedBox(width: 8),
                 Expanded(
@@ -430,7 +490,8 @@ class _CarrierCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      CarrierPagoMetodoChips(metodos: carrier.acceptedPagoMetodos),
+                      CarrierPagoMetodoChips(
+                          metodos: carrier.acceptedPagoMetodos),
                     ],
                   ),
                 ),
@@ -449,18 +510,22 @@ class _CarrierCard extends StatelessWidget {
               children: [
                 OutlinedButton.icon(
                   onPressed: onEdit,
-                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  icon: mobile
+                      ? const LucideIcon(LucideGlyph.pencil, size: 18)
+                      : const MaterialLucideIcon(Icons.edit_outlined, size: 18),
                   label: const Text('Editar'),
                 ),
                 OutlinedButton.icon(
                   onPressed: onDrivers,
-                  icon: const Icon(Icons.person_outline, size: 18),
+                  icon: mobile
+                      ? const LucideIcon(LucideGlyph.user, size: 18)
+                      : const MaterialLucideIcon(Icons.person_outline, size: 18),
                   label: const Text('Conductores'),
                 ),
                 if (onDeactivate != null)
                   TextButton.icon(
                     onPressed: onDeactivate,
-                    icon: Icon(Icons.delete_outline,
+                    icon: MaterialLucideIcon(Icons.delete_outline,
                         size: 18, color: Colors.red.shade700),
                     label: Text(
                       'Desactivar',
@@ -470,7 +535,7 @@ class _CarrierCard extends StatelessWidget {
                 if (onActivate != null)
                   FilledButton.icon(
                     onPressed: onActivate,
-                    icon: const Icon(Icons.check, size: 18),
+                    icon: const MaterialLucideIcon(Icons.check, size: 18),
                     label: const Text('Activar'),
                   ),
               ],
@@ -498,7 +563,7 @@ class _InfoRow extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 16, color: AppColors.textSecondary),
+        MaterialLucideIcon(icon, size: 16, color: AppColors.textSecondary),
         const SizedBox(width: 8),
         Expanded(
           child: RichText(
@@ -543,7 +608,8 @@ class _StatusChip extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color),
+        style:
+            TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color),
       ),
     );
   }
@@ -615,7 +681,8 @@ class _CarrierDriversScreenState extends State<_CarrierDriversScreen> {
     await _load();
   }
 
-  Future<void> _setActive(ImporterCarrierDriverModel driver, bool active) async {
+  Future<void> _setActive(
+      ImporterCarrierDriverModel driver, bool active) async {
     if (!active) {
       final ok = await showDialog<bool>(
         context: context,
@@ -652,17 +719,18 @@ class _CarrierDriversScreenState extends State<_CarrierDriversScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isWide = MediaQuery.sizeOf(context).width >= AppBreakpoints.formMaxWidth;
+    final isWide =
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.formMaxWidth;
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        title: Text('Conductores · ${widget.carrier.companyName}'),
+      appBar: importerWorkflowAppBar(
+        context,
+        'Conductores · ${widget.carrier.companyName}',
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openDriverForm(),
-        backgroundColor: AppColors.brand,
-        icon: const Icon(Icons.person_add_outlined),
+        icon: const MaterialLucideIcon(Icons.person_add_outlined),
         label: const Text('Agregar'),
       ),
       body: _loading
@@ -725,7 +793,7 @@ class _DriversEmpty extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
+          MaterialLucideIcon(
             Icons.badge_outlined,
             size: 52,
             color: AppColors.brandBlue.withOpacity(0.55),
@@ -744,7 +812,7 @@ class _DriversEmpty extends StatelessWidget {
           const SizedBox(height: 18),
           FilledButton.icon(
             onPressed: onAdd,
-            icon: const Icon(Icons.person_add_outlined),
+            icon: const MaterialLucideIcon(Icons.person_add_outlined),
             label: const Text('Agregar conductor'),
           ),
         ],
@@ -800,7 +868,8 @@ class _DriverCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       driver.driverName,
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w800, fontSize: 16),
                     ),
                   ),
                   _StatusChip(
@@ -831,12 +900,12 @@ class _DriverCard extends StatelessWidget {
                 children: [
                   TextButton.icon(
                     onPressed: onEdit,
-                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    icon: const MaterialLucideIcon(Icons.edit_outlined, size: 18),
                     label: const Text('Editar'),
                   ),
                   TextButton.icon(
                     onPressed: onToggle,
-                    icon: Icon(
+                    icon: MaterialLucideIcon(
                       driver.isActive
                           ? Icons.person_off_outlined
                           : Icons.person_outline,
@@ -869,7 +938,7 @@ class _DriverLine extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 16, color: AppColors.textSecondary),
+        MaterialLucideIcon(icon, size: 16, color: AppColors.textSecondary),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -937,7 +1006,7 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
     return InputDecoration(
       labelText: label,
       hintText: hint,
-      prefixIcon: Icon(icon, color: AppColors.textSecondary),
+      prefixIcon: MaterialLucideIcon(icon, color: AppColors.textSecondary),
       filled: true,
       fillColor: AppColors.fieldFill,
       errorText: label.startsWith('Nombre') ? _nameError : null,
@@ -984,7 +1053,8 @@ class _DriverEditorDialogState extends State<_DriverEditorDialog> {
             children: [
               Text(
                 editing ? 'Editar conductor' : 'Nuevo conductor',
-                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                style:
+                    const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 4),
               Text(

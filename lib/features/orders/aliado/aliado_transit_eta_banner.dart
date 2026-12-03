@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 
@@ -48,7 +49,7 @@ class AliadoTransitEtaBanner extends StatelessWidget {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
+          MaterialLucideIcon(
             Icons.schedule_outlined,
             size: 16,
             color: Colors.teal.shade800,
@@ -94,7 +95,7 @@ class AliadoTransitEtaBanner extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
+            MaterialLucideIcon(
               Icons.local_shipping_outlined,
               size: 22,
               color: tealInk,
@@ -179,7 +180,7 @@ class AliadoTransitEtaChip extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final tealInk = dark ? const Color(0xFF80CBC4) : Colors.teal.shade900;
     return Chip(
-      avatar: Icon(
+      avatar: MaterialLucideIcon(
         Icons.schedule,
         size: 16,
         color: tealInk,

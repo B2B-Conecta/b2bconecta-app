@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'importer_carrier_model.dart';
@@ -159,7 +160,7 @@ class _CheckoutCarrierSelectionSheetState
               ),
               IconButton(
                 onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close),
+                icon: const MaterialLucideIcon(Icons.close),
               ),
             ],
           ),
@@ -210,7 +211,6 @@ class _CheckoutCarrierSelectionSheetState
           FilledButton(
             onPressed: _loading || !_canConfirm ? null : _confirm,
             style: FilledButton.styleFrom(
-              backgroundColor: AppColors.brand,
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
             child: const Text(
@@ -395,7 +395,7 @@ class _ChipLabel extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: AppColors.textSecondary),
+        MaterialLucideIcon(icon, size: 14, color: AppColors.textSecondary),
         const SizedBox(width: 4),
         Text(text, style: const TextStyle(fontSize: 12)),
       ],

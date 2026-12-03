@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/core/utils/stored_file_page.dart';
@@ -165,7 +166,7 @@ class _ImporterOrderFleteComprobanteSectionState
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.hourglass_top_outlined,
+                MaterialLucideIcon(Icons.hourglass_top_outlined,
                     size: 20, color: Colors.amber.shade900),
                 const SizedBox(width: 10),
                 Expanded(
@@ -227,7 +228,7 @@ class _ImporterOrderFleteComprobanteSectionState
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: _busy ? null : () => _abrirComprobante(context),
-            icon: const Icon(Icons.open_in_new_outlined, size: 18),
+            icon: const MaterialLucideIcon(Icons.open_in_new_outlined, size: 18),
             label: const Text('Ver comprobante del flete'),
           ),
           if (puedeConfirmar) ...[

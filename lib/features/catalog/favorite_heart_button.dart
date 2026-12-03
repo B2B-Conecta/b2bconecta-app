@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -27,8 +28,8 @@ class FavoriteHeartButton extends StatelessWidget {
           onPressed: () => _toggle(context),
           tooltip: saved ? 'Quitar de favoritos' : 'Guardar en favoritos',
           isSelected: saved,
-          icon: const Icon(Icons.favorite_border),
-          selectedIcon: const Icon(Icons.favorite),
+          icon: const MaterialLucideIcon(Icons.favorite_border),
+          selectedIcon: const MaterialLucideIcon(Icons.favorite),
           style: IconButton.styleFrom(
             minimumSize: Size.square(size),
             maximumSize: Size.square(size),

@@ -7,12 +7,18 @@ import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/orders/shared/orders_service.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
+import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
 
 /// Últimos pedidos del importador (máximo 5) para operar desde Inicio.
 class ImporterRecentOrdersCard extends StatefulWidget {
-  const ImporterRecentOrdersCard({super.key, this.reloadToken = 0});
+  const ImporterRecentOrdersCard({
+    super.key,
+    this.reloadToken = 0,
+    this.mobileHome = false,
+  });
 
   final int reloadToken;
+  final bool mobileHome;
 
   @override
   State<ImporterRecentOrdersCard> createState() =>
@@ -39,10 +45,13 @@ class _ImporterRecentOrdersCardState extends State<ImporterRecentOrdersCard> {
   Future<List<TransactionRequestModel>> _load() async {
     try {
       final rows =
-          await OrdersService.fetchUnifiedTransactionRequestsForImporter();
+          await OrdersService.fetchUnifiedTransactionRequestsForImporter(
+        limit: 5,
+      );
       if (rows.length <= 5) return rows;
       return rows.sublist(0, 5);
     } catch (_) {
+      if (widget.mobileHome) rethrow;
       return const [];
     }
   }
@@ -62,7 +71,7 @@ class _ImporterRecentOrdersCardState extends State<ImporterRecentOrdersCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            mobile
+            mobile && !widget.mobileHome
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -96,8 +105,9 @@ class _ImporterRecentOrdersCardState extends State<ImporterRecentOrdersCard> {
                       Expanded(
                         child: Text(
                           'Actividad reciente',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          maxLines: widget.mobileHome ? null : 1,
+                          overflow:
+                              widget.mobileHome ? null : TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
@@ -105,16 +115,40 @@ class _ImporterRecentOrdersCardState extends State<ImporterRecentOrdersCard> {
                           ),
                         ),
                       ),
-                      const TextButton(
-                        onPressed: MainShellTabController.navigateToPedidosTab,
-                        child: Text('Ver todos los pedidos'),
-                      ),
+                      if (widget.mobileHome)
+                        const Flexible(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed:
+                                  MainShellTabController.navigateToPedidosTab,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text('Ver todos',
+                                        textAlign: TextAlign.end),
+                                  ),
+                                  LucideIcon(LucideGlyph.chevronRight,
+                                      size: 16),
+                                ],
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        const TextButton(
+                          onPressed:
+                              MainShellTabController.navigateToPedidosTab,
+                          child: Text('Ver todos los pedidos'),
+                        ),
                     ],
                   ),
-            Text(
-              'Últimos pedidos recibidos',
-              style: TextStyle(fontSize: 12, color: theme.textSecondary),
-            ),
+            if (!widget.mobileHome)
+              Text(
+                'Últimos pedidos recibidos',
+                style: TextStyle(fontSize: 12, color: theme.textSecondary),
+              ),
             const SizedBox(height: 8),
             FutureBuilder<List<TransactionRequestModel>>(
               future: _future,
@@ -127,6 +161,12 @@ class _ImporterRecentOrdersCardState extends State<ImporterRecentOrdersCard> {
                       color: theme.brand,
                       backgroundColor: theme.borderSubtle,
                     ),
+                  );
+                }
+                if (snapshot.hasError) {
+                  return TextButton(
+                    onPressed: () => setState(() => _future = _load()),
+                    child: const Text('Reintentar cargar los pedidos'),
                   );
                 }
                 final rows = snapshot.data ?? const [];
@@ -144,16 +184,131 @@ class _ImporterRecentOrdersCardState extends State<ImporterRecentOrdersCard> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (var i = 0; i < rows.length; i++)
-                      _RecentOrderRow(
-                        order: rows[i],
-                        zebra: i.isOdd,
-                        stacked: mobile,
-                      ),
+                      if (widget.mobileHome)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: _MobileRecentOrderRow(order: rows[i]),
+                        )
+                      else
+                        _RecentOrderRow(
+                          order: rows[i],
+                          zebra: i.isOdd,
+                          stacked: mobile,
+                        ),
                   ],
                 );
               },
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MobileRecentOrderRow extends StatelessWidget {
+  const _MobileRecentOrderRow({required this.order});
+
+  final TransactionRequestModel order;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    final buyer = order.aliadoBusinessName?.trim();
+    final (background, foreground) = switch (order.status) {
+      TransactionRequestStatus.entregado => (
+          theme.successBg,
+          theme.textPrimary
+        ),
+      TransactionRequestStatus.pendiente ||
+      TransactionRequestStatus.enPreparacion ||
+      TransactionRequestStatus.pedidoListo =>
+        (theme.warningBg, theme.textPrimary),
+      TransactionRequestStatus.rechazado => (
+          theme.surfaceCard,
+          theme.textSecondary
+        ),
+      _ => (theme.brandContainer, theme.textPrimary),
+    };
+    final amount =
+        '${formatRefAmount(order.precioTotal)} ${order.amountCurrencyLabel}';
+    return Material(
+      color: theme.surfaceSubtle,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: () => MainShellTabController.openImporterOrder(order.id),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+          child: Row(
+            children: [
+              SizedBox.square(
+                dimension: 36,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: theme.surfaceCard,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Center(
+                    child: LucideIcon(
+                      LucideGlyph.store,
+                      size: 19,
+                      color: theme.brand,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      buyer == null || buyer.isEmpty ? 'Tienda' : buyer,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 3),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: background,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        child: Text(
+                          order.statusLabelEs(),
+                          style: TextStyle(
+                            color: foreground,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                flex: 2,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    amount,
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

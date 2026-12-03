@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import '../onboarding/retailer_induction.dart';
 import 'dart:async';
 
@@ -933,6 +934,14 @@ class _CartScreenState extends State<CartScreen> {
   Widget build(BuildContext context) {
     return RetailerTourScreen(
       stop: RetailerTourStop.cart,
+      cartBlockedReason: !_cart.canEdit
+          ? 'Cuando termines de recuperar tu bolsa, puedes seguir la guía.'
+          : _cart.pendingCheckoutAttempt != null
+              ? 'Revisa tu pedido pendiente para poder continuar con la guía.'
+              : _cart.isEmpty
+                  ? 'Agrega un repuesto desde el catálogo para ver su envío y los mínimos del proveedor.'
+                  : null,
+      minimumsMet: _meetsSupplierMinimums,
       child: _buildScreen(context),
     );
   }
@@ -981,7 +990,7 @@ class _CartScreenState extends State<CartScreen> {
                           _submitting || _choosingDelivery || _cart.restoring
                               ? null
                               : _recoverPendingCheckout,
-                      icon: const Icon(Icons.refresh),
+                      icon: const MaterialLucideIcon(Icons.refresh),
                       label: const Text('Verificar confirmación anterior')))),
       body: _cart.restoring || (_cart.isEmpty && !_cart.canEdit)
           ? Center(
@@ -1038,10 +1047,12 @@ class _CartScreenState extends State<CartScreen> {
                           ),
                         ),
                         const SizedBox(height: 24),
-                        FilledButton.icon(
-                            onPressed: () => Navigator.of(context).pop(),
-                            icon: const Icon(Icons.search),
-                            label: const Text('Explorar catálogo')),
+                        RetailerTourTarget(
+                          child: FilledButton.icon(
+                              onPressed: () => Navigator.of(context).pop(),
+                              icon: const MaterialLucideIcon(Icons.search),
+                              label: const Text('Explorar catálogo')),
+                        ),
                       ],
                     ),
                   ),
@@ -1235,9 +1246,8 @@ class _CartScreenState extends State<CartScreen> {
                               child: FilledButton(
                                 onPressed: canConfirm ? _checkout : null,
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFF004BDD),
                                   disabledBackgroundColor:
-                                      const Color(0xFF004BDD).withOpacity(0.35),
+                                      AppColors.primaryAction.withOpacity(0.35),
                                   minimumSize: const Size(double.infinity, 50),
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 12, vertical: 14),
@@ -1299,9 +1309,8 @@ class _CartScreenState extends State<CartScreen> {
                                   child: FilledButton(
                                     onPressed: canConfirm ? _checkout : null,
                                     style: FilledButton.styleFrom(
-                                      backgroundColor: const Color(0xFF004BDD),
                                       disabledBackgroundColor:
-                                          const Color(0xFF004BDD).withOpacity(0.35),
+                                          AppColors.primaryAction.withOpacity(0.35),
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(14),
                                       ),
@@ -1636,7 +1645,7 @@ class _CartLineCard extends StatelessWidget {
 
   Widget _thumbPlaceholder() => ColoredBox(
       color: AppColors.surfaceTinted,
-      child: Icon(Icons.image_outlined, color: AppColors.textMuted, size: 24));
+      child: MaterialLucideIcon(Icons.image_outlined, color: AppColors.textMuted, size: 24));
 }
 
 class _CartQuantityControl extends StatelessWidget {
@@ -1916,7 +1925,7 @@ class _QtyButton extends StatelessWidget {
             child: SizedBox(
               width: 44,
               height: 44,
-              child: Icon(
+              child: MaterialLucideIcon(
                 icon,
                 size: 18,
                 color: enabled

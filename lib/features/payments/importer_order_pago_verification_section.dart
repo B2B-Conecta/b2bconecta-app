@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'mobile_payment_declaration_summary.dart';
 
@@ -12,6 +13,7 @@ import 'package:motolink_pro_app/features/ads/meta_pixel.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/features/orders/shared/b2b_order_panel_widgets.dart';
+import 'package:motolink_pro_app/features/orders/importador/importer_order_payment_status.dart';
 
 /// Verificación del comprobante declarado por el aliado (Zelle, Pago Móvil, USDT, transferencia, efectivo).
 class ImporterOrderPagoVerificationSection extends StatefulWidget {
@@ -23,6 +25,7 @@ class ImporterOrderPagoVerificationSection extends StatefulWidget {
     /// En el mismo panel, varias líneas: el padre muestra el producto; oculta el título repetido.
     this.hideMajorTitle = false,
     this.compactHelp = false,
+    this.mobileManagement = false,
 
     /// Mismo carrito e importador: un comprobante y una revisión para todas las líneas.
     this.bundleLines,
@@ -32,6 +35,7 @@ class ImporterOrderPagoVerificationSection extends StatefulWidget {
   final VoidCallback onChanged;
   final bool hideMajorTitle;
   final bool compactHelp;
+  final bool mobileManagement;
 
   /// Si se informa con 2+ filas, la UI y la acción de aprobar/rechazar aplican a todas.
   final List<TransactionRequestModel>? bundleLines;
@@ -51,6 +55,10 @@ class _ImporterOrderPagoVerificationSectionState
   List<TransactionRequestModel> get _lines =>
       _usaBundle ? widget.bundleLines! : [widget.request];
 
+  bool get _canReview =>
+      _lines.every(importerCanReviewPayment) &&
+      importerPaymentProofPaths(_lines).length <= 1;
+
   Future<void> _abrirComprobante(BuildContext context) {
     return showOrderPaymentProofPreview(context, _comprobanteRefParaAbrir());
   }
@@ -63,15 +71,20 @@ class _ImporterOrderPagoVerificationSectionState
   }
 
   Future<void> _setEstado(BuildContext context, String estado) async {
+    if (_busy || !_canReview) return;
+    final onChanged = widget.onChanged;
+    final mobileManagement = widget.mobileManagement;
     String? nota;
     if (estado == PagoRevisionEstado.rechazado) {
-      final ctrl = TextEditingController();
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Rechazar comprobante'),
+          title: Text(
+              mobileManagement && !_comprobanteRefParaAbrir().hasComprobantePago
+                  ? 'Rechazar declaración'
+                  : 'Rechazar comprobante'),
           content: TextField(
-            controller: ctrl,
+            onChanged: (value) => nota = value.trim(),
             maxLines: 3,
             decoration: const InputDecoration(
               labelText: 'Motivo (opcional)',
@@ -90,14 +103,13 @@ class _ImporterOrderPagoVerificationSectionState
           ],
         ),
       );
-      nota = ctrl.text.trim();
-      ctrl.dispose();
-      if (confirmed != true || !context.mounted) return;
+      if (confirmed != true || !context.mounted || _busy || !_canReview) return;
     }
 
     setState(() => _busy = true);
     try {
-      final ids = _lines.map((e) => e.id).toList();
+      final lines = _lines;
+      final ids = lines.map((e) => e.id).toList();
       if (_usaBundle) {
         await SupabaseService.importadorSetPagoRevisionEstadoBundle(
           transactionRequestIds: ids,
@@ -112,14 +124,14 @@ class _ImporterOrderPagoVerificationSectionState
         );
       }
       if (estado == PagoRevisionEstado.aprobado) {
-        final groupId = _lines.first.checkoutGroupId?.trim();
+        final groupId = lines.first.checkoutGroupId?.trim();
         if (groupId != null && groupId.isNotEmpty) {
           trackPurchase(
             orderId: groupId,
-            valueUsd: _lines.fold<double>(0, (s, l) => s + l.precioTotal),
+            valueUsd: lines.fold<double>(0, (s, l) => s + l.precioTotal),
           );
         } else {
-          for (final line in _lines) {
+          for (final line in lines) {
             trackPurchase(
               orderId: line.id,
               valueUsd: line.precioTotal,
@@ -127,7 +139,10 @@ class _ImporterOrderPagoVerificationSectionState
           }
         }
       }
-      if (!context.mounted) return;
+      if (!context.mounted) {
+        if (mobileManagement) onChanged();
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -138,8 +153,9 @@ class _ImporterOrderPagoVerificationSectionState
           behavior: SnackBarBehavior.floating,
         ),
       );
-      widget.onChanged();
+      onChanged();
     } catch (e) {
+      if (mobileManagement) onChanged();
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error: $e')),
@@ -147,27 +163,6 @@ class _ImporterOrderPagoVerificationSectionState
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  static bool _puedeConfirmarPago(TransactionRequestModel r) {
-    if (r.status == TransactionRequestStatus.rechazado) return false;
-
-    final pe = r.pagoEstadoRevisionEfectivo;
-    if (pe == PagoRevisionEstado.aprobado ||
-        pe == PagoRevisionEstado.rechazado) {
-      return false;
-    }
-
-    final enRevision = pe == PagoRevisionEstado.enRevision;
-    final morosoConComprobante = r.status ==
-            TransactionRequestStatus.entregado &&
-        r.esPedidoMoroso &&
-        pe == PagoRevisionEstado.pendiente &&
-        (r.hasComprobantePago || r.pagoMetodo?.trim() == PagoMetodo.efectivo);
-
-    if (!enRevision && !morosoConComprobante) return false;
-    if (r.hasComprobantePago) return true;
-    return r.pagoMetodo?.trim() == PagoMetodo.efectivo;
   }
 
   static String _labelConfirmarPago(TransactionRequestModel r) {
@@ -206,20 +201,55 @@ class _ImporterOrderPagoVerificationSectionState
 
   @override
   Widget build(BuildContext context) {
+    if (widget.mobileManagement) return _mobileActions(context);
     if (_usaBundle) {
       return _buildBundle(context);
     }
     return _buildSingle(context);
   }
 
+  Widget _mobileActions(BuildContext context) {
+    final ref = _comprobanteRefParaAbrir();
+    final differentProofs = importerPaymentProofPaths(_lines).length > 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (differentProofs)
+          const Text(
+              'Las partidas tienen comprobantes distintos. Abre el comprobante de referencia y contacta a soporte si necesitas conciliarlos.'),
+        if (ref.hasComprobantePago)
+          OutlinedButton.icon(
+            onPressed: _busy ? null : () => _abrirComprobante(context),
+            icon: const MaterialLucideIcon(Icons.receipt_long_outlined, size: 18),
+            label: Text(differentProofs
+                ? 'Ver comprobante de referencia'
+                : 'Ver comprobante'),
+          ),
+        if (_canReview) ...[
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: _busy
+                ? null
+                : () => _setEstado(context, PagoRevisionEstado.aprobado),
+            child: Text(_labelConfirmarPago(ref)),
+          ),
+          TextButton(
+            onPressed: _busy
+                ? null
+                : () => _setEstado(context, PagoRevisionEstado.rechazado),
+            child: Text(ref.hasComprobantePago
+                ? 'Rechazar comprobante'
+                : 'Rechazar declaración'),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _buildBundle(BuildContext context) {
     final ref = _comprobanteRefParaAbrir();
 
-    final pathsDistintos = _lines
-        .map((e) => e.comprobantePagoStoragePath?.trim() ?? '')
-        .where((p) => p.isNotEmpty)
-        .toSet()
-        .length;
+    final pathsDistintos = importerPaymentProofPaths(_lines).length;
 
     final estadosDistintos =
         _lines.map((e) => e.pagoEstadoRevisionEfectivo).toSet();
@@ -227,11 +257,7 @@ class _ImporterOrderPagoVerificationSectionState
         ? estadosDistintos.first
         : ref.pagoEstadoRevisionEfectivo;
 
-    final algunoRechazado =
-        _lines.any((r) => r.status == TransactionRequestStatus.rechazado);
-    final todosConfirmables = _lines.every(_puedeConfirmarPago);
-    final mostrarAcciones =
-        !algunoRechazado && todosConfirmables && pathsDistintos <= 1;
+    final mostrarAcciones = _canReview;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -315,7 +341,7 @@ class _ImporterOrderPagoVerificationSectionState
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _abrirComprobante(context),
-              icon: const Icon(Icons.receipt_long_outlined, size: 18),
+              icon: const MaterialLucideIcon(Icons.receipt_long_outlined, size: 18),
               label: Text(pathsDistintos > 1
                   ? 'Ver comprobante (referencia)'
                   : 'Ver comprobante'),
@@ -338,7 +364,7 @@ class _ImporterOrderPagoVerificationSectionState
               ),
             ),
           ],
-          if (!_lines.any(_puedeConfirmarPago))
+          if (!_lines.any(importerCanReviewPayment))
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: _paymentHelp(
@@ -356,7 +382,7 @@ class _ImporterOrderPagoVerificationSectionState
   Widget _buildSingle(BuildContext context) {
     final r = widget.request;
     final pe = r.pagoEstadoRevisionEfectivo;
-    final mostrarAcciones = _puedeConfirmarPago(r);
+    final mostrarAcciones = importerCanReviewPayment(r);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -413,7 +439,7 @@ class _ImporterOrderPagoVerificationSectionState
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _abrirComprobante(context),
-              icon: const Icon(Icons.receipt_long_outlined, size: 18),
+              icon: const MaterialLucideIcon(Icons.receipt_long_outlined, size: 18),
               label: const Text('Ver comprobante'),
             ),
           ],
@@ -448,7 +474,7 @@ class _ImporterOrderPagoVerificationSectionState
               ),
             ),
           ],
-          if (!_puedeConfirmarPago(r) &&
+          if (!mostrarAcciones &&
               pe != PagoRevisionEstado.aprobado &&
               pe != PagoRevisionEstado.rechazado)
             Padding(

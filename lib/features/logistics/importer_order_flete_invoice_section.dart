@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:motolink_pro_app/core/utils/document_pick_utils.dart';
 import 'package:flutter/material.dart';
 
@@ -120,7 +121,7 @@ class _ImporterOrderFleteInvoiceSectionState
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: () => _abrir(context),
-            icon: const Icon(Icons.open_in_new_outlined, size: 18),
+            icon: const MaterialLucideIcon(Icons.open_in_new_outlined, size: 18),
             label: const Text('Ver / descargar'),
           ),
         ],

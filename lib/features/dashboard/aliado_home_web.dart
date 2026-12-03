@@ -7,24 +7,20 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
     final theme = B2BThemeExtension.of(context);
     return Scaffold(
       backgroundColor: theme.background,
-      body: Column(children: [
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: _refresh,
-            child: FutureBuilder<AliadoHomeData>(
-              future: _data,
-              builder: (context, snapshot) {
-                return CustomScrollView(
-                  key: const PageStorageKey('aliado-inicio'),
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: _webSlivers(snapshot),
-                );
-              },
-            ),
-          ),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: FutureBuilder<AliadoHomeData>(
+          future: _data,
+          builder: (context, snapshot) {
+            return CustomScrollView(
+              key: const PageStorageKey('aliado-inicio'),
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: _webSlivers(snapshot),
+            );
+          },
         ),
-        CatalogCartBar(onOpen: _cart),
-      ]),
+      ),
+      bottomNavigationBar: CatalogCartBar(onOpen: _cart),
     );
   }
 
@@ -472,6 +468,7 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
                 part: part,
                 profile: widget.profile,
                 onDetails: () => _openPart(part),
+                onAdded: _confirmBagAddition,
               ),
             ),
           ],
@@ -1796,11 +1793,13 @@ class _WebAddButton extends StatelessWidget {
     required this.part,
     required this.profile,
     required this.onDetails,
+    required this.onAdded,
   });
 
   final PartModel part;
   final ProfileModel profile;
   final VoidCallback onDetails;
+  final void Function(BuildContext, int) onAdded;
 
   @override
   Widget build(BuildContext context) {
@@ -1808,7 +1807,7 @@ class _WebAddButton extends StatelessWidget {
     final cart = CartService.instance;
     return ListenableBuilder(
       listenable: cart,
-      builder: (_, __) {
+      builder: (context, _) {
         final added = CartProductActions.lineFor(part, cart) != null;
         final blocked = CartProductActions.blockReason(
           part: part,
@@ -1829,10 +1828,13 @@ class _WebAddButton extends StatelessWidget {
             ? null
             : opensDetails
                 ? onDetails
-                : () => CartProductActions.addMinimum(
-                      part: part,
-                      profile: profile,
-                      cart: cart,
+                : () => onAdded(
+                      context,
+                      CartProductActions.addMinimum(
+                        part: part,
+                        profile: profile,
+                        cart: cart,
+                      ),
                     );
         final radius = RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),

@@ -18,6 +18,9 @@ class PromoCampaignModel {
     this.productIds = const [],
     this.discountPercent,
     this.productDiscountPercents = const {},
+    this.productQuantities = const {},
+    this.comboCurrencyMode = comboCurrencyUsd,
+    this.comboPriceUsd,
     required this.actionType,
     required this.startsAt,
     required this.endsAt,
@@ -37,6 +40,10 @@ class PromoCampaignModel {
   static const actionExternalUrl = 'external_url';
   static const actionOpenStore = 'open_store';
   static const actionOpenProduct = 'open_product';
+  static const actionOpenCombo = 'open_combo';
+  static const comboCurrencyUsd = 'usd';
+  static const comboCurrencyRef = 'ref';
+  static const comboCurrencyBoth = 'both';
 
   static const sponsorImportador = 'importador';
   static const sponsorTercero = 'tercero';
@@ -81,6 +88,12 @@ class PromoCampaignModel {
   /// % de esta valla por producto. Sin clave hereda [discountPercent].
   /// 0 = ese producto queda sin descuento de esta valla.
   final Map<String, double> productDiscountPercents;
+  /// Cantidad fija por SKU de una oferta tipo combo.
+  final Map<String, int> productQuantities;
+  /// Combos siempre se definen en divisas (USD); se conserva por compatibilidad.
+  final String comboCurrencyMode;
+  /// Monto promocional fijo del combo en divisas (USD).
+  final double? comboPriceUsd;
   final String actionType;
   final DateTime startsAt;
   final DateTime endsAt;
@@ -148,10 +161,12 @@ class PromoCampaignModel {
       importadorId!.trim().isNotEmpty;
 
   bool get opensProduct =>
-      actionType == actionOpenProduct &&
+      (actionType == actionOpenProduct || actionType == actionOpenCombo) &&
       importadorId != null &&
       importadorId!.trim().isNotEmpty &&
       resolvedProductIds.isNotEmpty;
+
+  bool get opensCombo => opensProduct && actionType == actionOpenCombo;
 
   bool get hasProductDiscount {
     if (resolvedProductIds.isEmpty) return false;
@@ -179,6 +194,36 @@ class PromoCampaignModel {
 
   bool get isTappable =>
       filtersImporter || opensExternalUrl || opensStore || opensProduct;
+
+  static Map<String, int> parseProductQuantities(dynamic raw) {
+    if (raw is! Map) return const {};
+    final out = <String, int>{};
+    raw.forEach((key, value) {
+      final id = key.toString().trim();
+      final qty = value is num ? value.toInt() : int.tryParse('$value');
+      if (id.isNotEmpty && qty != null && qty > 0) out[id] = qty;
+    });
+    return out;
+  }
+
+  static String parseComboCurrencyMode(dynamic raw) {
+    final mode = raw?.toString().trim().toLowerCase();
+    if (mode == comboCurrencyUsd ||
+        mode == comboCurrencyRef ||
+        mode == comboCurrencyBoth) {
+      return mode!;
+    }
+    return comboCurrencyUsd;
+  }
+
+  static double? parseComboPriceUsd(dynamic raw) {
+    if (raw == null) return null;
+    final n = raw is num
+        ? raw.toDouble()
+        : double.tryParse(raw.toString().trim().replaceAll(',', '.'));
+    if (n == null || n <= 0 || n >= 100000000) return null;
+    return double.parse(n.toStringAsFixed(2));
+  }
 
   static double? parseDiscountPercent(dynamic raw) {
     if (raw == null) return null;
@@ -218,8 +263,11 @@ class PromoCampaignModel {
   }
 
   String get destinationCtaLabel {
+    if (opensCombo) return 'Ver combo y agregar';
     if (opensProduct) {
-      return resolvedProductIds.length > 1 ? 'Ver productos' : 'Ver producto';
+      return resolvedProductIds.length > 1
+          ? 'Ver ofertas y agregar'
+          : 'Ver oferta y agregar';
     }
     if (opensStore) return 'Ver vitrina';
     if (filtersImporter) return 'Ver proveedor';
@@ -289,6 +337,9 @@ class PromoCampaignModel {
       productDiscountPercents: parseProductDiscountPercents(
         json['product_discount_percents'],
       ),
+      productQuantities: parseProductQuantities(json['product_quantities']),
+      comboCurrencyMode: parseComboCurrencyMode(json['combo_currency_mode']),
+      comboPriceUsd: parseComboPriceUsd(json['combo_price_usd']),
       actionType: json['action_type']?.toString() ?? actionNone,
       startsAt: DateTime.parse(json['starts_at'].toString()).toLocal(),
       endsAt: DateTime.parse(json['ends_at'].toString()).toLocal(),
@@ -314,6 +365,12 @@ class PromoCampaignModel {
     }
     return out;
   }
+
+  Map<String, int> _productQuantityJson(List<String> ids) => {
+        for (final id in ids)
+          if (productQuantities[id] != null && productQuantities[id]! > 0)
+            id: productQuantities[id]!,
+      };
 
   Map<String, dynamic> toInsertJson({required String createdBy}) {
     final ids = resolvedProductIds;
@@ -342,6 +399,11 @@ class PromoCampaignModel {
       'product_ids': ids,
       'discount_percent': hasProductDiscount ? discountPercent : null,
       'product_discount_percents': _productDiscountJson(ids),
+      'product_quantities': _productQuantityJson(ids),
+      'combo_currency_mode':
+          actionType == actionOpenCombo ? comboCurrencyUsd : comboCurrencyMode,
+      'combo_price_usd':
+          actionType == actionOpenCombo ? comboPriceUsd : null,
       'action_type': actionType,
       'starts_at': startsAt.toUtc().toIso8601String(),
       'ends_at': endsAt.toUtc().toIso8601String(),
@@ -386,6 +448,11 @@ class PromoCampaignModel {
       'product_ids': ids,
       'discount_percent': hasProductDiscount ? discountPercent : null,
       'product_discount_percents': _productDiscountJson(ids),
+      'product_quantities': _productQuantityJson(ids),
+      'combo_currency_mode':
+          actionType == actionOpenCombo ? comboCurrencyUsd : comboCurrencyMode,
+      'combo_price_usd':
+          actionType == actionOpenCombo ? comboPriceUsd : null,
       'action_type': actionType,
       'starts_at': startsAt.toUtc().toIso8601String(),
       'ends_at': endsAt.toUtc().toIso8601String(),
@@ -427,6 +494,9 @@ class PromoCampaignModel {
       productDiscountPercents: parseProductDiscountPercents(
         json['product_discount_percents'],
       ),
+      productQuantities: parseProductQuantities(json['product_quantities']),
+      comboCurrencyMode: parseComboCurrencyMode(json['combo_currency_mode']),
+      comboPriceUsd: parseComboPriceUsd(json['combo_price_usd']),
       actionType: json['action_type']?.toString() ?? actionNone,
       startsAt: _parseRpcDate(json['starts_at']),
       endsAt: _parseRpcDate(json['ends_at']),

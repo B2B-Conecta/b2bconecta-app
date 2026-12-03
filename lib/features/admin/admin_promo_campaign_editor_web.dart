@@ -215,16 +215,29 @@ extension _PromoCampaignEditorDesktop on _PromoCampaignEditorSheetState {
   }
 
   Widget _rightColumn(B2BThemeExtension theme) {
+    final isPopup = _type == PromoCampaignModel.typePopup;
+    final desktopAspect = isPopup
+        ? PromoPopupCreativeSpec.desktopAspect
+        : PromoBannerSpec.webFrameAspect;
+    final mobileAspect = isPopup
+        ? PromoPopupCreativeSpec.mobileAspect
+        : PromoBannerSpec.mobileAspect;
+    final desktopSize = isPopup
+        ? PromoPopupCreativeSpec.desktopRecommended
+        : PromoBannerSpec.webFrameSize;
+    final mobileSize = isPopup
+        ? PromoPopupCreativeSpec.mobileRecommended
+        : PromoBannerSpec.mobileRecommended;
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 16, 22, 20),
       children: [
         _section(theme, 'Creatividades'),
         _creativeCard(
           theme,
-          title: 'Banner escritorio',
-          spec: '1320 × 493 px',
-          note: 'Al subir, la imagen se ajusta sola a 1320 × 493 px.',
-          aspect: PromoBannerSpec.webFrameAspect,
+          title: isPopup ? 'Pop-up escritorio' : 'Banner escritorio',
+          spec: '${desktopSize.width.toInt()} × ${desktopSize.height.toInt()} px · proporción ${isPopup ? '3:2' : '2.68:1'}',
+          note: 'Al subir, la imagen se ajusta a ${desktopSize.width.toInt()} × ${desktopSize.height.toInt()} px.',
+          aspect: desktopAspect,
           url: _imageUrl,
           sizeLabel: _imageWidth != null && _imageHeight != null
               ? '$_imageWidth×$_imageHeight px'
@@ -245,11 +258,10 @@ extension _PromoCampaignEditorDesktop on _PromoCampaignEditorSheetState {
         const SizedBox(height: 14),
         _creativeCard(
           theme,
-          title: 'Banner móvil',
-          spec: '1500 × 500 px · proporción 3:1 · opcional',
-          note:
-              'Opcional. Al subir, se ajusta a 1500 × 500 px. Si no se sube, se usará la imagen de escritorio.',
-          aspect: PromoBannerSpec.mobileAspect,
+          title: isPopup ? 'Pop-up móvil' : 'Banner móvil',
+          spec: '${mobileSize.width.toInt()} × ${mobileSize.height.toInt()} px · proporción ${isPopup ? '4:5' : '3:1'} · opcional',
+          note: 'Opcional. Al subir, se ajusta a ${mobileSize.width.toInt()} × ${mobileSize.height.toInt()} px. Si no se sube, se usará la imagen de escritorio.',
+          aspect: mobileAspect,
           url: _mobileImageUrl,
           sizeLabel: _mobileImageWidth != null && _mobileImageHeight != null
               ? '$_mobileImageWidth×$_mobileImageHeight px'
@@ -430,6 +442,10 @@ extension _PromoCampaignEditorDesktop on _PromoCampaignEditorSheetState {
                 child: _promoDropdownLabel('Producto(s) específico(s)'),
               ),
               DropdownMenuItem(
+                value: PromoCampaignModel.actionOpenCombo,
+                child: _promoDropdownLabel('Combo (cantidades y monto en divisa)'),
+              ),
+              DropdownMenuItem(
                 value: PromoCampaignModel.actionNone,
                 child: _promoDropdownLabel('Solo informativa'),
               ),
@@ -437,12 +453,12 @@ extension _PromoCampaignEditorDesktop on _PromoCampaignEditorSheetState {
       onChanged: (v) {
         _desktopSet(() {
           _actionType = v ?? _actionType;
-          if (_actionType != PromoCampaignModel.actionOpenProduct) {
+          if (!_usesProducts) {
             _selectedProductIds.clear();
             _products = const [];
           }
         });
-        if (_actionType == PromoCampaignModel.actionOpenProduct) {
+        if (_usesProducts) {
           _loadPublishedProducts();
         }
       },
@@ -479,7 +495,7 @@ extension _PromoCampaignEditorDesktop on _PromoCampaignEditorSheetState {
           _importadorId = v;
           if (changed) _selectedProductIds.clear();
         });
-        if (_actionType == PromoCampaignModel.actionOpenProduct) {
+        if (_usesProducts) {
           _loadPublishedProducts();
         }
       },
@@ -487,9 +503,10 @@ extension _PromoCampaignEditorDesktop on _PromoCampaignEditorSheetState {
   }
 
   List<Widget> _productFields(B2BThemeExtension theme) {
-    if (_isThirdParty || _actionType != PromoCampaignModel.actionOpenProduct) {
+    if (_isThirdParty || !_usesProducts) {
       return const [];
     }
+    final isCombo = _actionType == PromoCampaignModel.actionOpenCombo;
     return [
       const SizedBox(height: 10),
       if (_productsLoading)
@@ -503,7 +520,9 @@ extension _PromoCampaignEditorDesktop on _PromoCampaignEditorSheetState {
                 : 'Productos publicados (${_selectedProductIds.length})',
             helper: _importadorId == null
                 ? 'Seleccione un proveedor'
-                : 'Puede marcar uno o varios.',
+                : isCombo
+                    ? 'Marque cada SKU del combo y defina solo sus unidades fijas.'
+                    : 'Puede marcar uno o varios.',
           ),
           child: _importadorId == null || _products.isEmpty
               ? Padding(
@@ -543,7 +562,11 @@ extension _PromoCampaignEditorDesktop on _PromoCampaignEditorSheetState {
                               _desktopSet(() {
                                 if (v == true) {
                                   _selectedProductIds.add(p.id);
-                                  _pctCtrlFor(p.id);
+                                  if (isCombo) {
+                                    _qtyCtrlFor(p.id);
+                                  } else {
+                                    _pctCtrlFor(p.id);
+                                  }
                                 } else {
                                   _selectedProductIds.remove(p.id);
                                 }
@@ -552,21 +575,37 @@ extension _PromoCampaignEditorDesktop on _PromoCampaignEditorSheetState {
                           ),
                           if (selected)
                             Padding(
-                              padding: const EdgeInsets.only(left: 40, bottom: 8),
-                              child: TextField(
-                                controller: _pctCtrlFor(p.id),
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                  decimal: true,
-                                ),
-                                style: TextStyle(color: theme.textPrimary),
-                                decoration: _field(
-                                  theme,
-                                  '% de este producto',
-                                  hint: 'Vacío usa el general',
-                                  helper: '0 lo deja sin descuento de esta valla.',
-                                ),
-                              ),
+                              padding:
+                                  const EdgeInsets.only(left: 40, bottom: 8),
+                              child: isCombo
+                                  ? TextField(
+                                      controller: _qtyCtrlFor(p.id),
+                                      keyboardType: TextInputType.number,
+                                      style:
+                                          TextStyle(color: theme.textPrimary),
+                                      decoration: _field(
+                                        theme,
+                                        'Cantidad fija en el combo',
+                                        helper:
+                                            'Mín. ${p.minOrderQtyEffective} · Stock ${p.stockForSale}',
+                                      ),
+                                    )
+                                  : TextField(
+                                      controller: _pctCtrlFor(p.id),
+                                      keyboardType:
+                                          const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                      style:
+                                          TextStyle(color: theme.textPrimary),
+                                      decoration: _field(
+                                        theme,
+                                        '% de este producto',
+                                        hint: 'Vacío usa el general',
+                                        helper:
+                                            '0 lo deja sin descuento de esta valla.',
+                                      ),
+                                    ),
                             ),
                         ],
                       );
@@ -575,18 +614,32 @@ extension _PromoCampaignEditorDesktop on _PromoCampaignEditorSheetState {
                 ),
         ),
       const SizedBox(height: 10),
-      TextField(
-        controller: _discountPctCtrl,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        style: TextStyle(color: theme.textPrimary, fontSize: 14),
-        decoration: _field(
-          theme,
-          'Descuento % en productos (opcional)',
-          hint: 'Ej. 5',
-          helper:
-              'Si un producto no tiene el suyo, usa este. 0 en un producto lo deja sin descuento.',
+      if (isCombo)
+        TextField(
+          controller: _comboPriceUsdCtrl,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: TextStyle(color: theme.textPrimary, fontSize: 14),
+          decoration: _field(
+            theme,
+            'Monto final del combo (USD)',
+            hint: 'Ej. 49.90',
+            helper:
+                'Precio promocional fijo en divisas para todo el combo.',
+          ).copyWith(suffixText: 'USD'),
+        )
+      else
+        TextField(
+          controller: _discountPctCtrl,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: TextStyle(color: theme.textPrimary, fontSize: 14),
+          decoration: _field(
+            theme,
+            'Descuento % en productos (opcional)',
+            hint: 'Ej. 5',
+            helper:
+                'Si un producto no tiene el suyo, usa este. 0 en un producto lo deja sin descuento.',
+          ),
         ),
-      ),
     ];
   }
 

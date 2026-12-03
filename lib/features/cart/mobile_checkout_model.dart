@@ -4,13 +4,17 @@ import '../orders/shared/order_return_rules.dart';
 import 'cart_service.dart';
 import 'delivery_destination_dialog.dart';
 
-double checkoutUnitPrice(CartLine line, {required bool payUsd}) => payUsd
-    ? ProductCatalogPricing.aliadoUnitUsdPaymentLine(
-        refUnitUsd: line.precioUnitarioAliadoRef,
-        salePriceUsd: line.part.salePriceUsd,
-        discountRules: line.part.discountRules,
-        ownerPagoSoloDivisas: line.part.ownerPagoSoloDivisas)
-    : line.precioUnitarioAliadoRef;
+double checkoutUnitPrice(CartLine line, {required bool payUsd}) {
+  // Precio de combo promocional: usar el unitario fijado, sin re-descontar.
+  if (line.unitPriceLocked) return line.precioUnitarioAliadoRef;
+  return payUsd
+      ? ProductCatalogPricing.aliadoUnitUsdPaymentLine(
+          refUnitUsd: line.precioUnitarioAliadoRef,
+          salePriceUsd: line.part.salePriceUsd,
+          discountRules: line.part.discountRules,
+          ownerPagoSoloDivisas: line.part.ownerPagoSoloDivisas)
+      : line.precioUnitarioAliadoRef;
+}
 
 class MobileCheckoutSubmission {
   const MobileCheckoutSubmission(

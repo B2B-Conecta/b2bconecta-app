@@ -97,12 +97,17 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
   late bool _payUsd = widget.initialPayUsd;
   late final Map<String, bool> _payUsdBySupplier = {
     for (final entry in _groups.entries)
-      entry.key: entry.value.any((line) => line.part.ownerPagoSoloDivisas) ||
+      entry.key: CartService.instance
+                  .importadorRequiresUsdForPromo(entry.key) ||
+              entry.value.any((line) => line.part.ownerPagoSoloDivisas) ||
               (widget.rate ?? 0) <= 0
           ? true
           : widget.initialPayUsdBySupplier[entry.key] ?? widget.initialPayUsd,
   };
-  bool _supplierPaysUsd(String id) => _payUsdBySupplier[id] ?? _payUsd;
+  bool _supplierPaysUsd(String id) {
+    if (CartService.instance.importadorRequiresUsdForPromo(id)) return true;
+    return _payUsdBySupplier[id] ?? _payUsd;
+  }
   bool _profileAddress = true,
       _loading = false,
       _sending = false,
@@ -938,9 +943,11 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
 
   Future<void> _changeCurrency(String supplierId) async {
     if (_sending) return;
-    final canPayBs =
+    final comboLocksUsd =
+        CartService.instance.importadorRequiresUsdForPromo(supplierId);
+    final canPayBs = !comboLocksUsd &&
         !_groups[supplierId]!.any((line) => line.part.ownerPagoSoloDivisas) &&
-            (widget.rate ?? 0) > 0;
+        (widget.rate ?? 0) > 0;
     final supplier = _totals.suppliers[supplierId]!;
     final choice = await showModalBottomSheet<bool>(
       context: context,
@@ -969,10 +976,13 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
                       groupValue: _supplierPaysUsd(supplierId),
                       subtitle: canPayBs
                           ? null
-                          : Text(_groups[supplierId]!
-                                  .any((line) => line.part.ownerPagoSoloDivisas)
-                              ? 'Hay proveedores que requieren pago en divisas.'
-                              : 'No hay una tasa BCV disponible.'),
+                          : Text(comboLocksUsd
+                              ? 'Este combo se paga solo en divisas (USD).'
+                              : _groups[supplierId]!
+                                      .any((line) =>
+                                          line.part.ownerPagoSoloDivisas)
+                                  ? 'Hay proveedores que requieren pago en divisas.'
+                                  : 'No hay una tasa BCV disponible.'),
                       onChanged: canPayBs
                           ? (value) => Navigator.pop(sheetContext, value)
                           : null),
@@ -1024,7 +1034,10 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
             style: TextStyle(
                 fontSize: 12,
                 color: B2BThemeExtension.of(context).textPrimary)),
-      if (_groups[id]!.any((line) => line.part.ownerPagoSoloDivisas))
+      if (CartService.instance.importadorRequiresUsdForPromo(id))
+        const Text('Este combo se paga solo en divisas (USD).',
+            style: TextStyle(fontSize: 12))
+      else if (_groups[id]!.any((line) => line.part.ownerPagoSoloDivisas))
         const Text('Este proveedor solo acepta divisas.',
             style: TextStyle(fontSize: 12)),
       _row('Subtotal a este proveedor', _supplierAmount(id, quote.net),

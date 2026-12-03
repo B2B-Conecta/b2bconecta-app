@@ -76,6 +76,8 @@ class AliadoHomeDashboard extends StatefulWidget {
 class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
   final _search = TextEditingController();
   late Future<AliadoHomeData> _data;
+  bool _promoPopupCheckScheduled = false;
+  bool _promoPopupOpen = false;
 
   @override
   void initState() {
@@ -103,6 +105,10 @@ class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
   void didUpdateWidget(covariant AliadoHomeDashboard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.profile.id != widget.profile.id ||
+        (!oldWidget.isActiveTab && widget.isActiveTab)) {
+      _promoPopupCheckScheduled = false;
+    }
+    if (oldWidget.profile.id != widget.profile.id ||
         (!widget.embedInDesktopShell &&
             widget.isActiveTab &&
             !oldWidget.isActiveTab)) {
@@ -114,11 +120,72 @@ class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
     final next = _load();
     setState(() {
       _data = next;
+      _promoPopupCheckScheduled = false;
     });
     // FutureBuilder muestra el error y ofrece reintentar sin perder el buscador.
     try {
       await next;
     } catch (_) {}
+  }
+
+  void _schedulePromoPopup(AliadoHomeData? data) {
+    if (!mounted || !widget.isActiveTab || data == null ||
+        _promoPopupCheckScheduled || data.errors.contains('las promociones')) {
+      return;
+    }
+    _promoPopupCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // Esperar a que el shell/navegación del primer ingreso termine de montar.
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+      if (!mounted) return;
+      if (!widget.isActiveTab) {
+        _promoPopupCheckScheduled = false;
+        return;
+      }
+      await _showPromoPopup(data.promotions);
+    });
+  }
+
+  Future<void> _showPromoPopup(List<PromoCampaignModel> campaigns) async {
+    if (!mounted || _promoPopupOpen) return;
+    if (!widget.isActiveTab) {
+      _promoPopupCheckScheduled = false;
+      return;
+    }
+    final popups = campaigns
+        .where((campaign) =>
+            campaign.isPopup &&
+            campaign.isActive &&
+            campaign.isScheduleLive &&
+            campaign.hasDisplayCreative)
+        .toList()
+      ..sort((a, b) {
+        final rank = b.priority.compareTo(a.priority);
+        if (rank != 0) return rank;
+        return (b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+            .compareTo(a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0));
+      });
+    if (popups.isEmpty) return;
+    _promoPopupOpen = true;
+    try {
+      for (final campaign in popups) {
+        if (!mounted || !widget.isActiveTab) return;
+        final shown = await showAliadoPromoPopupIfDue(
+          context: context,
+          campaign: campaign,
+          profileId: widget.profile.id,
+          onDismissed: () {},
+          onFilterImporter: campaign.filtersImporter ||
+                  campaign.opensStore ||
+                  campaign.opensProduct
+              ? () => _promotion(campaign)
+              : null,
+        );
+        if (shown) return;
+      }
+    } finally {
+      _promoPopupOpen = false;
+    }
   }
 
   @override
@@ -128,6 +195,39 @@ class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
     }
     _search.dispose();
     super.dispose();
+  }
+
+  List<PromoCampaignModel> _activeHomePopups(AliadoHomeData? data) {
+    if (data == null || data.errors.contains('las promociones')) return const [];
+    final popups = data.promotions
+        .where((campaign) =>
+            campaign.isPopup &&
+            campaign.isActive &&
+            campaign.isScheduleLive &&
+            campaign.hasDisplayCreative)
+        .toList()
+      ..sort((a, b) {
+        final priority = b.priority.compareTo(a.priority);
+        if (priority != 0) return priority;
+        return (b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0))
+            .compareTo(a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0));
+      });
+    return popups;
+  }
+
+  Future<void> _openPopupLibrary(AliadoHomeData? data) async {
+    final popups = _activeHomePopups(data);
+    if (!mounted || popups.isEmpty || _promoPopupOpen) return;
+    _promoPopupOpen = true;
+    try {
+      await showAliadoPromoPopupLibrary(
+        context: context,
+        campaigns: popups,
+        onPromoCampaignSelected: _promotion,
+      );
+    } finally {
+      _promoPopupOpen = false;
+    }
   }
 
   void _catalog([CatalogFilters filters = CatalogFilters.empty]) =>

@@ -106,9 +106,18 @@ class _CartScreenState extends State<CartScreen> {
   bool _supplierPaysUsd(String owner) {
     final lines = _cart.supplierGroups[owner] ?? const <CartLine>[];
     if (lines.any((line) => line.part.ownerPagoSoloDivisas) ||
-        (_tasa ?? 0) <= 0) return true;
+        _cart.importadorRequiresUsdForPromo(owner) ||
+        (_tasa ?? 0) <= 0) {
+      return true;
+    }
     return _cart.supplierCurrencyPreferences[owner] ??
         (_pagoMoneda == _PagoMoneda.usd);
+  }
+
+  bool _supplierCanPayBolivares(String owner, List<CartLine> lines) {
+    if ((_tasa ?? 0) <= 0) return false;
+    if (_cart.importadorRequiresUsdForPromo(owner)) return false;
+    return !lines.any((line) => line.part.ownerPagoSoloDivisas);
   }
 
   Map<String, bool> get _supplierCurrencies => {
@@ -865,9 +874,12 @@ class _CartScreenState extends State<CartScreen> {
                   onRemove: _submitting || !_cart.canEdit
                       ? null
                       : () => _removeLine(entry.value[i]),
-                  onQuantityChanged: _submitting || !_cart.canEdit
+                  onQuantityChanged: _submitting ||
+                          !_cart.canEdit ||
+                          entry.value[i].unitPriceLocked
                       ? null
-                      : (qty) => _cart.setQuantity(entry.value[i].part.id, qty),
+                      : (qty) =>
+                          _cart.setQuantity(entry.value[i].part.id, qty),
                 ),
               ),
             ],
@@ -886,9 +898,8 @@ class _CartScreenState extends State<CartScreen> {
                         _CartCurrencySelector(
                             selected: mode.index,
                             labels: const ['Bolívares', 'USD'],
-                            canPayBolivares: (_tasa ?? 0) > 0 &&
-                                !entry.value.any(
-                                    (line) => line.part.ownerPagoSoloDivisas),
+                            canPayBolivares: _supplierCanPayBolivares(
+                                ownerId, entry.value),
                             onSelected: _submitting ||
                                     _choosingDelivery ||
                                     !_cart.canEdit
@@ -896,7 +907,14 @@ class _CartScreenState extends State<CartScreen> {
                                 : (index) => _cart.setSupplierCurrencies(
                                     {ownerId: index == _PagoMoneda.usd.index})),
                         const SizedBox(height: 8),
-                        if (entry.value
+                        if (_cart.importadorRequiresUsdForPromo(ownerId))
+                          Text(
+                            _cart.comboPriceUsdForImportador(ownerId) == null
+                                ? 'Este combo se paga solo en divisas (USD).'
+                                : 'Combo promocional: ${formatRefAmount(_cart.comboPriceUsdForImportador(ownerId)!)} USD. Solo pago en divisas.',
+                            style: const TextStyle(fontSize: 12),
+                          )
+                        else if (entry.value
                             .any((line) => line.part.ownerPagoSoloDivisas))
                           const Text('Este proveedor solo acepta USD.',
                               style: TextStyle(fontSize: 12))
@@ -1473,8 +1491,12 @@ class _CartLineCard extends StatelessWidget {
     final part = line.part;
     final cover = part.coverImageUrl?.trim();
     final sku = (part.sku ?? '').trim();
-    // Solo-divisas: siempre precio/importe en USD, aunque el resumen esté en Bs.
-    final displayModo = part.ownerPagoSoloDivisas ? _PagoMoneda.usd : modo;
+    // Solo-divisas / combo promo: siempre precio/importe en USD.
+    final displayModo = part.ownerPagoSoloDivisas ||
+            CartService.instance.importadorRequiresUsdForPromo(part.ownerId) ||
+            line.unitPriceLocked
+        ? _PagoMoneda.usd
+        : modo;
     final unit = _cartUnitDollars(line, displayModo);
     final showUsd = displayModo == _PagoMoneda.usd;
     final usdDiscount = showUsd

@@ -592,8 +592,8 @@ class _DesktopSupplierGroup extends StatelessWidget {
                 _CartCurrencySelector(
                   labels: const ['Bolívares', 'USD'],
                   selected: mode.index,
-                  canPayBolivares: (tasa ?? 0) > 0 &&
-                      !lines.any((line) => line.part.ownerPagoSoloDivisas),
+                  canPayBolivares:
+                      state._supplierCanPayBolivares(ownerId, lines),
                   onSelected: state._submitting ||
                           state._choosingDelivery ||
                           !cart.canEdit
@@ -601,7 +601,17 @@ class _DesktopSupplierGroup extends StatelessWidget {
                       : (index) => cart.setSupplierCurrencies(
                           {ownerId: index == _PagoMoneda.usd.index}),
                 ),
-                if ((tasa ?? 0) <= 0 &&
+                if (cart.importadorRequiresUsdForPromo(ownerId))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      cart.comboPriceUsdForImportador(ownerId) == null
+                          ? 'Este combo se paga solo en divisas (USD).'
+                          : 'Combo promocional: ${formatRefAmount(cart.comboPriceUsdForImportador(ownerId)!)} USD. Solo pago en divisas.',
+                      style: TextStyle(color: theme.textSecondary),
+                    ),
+                  )
+                else if ((tasa ?? 0) <= 0 &&
                     !lines.any((line) => line.part.ownerPagoSoloDivisas))
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
@@ -635,7 +645,9 @@ class _DesktopSupplierGroup extends StatelessWidget {
               onRemove: state._submitting || !cart.canEdit
                   ? null
                   : () => state._removeLine(lines[i]),
-              onQuantityChanged: state._submitting || !cart.canEdit
+              onQuantityChanged: state._submitting ||
+                      !cart.canEdit ||
+                      lines[i].unitPriceLocked
                   ? null
                   : (qty) => cart.setQuantity(lines[i].part.id, qty),
             ),
@@ -667,7 +679,12 @@ class _DesktopCartLine extends StatelessWidget {
     final part = line.part;
     final cover = part.coverImageUrl?.trim();
     final sku = (part.sku ?? '').trim();
-    final displayModo = part.ownerPagoSoloDivisas ? _PagoMoneda.usd : modo;
+    final displayModo = part.ownerPagoSoloDivisas ||
+            CartService.instance
+                .importadorRequiresUsdForPromo(part.ownerId) ||
+            line.unitPriceLocked
+        ? _PagoMoneda.usd
+        : modo;
     final unit = _cartUnitDollars(line, displayModo);
     final showUsd = displayModo == _PagoMoneda.usd;
     final currency = showUsd ? 'USD' : 'REF';

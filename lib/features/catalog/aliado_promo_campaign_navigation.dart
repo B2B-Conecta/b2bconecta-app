@@ -113,20 +113,21 @@ Future<bool> _openDestination(
     );
     return false;
   }
-  if (parts.length == 1) {
-    await CatalogRouteLock.pushHeld(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => ProductDetailScreen(part: parts.first),
+  if (campaign.opensCombo && parts.length != ids.length) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Este combo cambió y ya no están disponibles todos sus productos.',
+        ),
       ),
     );
-    return true;
+    return false;
   }
-
   final chosen = await showAliadoPromoProductsSheet(
     context: context,
     campaign: campaign,
     parts: parts,
+    viewer: viewer,
   );
   if (!context.mounted || chosen == null) return false;
   await CatalogRouteLock.pushHeld(

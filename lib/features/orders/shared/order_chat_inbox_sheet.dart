@@ -11,6 +11,7 @@ import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/core/data/supabase_access.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/notifications/notification_provider.dart';
+import 'package:motolink_pro_app/core/notifications/notifications_service.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/widgets/app_date_picker.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
@@ -60,9 +61,11 @@ Future<void> showOrderChatInboxSheet({
   required AppHomeRole homeRole,
   Future<List<TransactionRequestModel>> Function()? fetchOrders,
   bool Function()? hasSession,
+  bool initialUnreadOnly = false,
 }) {
   final theme = B2BThemeExtension.of(context);
   final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
+  unawaited(NotificationsService.noteMessageAttention('uso'));
 
   if (mobile) {
     return Navigator.of(context)
@@ -74,6 +77,7 @@ Future<void> showOrderChatInboxSheet({
                   fetchOrders: fetchOrders,
                   hasSession: hasSession,
                   asPage: true,
+                  initialUnreadOnly: initialUnreadOnly,
                 ))))
         .whenComplete(() {
       NotificationProvider.active?.reload();
@@ -120,6 +124,7 @@ Future<void> showOrderChatInboxSheet({
                 fetchOrders: fetchOrders,
                 hasSession: hasSession,
                 asPage: true,
+                initialUnreadOnly: initialUnreadOnly,
               ),
             ),
           ),
@@ -140,12 +145,14 @@ class OrderChatInboxSheet extends StatefulWidget {
     this.fetchOrders,
     this.hasSession,
     this.asPage = false,
+    this.initialUnreadOnly = false,
   });
 
   final AppHomeRole homeRole;
   final Future<List<TransactionRequestModel>> Function()? fetchOrders;
   final bool Function()? hasSession;
   final bool asPage;
+  final bool initialUnreadOnly;
 
   @override
   State<OrderChatInboxSheet> createState() => _OrderChatInboxSheetState();
@@ -169,7 +176,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
   bool _consultasError = false;
   bool _previewError = false;
   bool _signedOut = false;
-  bool _unreadOnly = false;
+  late bool _unreadOnly;
   String? _selectedId;
   Timer? _refreshTimer;
   Set<String> _seenMessageNotifications = {};
@@ -184,6 +191,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
   @override
   void initState() {
     super.initState();
+    _unreadOnly = widget.initialUnreadOnly;
     _seenMessageNotifications = _messageNotificationIds();
     _provider?.addListener(_onNotifications);
     _load();

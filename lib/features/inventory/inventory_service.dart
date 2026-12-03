@@ -579,8 +579,7 @@ class InventoryService {
 
   /// Elimina productos uno a uno para poder reportar éxitos vs bloqueados por FK.
   ///
-  /// Ante `23503` (p. ej. `replacement_orders_product_id_fkey`) el SKU se marca
-  /// como bloqueado; no se tocan tablas de historial.
+  /// Reporta los bloqueos por integridad o historial de checkout por producto.
   static Future<ProductDeleteBatchResult> deleteProductsBulk({
     required List<String> productIds,
     Map<String, String>? labelsById,
@@ -594,16 +593,21 @@ class InventoryService {
 
     for (final id in ids) {
       try {
-        await SupabaseAccess.client.from('products').delete().eq('id', id);
-        deleted.add(id);
+        final removed = await SupabaseAccess.client
+            .from('products')
+            .delete()
+            .eq('id', id)
+            .select('id');
+        if (removed.isNotEmpty) deleted.add(id);
       } on PostgrestException catch (error) {
-        if (!ProductDeleteErrors.isForeignKeyViolation(error)) rethrow;
+        final reason = ProductDeleteErrors.classify(error);
+        if (reason == ProductDeleteBlockReason.other) rethrow;
         final label = labelsById?[id]?.trim();
         blocked.add(
           ProductDeleteBlockedItem(
             id: id,
             label: (label != null && label.isNotEmpty) ? label : id,
-            reason: ProductDeleteErrors.classify(error),
+            reason: reason,
           ),
         );
       }

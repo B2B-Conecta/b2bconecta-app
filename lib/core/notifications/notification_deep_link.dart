@@ -87,6 +87,39 @@ void navigateFromNotificationPayload({
     MainShellTabController.navigateToHomeTab();
     return;
   }
+  if (t0 == 'alerta_pedido') {
+    switch (homeRole) {
+      case AppHomeRole.aliado:
+      case AppHomeRole.importador:
+        MainShellTabController.navigateToPedidosForNotification();
+        return;
+      case AppHomeRole.administrador:
+        MainShellTabController.navigateToAdminActivosForNotification();
+        return;
+    }
+  }
+  if (t0 == 'recordatorio_mensaje') {
+    final raw = (relatedId ?? '').trim();
+    if (raw.startsWith('pedido:')) {
+      final orderId = raw.substring('pedido:'.length).trim();
+      MainShellTabController.setPendingNotificationRelatedId(orderId);
+      MainShellTabController.setPendingOpenOrderChat(true);
+      MainShellTabController.navigateToPedidosForNotification();
+      return;
+    }
+    if (raw.startsWith('directo:')) {
+      openDirectNotification(raw.substring('directo:'.length).trim());
+      return;
+    }
+    if (raw.startsWith('consulta:')) {
+      openStoreSupplierChat(raw.substring('consulta:'.length).trim());
+      return;
+    }
+    MainShellTabController.setPendingNotificationRelatedId(null);
+    MainShellTabController.setPendingOpenOrderChat(false);
+    MainShellTabController.openPendingMessagesInbox();
+    return;
+  }
   if (t0 == 'mensaje_directo') {
     final threadId = (relatedId ?? '').trim();
     if (threadId.isNotEmpty &&

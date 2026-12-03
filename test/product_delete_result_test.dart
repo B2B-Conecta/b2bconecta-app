@@ -42,6 +42,22 @@ void main() {
       );
     });
 
+    test('classifies only the checkout product guard as checkout history', () {
+      final checkoutGuard = PostgrestException(
+        message: 'No se puede cambiar el producto de una línea de checkout.',
+        code: 'P0001',
+      );
+      final otherGuard = PostgrestException(
+        message: 'Débito de inventario inconsistente.',
+        code: 'P0001',
+      );
+
+      expect(ProductDeleteErrors.classify(checkoutGuard),
+          ProductDeleteBlockReason.checkoutHistory);
+      expect(ProductDeleteErrors.classify(otherGuard),
+          ProductDeleteBlockReason.other);
+    });
+
     test('ignores unrelated postgres codes', () {
       final error = PostgrestException(
         message: 'duplicate key',

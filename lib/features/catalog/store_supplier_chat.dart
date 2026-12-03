@@ -1,4 +1,6 @@
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -7,6 +9,7 @@ import 'package:motolink_pro_app/app/app_scaffold_messenger.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/data/supabase_access.dart';
+import 'package:motolink_pro_app/core/notifications/notifications_service.dart';
 import 'package:motolink_pro_app/core/widgets/chat_conversation_widgets.dart';
 import '../../core/layout/app_breakpoints.dart';
 import '../orders/shared/mobile_chat_widgets.dart';
@@ -431,6 +434,7 @@ void openStoreSupplierChat(String threadId) {
   final id = threadId.trim();
   final nav = rootNavigatorKey.currentState;
   if (id.isEmpty || nav == null) return;
+  unawaited(NotificationsService.noteMessageAttention('uso'));
   nav.push<void>(
     MaterialPageRoute<void>(
       builder: (_) => StoreSupplierChatScreen(threadId: id),

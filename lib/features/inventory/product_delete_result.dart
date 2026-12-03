@@ -5,6 +5,9 @@ enum ProductDeleteBlockReason {
   /// Referenciado en `replacement_orders` (historial de postventa).
   replacementHistory,
 
+  /// Vinculado a una línea de checkout con inventario registrado.
+  checkoutHistory,
+
   /// Otra FK de integridad (sin cascade).
   foreignKey,
 
@@ -70,6 +73,12 @@ abstract final class ProductDeleteErrors {
   }
 
   static ProductDeleteBlockReason classify(Object error) {
+    if (error is PostgrestException &&
+        error.code == 'P0001' &&
+        error.message.trim() ==
+            'No se puede cambiar el producto de una línea de checkout.') {
+      return ProductDeleteBlockReason.checkoutHistory;
+    }
     if (!isForeignKeyViolation(error)) return ProductDeleteBlockReason.other;
     final blob = _blob(error);
     if (blob.contains('replacement_orders')) {
@@ -83,6 +92,8 @@ abstract final class ProductDeleteErrors {
     return switch (reason) {
       ProductDeleteBlockReason.replacementHistory =>
         'Tiene historial de pedidos de reemplazo / postventa',
+      ProductDeleteBlockReason.checkoutHistory =>
+        'Está vinculado a un pedido con registro de inventario',
       ProductDeleteBlockReason.foreignKey =>
         'Está vinculado a registros históricos del sistema',
       ProductDeleteBlockReason.other => 'No se pudo eliminar',

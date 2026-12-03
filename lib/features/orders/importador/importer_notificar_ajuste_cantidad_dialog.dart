@@ -438,7 +438,7 @@ class _AdjustmentFormState extends State<_AdjustmentForm> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
+            Text(
                   'Ref. $ref · ${store == null || store.isEmpty ? 'Tienda' : store}',
                   style: TextStyle(color: theme.textSecondary, fontSize: 13),
                 ),
@@ -479,7 +479,7 @@ class _AdjustmentFormState extends State<_AdjustmentForm> {
           _extraCard(theme, extra),
           const SizedBox(height: 8),
         ],
-        TextField(
+            TextField(
           controller: _note,
           maxLength: 500,
           minLines: 1,

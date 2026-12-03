@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'in_app_notification_model.dart';
 import 'notification_provider.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 
 enum _ReadFilter {
@@ -352,6 +353,7 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
   }
 
   Widget _typeAvatar(InAppNotificationModel n) {
+    final theme = B2BThemeExtension.of(context);
     final t = n.type.trim();
     late final Widget glyph;
     late final Color bg;
@@ -390,6 +392,16 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
         glyph = const MaterialLucideIcon(Icons.admin_panel_settings_outlined,
             color: Colors.white, size: 18);
         bg = Colors.indigo.shade700;
+        break;
+      case 'alerta_pedido':
+        glyph = MaterialLucideIcon(Icons.campaign_outlined,
+            color: theme.surfaceCard, size: 18);
+        bg = theme.brand;
+        break;
+      case 'recordatorio_mensaje':
+        glyph = MaterialLucideIcon(Icons.schedule_outlined,
+            color: theme.surfaceCard, size: 18);
+        bg = theme.brand;
         break;
       case 'mensaje':
       case 'admin_directo':

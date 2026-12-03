@@ -33,6 +33,33 @@ class NotificationsService {
         .toList();
   }
 
+  /// Apertura autenticada. No cuenta el refresh de sesión ni un push silencioso.
+  static Future<void> recordNotificationOpened(String notificationId) async {
+    final id = notificationId.trim();
+    if (id.isEmpty || SupabaseAccess.currentUserId == null) return;
+    try {
+      await SupabaseAccess.client.rpc(
+        'record_notification_opened',
+        params: {'p_notification': id},
+      );
+    } catch (error, stack) {
+      debugPrint('record_notification_opened failed: $error\n$stack');
+    }
+  }
+
+  /// Foco visible, uso, lectura o respuesta. Ignora heartbeats y refresh.
+  static Future<void> noteMessageAttention(String kind) async {
+    if (SupabaseAccess.currentUserId == null) return;
+    try {
+      await SupabaseAccess.client.rpc(
+        'note_message_attention',
+        params: {'p_kind': kind},
+      );
+    } catch (error, stack) {
+      debugPrint('note_message_attention failed: $error\n$stack');
+    }
+  }
+
   /// Marca una notificación como leída.
   static Future<void> markNotificationAsRead(String notificationId) async {
     if (notificationId.trim().isEmpty) return;

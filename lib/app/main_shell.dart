@@ -18,6 +18,7 @@ import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/profile/profile_role_labels.dart';
 import 'package:motolink_pro_app/features/cart/cart_service.dart';
 import 'package:motolink_pro_app/core/notifications/notification_provider.dart';
+import 'package:motolink_pro_app/core/notifications/notifications_service.dart';
 import 'package:motolink_pro_app/core/notifications/push_notification_service.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/auth/auth_service.dart';
@@ -102,7 +103,7 @@ class MainShell extends StatefulWidget {
   State<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   int _tabIndex = 0;
   AdminUsersHubSection _adminUsersSection = AdminUsersHubSection.cuentas;
   AdminReportsHubSection _adminReportsSection =
@@ -138,6 +139,15 @@ class _MainShellState extends State<MainShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(_showEntryGuides());
+    });
+    WidgetsBinding.instance.addObserver(this);
+    MainShellTabController.registerMessageInboxOpener((unreadOnly) {
+      if (!mounted) return;
+      unawaited(showOrderChatInboxSheet(
+        context: context,
+        homeRole: widget.homeRole,
+        initialUnreadOnly: unreadOnly,
+      ));
     });
     PushNotificationService.instance.registerTapHandler(_onPushNotificationTap);
     unawaited(PushNotificationService.instance.registerForCurrentUser());
@@ -220,6 +230,8 @@ class _MainShellState extends State<MainShell> {
       scheduleMicrotask(endRetailerTour);
     }
     _presenceTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    MainShellTabController.registerMessageInboxOpener(null);
     PushNotificationService.instance.unregisterTapHandler();
     _notifications.removeListener(_onNotificationsChanged);
     _adminShellBadges?.dispose();
@@ -232,6 +244,13 @@ class _MainShellState extends State<MainShell> {
     super.dispose();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(NotificationsService.noteMessageAttention('foco'));
+    }
+  }
+
   void _onPushNotificationTap({
     required String type,
     String? relatedId,
@@ -239,7 +258,9 @@ class _MainShellState extends State<MainShell> {
     String? title,
   }) {
     if (notificationId != null && notificationId.trim().isNotEmpty) {
-      unawaited(_notifications.markAsRead(notificationId.trim()));
+      final id = notificationId.trim();
+      unawaited(_notifications.markAsRead(id));
+      unawaited(NotificationsService.recordNotificationOpened(id));
     }
     PushNotificationService.navigateTap(
       homeRole: widget.homeRole,
@@ -2026,7 +2047,7 @@ class _ProfileTabState extends State<_ProfileTab>
       accountActionsInShell: true,
       omitKycDocuments: _isAliado,
       overviewSupport: showSupportEntry
-          ? _buildSupportEntryCard(inProfileGroup: true)
+          ? _buildSupportEntryCard(inProfileGroup: widget.embedInDesktopShell)
           : null,
       key: ValueKey<Object>(
         '${widget.profile.id}_${widget.profile.businessName}_${widget.profile.rif}_${widget.profile.role}_${widget.profile.kycStatus}_${widget.profile.primerosPedidosContadoEntregados}_${widget.profile.creditLimit}_${widget.profile.creditoPreactivadoPorAdmin}_${widget.profile.logoStoragePath}_${widget.profile.fiscalMapsUrl}',

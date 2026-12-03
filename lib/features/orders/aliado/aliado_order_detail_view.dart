@@ -9,6 +9,7 @@ import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/payments/motolink_volume_discount.dart';
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../shared/order_contact_actions.dart';
 import '../shared/order_list_colors.dart';
 import '../shared/order_list_entry.dart';
 import '../shared/order_delivery_stepper.dart';
@@ -581,6 +582,14 @@ class _SupplierContact extends StatelessWidget {
     }
   }
 
+  Widget _contactActions(String address, Uri? map) => OrderContactActions(
+        businessName: request.ownerBusinessName,
+        rif: request.ownerRif,
+        phone: request.ownerPhone,
+        fiscalAddress: address,
+        mapsUri: map,
+      );
+
   Widget _compactContact(BuildContext context, String address, Uri? map) {
     final colors = OrderListColors.of(context);
     final name = request.ownerBusinessName?.trim();
@@ -652,6 +661,7 @@ class _SupplierContact extends StatelessWidget {
               ),
           ]),
         ],
+        _contactActions(address, map),
         if (profile != null && request.ownerId.trim().isNotEmpty) ...[
           Divider(height: 10, color: colors.border),
           Center(
@@ -683,13 +693,8 @@ class _SupplierContact extends StatelessWidget {
         .map((v) => v.trim())
         .where((v) => v.isNotEmpty)
         .join(', ');
-    final map = Uri.tryParse(request.ownerFiscalMapsUrl?.trim() ?? '');
-    if (compact) {
-      final validMap = map != null &&
-          (map.scheme == 'http' || map.scheme == 'https') &&
-          map.hasAuthority;
-      return _compactContact(context, address, validMap ? map : null);
-    }
+    final map = orderContactMapsUri(request.ownerFiscalMapsUrl);
+    if (compact) return _compactContact(context, address, map);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(
           request.ownerBusinessName?.trim().isNotEmpty == true
@@ -723,7 +728,7 @@ class _SupplierContact extends StatelessWidget {
         Text(address,
             style: TextStyle(fontSize: 13, height: 1.5, color: colors.ink)),
       ],
-      if (map != null && (map.scheme == 'http' || map.scheme == 'https')) ...[
+      if (map != null) ...[
         const SizedBox(height: 8),
         Align(
             alignment: Alignment.centerLeft,
@@ -741,6 +746,7 @@ class _SupplierContact extends StatelessWidget {
                 style: TextButton.styleFrom(
                     foregroundColor: colors.accent, padding: EdgeInsets.zero))),
       ],
+      _contactActions(address, map),
     ]);
   }
 }

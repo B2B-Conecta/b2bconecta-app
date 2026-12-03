@@ -554,12 +554,22 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
               ),
               Divider(height: 1, color: theme.borderSubtle),
               _notifSwitch(
+                title: 'Alertas de Administración',
+                subtitle: 'Avisos manuales sobre un pedido activo.',
+                value: prefs.orderAlerts,
+                onChanged: (v) {
+                  setState(() => prefs.orderAlerts = v);
+                  unawaited(prefs.save());
+                },
+              ),
+              Divider(height: 1, color: theme.borderSubtle),
+              _notifSwitch(
                 title: widget.importerAlerts
                     ? 'Mensajes de tiendas'
                     : 'Mensajes de mayoristas',
                 subtitle: widget.importerAlerts
-                    ? 'Cuando una tienda escribe en el chat de un pedido.'
-                    : 'Mensajes nuevos en pedidos.',
+                    ? 'Cuando una tienda escribe, y el recordatorio si queda pendiente.'
+                    : 'Mensajes nuevos y el recordatorio si quedan pendientes.',
                 value: prefs.wholesaleMessages,
                 onChanged: (v) {
                   setState(() => prefs.wholesaleMessages = v);

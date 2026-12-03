@@ -10,6 +10,7 @@ import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/features/catalog/importer_catalog_seals.dart';
 import 'package:motolink_pro_app/features/onboarding/entrepreneur_badge_chip.dart';
 import 'b2b_orders_panel_layout.dart';
+import 'order_contact_actions.dart';
 import 'package:motolink_pro_app/features/kyc/kyc_status_highlight_widgets.dart';
 
 /// Perfil fiscal de la contraparte en un pedido; KYC solo para aliados.
@@ -273,6 +274,13 @@ class _TransactionRequestCounterpartyProfileSectionState
                 ),
               ),
             ],
+            OrderContactActions(
+              businessName: widget.businessName,
+              rif: widget.rif,
+              phone: widget.phone,
+              fiscalAddress: dirLine,
+              mapsUri: orderContactMapsUri(widget.fiscalMapsUrl),
+            ),
             if (widget.loadApprovedDocuments && !_isImportador) ...[
               SizedBox(height: web ? 8 : 10),
               Text(

@@ -28,7 +28,6 @@ import 'package:motolink_pro_app/features/catalog/importer_promo_widgets.dart';
 import 'package:motolink_pro_app/features/orders/shared/moroso_order_visual.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_chat_launch.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_return_buttons.dart';
-import 'package:motolink_pro_app/features/kyc/importer_kyc_approved_aliados_panel.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_card_collapsible_layout.dart';
 import 'package:motolink_pro_app/features/commissions/order_commission_summary.dart';
 import 'package:motolink_pro_app/features/orders/admin/transaction_request_admin_sections.dart';
@@ -203,8 +202,6 @@ class ImporterExpandableOrderCard extends StatelessWidget {
               flat: true,
               child: deliveryActions!)
           : null;
-      final kycApproved =
-          TransactionRequestAliadoContactSection.kycAprobadoPara(lines.first);
       final contact = OrderDetailSection(
           title: 'Contacto',
           icon: Icons.storefront_outlined,
@@ -214,27 +211,11 @@ class ImporterExpandableOrderCard extends StatelessWidget {
             TransactionRequestAliadoContactSection(
                 request: lines.first,
                 embedded: true,
-                showMapsButton: !web,
-                showFiscalAddress: !lines.first.destinoEntregaUsaPerfil),
+                showMapsButton: !web),
             if (web)
               _ImporterContactActions(
                 mapsUrl: lines.first.aliadoFiscalMapsUrl,
-                showKyc: kycApproved,
-                onKyc: () => showImporterAliadoKycDetailSheet(
-                  context,
-                  aliado: TransactionRequestAliadoContactSection.kycModelPara(
-                    lines.first,
-                  ),
-                ),
-              )
-            else if (kycApproved)
-              TextButton.icon(
-                  onPressed: () => showImporterAliadoKycDetailSheet(context,
-                      aliado:
-                          TransactionRequestAliadoContactSection.kycModelPara(
-                              lines.first)),
-                  icon: const MaterialLucideIcon(Icons.verified_user_outlined, size: 18),
-                  label: const Text('Ver expediente KYC')),
+              ),
           ]));
       final payment = OrderDetailSection(
           title: 'Pago y factura',
@@ -602,24 +583,6 @@ class ImporterExpandableOrderCard extends StatelessWidget {
                         OrderCardCollapsibleSection(
                           title: 'Tienda minorista y entrega',
                           subtitle: '$aliadoTxt · $destinoTxt',
-                          trailingActions: [
-                            if (TransactionRequestAliadoContactSection
-                                .kycAprobadoPara(lines.first))
-                              IconButton(
-                                onPressed: () =>
-                                    showImporterAliadoKycDetailSheet(
-                                  context,
-                                  aliado: TransactionRequestAliadoContactSection
-                                      .kycModelPara(lines.first),
-                                ),
-                                icon: const MaterialLucideIcon(
-                                  Icons.verified_user_outlined,
-                                  size: 18,
-                                ),
-                                tooltip: 'Expediente KYC',
-                                visualDensity: VisualDensity.compact,
-                              ),
-                          ],
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -1141,13 +1104,9 @@ class _OrderCreditNotice extends StatelessWidget {
 class _ImporterContactActions extends StatelessWidget {
   const _ImporterContactActions({
     required this.mapsUrl,
-    required this.showKyc,
-    required this.onKyc,
   });
 
   final String? mapsUrl;
-  final bool showKyc;
-  final VoidCallback onKyc;
 
   Future<void> _openMaps() async {
     final url = mapsUrl?.trim();
@@ -1162,7 +1121,7 @@ class _ImporterContactActions extends StatelessWidget {
     final theme = B2BThemeExtension.of(context);
     final maps = mapsUrl?.trim();
     final hasMaps = maps != null && maps.isNotEmpty;
-    if (!hasMaps && !showKyc) return const SizedBox.shrink();
+    if (!hasMaps) return const SizedBox.shrink();
     Widget button(IconData icon, String label, VoidCallback onPressed) {
       return Align(
         alignment: Alignment.centerLeft,
@@ -1190,10 +1149,7 @@ class _ImporterContactActions extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (hasMaps)
-            button(Icons.map_outlined, 'Ver ubicación en Maps', _openMaps),
-          if (showKyc)
-            button(Icons.verified_user_outlined, 'Ver expediente KYC', onKyc),
+          button(Icons.map_outlined, 'Ver ubicación en Maps', _openMaps),
         ],
       ),
     );

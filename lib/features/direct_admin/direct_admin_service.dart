@@ -1,6 +1,8 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/data/supabase_access.dart';
 
+import '../orders/shared/order_message_pick.dart';
+
 typedef ChatRow = Map<String, dynamic>;
 
 class DirectAdminService {
@@ -32,6 +34,29 @@ class DirectAdminService {
   static Future<void> send(String thread, String key, String text, String? order) async {
     await _db.rpc('direct_admin_send', params: {
       'p_thread': thread, 'p_client': key, 'p_body': text, 'p_request': order,
+    });
+  }
+
+  static final _media = _db.storage.from('direct-admin-media');
+
+  static Future<String> mediaUrl(String path) => _media.createSignedUrl(path, 300);
+
+  static Future<void> sendMedia(String thread, String key, String text,
+      String? order, PreparedOrderAttachment file) async {
+    final sender = user;
+    if (sender == null) throw StateError('Sesión finalizada');
+    final path = '$thread/$sender/$key/${file.fileName}';
+    try {
+      await _media.uploadBinary(path, file.bytes,
+          fileOptions: FileOptions(contentType: file.mime));
+    } on StorageException catch (e) {
+      // A retry after a lost response may find its immutable upload already present.
+      if (e.statusCode != '409' && e.error != 'Duplicate' &&
+          !e.message.toLowerCase().contains('already exists')) rethrow;
+    }
+    await _db.rpc('direct_admin_send_media', params: {
+      'p_thread': thread, 'p_client': key, 'p_body': text,
+      'p_request': order, 'p_file': file.fileName,
     });
   }
 

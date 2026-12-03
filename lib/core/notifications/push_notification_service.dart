@@ -12,6 +12,7 @@ import 'package:motolink_pro_app/app/config/brand_copy.dart';
 import 'package:motolink_pro_app/app/firebase_options.dart';
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'kyc_notification_match.dart';
+import 'push_lock_screen_copy.dart';
 import 'notification_deep_link.dart';
 import 'package:motolink_pro_app/core/notifications/web_push_service.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
@@ -336,17 +337,21 @@ class PushNotificationService with WidgetsBindingObserver {
   void _onForegroundMessage(RemoteMessage message) {
     final n = message.notification;
     final data = message.data;
-    final rawTitle = BrandCopy.display(
-      n?.title ?? data['title']?.toString() ?? BrandCopy.name,
-    );
     final type = data['type']?.toString() ?? 'mensaje';
+    final rawTitle = PushLockScreenCopy.titleFor(
+      type,
+      BrandCopy.display(n?.title ?? data['title']?.toString() ?? BrandCopy.name),
+    );
     final accessApproved = isAliadoAccessApprovedNotification(
       type: type,
       title: rawTitle,
     );
     showLocalBanner(
       title: accessApproved ? 'Acceso validado' : rawTitle,
-      body: BrandCopy.display(n?.body ?? data['body']?.toString() ?? ''),
+      body: PushLockScreenCopy.bodyFor(
+        type,
+        BrandCopy.display(n?.body ?? data['body']?.toString() ?? ''),
+      ),
       type: type,
       relatedId: data['related_id']?.toString(),
       notificationId: data['notification_id']?.toString(),

@@ -18,9 +18,6 @@ import 'package:motolink_pro_app/features/orders/shared/b2b_orders_panel_layout.
 import 'package:motolink_pro_app/features/reputation/order_rating_eligibility.dart';
 import 'package:motolink_pro_app/features/reputation/admin_order_rating_sheet.dart';
 import 'package:motolink_pro_app/features/commissions/order_commission_summary.dart';
-import 'package:motolink_pro_app/features/kyc/kyc_approved_aliado_model.dart';
-import 'package:motolink_pro_app/features/kyc/kyc_status.dart';
-import 'package:motolink_pro_app/features/kyc/importer_kyc_approved_aliados_panel.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_card_collapsible_layout.dart';
 import 'package:motolink_pro_app/features/profile/profile_section_helpers.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_counterparty_profile_section.dart';
@@ -194,23 +191,6 @@ class TransactionRequestAliadoContactSection extends StatelessWidget {
   final bool showFiscalAddress;
   final bool showMapsButton;
 
-  static bool kycAprobadoPara(TransactionRequestModel r) =>
-      r.aliadoKycStatus?.trim() == KycStatus.aprobado;
-
-  static KycApprovedAliadoModel kycModelPara(TransactionRequestModel r) =>
-      KycApprovedAliadoModel(
-        id: r.aliadoId,
-        businessName: r.aliadoBusinessName,
-        rif: r.aliadoRif,
-        phone: r.aliadoPhone,
-        estado: r.aliadoEstado,
-        ciudad: r.aliadoCiudad,
-        direccion: r.aliadoDireccion,
-        fiscalMapsUrl: r.aliadoFiscalMapsUrl,
-        logoStoragePath: r.aliadoLogoStoragePath,
-        kycStatus: r.aliadoKycStatus,
-      );
-
   @override
   Widget build(BuildContext context) {
     final r = request;
@@ -228,42 +208,21 @@ class TransactionRequestAliadoContactSection extends StatelessWidget {
       kycStatus: r.aliadoKycStatus,
       catalogVerifiedAt: r.aliadoCatalogVerifiedAt,
       showEntrepreneurBadge: r.aliadoEntrepreneurBadge,
-      loadApprovedDocuments: !embedded,
+      loadApprovedDocuments: false,
     );
 
     if (embedded) return profile;
 
-    final kycAprobado = kycAprobadoPara(r);
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Datos de la tienda minorista',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ),
-            if (kycAprobado)
-              TextButton.icon(
-                onPressed: () => showImporterAliadoKycDetailSheet(
-                  context,
-                  aliado: kycModelPara(r),
-                ),
-                icon: const Icon(Icons.verified_user_outlined, size: 18),
-                label: const Text('Expediente KYC'),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                ),
-              ),
-          ],
+        Text(
+          'Datos de la tienda minorista',
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 13,
+            color: AppColors.textPrimary,
+          ),
         ),
         const SizedBox(height: 8),
         profile,

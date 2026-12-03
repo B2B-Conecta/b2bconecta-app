@@ -61,12 +61,9 @@ Future<ProductDeleteOutcomeAction> showProductDeleteOutcomeSheet({
             ],
             Text(
               result.blockedCount == 1
-                  ? 'Este producto no se puede borrar porque forma parte del '
-                      'historial de postventa (pedidos de reemplazo). Ese '
-                      'historial debe conservarse.'
-                  : '${result.blockedCount} productos no se pueden borrar '
-                      'porque forman parte del historial de postventa '
-                      '(pedidos de reemplazo). Ese historial debe conservarse.',
+                  ? 'Este producto tiene vínculos que deben conservarse.'
+                  : '${result.blockedCount} productos tienen vínculos que '
+                      'deben conservarse.',
               style: TextStyle(
                 fontSize: 13.5,
                 height: 1.4,

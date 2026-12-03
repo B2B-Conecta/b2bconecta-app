@@ -8,13 +8,20 @@ import '../orders/shared/transaction_request_detail_screen.dart';
 import '../profile/app_home_role.dart';
 
 import '../../app/app_scaffold_messenger.dart';
+import '../../core/utils/app_date_format.dart';
+import '../../core/widgets/chat_conversation_widgets.dart';
 import '../../app/theme/b2b_theme_extension.dart';
 import '../../core/notifications/notification_provider.dart';
+import '../../core/notifications/notifications_service.dart';
+import '../orders/shared/order_message_attachment.dart';
+import '../orders/shared/order_message_media.dart';
+import '../orders/shared/order_message_pick.dart';
 import 'direct_admin_service.dart';
 
 void openDirectNotification(String id) {
   final nav = rootNavigatorKey.currentState;
   if (nav == null || id.isEmpty) return;
+  unawaited(NotificationsService.noteMessageAttention('uso'));
   nav.push(MaterialPageRoute<void>(builder: (_) => DirectAdminChat(thread: id)));
 }
 
@@ -72,6 +79,28 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
   RealtimeChannel? channel;
   String? error;
   String? sendKey;
+  PreparedOrderAttachment? attachment;
+  bool picking = false;
+
+  Future<void> pick(String kind) async {
+    if (sending || picking) return;
+    setState(() => picking = true);
+    try {
+      final file = kind == 'image'
+          ? await prepareOrderChatImage(fromCamera: false)
+          : await prepareOrderChatVideo(fromCamera: false);
+      if (mounted && file != null) setState(() {
+        attachment = file;
+        sendKey = null;
+      });
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        error is OrderMessageLimitException ? error.message : 'No se pudo leer el archivo.')));
+    } finally {
+      if (mounted) setState(() => picking = false);
+    }
+  }
+
   bool busy = false, loading = false, sending = false, more = false;
   int seen = 0;
   bool get visible => mounted && user != null && user == DirectAdminService.user &&
@@ -137,12 +166,18 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
 
   Future<void> send() async {
     final text = draft.text.trim();
-    if (text.isEmpty || sending || contact == null) return;
+    final file = attachment;
+    if ((text.isEmpty && file == null) || sending || picking || contact == null) return;
     setState(() => sending = true);
     sendKey ??= const Uuid().v4();
     try {
-      await DirectAdminService.send(widget.thread, sendKey!, text, request);
+      if (file == null) {
+        await DirectAdminService.send(widget.thread, sendKey!, text, request);
+      } else {
+        await DirectAdminService.sendMedia(widget.thread, sendKey!, text, request, file);
+      }
       if (!mounted) return;
+      attachment = null;
       draft.clear();
       sendKey = null;
       request = null;
@@ -173,11 +208,33 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
     final name = contact?['name']?.toString() ?? '';
     final title = isAdminContact ? 'Administración B2B Conecta' : name;
     if (user != DirectAdminService.user) return const SizedBox.shrink();
-    final body = Column(children: [
-      ListTile(leading: Icon(Icons.lock_outline, color: theme.brand),
-        title: Text(title.isEmpty ? 'Conversación privada' : title),
-        subtitle: Text(isAdminContact ? 'Privado · $name' : 'Conversación privada')),
-      const Divider(height: 1),
+    final role = switch (contact?['role']) {
+      'aliado' => 'Minorista',
+      'importador' => 'Mayorista',
+      'administrador' => name,
+      _ => '',
+    };
+    final conversation = Column(children: [
+      ColoredBox(color: theme.surfaceCard, child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(children: [
+          if (!widget.embedded) const BackButton(),
+          CircleAvatar(backgroundColor: theme.brandContainer,
+            child: Icon(isAdminContact ? Icons.support_agent : Icons.storefront_outlined,
+                color: theme.brand)),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title.isEmpty ? 'Mensaje directo' : title, maxLines: 2,
+                overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium),
+            Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              const Icon(Icons.lock_outline, size: 14),
+              Text(role.isEmpty ? 'Privado' : 'Privado · $role',
+                  style: Theme.of(context).textTheme.bodySmall),
+            ]),
+          ])),
+        ]),
+      )),
+      Divider(height: 1, color: theme.borderSubtle),
       Expanded(child: contact == null
         ? Center(child: error == null ? const CircularProgressIndicator() :
             TextButton(onPressed: refresh, child: Text('$error Reintentar')))
@@ -188,13 +245,24 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
               child: const Text('Ver mensajes anteriores'));
             final row = rows[i];
             final mine = row['sender_id'] == user;
+            final media = OrderMessageAttachment.tryParse(row['media']);
             final order = row['order_request_id'] as String?;
             final at = DateTime.parse(row['created_at'] as String).toLocal();
-            return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520),
-                child: Card(color: mine ? theme.brandContainer : theme.surfaceCard,
-                  child: Padding(padding: const EdgeInsets.all(12),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            final older = i + 1 < rows.length
+                ? DateTime.parse(rows[i + 1]['created_at'] as String).toLocal()
+                : null;
+            final startsDay = older == null || !DateUtils.isSameDay(at, older);
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Column(children: [
+                if (startsDay) Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Text(DateUtils.isSameDay(at, DateTime.now()) ? 'Hoy' : formatEsShortDate(at),
+                      style: Theme.of(context).textTheme.labelSmall),
+                ),
+                ChatMessageBubble(mine: mine, at: at,
+                  child: Column(mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start, children: [
                       if (order != null) TextButton.icon(
                         icon: const Icon(Icons.receipt_long_outlined, size: 16),
                         label: Text('Pedido #${(row["order_reference"] as String? ?? order).substring(0,8).toUpperCase()}'),
@@ -204,25 +272,71 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
                           Navigator.push(context, MaterialPageRoute<void>(builder: (_) =>
                             TransactionRequestDetailScreen(requestId: order, homeRole: role)));
                         }),
+                      if (media != null) OrderMessageMediaStrip(
+                        key: ValueKey(media.path), attachments: [media],
+                        resolveUrl: DirectAdminService.mediaUrl),
                       SelectableText(row['body'] as String),
-                      Text(MaterialLocalizations.of(context).formatShortDate(at) + ' · ' +
-                        TimeOfDay.fromDateTime(at).format(context), style: Theme.of(context).textTheme.labelSmall),
-                    ])))));
+                    ])),
+              ]),
+            );
           })),
+      Divider(height: 1, color: theme.borderSubtle),
       if (request != null) InputChip(label: Text('Sobre el pedido #${(widget.reference ?? request!).substring(0,8).toUpperCase()}'),
         onDeleted: sending ? null : () => setState(() { request = null; sendKey = null; })),
+      if (attachment case final file?)
+        ListTile(
+          leading: file.kind == 'image'
+              ? Image.memory(file.bytes, width: 44, height: 44, cacheWidth: 88, fit: BoxFit.cover)
+              : const Icon(Icons.videocam_outlined),
+          title: Text(file.kind == 'image' ? 'Foto adjunta' : 'Video adjunto'),
+          subtitle: Text('${(file.bytes.length / 1048576).toStringAsFixed(1)} MB'),
+          trailing: IconButton(tooltip: 'Quitar adjunto', icon: const Icon(Icons.close),
+            onPressed: sending ? null : () => setState(() { attachment = null; sendKey = null; })),
+        ),
       SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(10),
         child: Row(children: [
+          PopupMenuButton<String>(
+            tooltip: 'Adjuntar foto o video', icon: const Icon(Icons.attach_file),
+            enabled: contact != null && !sending && !picking, onSelected: pick,
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'image', child: Text('Elegir foto')),
+              PopupMenuItem(value: 'video', child: Text('Elegir video')),
+            ],
+          ),
           Expanded(child: TextField(controller: draft, enabled: contact != null && !sending,
             minLines: 1, maxLines: 4, maxLength: 4000,
-            onChanged: (_) => setState(() => sendKey = null),
+            onChanged: (_) => sendKey = null,
             decoration: const InputDecoration(hintText: 'Escribe un mensaje privado', counterText: ''))),
-          IconButton(tooltip: 'Enviar mensaje privado', onPressed:
-              contact == null || sending || draft.text.trim().isEmpty ? null : send,
-              icon: Icon(Icons.send_outlined, color: theme.brand)),
+          const SizedBox(width: 8),
+          ValueListenableBuilder<TextEditingValue>(valueListenable: draft,
+            builder: (context, value, _) => IconButton.filled(
+              tooltip: 'Enviar mensaje privado',
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: contact == null || sending || picking || (value.text.trim().isEmpty && attachment == null) ? null : send,
+              icon: sending ? const SizedBox.square(dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded),
+            )),
         ]))),
     ]);
-    return widget.embedded ? body : Scaffold(appBar: AppBar(title: const Text('Mensaje directo')),
-      body: SafeArea(child: body));
+    if (widget.embedded) return conversation;
+    return Scaffold(backgroundColor: theme.background, body: SafeArea(
+      child: LayoutBuilder(builder: (context, constraints) {
+        final desktop = constraints.maxWidth >= 760 && constraints.maxHeight >= 520;
+        return Center(child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: 920, maxHeight: desktop ? 820 : double.infinity),
+          child: Padding(padding: EdgeInsets.all(desktop ? 20 : 0),
+            child: Material(
+              color: theme.surfaceCard,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(desktop ? 18 : 0),
+                side: desktop ? BorderSide(color: theme.borderSubtle) : BorderSide.none,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: conversation,
+            ),
+          ),
+        ));
+      }),
+    ));
   }
 }

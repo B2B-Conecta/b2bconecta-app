@@ -223,7 +223,7 @@ class _PromoBannerCropDialogState extends State<_PromoBannerCropDialog> {
     final slot = widget.mobile ? 'móvil' : 'escritorio';
     final guidance = widget.recommended == null
         ? '${PromoBannerSpec.guidanceLabel(mobile: widget.mobile)}.'
-        : 'Escritorio: ${widget.recommended!.width.toInt()} × '
+        : '${slot == 'móvil' ? 'Móvil' : 'Escritorio'}: ${widget.recommended!.width.toInt()} × '
             '${widget.recommended!.height.toInt()} px.';
     final theme = B2BThemeExtension.of(context);
 

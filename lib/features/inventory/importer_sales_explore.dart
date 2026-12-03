@@ -17,6 +17,7 @@ Future<void> _showImporterPanel(BuildContext context, Widget child) {
   if (!wide) {
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,

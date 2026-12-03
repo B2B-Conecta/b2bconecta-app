@@ -125,6 +125,10 @@ class _AdminPromoCampaignsPanelState extends State<AdminPromoCampaignsPanel> {
           productId: c.productId,
           productIds: c.productIds,
           discountPercent: c.discountPercent,
+          productDiscountPercents: c.productDiscountPercents,
+          productQuantities: c.productQuantities,
+          comboCurrencyMode: c.comboCurrencyMode,
+          comboPriceUsd: c.comboPriceUsd,
           actionType: c.actionType,
           startsAt: c.startsAt,
           endsAt: c.endsAt,
@@ -424,6 +428,7 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
   late final TextEditingController _displayTitleCtrl;
   late final TextEditingController _priorityCtrl;
   late final TextEditingController _discountPctCtrl;
+  late final TextEditingController _comboPriceUsdCtrl;
   late final TextEditingController _advertiserNameCtrl;
   late final TextEditingController _externalUrlCtrl;
   late String _type;
@@ -433,6 +438,7 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
   String? _importadorId;
   final Set<String> _selectedProductIds = {};
   final Map<String, TextEditingController> _productPctCtrls = {};
+  final Map<String, TextEditingController> _productQtyCtrls = {};
   List<PartModel> _products = const [];
   bool _productsLoading = false;
   late DateTime _startsAt;
@@ -453,11 +459,12 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
 
   bool get _isThirdParty => _sponsorType == PromoCampaignModel.sponsorTercero;
 
-  bool get _needsImporter =>
-      !_isThirdParty &&
-      (_actionType == PromoCampaignModel.actionFilterImporter ||
-          _actionType == PromoCampaignModel.actionOpenStore ||
-          _actionType == PromoCampaignModel.actionOpenProduct);
+  /// Toda campaña de proveedor exige `importador_id` (`promo_campaigns_sponsor_rules_chk`).
+  bool get _needsImporter => !_isThirdParty;
+
+  bool get _usesProducts =>
+      _actionType == PromoCampaignModel.actionOpenProduct ||
+      _actionType == PromoCampaignModel.actionOpenCombo;
 
   void _onSponsorTypeChanged(String? value) {
     if (value == null) return;
@@ -469,7 +476,8 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
         _products = const [];
         if (_actionType == PromoCampaignModel.actionFilterImporter ||
             _actionType == PromoCampaignModel.actionOpenStore ||
-            _actionType == PromoCampaignModel.actionOpenProduct) {
+            _actionType == PromoCampaignModel.actionOpenProduct ||
+            _actionType == PromoCampaignModel.actionOpenCombo) {
           _actionType = PromoCampaignModel.actionExternalUrl;
         }
         if (_audience == PromoCampaignModel.audienceAliado &&
@@ -505,6 +513,14 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
           : (pct == pct.roundToDouble()
               ? pct.toStringAsFixed(0)
               : pct.toStringAsFixed(1)),
+    );
+    final comboPrice = e?.comboPriceUsd;
+    _comboPriceUsdCtrl = TextEditingController(
+      text: comboPrice == null
+          ? ''
+          : (comboPrice == comboPrice.roundToDouble()
+              ? comboPrice.toStringAsFixed(0)
+              : comboPrice.toStringAsFixed(2)),
     );
     _type = e?.campaignType ?? PromoCampaignModel.typeBanner;
     _sponsorType = e?.sponsorType ?? PromoCampaignModel.sponsorImportador;
@@ -543,7 +559,8 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
     _mobileImageUrl = e?.mobileImagePublicUrl;
     _mobileImageWidth = e?.mobileImageWidth;
     _mobileImageHeight = e?.mobileImageHeight;
-    if (_actionType == PromoCampaignModel.actionOpenProduct &&
+    if ((_actionType == PromoCampaignModel.actionOpenProduct ||
+            _actionType == PromoCampaignModel.actionOpenCombo) &&
         _importadorId != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _loadPublishedProducts();
@@ -555,7 +572,8 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
     final importerId = _importadorId?.trim();
     if (importerId == null ||
         importerId.isEmpty ||
-        _actionType != PromoCampaignModel.actionOpenProduct) {
+        !(_actionType == PromoCampaignModel.actionOpenProduct ||
+            _actionType == PromoCampaignModel.actionOpenCombo)) {
       if (!mounted) return;
       setState(() {
         _products = const [];
@@ -597,7 +615,11 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
     _displayTitleCtrl.dispose();
     _priorityCtrl.dispose();
     _discountPctCtrl.dispose();
+    _comboPriceUsdCtrl.dispose();
     for (final c in _productPctCtrls.values) {
+      c.dispose();
+    }
+    for (final c in _productQtyCtrls.values) {
       c.dispose();
     }
     _advertiserNameCtrl.dispose();
@@ -631,6 +653,7 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
 
     if (!mounted) return;
     final desktopEditor = isAdminDesktopLayout(context);
+    final isPopup = _type == PromoCampaignModel.typePopup;
     final PromoBannerCropResult prepared;
     if (desktopEditor) {
       setState(() {
@@ -639,9 +662,11 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
       });
       try {
         await Future<void>.delayed(Duration.zero);
-        final size = mobile
-            ? PromoBannerSpec.mobileRecommended
-            : PromoBannerSpec.webFrameSize;
+        final size = isPopup
+            ? PromoPopupCreativeSpec.recommended(mobile: mobile)
+            : mobile
+                ? PromoBannerSpec.mobileRecommended
+                : PromoBannerSpec.webFrameSize;
         prepared = fitPromoBannerImage(
           checked.bytes,
           width: size.width.toInt(),
@@ -662,6 +687,19 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
         context: context,
         imageBytes: checked.bytes,
         mobile: mobile,
+        aspectRatio: isPopup
+            ? PromoPopupCreativeSpec.aspect(mobile: mobile)
+            : null,
+        minWidth: isPopup
+            ? PromoPopupCreativeSpec.minWidth(mobile: mobile)
+            : null,
+        minHeight: isPopup
+            ? PromoPopupCreativeSpec.minHeight(mobile: mobile)
+            : null,
+        recommended: isPopup
+            ? PromoPopupCreativeSpec.recommended(mobile: mobile)
+            : null,
+        ratioLabel: isPopup ? (mobile ? '4:5' : '3:2') : null,
       );
       if (cropped == null || !mounted) return;
       prepared = cropped;
@@ -734,6 +772,17 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
     });
   }
 
+  TextEditingController _qtyCtrlFor(String productId) {
+    return _productQtyCtrls.putIfAbsent(productId, () {
+      final saved = widget.existing?.productQuantities[productId];
+      var minimum = 1;
+      for (final product in _products) {
+        if (product.id == productId) minimum = product.minOrderQtyEffective;
+      }
+      return TextEditingController(text: (saved ?? minimum).toString());
+    });
+  }
+
   Map<String, double> _productDiscountOverrides() {
     final out = <String, double>{};
     for (final id in _selectedProductIds) {
@@ -744,12 +793,25 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
     return out;
   }
 
+  Map<String, int> _productQuantities() {
+    final out = <String, int>{};
+    for (final id in _selectedProductIds) {
+      final qty = int.tryParse(_qtyCtrlFor(id).text.trim());
+      if (qty != null && qty > 0) out[id] = qty;
+    }
+    return out;
+  }
+
   PromoCampaignModel _buildDraft() {
     final priority = int.tryParse(_priorityCtrl.text.trim()) ?? 0;
     final thirdParty = _isThirdParty;
-    final openProduct =
-        !thirdParty && _actionType == PromoCampaignModel.actionOpenProduct;
-    final discountPct = openProduct
+    final openProduct = !thirdParty &&
+        (_actionType == PromoCampaignModel.actionOpenProduct ||
+            _actionType == PromoCampaignModel.actionOpenCombo);
+    final isCombo = _actionType == PromoCampaignModel.actionOpenCombo;
+    // Combos fijan unidades + monto en divisas; el descuento % solo aplica a
+    // «Producto(s) específico(s)».
+    final discountPct = openProduct && !isCombo
         ? PromoCampaignModel.parseDiscountPercent(_discountPctCtrl.text.trim())
         : null;
     return PromoCampaignModel(
@@ -765,14 +827,19 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
       mobileImagePublicUrl: _mobileImageUrl,
       mobileImageWidth: _mobileImageWidth,
       mobileImageHeight: _mobileImageHeight,
-      importadorId: _needsImporter ? _importadorId : null,
+      importadorId: _isThirdParty ? null : _importadorId,
       productId: openProduct && _selectedProductIds.isNotEmpty
           ? _selectedProductIds.first
           : null,
       productIds: openProduct ? _selectedProductIds.toList() : const [],
       discountPercent: discountPct,
       productDiscountPercents:
-          openProduct ? _productDiscountOverrides() : const {},
+          openProduct && !isCombo ? _productDiscountOverrides() : const {},
+      productQuantities: isCombo ? _productQuantities() : const {},
+      comboCurrencyMode: PromoCampaignModel.comboCurrencyUsd,
+      comboPriceUsd: isCombo
+          ? PromoCampaignModel.parseComboPriceUsd(_comboPriceUsdCtrl.text)
+          : null,
       actionType: _actionType,
       startsAt: _startsAt,
       endsAt: _endsAt,
@@ -808,22 +875,57 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
       );
       return;
     }
-    if (!_isThirdParty && _actionType == PromoCampaignModel.actionOpenProduct) {
+    if (!_isThirdParty && _usesProducts) {
       final selected = _selectedProductIds
           .map((e) => e.trim())
           .where((e) => e.isNotEmpty)
           .toList();
       final belongs = selected.isNotEmpty &&
           selected.every((id) => _products.any((p) => p.id == id));
-      final badPct = selected.where((id) {
-        final raw = _productPctCtrls[id]?.text ?? '';
-        return !PromoCampaignModel.isBlankOrValidProductDiscountOverride(raw);
-      }).isNotEmpty;
+      final isCombo = _actionType == PromoCampaignModel.actionOpenCombo;
+      final badPct = !isCombo &&
+          selected.where((id) {
+            final raw = _productPctCtrls[id]?.text ?? '';
+            return !PromoCampaignModel.isBlankOrValidProductDiscountOverride(raw);
+          }).isNotEmpty;
+      final badQty = isCombo &&
+          selected.any((id) {
+            final qty = int.tryParse(_qtyCtrlFor(id).text.trim());
+            PartModel? product;
+            for (final p in _products) {
+              if (p.id == id) product = p;
+            }
+            return qty == null ||
+                qty < (product?.minOrderQtyEffective ?? 1) ||
+                qty > (product?.stockForSale ?? 0);
+          });
       if (badPct) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
               'El % de un producto debe estar entre 0 y 99. Vacío usa el general.',
+            ),
+          ),
+        );
+        return;
+      }
+      if (badQty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'La cantidad del combo debe cubrir el mínimo y no superar el stock.',
+            ),
+          ),
+        );
+        return;
+      }
+      if (isCombo &&
+          PromoCampaignModel.parseComboPriceUsd(_comboPriceUsdCtrl.text) ==
+              null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Indique el monto final del combo en divisas (USD), mayor que 0.',
             ),
           ),
         );
@@ -1055,6 +1157,10 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
                         child: _promoDropdownLabel('Producto(s) específico(s)'),
                       ),
                       DropdownMenuItem(
+                        value: PromoCampaignModel.actionOpenCombo,
+                        child: _promoDropdownLabel('Combo (cantidades y monto en divisa)'),
+                      ),
+                      DropdownMenuItem(
                         value: PromoCampaignModel.actionNone,
                         child: _promoDropdownLabel('Solo informativa'),
                       ),
@@ -1062,12 +1168,12 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
               onChanged: (v) {
                 setState(() {
                   _actionType = v ?? _actionType;
-                  if (_actionType != PromoCampaignModel.actionOpenProduct) {
+                  if (!_usesProducts) {
                     _selectedProductIds.clear();
                     _products = const [];
                   }
                 });
-                if (_actionType == PromoCampaignModel.actionOpenProduct) {
+                if (_usesProducts) {
                   _loadPublishedProducts();
                 }
               },
@@ -1106,14 +1212,13 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
                     _importadorId = v;
                     if (changed) _selectedProductIds.clear();
                   });
-                  if (_actionType == PromoCampaignModel.actionOpenProduct) {
+                  if (_usesProducts) {
                     _loadPublishedProducts();
                   }
                 },
               ),
             ],
-            if (!_isThirdParty &&
-                _actionType == PromoCampaignModel.actionOpenProduct) ...[
+            if (!_isThirdParty && _usesProducts) ...[
               const SizedBox(height: 10),
               if (_productsLoading)
                 const LinearProgressIndicator()
@@ -1126,7 +1231,9 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
                     border: const OutlineInputBorder(),
                     helperText: _importadorId == null
                         ? 'Seleccione un proveedor'
-                        : 'Puede marcar uno o varios (ej. 2 cauchos).',
+                        : _actionType == PromoCampaignModel.actionOpenCombo
+                            ? 'Marque cada SKU del combo y defina solo sus unidades fijas.'
+                            : 'Puede marcar uno o varios (ej. 2 cauchos).',
                   ),
                   child: _importadorId == null || _products.isEmpty
                       ? Padding(
@@ -1148,6 +1255,8 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
                             itemBuilder: (p) {
                               final selected =
                                   _selectedProductIds.contains(p.id);
+                              final isCombo = _actionType ==
+                                  PromoCampaignModel.actionOpenCombo;
                               return Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
@@ -1167,7 +1276,11 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
                                       setState(() {
                                         if (v == true) {
                                           _selectedProductIds.add(p.id);
-                                          _pctCtrlFor(p.id);
+                                          if (isCombo) {
+                                            _qtyCtrlFor(p.id);
+                                          } else {
+                                            _pctCtrlFor(p.id);
+                                          }
                                         } else {
                                           _selectedProductIds.remove(p.id);
                                         }
@@ -1180,21 +1293,38 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
                                         left: 40,
                                         bottom: 8,
                                       ),
-                                      child: TextField(
-                                        controller: _pctCtrlFor(p.id),
-                                        keyboardType: const TextInputType
-                                            .numberWithOptions(
-                                          decimal: true,
-                                        ),
-                                        decoration: const InputDecoration(
-                                          isDense: true,
-                                          labelText: '% de este producto',
-                                          hintText: 'Vacío usa el general',
-                                          helperText:
-                                              '0 lo deja sin descuento de esta valla.',
-                                          border: OutlineInputBorder(),
-                                        ),
-                                      ),
+                                      child: isCombo
+                                          ? TextField(
+                                              controller: _qtyCtrlFor(p.id),
+                                              keyboardType:
+                                                  TextInputType.number,
+                                              decoration: InputDecoration(
+                                                isDense: true,
+                                                labelText:
+                                                    'Cantidad fija en el combo',
+                                                helperText:
+                                                    'Mín. ${p.minOrderQtyEffective} · Stock ${p.stockForSale}',
+                                                border:
+                                                    const OutlineInputBorder(),
+                                              ),
+                                            )
+                                          : TextField(
+                                              controller: _pctCtrlFor(p.id),
+                                              keyboardType:
+                                                  const TextInputType
+                                                      .numberWithOptions(
+                                                decimal: true,
+                                              ),
+                                              decoration: const InputDecoration(
+                                                isDense: true,
+                                                labelText:
+                                                    '% de este producto',
+                                                hintText: 'Vacío usa el general',
+                                                helperText:
+                                                    '0 lo deja sin descuento de esta valla.',
+                                                border: OutlineInputBorder(),
+                                              ),
+                                            ),
                                     ),
                                 ],
                               );
@@ -1204,19 +1334,35 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
                 ),
               ],
               const SizedBox(height: 10),
-              TextField(
-                controller: _discountPctCtrl,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+              if (_actionType == PromoCampaignModel.actionOpenCombo)
+                TextField(
+                  controller: _comboPriceUsdCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Monto final del combo (USD)',
+                    hintText: 'Ej. 49.90',
+                    helperText:
+                        'Precio promocional fijo en divisas para todo el combo.',
+                    border: OutlineInputBorder(),
+                    suffixText: 'USD',
+                  ),
+                )
+              else
+                TextField(
+                  controller: _discountPctCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Descuento % en productos (opcional)',
+                    hintText: 'Ej. 5',
+                    helperText:
+                        'Si un producto no tiene el suyo, usa este. 0 en un producto lo deja sin descuento.',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
-                decoration: const InputDecoration(
-                  labelText: 'Descuento % en productos (opcional)',
-                  hintText: 'Ej. 5',
-                  helperText:
-                      'Si un producto no tiene el suyo, usa este. 0 en un producto lo deja sin descuento.',
-                  border: OutlineInputBorder(),
-                ),
-              ),
             ],
             if (_isThirdParty &&
                 _actionType == PromoCampaignModel.actionExternalUrl) ...[
@@ -1267,8 +1413,8 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
             ),
             const SizedBox(height: 8),
             Text(
-              '${PromoBannerSpec.guidanceLabel(mobile: false)}. '
-              '${PromoBannerSpec.guidanceLabel(mobile: true)}. '
+              '${_type == PromoCampaignModel.typePopup ? PromoPopupCreativeSpec.guidanceLabel(mobile: false) : PromoBannerSpec.guidanceLabel(mobile: false)}. '
+              '${_type == PromoCampaignModel.typePopup ? PromoPopupCreativeSpec.guidanceLabel(mobile: true) : PromoBannerSpec.guidanceLabel(mobile: true)}. '
               'Al subir se abre un recorte obligatorio con esa proporción. '
               'Sin imagen móvil se usa la de escritorio.',
               style: const TextStyle(fontSize: 12, height: 1.4),
@@ -1282,7 +1428,9 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
               ),
               Center(
                 child: AspectRatio(
-                  aspectRatio: PromoBannerSpec.desktopAspect,
+                  aspectRatio: _type == PromoCampaignModel.typePopup
+                      ? PromoPopupCreativeSpec.desktopAspect
+                      : PromoBannerSpec.webFrameAspect,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(10),
                     child: Image.network(
@@ -1337,7 +1485,9 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 420),
                   child: AspectRatio(
-                    aspectRatio: PromoBannerSpec.mobileAspect,
+                    aspectRatio: _type == PromoCampaignModel.typePopup
+                        ? PromoPopupCreativeSpec.mobileAspect
+                        : PromoBannerSpec.mobileAspect,
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(10),
                       child: Image.network(

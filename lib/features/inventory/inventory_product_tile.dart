@@ -45,8 +45,8 @@ class InventoryProductTile extends StatelessWidget {
 
   Widget _placeholder() => ColoredBox(
       color: AppColors.fieldFill,
-      child:
-          MaterialLucideIcon(Icons.image_outlined, color: AppColors.textSecondary, size: 24));
+      child: LucideIcon(LucideGlyph.image,
+          color: AppColors.textSecondary, size: 20));
 
   @override
   Widget build(BuildContext context) {

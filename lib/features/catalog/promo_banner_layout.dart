@@ -52,6 +52,38 @@ abstract final class PromoBannerSpec {
   }
 }
 
+/// Creatividades para el diálogo central. Se mantienen separadas de las
+/// proporciones panorámicas de las vallas del inicio.
+abstract final class PromoPopupCreativeSpec {
+  static const double desktopAspect = 3 / 2;
+  static const double mobileAspect = 4 / 5;
+  static const Size desktopRecommended = Size(1200, 800);
+  static const Size mobileRecommended = Size(900, 1125);
+  static const int desktopMinWidth = 900;
+  static const int desktopMinHeight = 600;
+  static const int mobileMinWidth = 720;
+  static const int mobileMinHeight = 900;
+
+  static double aspect({required bool mobile}) =>
+      mobile ? mobileAspect : desktopAspect;
+
+  static Size recommended({required bool mobile}) =>
+      mobile ? mobileRecommended : desktopRecommended;
+
+  static int minWidth({required bool mobile}) =>
+      mobile ? mobileMinWidth : desktopMinWidth;
+
+  static int minHeight({required bool mobile}) =>
+      mobile ? mobileMinHeight : desktopMinHeight;
+
+  static String guidanceLabel({required bool mobile}) {
+    final size = recommended(mobile: mobile);
+    final ratio = mobile ? '4:5' : '3:2';
+    final slot = mobile ? 'Pop-up móvil' : 'Pop-up escritorio';
+    return '$slot: ${size.width.toInt()} × ${size.height.toInt()} px ($ratio)';
+  }
+}
+
 /// Marco del carrusel: proporción fija según el ancho disponible.
 Size promoBannerFrameSize(double availableWidth) {
   final width = availableWidth.isFinite && availableWidth > 0

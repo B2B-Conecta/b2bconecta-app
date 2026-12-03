@@ -403,13 +403,13 @@ class _OrderGroupRowState extends State<_OrderGroupRow> {
           label: 'Editar pedido',
           glyph: LucideGlyph.pencil,
         ),
-        B2bDataRowAction(
-          id: 'cancel',
-          label: 'Cancelar / Suspender',
-          glyph: LucideGlyph.circlePause,
-          destructive: true,
-          enabled: widget.canCancel && widget.onCancel != null,
-        ),
+        if (widget.canCancel && widget.onCancel != null)
+          const B2bDataRowAction(
+            id: 'cancel',
+            label: 'Cancelar pedido',
+            glyph: LucideGlyph.circlePause,
+            destructive: true,
+          ),
       ],
       onSelected: (id) {
         switch (id) {

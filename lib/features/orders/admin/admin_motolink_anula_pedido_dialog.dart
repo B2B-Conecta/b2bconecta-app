@@ -1,28 +1,52 @@
 import 'package:flutter/material.dart';
 
-/// Admin B2B Conecta: anula un pedido ya aprobado / en curso. Devuelve motivo o null.
-Future<String?> showAdminMotolinkAnulaPedidoDialog(
+Future<({String motivo, String? supplierId})?>
+    showAdminMotolinkAnulaPedidoDialog(
   BuildContext context, {
-  required String productName,
-}) async {
-  final ctrl = TextEditingController();
-  final ok = await showDialog<bool>(
+  required String description,
+  Map<String, String> suppliers = const {},
+}) {
+  var motivo = '';
+  String? supplierId;
+  return showDialog<({String motivo, String? supplierId})>(
     context: context,
-    builder: (ctx) {
-      return AlertDialog(
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
         title: const Text('Anular pedido (B2B Conecta)'),
+        scrollable: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'El pedido «$productName» pasará a cerrado y se notificará a la tienda minorista e importador. '
-              'Si ya se había descontado inventario, se reintegra la cantidad.',
-              style: const TextStyle(fontSize: 13, height: 1.35),
-            ),
+            Text(description,
+                style: const TextStyle(fontSize: 13, height: 1.35)),
             const SizedBox(height: 12),
+            if (suppliers.length > 1) ...[
+              DropdownButtonFormField<String>(
+                isExpanded: true,
+                value: '',
+                decoration: const InputDecoration(
+                  labelText: 'Proveedor',
+                  border: OutlineInputBorder(),
+                ),
+                items: [
+                  const DropdownMenuItem(
+                    value: '',
+                    child: Text('Todos los proveedores elegibles'),
+                  ),
+                  for (final supplier in suppliers.entries)
+                    DropdownMenuItem(
+                      value: supplier.key,
+                      child:
+                          Text(supplier.value, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (value) => supplierId = value == '' ? null : value,
+              ),
+              const SizedBox(height: 12),
+            ],
             TextField(
-              controller: ctrl,
+              onChanged: (value) => setState(() => motivo = value.trim()),
               maxLines: 4,
               maxLength: 4000,
               autofocus: true,
@@ -36,7 +60,7 @@ Future<String?> showAdminMotolinkAnulaPedidoDialog(
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
+            onPressed: () => Navigator.pop(context),
             child: const Text('Volver'),
           ),
           FilledButton(
@@ -44,19 +68,14 @@ Future<String?> showAdminMotolinkAnulaPedidoDialog(
               backgroundColor: Colors.red.shade800,
               foregroundColor: Colors.white,
             ),
-            onPressed: () {
-              if (ctrl.text.trim().length < 3) return;
-              Navigator.pop(ctx, true);
-            },
+            onPressed: motivo.length < 3
+                ? null
+                : () => Navigator.pop(
+                    context, (motivo: motivo, supplierId: supplierId)),
             child: const Text('Confirmar anulación'),
           ),
         ],
-      );
-    },
+      ),
+    ),
   );
-  final t = ctrl.text.trim();
-  ctrl.dispose();
-  if (ok != true) return null;
-  if (t.length < 3) return null;
-  return t;
 }

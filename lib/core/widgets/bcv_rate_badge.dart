@@ -128,6 +128,7 @@ class _BcvRateBadgeState extends State<BcvRateBadge>
     } else {
       await showModalBottomSheet<void>(
         context: context,
+        useRootNavigator: true,
         showDragHandle: true,
         builder: (ctx) => SafeArea(
           child: Padding(

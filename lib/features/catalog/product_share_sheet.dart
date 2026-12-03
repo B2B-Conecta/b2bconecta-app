@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/utils/stored_file_actions.dart';
 import 'package:motolink_pro_app/features/catalog/part_model.dart';
 import 'package:motolink_pro_app/features/catalog/product_share_link.dart';
@@ -24,6 +25,7 @@ Future<void> showProductShareSheet(
   final image = part.coverImageUrl?.trim();
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: AppBreakpoints.usesMobileShell(context),
     backgroundColor: AppColors.card,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),

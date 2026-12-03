@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
+import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/features/reputation/order_rating_eligibility.dart';
@@ -14,6 +15,7 @@ import 'package:motolink_pro_app/features/orders/importador/importer_aliado_soli
 import 'package:motolink_pro_app/features/orders/shared/order_delivery_stepper.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_detail_layout.dart';
 import 'admin_recalc_tasa_bcv_button.dart';
+import 'admin_order_alert_sheet.dart';
 import 'transaction_request_admin_sections.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_chat_launch.dart';
 
@@ -26,6 +28,30 @@ String _adminHistoryLineLabel(TransactionRequestModel line) {
   if (supplier.isEmpty) return product.isEmpty ? 'Partida' : product;
   if (product.isEmpty) return supplier;
   return '$supplier · $product';
+}
+
+Widget _adminOrderAlertButton(
+  BuildContext context,
+  TransactionRequestModel request,
+) {
+  final theme = B2BThemeExtension.of(context);
+  return SizedBox(
+    width: double.infinity,
+    child: OutlinedButton.icon(
+      onPressed: () => showAdminOrderAlert(
+        context: context,
+        orderId: request.id,
+      ),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: theme.brand,
+        side: BorderSide(color: theme.brand.withOpacity(0.35)),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      icon: Icon(Icons.campaign_outlined, color: theme.brand, size: 18),
+      label: const Text('Enviar alerta'),
+    ),
+  );
 }
 
 /// Ficha compacta admin: una línea o carrito completo (`checkout_group_id`).
@@ -121,6 +147,19 @@ class AdminExpandableOrderCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const SizedBox(height: kOrderCardSectionGap),
+                  if (lines.any(
+                    (line) => TransactionRequestStatus
+                        .isAdminBandejaOperational(line.status),
+                  )) ...[
+                    _adminOrderAlertButton(
+                      context,
+                      lines.firstWhere(
+                        (line) => TransactionRequestStatus
+                            .isAdminBandejaOperational(line.status),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   AdminRecalcTasaBcvButton(
                     lines: lines,
                     onDone: onRequestMutated,
@@ -241,6 +280,19 @@ class AdminExpandableOrderCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
+          if (lines.any(
+            (line) => TransactionRequestStatus
+                .isAdminBandejaOperational(line.status),
+          )) ...[
+            _adminOrderAlertButton(
+              context,
+              lines.firstWhere(
+                (line) => TransactionRequestStatus
+                    .isAdminBandejaOperational(line.status),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
           AdminRecalcTasaBcvButton(
             lines: lines,
             onDone: onRequestMutated,

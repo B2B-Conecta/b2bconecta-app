@@ -492,23 +492,29 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _maybeShowPromoPopup(List<PromoCampaignModel> popups) async {
-    if (!mounted || popups.isEmpty || _promoPopupOpen) return;
+    if (!mounted || !widget.isActiveTab || popups.isEmpty || _promoPopupOpen) return;
     _promoPopupOpen = true;
     try {
       final sorted = List<PromoCampaignModel>.from(popups)
         ..sort((a, b) => b.priority.compareTo(a.priority));
-      final campaign = sorted.first;
-      if (!mounted) return;
-      await showAliadoPromoPopupIfDue(
-        context: context,
-        campaign: campaign,
-        onDismissed: () {},
-        onFilterImporter: campaign.filtersImporter ||
-                campaign.opensStore ||
-                campaign.opensProduct
-            ? () => _onPromoCampaignSelected(campaign)
-            : null,
-      );
+      for (final campaign in sorted) {
+        if (!campaign.isActive ||
+            !campaign.isScheduleLive ||
+            !campaign.hasDisplayCreative) continue;
+        if (!mounted || !widget.isActiveTab) return;
+        final shown = await showAliadoPromoPopupIfDue(
+          context: context,
+          campaign: campaign,
+          profileId: widget.profile.id,
+          onDismissed: () {},
+          onFilterImporter: campaign.filtersImporter ||
+                  campaign.opensStore ||
+                  campaign.opensProduct
+              ? () => _onPromoCampaignSelected(campaign)
+              : null,
+        );
+        if (shown) return;
+      }
     } finally {
       _promoPopupOpen = false;
     }
@@ -1364,10 +1370,17 @@ class _HomeScreenState extends State<HomeScreen>
           if (bootstrapSnapshot.hasData) {
             _popupPromos = popupPromos;
           }
-          if (!_promoPopupCheckScheduled && bootstrapSnapshot.hasData) {
+          if (!_promoPopupCheckScheduled &&
+              bootstrapSnapshot.hasData &&
+              widget.isActiveTab) {
             _promoPopupCheckScheduled = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              _maybeShowPromoPopup(popupPromos);
+            WidgetsBinding.instance.addPostFrameCallback((_) async {
+              await Future<void>.delayed(const Duration(milliseconds: 450));
+              if (!mounted || !widget.isActiveTab) {
+                _promoPopupCheckScheduled = false;
+                return;
+              }
+              await _maybeShowPromoPopup(popupPromos);
             });
           }
 

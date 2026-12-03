@@ -880,6 +880,7 @@ class _ImporterInventoryDashboardState
     } else {
       choice = await showModalBottomSheet<String>(
         context: context,
+        useRootNavigator: true,
         showDragHandle: true,
         backgroundColor: theme.dialogSurface,
         builder: (ctx) => SafeArea(child: choices(ctx)),
@@ -1279,23 +1280,18 @@ class _ImporterInventoryDashboardState
             ? Image.network(
                 p.coverImageUrl!,
                 fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => _thumbPlaceholder(size),
+                errorBuilder: (_, __, ___) => _thumbPlaceholder(),
               )
-            : _thumbPlaceholder(size),
+            : _thumbPlaceholder(),
       ),
     );
   }
 
-  Widget _thumbPlaceholder(double size) {
-    return ColoredBox(
-      color: AppColors.fieldFill,
-      child: MaterialLucideIcon(
-        Icons.precision_manufacturing_outlined,
-        size: size * 0.42,
-        color: Colors.grey.shade500,
-      ),
-    );
-  }
+  Widget _thumbPlaceholder() => ColoredBox(
+        color: AppColors.fieldFill,
+        child: LucideIcon(LucideGlyph.image,
+            size: 22, color: AppColors.textSecondary),
+      );
 
   Widget _buildProductTile(
     PartModel p, {
@@ -1410,7 +1406,7 @@ class _ImporterInventoryDashboardState
         builder: (ctx, update) {
           final theme = B2BThemeExtension.of(ctx);
           final bottom = MediaQuery.viewInsetsOf(ctx).bottom;
-          return Padding(
+          return SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(20, 8, 20, 16 + bottom),
             child: Column(
               mainAxisSize: MainAxisSize.min,

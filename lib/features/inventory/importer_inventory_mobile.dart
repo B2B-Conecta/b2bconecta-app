@@ -285,6 +285,7 @@ extension on _ImporterInventoryDashboardState {
       ModalRoute<String>? toolsRoute;
       final action = await showModalBottomSheet<String>(
         context: context,
+        useRootNavigator: true,
         isScrollControlled: true,
         useSafeArea: true,
         showDragHandle: true,

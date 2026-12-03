@@ -1025,14 +1025,14 @@ class _ProductRow extends StatelessWidget {
                   IconButton(
                     onPressed:
                         !enabled || qty <= 1 ? null : () => onQty(qty - 1),
-                    icon: const MaterialLucideIcon(Icons.remove_circle_outline),
+                    icon: const MaterialLucideIcon(Icons.remove_rounded, size: 16),
                     tooltip: 'Menos unidades',
                   ),
                   IconButton(
                     onPressed: !enabled || qty >= line.cantidad
                         ? null
                         : () => onQty(qty + 1),
-                    icon: const MaterialLucideIcon(Icons.add_circle_outline),
+                    icon: const MaterialLucideIcon(Icons.add_rounded, size: 16),
                     tooltip: 'Más unidades',
                   ),
                 ],

@@ -611,6 +611,7 @@ extension on _AliadoHomeDashboardState {
             future: _data,
             builder: (context, snapshot) {
               final data = snapshot.data;
+              _schedulePromoPopup(data);
               return CustomScrollView(
                 key: const PageStorageKey('aliado-inicio-movil'),
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -874,6 +875,7 @@ extension on _AliadoHomeDashboardState {
     final campaigns = data.promotions
         .where((promo) => promo.isBanner && promo.hasDisplayCreative)
         .toList();
+    final popups = _activeHomePopups(data);
     return [
       if (campaigns.isNotEmpty) ...[
         _block(
@@ -894,6 +896,31 @@ extension on _AliadoHomeDashboardState {
             top: 0,
             fullWidth: campaigns.length > 1),
       ],
+      if (popups.isNotEmpty)
+        _block(
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () => _openPopupLibrary(data),
+              icon: const Icon(Icons.campaign_outlined, size: 17),
+              label: Text('Ver pop-ups (${popups.length})'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: B2BThemeExtension.of(context).brand,
+                side: BorderSide(
+                  color: B2BThemeExtension.of(context).brand.withOpacity(0.3),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 9,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ),
+          top: campaigns.isEmpty ? 10 : 4,
+        ),
       if (categories.isNotEmpty)
         _block(
           top: campaigns.length > 1 ? 4 : 18,

@@ -1125,6 +1125,7 @@ class _ImporterFlexibleImportScreenState
     if (!wide) {
       return showModalBottomSheet<T>(
         context: context,
+        useRootNavigator: true,
         isScrollControlled: true,
         backgroundColor: theme.dialogSurface,
         builder: (ctx) {
@@ -1356,6 +1357,7 @@ class _ImporterFlexibleImportScreenState
       if (mobile) {
         retry = await showModalBottomSheet<bool>(
           context: pageContext,
+          useRootNavigator: true,
           isScrollControlled: true,
           isDismissible: false,
           enableDrag: false,

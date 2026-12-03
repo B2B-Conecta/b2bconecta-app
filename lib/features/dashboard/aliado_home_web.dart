@@ -54,8 +54,10 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
 
   List<Widget> _webSlivers(AsyncSnapshot<AliadoHomeData> snapshot) {
     final data = snapshot.data;
+    _schedulePromoPopup(data);
     final hero = _webHeroBanner(data);
     final theme = B2BThemeExtension.of(context);
+    final popups = _activeHomePopups(data);
     final warning = EntrepreneurFirstPurchaseWarningBanner.maybe(widget.profile);
     final entrepreneur = warning == null
         ? EntrepreneurRailStatusCard.homeBanner(widget.profile)
@@ -65,13 +67,22 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
         sliver: SliverToBoxAdapter(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (hero != null) ...[
-                hero,
-                const SizedBox(height: 12),
-              ],
-              RetailerTourButton(profileId: widget.profile.id),
+              Align(
+                alignment: Alignment.centerRight,
+                child: _WebHomePromoActions(
+                  popupCount: popups.length,
+                  onOpenPopups:
+                      popups.isEmpty ? null : () => _openPopupLibrary(data),
+                  onOpenGuide: () => showRetailerInduction(
+                    context,
+                    profileId: widget.profile.id,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (hero != null) hero,
             ],
           ),
         ),
@@ -1891,6 +1902,121 @@ class _WebAddButton extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Acciones compactas encima de las vallas (solo escritorio).
+class _WebHomePromoActions extends StatelessWidget {
+  const _WebHomePromoActions({
+    required this.popupCount,
+    required this.onOpenPopups,
+    required this.onOpenGuide,
+  });
+
+  final int popupCount;
+  final VoidCallback? onOpenPopups;
+  final VoidCallback onOpenGuide;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (onOpenPopups != null) ...[
+          _WebHomeActionChip(
+            tooltip: popupCount == 1
+                ? 'Ver pop-up disponible'
+                : 'Ver pop-ups ($popupCount)',
+            icon: LucideGlyph.megaphone,
+            badge: popupCount > 0 ? '$popupCount' : null,
+            emphasize: popupCount > 0,
+            onPressed: onOpenPopups!,
+          ),
+          const SizedBox(width: 6),
+        ],
+        _WebHomeActionChip(
+          tooltip: 'Guía de compra',
+          icon: LucideGlyph.sparkles,
+          onPressed: onOpenGuide,
+        ),
+      ],
+    );
+  }
+}
+
+class _WebHomeActionChip extends StatelessWidget {
+  const _WebHomeActionChip({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+    this.badge,
+    this.emphasize = false,
+  });
+
+  final String tooltip;
+  final LucideGlyph icon;
+  final VoidCallback onPressed;
+  final String? badge;
+  final bool emphasize;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: emphasize ? theme.brandContainer : theme.surfaceCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(
+            color: emphasize ? theme.brand.withOpacity(0.35) : theme.borderSubtle,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox(
+            width: 36,
+            height: 36,
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                LucideIcon(
+                  icon,
+                  size: 16,
+                  color: emphasize ? theme.brand : theme.textSecondary,
+                ),
+                if (badge != null)
+                  Positioned(
+                    top: 2,
+                    right: 2,
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 14),
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      decoration: BoxDecoration(
+                        color: theme.brand,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: theme.surfaceCard, width: 1),
+                      ),
+                      child: Text(
+                        badge!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: theme.surfaceCard,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                          height: 1.3,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

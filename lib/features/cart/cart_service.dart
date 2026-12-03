@@ -13,13 +13,17 @@ class CartLine {
     required this.part,
     required this.quantity,
     required this.precioUnitarioAliadoRef,
+    this.unitPriceLocked = false,
   });
 
   final PartModel part;
   int quantity;
 
-  /// Precio unitario REF (se recalcula al cambiar cantidad: volumen vs promo).
+  /// Precio unitario REF/USD base (se recalcula al cambiar cantidad: volumen vs promo).
   double precioUnitarioAliadoRef;
+
+  /// Precio fijado por un combo promocional; no se recalcula ni se re-descuenta.
+  bool unitPriceLocked;
 }
 
 /// Carrito multi-importador (agrupa por importador en la UI).
@@ -65,6 +69,8 @@ class CartService extends ChangeNotifier {
     _lines.clear();
     _checkoutAttempt = null;
     _promoCampaignByImportadorId.clear();
+    _promoUsdLockImportadorIds.clear();
+    _comboPriceUsdByImportadorId.clear();
     _supplierCurrencies.clear();
     storageMessage = null;
     restoreMessage = null;
@@ -103,11 +109,20 @@ class CartService extends ChangeNotifier {
           final qty =
               quantity.clamp(part.minOrderQtyEffective, part.stockForSale);
           adjusted = adjusted || qty != quantity;
+          final locked = entry is Map && entry['unit_price_locked'] == true;
+          final savedUnit = entry is Map && entry['unit_price'] is num
+              ? (entry['unit_price'] as num).toDouble()
+              : null;
           restored.add(CartLine(
-              part: part,
-              quantity: qty,
-              precioUnitarioAliadoRef:
-                  part.precioUnitarioParaAliado(quantity: qty)));
+            part: part,
+            quantity: qty,
+            precioUnitarioAliadoRef: locked &&
+                    savedUnit != null &&
+                    savedUnit > 0
+                ? savedUnit
+                : part.precioUnitarioParaAliado(quantity: qty),
+            unitPriceLocked: locked && savedUnit != null && savedUnit > 0,
+          ));
         }
         if (generation != _generation) return;
         _lines.addAll(restored);
@@ -122,6 +137,34 @@ class CartService extends ChangeNotifier {
             }
           }
         }
+        final usdLocks = draft['promo_usd_locks'];
+        if (usdLocks is List) {
+          for (final raw in usdLocks) {
+            final id = raw?.toString().trim() ?? '';
+            if (id.isNotEmpty &&
+                _lines.any((line) => line.part.ownerId == id)) {
+              _promoUsdLockImportadorIds.add(id);
+              _supplierCurrencies[id] = true;
+            }
+          }
+        }
+        final comboPrices = draft['combo_price_usd'];
+        if (comboPrices is Map) {
+          for (final entry in comboPrices.entries) {
+            final id = entry.key?.toString().trim() ?? '';
+            final price = entry.value is num
+                ? (entry.value as num).toDouble()
+                : double.tryParse('${entry.value}');
+            if (id.isNotEmpty &&
+                price != null &&
+                price > 0 &&
+                _lines.any((line) => line.part.ownerId == id)) {
+              _comboPriceUsdByImportadorId[id] = price;
+              _promoUsdLockImportadorIds.add(id);
+              _supplierCurrencies[id] = true;
+            }
+          }
+        }
         if (adjusted) {
           restoreMessage =
               'Actualizamos tu carrito según la disponibilidad. Revisa las cantidades y los precios.';
@@ -132,7 +175,9 @@ class CartService extends ChangeNotifier {
             if (entry.key is String &&
                 entry.value is bool &&
                 _lines.any((line) => line.part.ownerId == entry.key)) {
-              _supplierCurrencies[entry.key as String] = entry.value as bool;
+              final locked = _promoUsdLockImportadorIds.contains(entry.key);
+              _supplierCurrencies[entry.key as String] =
+                  locked ? true : entry.value as bool;
             }
           }
         }
@@ -181,7 +226,23 @@ class CartService extends ChangeNotifier {
     clear();
   }
 
-  void _changed() {
+  void _prunePromoState() {
+    final owners = _lines
+        .map((line) => line.part.ownerId?.trim())
+        .whereType<String>()
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    _promoCampaignByImportadorId.removeWhere((id, _) => !owners.contains(id));
+    _promoUsdLockImportadorIds.removeWhere((id) => !owners.contains(id));
+    _comboPriceUsdByImportadorId.removeWhere((id, _) => !owners.contains(id));
+    _supplierCurrencies.removeWhere((id, _) => !owners.contains(id));
+    for (final id in _promoUsdLockImportadorIds) {
+      _supplierCurrencies[id] = true;
+    }
+  }
+
+  void _changed({bool prune = true}) {
+    if (prune) _prunePromoState();
     notifyListeners();
     final key = _accountKey;
     final storage = _storage;
@@ -190,9 +251,16 @@ class CartService extends ChangeNotifier {
       'version': 1,
       'lines': [
         for (final line in _lines)
-          {'id': line.part.id, 'quantity': line.quantity}
+          {
+            'id': line.part.id,
+            'quantity': line.quantity,
+            'unit_price': line.precioUnitarioAliadoRef,
+            'unit_price_locked': line.unitPriceLocked,
+          }
       ],
       'campaigns': promoAttributionPayloadForCheckout(),
+      'promo_usd_locks': _promoUsdLockImportadorIds.toList()..sort(),
+      'combo_price_usd': _comboPriceUsdByImportadorId,
       'supplier_currencies': supplierCurrencyPreferences,
       if (_checkoutAttempt != null)
         'checkout_attempt': _checkoutAttempt!.toJson(),
@@ -250,6 +318,10 @@ class CartService extends ChangeNotifier {
 
   final List<CartLine> _lines = [];
   final Map<String, String> _promoCampaignByImportadorId = {};
+  /// Proveedores cuyo carrito incluye un combo promocional (pago solo en USD).
+  final Set<String> _promoUsdLockImportadorIds = {};
+  /// Monto promocional fijo del combo por proveedor (USD).
+  final Map<String, double> _comboPriceUsdByImportadorId = {};
   final Map<String, bool> _supplierCurrencies = {};
 
   Map<String, bool> get supplierCurrencyPreferences => {
@@ -257,9 +329,24 @@ class CartService extends ChangeNotifier {
             .map((line) => line.part.ownerId)
             .whereType<String>()
             .toSet())
-          if (_supplierCurrencies.containsKey(owner))
-            owner: _supplierCurrencies[owner]!,
+          if (_supplierCurrencies.containsKey(owner) ||
+              _promoUsdLockImportadorIds.contains(owner))
+            owner: _promoUsdLockImportadorIds.contains(owner)
+                ? true
+                : _supplierCurrencies[owner]!,
       };
+
+  bool importadorRequiresUsdForPromo(String? importadorId) {
+    final id = importadorId?.trim();
+    if (id == null || id.isEmpty) return false;
+    return _promoUsdLockImportadorIds.contains(id);
+  }
+
+  double? comboPriceUsdForImportador(String? importadorId) {
+    final id = importadorId?.trim();
+    if (id == null || id.isEmpty) return null;
+    return _comboPriceUsdByImportadorId[id];
+  }
 
   void setSupplierCurrencies(Map<String, bool> choices) {
     if (!canEdit) return;
@@ -268,8 +355,9 @@ class CartService extends ChangeNotifier {
       final lines =
           _lines.where((line) => line.part.ownerId == entry.key).toList();
       if (lines.isEmpty) continue;
-      final usd =
-          entry.value || lines.any((line) => line.part.ownerPagoSoloDivisas);
+      final usd = entry.value ||
+          lines.any((line) => line.part.ownerPagoSoloDivisas) ||
+          _promoUsdLockImportadorIds.contains(entry.key);
       if (_supplierCurrencies[entry.key] != usd) {
         _supplierCurrencies[entry.key] = usd;
         changed = true;
@@ -287,12 +375,54 @@ class CartService extends ChangeNotifier {
   void setPromoAttribution({
     required String importadorId,
     required String campaignId,
+    bool requireUsd = false,
+    double? comboPriceUsd,
   }) {
     if (!canEdit) return;
     final imp = importadorId.trim();
     final camp = campaignId.trim();
     if (imp.isEmpty || camp.isEmpty) return;
     _promoCampaignByImportadorId[imp] = camp;
+    if (requireUsd) {
+      _promoUsdLockImportadorIds.add(imp);
+      _supplierCurrencies[imp] = true;
+      final price = comboPriceUsd;
+      if (price != null && price > 0) {
+        _comboPriceUsdByImportadorId[imp] = double.parse(price.toStringAsFixed(2));
+      }
+    }
+    // No prune aquí: el combo puede atribuirse justo antes de insertar líneas.
+    _changed(prune: false);
+  }
+
+  /// Inserta el combo completo, fija precios unitarios y bloquea pago a USD.
+  void addPromoComboBundle({
+    required String importadorId,
+    required String campaignId,
+    required double comboPriceUsd,
+    required List<({PartModel part, int quantity, double unitPrice})> items,
+  }) {
+    if (!canEdit || items.isEmpty) return;
+    final imp = importadorId.trim();
+    final camp = campaignId.trim();
+    if (imp.isEmpty || camp.isEmpty || comboPriceUsd <= 0) return;
+
+    for (final item in items) {
+      if (item.quantity < 1 || item.unitPrice <= 0) continue;
+      _upsertLine(
+        item.part,
+        delta: item.quantity,
+        unitPrice: item.unitPrice,
+        lockUnitPrice: true,
+        enforceLineMinOrder: false,
+        notify: false,
+      );
+    }
+    _promoCampaignByImportadorId[imp] = camp;
+    _promoUsdLockImportadorIds.add(imp);
+    _comboPriceUsdByImportadorId[imp] =
+        double.parse(comboPriceUsd.toStringAsFixed(2));
+    _supplierCurrencies[imp] = true;
     _changed();
   }
 
@@ -322,8 +452,14 @@ class CartService extends ChangeNotifier {
 
   void clearPromoAttributions() {
     if (!canEdit) return;
-    if (_promoCampaignByImportadorId.isEmpty) return;
+    if (_promoCampaignByImportadorId.isEmpty &&
+        _promoUsdLockImportadorIds.isEmpty &&
+        _comboPriceUsdByImportadorId.isEmpty) {
+      return;
+    }
     _promoCampaignByImportadorId.clear();
+    _promoUsdLockImportadorIds.clear();
+    _comboPriceUsdByImportadorId.clear();
     _changed();
   }
 
@@ -375,11 +511,13 @@ class CartService extends ChangeNotifier {
     return 'Importador';
   }
 
-  void addOrIncrement(
+  void _upsertLine(
     PartModel part, {
-    required double precioUnitarioAliadoRef,
-    int delta = 1,
+    required int delta,
+    required double unitPrice,
+    bool lockUnitPrice = false,
     bool enforceLineMinOrder = true,
+    bool notify = true,
   }) {
     if (!canEdit || !part.isActive || delta < 1) return;
     final maxStock = part.stockForSale;
@@ -394,21 +532,73 @@ class CartService extends ChangeNotifier {
       if (enforceLineMinOrder && existing.quantity < minQty) {
         existing.quantity = minQty;
       }
-      existing.precioUnitarioAliadoRef =
-          existing.part.precioUnitarioParaAliado(quantity: existing.quantity);
+      if (lockUnitPrice && unitPrice > 0) {
+        existing.precioUnitarioAliadoRef = unitPrice;
+        existing.unitPriceLocked = true;
+      } else if (!existing.unitPriceLocked) {
+        existing.precioUnitarioAliadoRef =
+            existing.part.precioUnitarioParaAliado(quantity: existing.quantity);
+      }
     } else {
       var q = enforceLineMinOrder && delta < minQty ? minQty : delta;
       if (q > maxStock) q = maxStock;
       if (q < 1) return;
       final cascada = part.precioUnitarioParaAliado(quantity: q);
+      final unit = lockUnitPrice && unitPrice > 0
+          ? unitPrice
+          : (cascada > 0 ? cascada : unitPrice);
       _lines.add(
         CartLine(
           part: part,
           quantity: q,
-          precioUnitarioAliadoRef:
-              cascada > 0 ? cascada : precioUnitarioAliadoRef,
+          precioUnitarioAliadoRef: unit,
+          unitPriceLocked: lockUnitPrice && unitPrice > 0,
         ),
       );
+    }
+    if (notify) _changed();
+  }
+
+  void addOrIncrement(
+    PartModel part, {
+    required double precioUnitarioAliadoRef,
+    int delta = 1,
+    bool enforceLineMinOrder = true,
+    bool useProvidedUnitPrice = false,
+  }) {
+    _upsertLine(
+      part,
+      delta: delta,
+      unitPrice: precioUnitarioAliadoRef,
+      lockUnitPrice: useProvidedUnitPrice,
+      enforceLineMinOrder: enforceLineMinOrder,
+    );
+  }
+
+  /// Adds a campaign item while refreshing the cart line with the campaign's
+  /// discounted product snapshot when that SKU is already in the cart.
+  void addPromotionalProduct(PartModel part, {required int delta}) {
+    if (!canEdit || !part.isActive || delta < 1) return;
+    final idx = _lines.indexWhere((line) => line.part.id == part.id);
+    if (idx < 0) {
+      addOrIncrement(
+        part,
+        delta: delta,
+        precioUnitarioAliadoRef: part.precioUnitarioParaAliado(quantity: delta),
+      );
+      return;
+    }
+    final existing = _lines[idx];
+    final total = existing.quantity + delta;
+    if (part.stockForSale < part.minOrderQtyEffective ||
+        total > part.stockForSale) return;
+    final quantity = total < part.minOrderQtyEffective
+        ? part.minOrderQtyEffective
+        : total;
+    existing.quantity = quantity;
+    if (!existing.unitPriceLocked) {
+      existing.precioUnitarioAliadoRef =
+          part.precioUnitarioParaAliado(quantity: quantity);
     }
     _changed();
   }
@@ -435,6 +625,8 @@ class CartService extends ChangeNotifier {
       _changed();
       return;
     }
+    // Cantidades de combo promocional quedan fijas.
+    if (line.unitPriceLocked) return;
     var next = enforceLineMinOrder && qty < minQty ? minQty : qty;
     line.quantity = next > maxStock ? maxStock : next;
     line.precioUnitarioAliadoRef =
@@ -446,6 +638,8 @@ class CartService extends ChangeNotifier {
     if (!canEdit) return;
     _lines.clear();
     _promoCampaignByImportadorId.clear();
+    _promoUsdLockImportadorIds.clear();
+    _comboPriceUsdByImportadorId.clear();
     _supplierCurrencies.clear();
     _changed();
   }

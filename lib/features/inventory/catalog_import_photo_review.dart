@@ -843,6 +843,7 @@ Future<String?> showCatalogSkuPicker(
   if (mobile) {
     return showModalBottomSheet<String>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: theme.dialogSurface,
       shape: const RoundedRectangleBorder(

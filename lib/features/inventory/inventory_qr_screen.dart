@@ -2,6 +2,7 @@ import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -135,6 +136,7 @@ class _InventoryQrScreenState extends State<InventoryQrScreen> {
   Future<void> _scan() async {
     final id = await showModalBottomSheet<String>(
       context: context,
+      useRootNavigator: AppBreakpoints.usesMobileShell(context),
       showDragHandle: true,
       isScrollControlled: true,
       builder: (_) => const InventoryQrScanSheet(),

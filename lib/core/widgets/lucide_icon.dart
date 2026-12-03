@@ -58,6 +58,7 @@ enum LucideGlyph {
   users('users'),
   userCheck('user-check'),
   shieldCheck('shield-check'),
+  mail('mail'),
   mailPlus('mail-plus'),
   chevronDown('chevron-down'),
   chevronsUpDown('chevrons-up-down'),
@@ -216,30 +217,24 @@ class LucideIcon extends StatelessWidget {
     // Opaco explícito: evita glyphs “vacíos” por opacity heredada del tema.
     final foreground = Color.fromARGB(255, base.red, base.green, base.blue);
 
-    return SizedBox(
-      width: dimension,
-      height: dimension,
-      child: SvgPicture.asset(
-        glyph.assetPath,
-        width: dimension,
-        height: dimension,
-        fit: BoxFit.contain,
-        alignment: Alignment.center,
-        // Solo colorFilter: fiable con strokes Lucide en Flutter Web.
-        colorFilter: ColorFilter.mode(foreground, BlendMode.srcIn),
-        excludeFromSemantics: true,
-        // Evitar Icons.circle_outlined (parecía un círculo vacío).
-        placeholderBuilder: (_) => SizedBox(
+    return SizedBox.square(
+      dimension: dimension,
+      // A button, input or thumbnail may impose a larger slot than the glyph.
+      child: Center(
+        child: SvgPicture.asset(
+          glyph.assetPath,
           width: dimension,
           height: dimension,
-        ),
-        errorBuilder: (context, error, stackTrace) {
-          return Icon(
+          fit: BoxFit.contain,
+          colorFilter: ColorFilter.mode(foreground, BlendMode.srcIn),
+          excludeFromSemantics: true,
+          placeholderBuilder: (_) => SizedBox.square(dimension: dimension),
+          errorBuilder: (context, error, stackTrace) => Icon(
             Icons.help_outline,
             size: dimension * 0.9,
             color: foreground,
-          );
-        },
+          ),
+        ),
       ),
     );
   }

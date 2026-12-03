@@ -1,7 +1,17 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+
 /// Anchos de referencia para layouts adaptativos (web / tablet / móvil).
 abstract final class AppBreakpoints {
   /// Cajón deslizable / hamburguesa: por debajo se oculta el rail fijo.
   static const double mobileMenu = 768;
+
+  /// En teléfonos y tabletas nativas, el menú inferior también se usa en horizontal.
+  static bool usesMobileShell(BuildContext context) =>
+      (!kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS)) ||
+      MediaQuery.sizeOf(context).width < mobileMenu;
 
   /// Área táctil mínima (Material / accesibilidad).
   static const double minTouchTarget = 48;

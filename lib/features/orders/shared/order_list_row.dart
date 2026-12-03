@@ -573,7 +573,7 @@ class OrderThumbnail extends StatelessWidget {
         color: colors.soft,
         child: Center(
             child: MaterialLucideIcon(Icons.inventory_2_outlined,
-                color: colors.accent.withOpacity(.65), size: 25)));
+                color: colors.accent.withOpacity(.65), size: 22)));
     return ExcludeSemantics(
         child: SizedBox(
       width: size,

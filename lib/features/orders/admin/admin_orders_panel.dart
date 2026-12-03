@@ -718,10 +718,92 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     return groups;
   }
 
+  List<TransactionRequestModel> _pendingSuspendedLines(
+    List<TransactionRequestModel> group,
+  ) {
+    final blockedSuppliers = {
+      for (final line in group)
+        if (line.hasBillingOrPaymentForSuspendedCancellation) line.ownerId,
+    };
+    return group
+        .where((line) =>
+            line.puedeAnularPorCuentaSuspendida &&
+            !blockedSuppliers.contains(line.ownerId))
+        .toList();
+  }
+
+  Future<void> _cancelSuspendedGroup(
+    BuildContext context,
+    List<TransactionRequestModel> visibleGroup,
+  ) async {
+    if (_anularMotolinkBusyId != null) return;
+    final anchor = visibleGroup.first;
+    final groupId = anchor.checkoutGroupId ?? anchor.originalCheckoutGroupId;
+    final siblings = groupId == null
+        ? visibleGroup
+        : _rows
+            .where((line) =>
+                line.aliadoId == anchor.aliadoId &&
+                (line.checkoutGroupId ?? line.originalCheckoutGroupId) ==
+                    groupId)
+            .toList();
+    final candidates = _pendingSuspendedLines(siblings);
+    final messenger = ScaffoldMessenger.of(context);
+    if (candidates.isEmpty) {
+      messenger.showSnackBar(const SnackBar(
+        content: Text('No hay partidas pendientes sin factura ni pago.'),
+      ));
+      return;
+    }
+
+    final suppliers = {
+      for (final line in candidates)
+        line.ownerId: line.ownerBusinessName ?? 'Proveedor',
+    };
+    final provider = suppliers.length == 1 ? suppliers.values.single : null;
+    final result = await showAdminMotolinkAnulaPedidoDialog(
+      context,
+      description: 'La cuenta del minorista está suspendida. '
+          'Se cancelarán las partidas pendientes sin factura ni pago '
+          'de los proveedores seleccionados. La cuenta seguirá suspendida.'
+          '${provider == null ? '' : '\nProveedor: $provider'}',
+      suppliers: suppliers,
+    );
+    if (result == null || !mounted || _anularMotolinkBusyId != null) return;
+
+    setState(() => _anularMotolinkBusyId = anchor.id);
+    try {
+      final count = await OrdersService.adminAnulaPendientesCuentaSuspendida(
+        requestIds: [
+          for (final line in candidates)
+            if (result.supplierId == null || line.ownerId == result.supplierId)
+              line.id,
+        ],
+        motivo: result.motivo,
+      );
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(
+        content: Text(count == 1
+            ? 'Se anuló 1 partida pendiente.'
+            : 'Se anularon $count partidas pendientes.'),
+      ));
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text('No se pudo anular: $e')));
+    } finally {
+      if (mounted) setState(() => _anularMotolinkBusyId = null);
+    }
+  }
+
   Future<void> _cancelGroup(
     BuildContext context,
     List<TransactionRequestModel> group,
   ) async {
+    if (_pendingSuspendedLines(group).isNotEmpty) {
+      await _cancelSuspendedGroup(context, group);
+      return;
+    }
     TransactionRequestModel? target;
     for (final r in group) {
       if (r.motolinkPuedeAnularComoAdmin) {
@@ -747,6 +829,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       );
 
   bool _groupCanAnular(List<TransactionRequestModel> g) =>
+      _pendingSuspendedLines(g).isNotEmpty ||
       g.any((r) => r.motolinkPuedeAnularComoAdmin);
 
   Future<void> _anularPedidoPorMotolink(
@@ -756,15 +839,16 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     if (_anularMotolinkBusyId != null) return;
     final m = await showAdminMotolinkAnulaPedidoDialog(
       context,
-      productName: r.productName ?? 'Producto',
+      description: 'El pedido «${r.productName ?? 'Producto'}» pasará a cerrado '
+          'y se notificará a la tienda minorista e importador. '
+          'Si ya se había descontado inventario, se reintegra la cantidad.',
     );
-    if (m == null) return;
-    if (!context.mounted) return;
+    if (m == null || !context.mounted || _anularMotolinkBusyId != null) return;
     setState(() => _anularMotolinkBusyId = r.id);
     try {
       await SupabaseService.adminAnulaPedidoPorMotolink(
         transactionRequestId: r.id,
-        motivo: m,
+        motivo: m.motivo,
       );
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1132,7 +1216,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
         onMarcarEnTransito: _groupHasOperational(group)
             ? (r) => _marcarEnTransito(context, r)
             : null,
-        onAnularMotolink: _groupCanAnular(group)
+        onAnularMotolink: group.any((r) => r.motolinkPuedeAnularComoAdmin)
             ? (r) => _anularPedidoPorMotolink(context, r)
             : null,
         anularBusyId: _anularMotolinkBusyId,
@@ -1379,10 +1463,25 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       expanded: true,
       onToggle: () => setState(() => _expandedRequestId = null),
       statusLabel: adminCheckoutGroupStatusLabel(group),
-      expandedFooter: _buildExpandedFooter(
-        context,
-        group,
-        includeTracking: !desktop,
+      expandedFooter: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_pendingSuspendedLines(group).isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: OutlinedButton.icon(
+                onPressed: _anularMotolinkBusyId == null
+                    ? () => _cancelSuspendedGroup(context, group)
+                    : null,
+                icon: const LucideIcon(LucideGlyph.circlePause, size: 18),
+                label: const Text('Anular partidas pendientes'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.red.shade800,
+                ),
+              ),
+            ),
+          _buildExpandedFooter(context, group, includeTracking: !desktop),
+        ],
       ),
       onRequestMutated: _load,
     );

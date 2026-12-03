@@ -1,4 +1,5 @@
 import 'order_item_model.dart';
+import 'package:motolink_pro_app/features/kyc/account_access_status.dart';
 import 'package:motolink_pro_app/features/inventory/product_images.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'qty_adjustment_status.dart';
@@ -92,6 +93,7 @@ class TransactionRequestModel {
     this.aliadoKycStatus,
     this.aliadoCatalogVerifiedAt,
     this.aliadoEntrepreneurBadge = false,
+    this.aliadoAccessSuspended = false,
     this.ownerBusinessName,
     this.ownerRif,
     this.ownerPhone,
@@ -272,6 +274,7 @@ class TransactionRequestModel {
 
   /// Sello Emprendedor visible solo en pedidos vinculados (importador/admin).
   final bool aliadoEntrepreneurBadge;
+  final bool aliadoAccessSuspended;
 
   final String? ownerBusinessName;
   final String? ownerRif;
@@ -834,6 +837,31 @@ class TransactionRequestModel {
         .contains(status);
   }
 
+  // The server rechecks the account, the order and any payment under lock.
+  bool get puedeAnularPorCuentaSuspendida =>
+      aliadoAccessSuspended &&
+      status == TransactionRequestStatus.pendiente &&
+      !hasBillingOrPaymentForSuspendedCancellation;
+
+  bool get hasBillingOrPaymentForSuspendedCancellation =>
+      hasProveedorFactura ||
+      proveedorFacturaSubmittedAt != null ||
+      hasComprobantePago ||
+      comprobantePagoSubmittedAt != null ||
+      pagoAprobadoAt != null ||
+      pagoEstadoRevisionEfectivo == PagoRevisionEstado.enRevision ||
+      pagoEstadoRevisionEfectivo == PagoRevisionEstado.aprobado ||
+      (efectivoRespaldoStoragePath?.trim().isNotEmpty ?? false) ||
+      efectivoRespaldoSubmittedAt != null ||
+      hasFleteFactura ||
+      fleteFacturaSubmittedAt != null ||
+      hasFleteComprobantePago ||
+      fleteComprobanteSubmittedAt != null ||
+      fletePagoAprobadoAt != null ||
+      fletePagoEstadoRevisionEfectivo == PagoRevisionEstado.enRevision ||
+      fletePagoAprobadoPorImportador ||
+      creditoAplicadoMonto > 0;
+
   /// Ubicación de recolección (snapshot confirmado o perfil importador).
   String? get ownerUbicacionFiscalMultilineaEs {
     if (hasPickupConfirmed) {
@@ -1263,6 +1291,9 @@ class TransactionRequestModel {
       aliadoKycStatus: _nullableText(aliadoMap?['kyc_status']),
       aliadoCatalogVerifiedAt: _parseDate(aliadoMap?['catalog_verified_at']),
       aliadoEntrepreneurBadge: json['aliado_entrepreneur_badge'] == true,
+      aliadoAccessSuspended:
+          aliadoMap?['account_access_status'] == AccountAccessStatus.rejected &&
+              aliadoMap?['deactivated_at'] == null,
       ownerBusinessName: _nullableText(ownerMap?['business_name']),
       ownerRif: _nullableText(ownerMap?['rif']),
       ownerPhone: _nullableText(ownerMap?['phone']),

@@ -111,16 +111,34 @@ void main() {
       (tester) async {
     final cart = CartService();
     await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-            body:
-                CatalogCartButton(part: product, profile: buyer, cart: cart))));
+      home: Scaffold(
+        body: SizedBox(
+          width: 148,
+          child: CatalogCartButton(part: product, profile: buyer, cart: cart),
+        ),
+      ),
+    ));
+    final control = find.byType(CatalogCartButton);
+    final originalSize = tester.getSize(control);
+    final controlCenter = tester.getCenter(control);
     await tester.tap(find.text('Agregar'));
     await tester.pump();
     expect(cart.itemCount, 5);
     expect(cart.totalRef(), 60);
     expect(find.byType(SnackBar), findsNothing);
+    final outgoing = find.text('Agregar');
+    expect(outgoing, findsOneWidget);
+    expect(outgoing.hitTestable(), findsNothing);
+    final quantity = find.byType(TextField);
+    expect(quantity, findsOneWidget);
+    expect(tester.getCenter(quantity).dy, greaterThan(controlCenter.dy + 9));
+    expect(tester.getSize(control), originalSize);
+    await tester.pump(const Duration(milliseconds: 85));
+    expect(tester.getCenter(quantity).dy, greaterThan(controlCenter.dy + 1));
+    await tester.pumpAndSettle();
     expect(find.byType(FilledButton), findsNothing);
-    expect(find.byType(TextField), findsOneWidget);
+    expect(tester.getSize(control), originalSize);
+    expect(tester.getCenter(quantity).dy, closeTo(controlCenter.dy, .1));
     expect(
         tester
             .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.remove))
@@ -142,6 +160,23 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
     expect(cart.itemCount, 5);
+  });
+
+  testWidgets('quick add respects reduced motion', (tester) async {
+    final cart = CartService();
+    await tester.pumpWidget(MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: Scaffold(
+          body: CatalogCartButton(part: product, profile: buyer, cart: cart),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Agregar'));
+    await tester.pump();
+    expect(cart.itemCount, 5);
+    expect(find.text('Agregar'), findsNothing);
+    expect(find.byType(TextField), findsOneWidget);
   });
 
   testWidgets(

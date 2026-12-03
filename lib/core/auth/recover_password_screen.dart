@@ -6,6 +6,7 @@ import 'auth_recovery_storage.dart';
 import 'auth_service.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:motolink_pro_app/core/widgets/motolink_pro_logo.dart';
 
 /// Tras abrir el enlace del correo de recuperación: obliga a definir nueva contraseña y cerrar sesión.
@@ -38,7 +39,11 @@ class _RecoverPasswordScreenState extends State<RecoverPasswordScreen> {
   }) {
     return InputDecoration(
       hintText: hint,
-      prefixIcon: Icon(prefixIcon, color: AppColors.textSecondary),
+      prefixIcon: MaterialLucideIcon(
+        prefixIcon,
+        size: 18,
+        color: AppColors.textSecondary,
+      ),
       suffixIcon: suffixIcon,
       filled: true,
       fillColor: AppColors.fieldFill,
@@ -176,10 +181,11 @@ class _RecoverPasswordScreenState extends State<RecoverPasswordScreen> {
               hint: 'Nueva contraseña',
               prefixIcon: Icons.lock_outlined,
               suffixIcon: IconButton(
-                icon: Icon(
+                icon: MaterialLucideIcon(
                   _obscureNew
                       ? Icons.visibility_outlined
                       : Icons.visibility_off_outlined,
+                  size: 18,
                   color: AppColors.textSecondary,
                 ),
                 onPressed: () => setState(() => _obscureNew = !_obscureNew),
@@ -204,10 +210,11 @@ class _RecoverPasswordScreenState extends State<RecoverPasswordScreen> {
               hint: 'Confirmar contraseña',
               prefixIcon: Icons.lock_outlined,
               suffixIcon: IconButton(
-                icon: Icon(
+                icon: MaterialLucideIcon(
                   _obscureConfirm
                       ? Icons.visibility_outlined
                       : Icons.visibility_off_outlined,
+                  size: 18,
                   color: AppColors.textSecondary,
                 ),
                 onPressed: () =>

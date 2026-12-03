@@ -1644,8 +1644,9 @@ class _CartLineCard extends StatelessWidget {
   }
 
   Widget _thumbPlaceholder() => ColoredBox(
-      color: AppColors.surfaceTinted,
-      child: MaterialLucideIcon(Icons.image_outlined, color: AppColors.textMuted, size: 24));
+        color: AppColors.surfaceTinted,
+        child: LucideIcon(LucideGlyph.image, size: 20, color: AppColors.textMuted),
+      );
 }
 
 class _CartQuantityControl extends StatelessWidget {

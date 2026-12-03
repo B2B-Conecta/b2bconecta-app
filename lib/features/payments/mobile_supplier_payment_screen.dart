@@ -872,11 +872,11 @@ class _MobileSupplierPaymentScreenState
                         child: Image.memory(_proof!.bytes,
                             fit: BoxFit.contain,
                             errorBuilder: (_, __, ___) =>
-                                const MaterialLucideIcon(Icons.image_outlined, size: 50)))
+                                const MaterialLucideIcon(Icons.broken_image_outlined, size: 24)))
                     : Padding(
                         padding: const EdgeInsets.all(16),
                         child: MaterialLucideIcon(Icons.picture_as_pdf_outlined,
-                            size: 42, color: _accent))),
+                            size: 28, color: _accent))),
             const SizedBox(width: 12),
             Expanded(
                 child: Column(

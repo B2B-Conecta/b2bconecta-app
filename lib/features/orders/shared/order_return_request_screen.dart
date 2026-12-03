@@ -1055,12 +1055,12 @@ class _QtyStepper extends StatelessWidget {
         ),
         IconButton(
           onPressed: !enabled || value <= 1 ? null : () => onChanged(value - 1),
-          icon: const MaterialLucideIcon(Icons.remove_circle_outline),
+          icon: const MaterialLucideIcon(Icons.remove_rounded, size: 16),
           tooltip: 'Menos unidades',
         ),
         IconButton(
           onPressed: !enabled || value >= max ? null : () => onChanged(value + 1),
-          icon: const MaterialLucideIcon(Icons.add_circle_outline),
+          icon: const MaterialLucideIcon(Icons.add_rounded, size: 16),
           tooltip: 'Más unidades',
         ),
       ],

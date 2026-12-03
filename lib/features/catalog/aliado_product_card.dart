@@ -399,7 +399,7 @@ class _PhotoPlaceholder extends StatelessWidget {
                       failed
                           ? Icons.broken_image_outlined
                           : Icons.image_outlined,
-                      size: 30,
+                      size: 22,
                       color: AppColors.textMutedFor(b)),
                   const SizedBox(height: 6),
                   Text(

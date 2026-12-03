@@ -183,7 +183,7 @@ class _StepperRow extends StatelessWidget {
           IconButton(
             tooltip: 'Menos',
             onPressed: onMinus,
-            icon: const MaterialLucideIcon(Icons.remove_circle_outline),
+            icon: const MaterialLucideIcon(Icons.remove_rounded, size: 16),
           ),
           SizedBox(
             width: 28,
@@ -200,7 +200,7 @@ class _StepperRow extends StatelessWidget {
           IconButton(
             tooltip: 'Más',
             onPressed: onPlus,
-            icon: const MaterialLucideIcon(Icons.add_circle_outline),
+            icon: const MaterialLucideIcon(Icons.add_rounded, size: 16),
           ),
         ],
       ),

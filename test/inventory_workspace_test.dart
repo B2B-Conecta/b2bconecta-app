@@ -408,7 +408,18 @@ void main() {
       expect(requests.any((r) => r.url.toString().contains('SKU-1')), isTrue);
 
       final scroll = find.byType(CustomScrollView);
-      final navTop = tester.getTopLeft(find.byType(AliadoBottomNav)).dy;
+      final nav = find.byType(AliadoBottomNav);
+      final ordersTab = find.descendant(of: nav, matching: find.text('Pedidos'));
+      final navTop = tester.getTopLeft(nav).dy;
+      expect(ordersTab.hitTestable(), findsOneWidget);
+      await tester.tap(find.byTooltip('Filtrar productos'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Cerrar filtros').hitTestable(), findsOneWidget);
+      expect(ordersTab.hitTestable(), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byTooltip('Cerrar filtros'));
+      await tester.pumpAndSettle();
+      expect(ordersTab.hitTestable(), findsOneWidget);
       expect(tester.getBottomRight(scroll).dy, greaterThan(navTop));
       await tester.drag(scroll, const Offset(0, -440));
       await tester.pumpAndSettle();
@@ -433,6 +444,7 @@ void main() {
       expect(find.text('Herramientas de inventario'), findsOneWidget);
       expect(find.text('Importar catálogo'), findsOneWidget);
       expect(find.text('Etiquetas QR'), findsOneWidget);
+      expect(ordersTab.hitTestable(), findsNothing);
       final bulk = find.text('Publicar o pausar varios');
       await tester.scrollUntilVisible(
         bulk,
@@ -447,6 +459,7 @@ void main() {
       await tester.tap(bulk);
       await tester.pumpAndSettle();
       expect(find.text('Selecciona los productos'), findsOneWidget);
+      expect(ordersTab.hitTestable(), findsOneWidget);
       expect(tester.getBottomRight(find.text('Pausar')).dy, lessThan(navTop));
       expect(find.text('Cancelar').hitTestable(), findsOneWidget);
       await tester.tap(find.text('Cancelar'));

@@ -36,6 +36,7 @@ Future<T?> showAdaptiveAdminSheet<T>({
   if (!isAdminDesktopLayout(context)) {
     return showModalBottomSheet<T>(
       context: context,
+      useRootNavigator: AppBreakpoints.usesMobileShell(context),
       isScrollControlled: true,
       isDismissible: isDismissible,
       showDragHandle: showDragHandle,

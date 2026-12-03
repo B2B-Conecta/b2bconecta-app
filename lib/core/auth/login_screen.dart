@@ -25,6 +25,7 @@ import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/features/onboarding/open_public_legal.dart';
 import 'auth_link_utils.dart';
 import 'login_forgot_password_dialog.dart';
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:motolink_pro_app/core/widgets/motolink_pro_logo.dart';
 import 'package:motolink_pro_app/features/referrals/referral_qr_scan_sheet.dart';
 import 'package:motolink_pro_app/core/widgets/theme_mode_bubble.dart';
@@ -536,7 +537,11 @@ class _LoginScreenState extends State<LoginScreen> {
   }) {
     return InputDecoration(
       hintText: hint,
-      prefixIcon: Icon(prefixIcon, color: AppColors.textSecondary),
+      prefixIcon: MaterialLucideIcon(
+        prefixIcon,
+        size: 18,
+        color: AppColors.textSecondary,
+      ),
       suffixIcon: suffixIcon,
       filled: true,
       fillColor: AppColors.fieldFill,
@@ -670,10 +675,11 @@ class _LoginScreenState extends State<LoginScreen> {
               hint: 'Contraseña',
               prefixIcon: Icons.lock_outlined,
               suffixIcon: IconButton(
-                icon: Icon(
+                icon: MaterialLucideIcon(
                   _obscurePassword
                       ? Icons.visibility_outlined
                       : Icons.visibility_off_outlined,
+                  size: 18,
                   color: AppColors.textSecondary,
                 ),
                 onPressed: () {
@@ -693,10 +699,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 hint: 'Confirmar contraseña',
                 prefixIcon: Icons.lock_outlined,
                 suffixIcon: IconButton(
-                  icon: Icon(
+                  icon: MaterialLucideIcon(
                     _obscureConfirm
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
+                    size: 18,
                     color: AppColors.textSecondary,
                   ),
                   onPressed: () {

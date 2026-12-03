@@ -8,6 +8,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 
 /// Pieza gráfica del enlace público: QR, nombre de B2B Conecta y el URL.
 Future<void> showShareQrSheet(
@@ -19,6 +20,7 @@ Future<void> showShareQrSheet(
 }) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: AppBreakpoints.usesMobileShell(context),
     isScrollControlled: true,
     backgroundColor: AppColors.card,
     shape: const RoundedRectangleBorder(

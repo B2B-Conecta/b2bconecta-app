@@ -82,7 +82,7 @@ class OrdersService {
     return channel;
   }
 
-  static const _trSelectMotoconecta = '''
+  static String _trSelectMotoconecta({bool includeBuyerAccess = false}) => '''
     id,
     aliado_id,
     importador_id,
@@ -193,16 +193,17 @@ class OrdersService {
     created_at,
     updated_at,
     aliado_entrepreneur_badge,
-    aliado:profiles!transaction_requests_aliado_id_fkey ( business_name, rif, phone, estado, ciudad, direccion, fiscal_maps_url, latitude, longitude, logo_storage_path, kyc_status, catalog_verified_at ),
+    aliado:profiles!transaction_requests_aliado_id_fkey ( business_name, rif, phone, estado, ciudad, direccion, fiscal_maps_url, latitude, longitude, logo_storage_path, kyc_status, catalog_verified_at${includeBuyerAccess ? ', account_access_status, deactivated_at' : ''} ),
     importer_carrier:importer_carriers!transaction_requests_importer_carrier_id_fkey ( company_name, contact_phone, flete_pago_modo, accepted_pago_metodos, pago_metodo_instrucciones ),
     importador:profiles!transaction_requests_importador_id_fkey ( business_name, rif, phone, estado, ciudad, direccion, fiscal_maps_url, latitude, longitude, logo_storage_path, kyc_status, catalog_verified_at, accepted_pago_metodos, pago_metodo_instrucciones, pago_solo_divisas )
   ''';
 
   // Keep order reads available while an environment catches up with phase 2.
   static Future<T> _readOrders<T>(
-    Future<T> Function(String fields) query,
-  ) async {
-    var fields = _trSelectMotoconecta;
+    Future<T> Function(String fields) query, {
+    bool includeBuyerAccess = false,
+  }) async {
+    var fields = _trSelectMotoconecta(includeBuyerAccess: includeBuyerAccess);
     for (var attempt = 0; attempt < 5; attempt++) {
       try {
         return await query(fields);
@@ -247,7 +248,7 @@ class OrdersService {
     return query(fields);
   }
 
-  static String get _trSelectForListFlat => _trSelectMotoconecta;
+  static String get _trSelectForListFlat => _trSelectMotoconecta();
 
   /// Solicitudes del aliado autenticado (todas).
   static Future<List<TransactionRequestModel>>
@@ -381,7 +382,7 @@ class OrdersService {
           'status',
           TransactionRequestStatus.motoconectaAdminOperationalActive,
         )
-        .order('updated_at', ascending: false));
+        .order('updated_at', ascending: false), includeBuyerAccess: true);
 
     final list = response as List<dynamic>;
     return list
@@ -411,7 +412,7 @@ class OrdersService {
         .from('transaction_requests')
         .select(fields)
         .inFilter('status', TransactionRequestStatus.adminClosedOrders)
-        .order('updated_at', ascending: false));
+        .order('updated_at', ascending: false), includeBuyerAccess: true);
 
     final list = response as List<dynamic>;
     return list
@@ -428,7 +429,7 @@ class OrdersService {
         .select(fields)
         .inFilter(
             'status', TransactionRequestStatus.adminBandejaUnifiedStatuses)
-        .order('updated_at', ascending: false));
+        .order('updated_at', ascending: false), includeBuyerAccess: true);
 
     final list = response as List<dynamic>;
     return list
@@ -1671,6 +1672,17 @@ class OrdersService {
         'p_motivo': t,
       },
     );
+  }
+
+  static Future<int> adminAnulaPendientesCuentaSuspendida({
+    required List<String> requestIds,
+    required String motivo,
+  }) async {
+    final count = await SupabaseAccess.client.rpc(
+      'admin_anula_pendientes_cuenta_suspendida',
+      params: {'p_request_ids': requestIds, 'p_motivo': motivo.trim()},
+    );
+    return (count as num).toInt();
   }
 
   /// Aliado: cancela pedido en `pendiente` (antes de aprobación B2B Conecta), con motivo.

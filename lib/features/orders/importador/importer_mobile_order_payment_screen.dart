@@ -119,10 +119,6 @@ class _ImporterMobileOrderPaymentScreenState
         onChanged: _refresh,
       ),
     );
-    final reviewFirst = status == ImporterOrderPaymentStatus.inReview ||
-        status == ImporterOrderPaymentStatus.confirmed ||
-        status == ImporterOrderPaymentStatus.rejected ||
-        status == ImporterOrderPaymentStatus.mixed;
     final freight =
         _lines.where((line) => line.carrierFletePagoSeparado).toList();
     return Scaffold(
@@ -182,9 +178,15 @@ class _ImporterMobileOrderPaymentScreenState
                   ),
                 )
               else ...[
-                if (!reviewFirst) ...[invoice, const SizedBox(height: 12)],
+                if (!status.reviewFirst) ...[
+                  invoice,
+                  const SizedBox(height: 12)
+                ],
                 _paymentSection(ref, status, agreedCurrency, expected),
-                if (reviewFirst) ...[const SizedBox(height: 12), invoice],
+                if (status.reviewFirst) ...[
+                  const SizedBox(height: 12),
+                  invoice
+                ],
                 if (freight.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   OrderDetailSection(

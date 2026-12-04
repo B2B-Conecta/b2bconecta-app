@@ -1058,39 +1058,35 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
         ],
       ),
       onOpenPayment: mobileLayout ? () => _openMobilePayment(g) : null,
-      expandedFooter: mobileLayout
-          ? null
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (g.length == 1) ...[
-                  ImporterOrderPagoVerificationSection(
-                    compactHelp: true,
-                    request: g.single,
-                    onChanged: _load,
-                  ),
-                  ImporterOrderInvoiceSection(
-                    useCompactHelp: true,
-                    request: g.single,
-                    onChanged: _load,
-                  ),
-                ] else ...[
-                  ImporterOrderPagoVerificationSection(
-                    compactHelp: true,
-                    request: g.first,
-                    bundleLines: g,
-                    onChanged: _load,
-                  ),
-                  const SizedBox(height: 12),
-                  ImporterOrderInvoiceSection(
-                    useCompactHelp: true,
-                    request: g.first,
-                    invoiceBundleLines: g,
-                    onChanged: _load,
-                  ),
-                ],
-              ],
-            ),
+      expandedFooter: mobileLayout ? null : _desktopPayment(g),
+    );
+  }
+
+  Widget _desktopPayment(List<TransactionRequestModel> lines) {
+    final status = ImporterOrderPaymentStatus.of(lines);
+    final invoice = ImporterOrderInvoiceSection(
+      key: const ValueKey('order-invoice'),
+      useCompactHelp: true,
+      request: lines.first,
+      invoiceBundleLines: lines,
+      onChanged: _load,
+    );
+    final review = ImporterOrderPagoVerificationSection(
+      key: const ValueKey('order-payment-review'),
+      compactHelp: true,
+      request: lines.first,
+      bundleLines: lines,
+      onChanged: _load,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(status.label, style: const TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 10),
+        status.reviewFirst ? review : invoice,
+        const SizedBox(height: 12),
+        status.reviewFirst ? invoice : review,
+      ],
     );
   }
 }

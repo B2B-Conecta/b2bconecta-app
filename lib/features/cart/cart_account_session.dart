@@ -18,6 +18,7 @@ abstract final class CartAccountSession {
         accountKey:
             userId == null ? null : 'b2b.cart.v1:$environmentUrl:$userId',
         storage: PreferencesCartDraftStorage(),
+        loadPromos: CatalogService.fetchActivePromoCampaignsForAliado,
         loadProduct: (id) async {
           final part = await CatalogService.fetchCatalogProductById(id);
           if (part == null) return null;

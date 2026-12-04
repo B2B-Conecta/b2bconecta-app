@@ -516,9 +516,8 @@ class _HomePromotionCarouselState extends State<_HomePromotionCarousel> {
           button: campaign.isTappable,
           label: campaign.displayTitle ?? campaign.internalTitle,
           child: InkWell(
-            onTap: campaign.isTappable
-                ? () => widget.onCampaign(campaign)
-                : null,
+            onTap:
+                campaign.isTappable ? () => widget.onCampaign(campaign) : null,
             child: Image.network(
               campaign.imageUrlForWidth(400),
               width: double.infinity,
@@ -624,10 +623,6 @@ extension on _AliadoHomeDashboardState {
                   else if (EntrepreneurRailStatusCard.homeBanner(widget.profile)
                       case final entrepreneurBanner?)
                     _block(entrepreneurBanner, top: 12),
-                  _block(Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: RetailerTourButton(profileId: widget.profile.id),
-                  ), top: 12),
                   if (snapshot.connectionState != ConnectionState.done &&
                       data == null)
                     const SliverFillRemaining(
@@ -647,6 +642,8 @@ extension on _AliadoHomeDashboardState {
                             child: const Text('Reintentar')),
                       ],
                     )),
+                  if (snapshot.hasError && data == null)
+                    _block(_homeHeading('Inicio', showGuide: true), top: 8),
                   if (data != null)
                     ..._mobileSections(data,
                         showTracking:
@@ -877,9 +874,12 @@ extension on _AliadoHomeDashboardState {
         .toList();
     final popups = _activeHomePopups(data);
     return [
+      if (campaigns.isEmpty && categories.isEmpty)
+        _block(_homeHeading('Inicio', showGuide: true), top: 8),
       if (campaigns.isNotEmpty) ...[
         _block(
           _homeHeading('Para tu negocio',
+              showGuide: true,
               action: campaigns.length > 1 ? 'Ver todas' : null,
               onAction: () => showAliadoActivePromotionsSheet(
                     context: context,
@@ -902,7 +902,7 @@ extension on _AliadoHomeDashboardState {
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
               onPressed: () => _openPopupLibrary(data),
-              icon: const Icon(Icons.campaign_outlined, size: 17),
+              icon: const LucideIcon(LucideGlyph.megaphone, size: 17),
               label: Text('Ver pop-ups (${popups.length})'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: B2BThemeExtension.of(context).brand,
@@ -929,6 +929,7 @@ extension on _AliadoHomeDashboardState {
             children: [
               _homeHeading(
                 'Categorías',
+                showGuide: campaigns.isEmpty,
                 action: 'Ver todas',
                 showActionAngle: true,
                 onAction: () => _categories(
@@ -1112,6 +1113,7 @@ extension on _AliadoHomeDashboardState {
   Widget _homeHeading(String title,
           {String? subtitle,
           String? action,
+          bool showGuide = false,
           bool showActionAngle = false,
           VoidCallback? onAction}) =>
       Padding(
@@ -1131,6 +1133,19 @@ extension on _AliadoHomeDashboardState {
                     Text(subtitle,
                         style: TextStyle(color: AppColors.textSecondary)),
                 ])),
+            if (showGuide)
+              IconButton(
+                tooltip: 'Guía de compra',
+                onPressed: () => showRetailerInduction(
+                  context,
+                  profileId: widget.profile.id,
+                ),
+                icon: LucideIcon(
+                  LucideGlyph.sparkles,
+                  size: 18,
+                  color: B2BThemeExtension.of(context).brand,
+                ),
+              ),
             if (action != null)
               TextButton(
                   onPressed: onAction,

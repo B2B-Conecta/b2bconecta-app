@@ -15,6 +15,11 @@ enum ImporterOrderPaymentStatus {
   const ImporterOrderPaymentStatus(this.label);
   final String label;
 
+  bool get reviewFirst => switch (this) {
+        inReview || confirmed || rejected || mixed => true,
+        invoicePending || paymentPending || cancelled => false,
+      };
+
   static ImporterOrderPaymentStatus of(List<TransactionRequestModel> lines) {
     if (lines
         .every((line) => line.status == TransactionRequestStatus.rechazado)) {

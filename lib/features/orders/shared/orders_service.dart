@@ -375,14 +375,16 @@ class OrdersService {
   /// Pedidos en curso (pestaña Pedidos activos — admin).
   static Future<List<TransactionRequestModel>>
       fetchActiveTransactionRequestsForAdmin() async {
-    final response = await _readOrders((fields) => SupabaseAccess.client
-        .from('transaction_requests')
-        .select(fields)
-        .inFilter(
-          'status',
-          TransactionRequestStatus.motoconectaAdminOperationalActive,
-        )
-        .order('updated_at', ascending: false), includeBuyerAccess: true);
+    final response = await _readOrders(
+        (fields) => SupabaseAccess.client
+            .from('transaction_requests')
+            .select(fields)
+            .inFilter(
+              'status',
+              TransactionRequestStatus.motoconectaAdminOperationalActive,
+            )
+            .order('updated_at', ascending: false),
+        includeBuyerAccess: true);
 
     final list = response as List<dynamic>;
     return list
@@ -408,11 +410,13 @@ class OrdersService {
   /// Pedidos cerrados: entregados o rechazados (admin).
   static Future<List<TransactionRequestModel>>
       fetchClosedTransactionRequestsForAdmin() async {
-    final response = await _readOrders((fields) => SupabaseAccess.client
-        .from('transaction_requests')
-        .select(fields)
-        .inFilter('status', TransactionRequestStatus.adminClosedOrders)
-        .order('updated_at', ascending: false), includeBuyerAccess: true);
+    final response = await _readOrders(
+        (fields) => SupabaseAccess.client
+            .from('transaction_requests')
+            .select(fields)
+            .inFilter('status', TransactionRequestStatus.adminClosedOrders)
+            .order('updated_at', ascending: false),
+        includeBuyerAccess: true);
 
     final list = response as List<dynamic>;
     return list
@@ -424,12 +428,14 @@ class OrdersService {
   /// Admin: en curso + cerrados (una sola consulta para la bandeja unificada).
   static Future<List<TransactionRequestModel>>
       fetchUnifiedTransactionRequestsForAdmin() async {
-    final response = await _readOrders((fields) => SupabaseAccess.client
-        .from('transaction_requests')
-        .select(fields)
-        .inFilter(
-            'status', TransactionRequestStatus.adminBandejaUnifiedStatuses)
-        .order('updated_at', ascending: false), includeBuyerAccess: true);
+    final response = await _readOrders(
+        (fields) => SupabaseAccess.client
+            .from('transaction_requests')
+            .select(fields)
+            .inFilter(
+                'status', TransactionRequestStatus.adminBandejaUnifiedStatuses)
+            .order('updated_at', ascending: false),
+        includeBuyerAccess: true);
 
     final list = response as List<dynamic>;
     return list
@@ -698,13 +704,19 @@ class OrdersService {
         .any((value) => !['DIVISAS', 'BOLIVARES'].contains(value))) {
       throw ArgumentError('Moneda de pago inválida.');
     }
+    final hasCombo = lines.any((line) => line['combo_campaign_id'] != null);
+    if (hasCombo && requestId == null) {
+      throw ArgumentError('Falta la referencia para confirmar el combo.');
+    }
     final mixed = currencies.values.toSet().length > 1;
     final res = await SupabaseAccess.client.rpc(
-      requestId != null
-          ? 'aliado_checkout_confirmar_v2'
-          : mixed
-              ? 'aliado_checkout_proveedores_v1'
-              : 'aliado_checkout_multi_importador_moneda',
+      hasCombo
+          ? 'aliado_checkout_confirmar_combo_v1'
+          : requestId != null
+              ? 'aliado_checkout_confirmar_v2'
+              : mixed
+                  ? 'aliado_checkout_proveedores_v1'
+                  : 'aliado_checkout_multi_importador_moneda',
       params: <String, dynamic>{
         if (requestId == null)
           'p_moneda': currencies.isNotEmpty && !mixed
@@ -1708,9 +1720,10 @@ class OrdersService {
     required Map<String, int> quantities,
     required String note,
     required Map<String, dynamic> additions,
-    required Map<String,dynamic> quote,
+    required Map<String, dynamic> quote,
   }) async {
-    await SupabaseAccess.client.rpc('importer_propose_catalog_adjustment', params: {
+    await SupabaseAccess.client
+        .rpc('importer_propose_catalog_adjustment', params: {
       'p_additions': additions,
       'p_expected': quote,
       'p_request_id': requestId,
@@ -1719,7 +1732,8 @@ class OrdersService {
     });
   }
 
-  static Future<void> respondOrderQuantities(String proposalId, bool accept) async {
+  static Future<void> respondOrderQuantities(
+      String proposalId, bool accept) async {
     await SupabaseAccess.client.rpc('aliado_respond_order_quantities', params: {
       'p_proposal_id': proposalId,
       'p_accept': accept,

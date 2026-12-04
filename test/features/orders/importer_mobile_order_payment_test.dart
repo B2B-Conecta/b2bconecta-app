@@ -135,6 +135,29 @@ void main() {
         isNull);
   });
 
+  test('invoice and proof priority follow the supplier payment state', () {
+    final cases = {
+      ImporterOrderPaymentStatus.invoicePending: [_order('one', invoice: false)],
+      ImporterOrderPaymentStatus.paymentPending: [_order('one')],
+      ImporterOrderPaymentStatus.inReview: [_order('one', state: 'en_revision')],
+      ImporterOrderPaymentStatus.confirmed: [_order('one', state: 'aprobado')],
+      ImporterOrderPaymentStatus.rejected: [_order('one', state: 'rechazado')],
+      ImporterOrderPaymentStatus.mixed: [
+        _order('one', state: 'aprobado'),
+        _order('two', state: 'en_revision'),
+      ],
+    };
+    for (final entry in cases.entries) {
+      final status = ImporterOrderPaymentStatus.of(entry.value);
+      expect(status, entry.key);
+      expect(
+        status.reviewFirst,
+        entry.key != ImporterOrderPaymentStatus.invoicePending &&
+            entry.key != ImporterOrderPaymentStatus.paymentPending,
+      );
+    }
+  });
+
   testWidgets('review compares amounts and refreshes just the supplier order',
       (tester) async {
     final initial = [

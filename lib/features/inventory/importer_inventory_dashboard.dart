@@ -14,6 +14,7 @@ import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'importer_product_edit_screen.dart';
 import 'inventory_qr_screen.dart';
 import 'inventory_combined_minimums_screen.dart';
+import 'inventory_web_link.dart';
 import 'catalog_document_reader.dart';
 import 'excel_catalog_service.dart';
 import 'flexible_catalog_import_service.dart';
@@ -1529,6 +1530,8 @@ class _ImporterInventoryDashboardState
         await _startBulkImport();
       case 'photos':
         await _startBulkPhotos();
+      case 'inventory-web':
+        await openInventoryOnWeb(context);
       case 'labels':
         await Navigator.of(context).push<void>(MaterialPageRoute(
           builder: (_) => InventoryQrScreen(

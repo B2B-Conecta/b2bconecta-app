@@ -52,7 +52,7 @@ class OrderChatsEntryButton extends StatelessWidget {
   }
 }
 
-enum _ChatKind { pedidos, consultas }
+enum _ChatKind { pedidos, consultas, directos, todos }
 
 enum _DatePreset { all, today, days7, days30, custom }
 
@@ -163,7 +163,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
   final _scroll = ScrollController();
   final _provider = NotificationProvider.active;
   OrderChatInboxFilter _filter = OrderChatInboxFilter.all;
-  String _section = 'pedidos';
+  int _directRefresh = 0;
   _ChatKind _kind = _ChatKind.pedidos;
   _DatePreset _datePreset = _DatePreset.all;
   DateTime? _customFrom;
@@ -186,6 +186,9 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
   bool get _hasFilters =>
       _datePreset != _DatePreset.all ||
       (_kind == _ChatKind.pedidos && _filter != OrderChatInboxFilter.all);
+  bool get _showsDirectInbox =>
+      _kind == _ChatKind.todos || _kind == _ChatKind.directos;
+
   bool get _isAdmin => widget.homeRole == AppHomeRole.administrador;
 
   @override
@@ -549,12 +552,13 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
     final content = ListenableBuilder(
       listenable: _provider ?? const AlwaysStoppedAnimation(0),
       builder: (context, _) => LayoutBuilder(builder: (context, constraints) {
-        final theme = B2BThemeExtension.of(context);
-        final wide =
-            widget.asPage && constraints.maxWidth >= AppBreakpoints.mobileMenu;
+        final wide = !mobile && widget.asPage && constraints.maxWidth >= 768;
+        if (_showsDirectInbox && !_signedOut)
+          return _directInbox(mobile: mobile);
         final inbox = _inbox(wide);
         if (!wide) return inbox;
         return Row(
@@ -563,43 +567,151 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
               width: (constraints.maxWidth * 0.35).clamp(320.0, 420.0),
               child: inbox,
             ),
-            VerticalDivider(width: 1, color: theme.borderSubtle),
+            VerticalDivider(
+              width: 1,
+              color: B2BThemeExtension.of(context).borderSubtle,
+            ),
             Expanded(
               child: _selectedId == null
-                  ? _notice(
-                      'Centro de Mensajes B2B',
-                      'Elige un chat de pedidos o consultas para leer o responder.',
-                    )
+                  ? const Center(child: Text('Selecciona una conversación'))
                   : _conversation(_selectedId!, _kind, embedded: true),
             ),
           ],
         );
       }),
     );
-    final sections = Column(children: [
-      SafeArea(bottom: false, child: Wrap(alignment: WrapAlignment.center, spacing: 6, children: [
-        if (_section != 'pedidos' && MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu)
-          BackButton(onPressed: () => Navigator.maybePop(context)),
-        for (final (value, label) in [('todos','Todos'), ('pedidos', _isAdmin ? 'Pedidos' : 'Pedidos y consultas'), ('directos','Directos')])
-          ChoiceChip(label: Text(label), selected: _section == value,
-            onSelected: (_) => setState(() => _section = value)),
-      ])),
-      Expanded(child: _section == 'pedidos' ? content : DirectAdminInbox(
-        key: ValueKey(_section), admin: _isAdmin, others: _section != 'todos' ? null : [
-          for (final t in _threads)
-            (title: t.counterpartName, subtitle: 'Pedido ${t.reference}', at: _activity(t),
-             unread: _orderUnread(t.requestIds), open: () => openOrderChatFromInbox(
-               context: context, role: widget.homeRole, thread: t, onThreadChanged: _scheduleRefresh)),
-          for (final c in _consultas)
-            (title: c.thread.titleFor(SupabaseAccess.currentUserId),
-             subtitle: 'Consulta · ${c.lastBody ?? ""}', at: c.lastAt, unread: _directUnread(c.thread.id),
-             open: () => openStoreSupplierChat(c.thread.id)),
-        ])),
-    ]);
     return widget.asPage
-        ? SafeArea(top: false, child: sections)
+        ? SafeArea(top: false, child: content)
         : SizedBox(
-            height: MediaQuery.sizeOf(context).height * .82, child: sections);
+            height: MediaQuery.sizeOf(context).height * .82, child: content);
+  }
+
+  Widget _desktopChatTabs() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: _chatTabs(mobile: false),
+      );
+
+  Widget _chatTabs({required bool mobile}) {
+    final theme = B2BThemeExtension.of(context);
+    final desktopSelection = Theme.of(context).brightness == Brightness.dark
+        ? theme.brand
+        : AppColors.primaryAction;
+    final tabs = [
+      (_ChatKind.todos, 'Todos'),
+      (_ChatKind.pedidos, 'Pedidos'),
+      if (!_isAdmin) (_ChatKind.consultas, 'Consultas'),
+      (_ChatKind.directos, 'Directos'),
+    ];
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: mobile ? theme.brandContainer : theme.surfaceSubtle,
+            border: Border.all(color: theme.borderSubtle),
+            borderRadius: BorderRadius.circular(mobile ? 24 : 12),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(2),
+            child: Row(children: [
+              for (final (kind, label) in tabs)
+                Expanded(
+                  child: Semantics(
+                    selected: kind == _kind,
+                    child: TextButton(
+                      onPressed: () => _selectKind(kind),
+                      style: TextButton.styleFrom(
+                        minimumSize: Size(0, mobile ? 42 : 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        shape: RoundedRectangleBorder(
+                            borderRadius:
+                                BorderRadius.circular(mobile ? 22 : 9)),
+                        backgroundColor: kind == _kind
+                            ? (mobile
+                                ? mobileChatBlue
+                                : desktopSelection.withOpacity(.10))
+                            : Colors.transparent,
+                        foregroundColor: kind == _kind
+                            ? (mobile ? Colors.white : desktopSelection)
+                            : theme.textPrimary,
+                        textStyle: const TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600),
+                      ),
+                      child:
+                          FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _selectKind(_ChatKind kind) {
+    if (kind == _kind) return;
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _kind = kind;
+      _selectedId = null;
+      _search.clear();
+    });
+  }
+
+  Widget _directInbox({required bool mobile}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (mobile) _mobileInboxHeader(false),
+        Expanded(
+          child: DirectAdminInbox(
+            key: ValueKey(_kind),
+            refreshRevision: _directRefresh,
+            admin: _isAdmin,
+            query: _search.text,
+            showSearch: !mobile,
+            listHeader: mobile ? null : _desktopChatTabs(),
+            initialUnreadOnly: widget.initialUnreadOnly,
+            others: _kind != _ChatKind.todos
+                ? null
+                : [
+                    for (final thread in _threads)
+                      (
+                        id: 'order-${thread.primaryRequestId}',
+                        title: thread.counterpartName,
+                        subtitle: 'Pedido ${thread.reference}',
+                        at: _activity(thread),
+                        unread: _orderUnread(thread.requestIds),
+                        open: () => openOrderChatFromInbox(
+                            context: context,
+                            role: widget.homeRole,
+                            thread: thread,
+                            onThreadChanged: _scheduleRefresh),
+                        conversation: () => _conversation(
+                            thread.primaryRequestId, _ChatKind.pedidos,
+                            embedded: true)
+                      ),
+                    for (final item in _consultas)
+                      (
+                        id: 'consultation-${item.thread.id}',
+                        title:
+                            item.thread.titleFor(SupabaseAccess.currentUserId),
+                        subtitle: 'Consulta · ${item.lastBody ?? ''}',
+                        at: item.lastAt,
+                        unread: _directUnread(item.thread.id),
+                        open: () => openStoreSupplierChat(item.thread.id),
+                        conversation: () => _conversation(
+                            item.thread.id, _ChatKind.consultas,
+                            embedded: true)
+                      ),
+                  ],
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _inbox(bool wide) {
@@ -645,32 +757,13 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
           ListTile(
               title: const Text('Chats'),
               trailing: CloseButton(onPressed: () => Navigator.pop(context))),
+        if (!mobile && !_signedOut) _desktopChatTabs(),
         if (!mobile && !_signedOut)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!_isAdmin)
-                  SegmentedButton<_ChatKind>(
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(
-                          value: _ChatKind.pedidos, label: Text('Pedidos')),
-                      ButtonSegment(
-                          value: _ChatKind.consultas, label: Text('Consultas')),
-                    ],
-                    selected: {_kind},
-                    onSelectionChanged: (selection) {
-                      if (_scroll.hasClients) _scroll.jumpTo(0);
-                      setState(() {
-                        _kind = selection.single;
-                        _selectedId = null;
-                        _search.clear();
-                      });
-                    },
-                  ),
-                const SizedBox(height: 10),
                 Row(children: [
                   Expanded(
                       child: TextField(
@@ -680,7 +773,8 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                       hintText: isOrders
                           ? 'Pedido, negocio, producto o SKU'
                           : 'Buscar negocio o producto',
-                      prefixIcon: const MaterialLucideIcon(Icons.search, size: 20),
+                      prefixIcon:
+                          const MaterialLucideIcon(Icons.search, size: 20),
                       isDense: true,
                       filled: true,
                       fillColor: AppColors.fieldFill,
@@ -702,12 +796,20 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     FilterChip(
+                      visualDensity: VisualDensity.compact,
                       label: const Text('No leídos'),
                       selected: _unreadOnly,
                       onSelected: (value) =>
                           setState(() => _unreadOnly = value),
                     ),
                     TextButton.icon(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        foregroundColor:
+                            Theme.of(context).brightness == Brightness.dark
+                                ? B2BThemeExtension.of(context).brand
+                                : AppColors.primaryAction,
+                      ),
                       onPressed: _editFilters,
                       icon: const MaterialLucideIcon(Icons.tune, size: 18),
                       label: const Text('Filtros'),
@@ -964,7 +1066,6 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
           : thread.lines.firstOrNull?.aliadoLogoStoragePath;
 
   Widget _mobileInboxHeader(bool isOrders) {
-    final theme = B2BThemeExtension.of(context);
     final unread = isOrders
         ? _threads.where((t) => _orderUnread(t.requestIds) > 0).length
         : _consultas.where((t) => _directUnread(t.thread.id) > 0).length;
@@ -993,7 +1094,15 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                       ),
                       IconButton(
                           tooltip: 'Actualizar chats',
-                          onPressed: _loading ? null : _load,
+                          onPressed: _showsDirectInbox
+                              ? () {
+                                  if (_kind == _ChatKind.todos)
+                                    unawaited(_load());
+                                  setState(() => _directRefresh++);
+                                }
+                              : _loading
+                                  ? null
+                                  : _load,
                           color: Colors.white,
                           disabledColor: Colors.white70,
                           icon: const MaterialLucideIcon(Icons.refresh)),
@@ -1007,12 +1116,15 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                             style: const TextStyle(
                                 color: Color(0xFF172240), fontSize: 14),
                             decoration: InputDecoration(
-                                hintText: isOrders
-                                    ? 'Pedido, negocio, producto o SKU…'
-                                    : 'Buscar negocio o producto…',
+                                hintText: _showsDirectInbox
+                                    ? 'Buscar conversaciones…'
+                                    : isOrders
+                                        ? 'Pedido, negocio, producto o SKU…'
+                                        : 'Buscar negocio o producto…',
                                 hintStyle:
                                     const TextStyle(color: Color(0xFF52617A)),
-                                prefixIcon: const MaterialLucideIcon(Icons.search,
+                                prefixIcon: const MaterialLucideIcon(
+                                    Icons.search,
                                     color: Color(0xFF52617A)),
                                 filled: true,
                                 fillColor: Colors.white,
@@ -1032,75 +1144,49 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (!_isAdmin)
-                    SegmentedButton<_ChatKind>(
-                        showSelectedIcon: false,
-                        style: ButtonStyle(
-                            minimumSize:
-                                const WidgetStatePropertyAll(Size(0, 44)),
-                            backgroundColor: WidgetStateProperty.resolveWith(
-                                (s) => s.contains(WidgetState.selected)
-                                    ? mobileChatBlue
-                                    : theme.brandContainer),
-                            foregroundColor: WidgetStateProperty.resolveWith(
-                                (s) => s.contains(WidgetState.selected)
-                                    ? Colors.white
-                                    : theme.textPrimary)),
-                        segments: const [
-                          ButtonSegment(
-                              value: _ChatKind.pedidos, label: Text('Pedidos')),
-                          ButtonSegment(
-                              value: _ChatKind.consultas,
-                              label: Text('Consultas'))
-                        ],
-                        selected: {_kind},
-                        onSelectionChanged: (selection) {
-                          if (_scroll.hasClients) _scroll.jumpTo(0);
-                          setState(() {
-                            _kind = selection.single;
-                            _selectedId = null;
-                            _search.clear();
-                          });
-                        }),
-                  const SizedBox(height: 8),
-                  Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        FilterChip(
-                            label:
-                                Row(mainAxisSize: MainAxisSize.min, children: [
-                              const Text('No leídos'),
-                              if (unread > 0) ...[
-                                const SizedBox(width: 6),
-                                Badge(
-                                    textColor: Colors.white,
-                                    label: Text('$unread'))
-                              ]
-                            ]),
-                            selected: _unreadOnly,
-                            onSelected: (value) =>
-                                setState(() => _unreadOnly = value)),
-                        OutlinedButton.icon(
-                            onPressed: _editFilters,
-                            icon: const MaterialLucideIcon(Icons.tune, size: 18),
-                            label: const Text('Filtros')),
-                        if (isOrders && _filter != OrderChatInboxFilter.all)
-                          InputChip(
-                              label: Text(_statusLabel(_filter)),
-                              onDeleted: () => setState(
-                                  () => _filter = OrderChatInboxFilter.all)),
-                        if (_datePreset != _DatePreset.all)
-                          InputChip(
-                              label: Text(_dateLabel(_datePreset)),
-                              onDeleted: () => setState(() {
-                                    _datePreset = _DatePreset.all;
-                                    _customFrom = null;
-                                    _customTo = null;
-                                  })),
-                      ]),
+                  _chatTabs(mobile: true),
+                  if (!_showsDirectInbox) const SizedBox(height: 8),
+                  if (!_showsDirectInbox)
+                    Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          FilterChip(
+                              label: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Text('No leídos'),
+                                    if (unread > 0) ...[
+                                      const SizedBox(width: 6),
+                                      Badge(
+                                          textColor: Colors.white,
+                                          label: Text('$unread'))
+                                    ]
+                                  ]),
+                              selected: _unreadOnly,
+                              onSelected: (value) =>
+                                  setState(() => _unreadOnly = value)),
+                          OutlinedButton.icon(
+                              onPressed: _editFilters,
+                              icon: const MaterialLucideIcon(Icons.tune,
+                                  size: 18),
+                              label: const Text('Filtros')),
+                          if (isOrders && _filter != OrderChatInboxFilter.all)
+                            InputChip(
+                                label: Text(_statusLabel(_filter)),
+                                onDeleted: () => setState(
+                                    () => _filter = OrderChatInboxFilter.all)),
+                          if (_datePreset != _DatePreset.all)
+                            InputChip(
+                                label: Text(_dateLabel(_datePreset)),
+                                onDeleted: () => setState(() {
+                                      _datePreset = _DatePreset.all;
+                                      _customFrom = null;
+                                      _customTo = null;
+                                    })),
+                        ]),
                 ])),
     ]);
   }

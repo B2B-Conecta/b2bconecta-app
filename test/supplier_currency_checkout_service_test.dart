@@ -118,6 +118,32 @@ void main() {
         'pickup-one');
     expect(payload.containsKey('p_moneda'), isFalse);
   });
+  test('fixed combo uses the checkout that validates the quoted amount',
+      () async {
+    const lines = [
+      {
+        'product_id': 'part',
+        'cantidad': 2,
+        'combo_campaign_id': 'combo',
+        'combo_price_cents': 4990,
+      }
+    ];
+    await OrdersService.checkoutMultiImportadorCart(
+      lines: lines,
+      currencyByImportador: const {'one': 'DIVISAS', 'two': 'BOLIVARES'},
+      requestId: 'combo-request',
+    );
+    final request = requests.where((r) => r.url.path.contains('/rpc/')).single;
+    expect(request.url.path, endsWith('/aliado_checkout_confirmar_combo_v1'));
+    final payload = jsonDecode(request.body);
+    expect(payload['p_lines'], lines);
+    expect(payload['p_request_id'], 'combo-request');
+    expect(payload['p_moneda_by_importador'], {
+      'one': 'DIVISAS',
+      'two': 'BOLIVARES',
+    });
+  });
+
   test('unknown currency never reaches checkout RPC', () async {
     await expectLater(
         OrdersService.checkoutMultiImportadorCart(lines: const [

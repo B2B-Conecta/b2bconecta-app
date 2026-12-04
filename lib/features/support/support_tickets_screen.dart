@@ -140,6 +140,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
         surfaceTintColor: Colors.transparent,
         title: const Text('Atención al cliente'),
         actions: [
+          const DirectContactButton(),
           IconButton(
             tooltip: 'Actualizar reclamos',
             onPressed: _loading ? null : _load,
@@ -162,7 +163,6 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                       children: [
-                        const DirectContactButton(),
                         _supportSummary(),
                         const SizedBox(height: 16),
                         Wrap(spacing: 8, children: [
@@ -453,7 +453,8 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                MaterialLucideIcon(Icons.chevron_right, color: AppColors.textSecondary),
+                MaterialLucideIcon(Icons.chevron_right,
+                    color: AppColors.textSecondary),
               ],
             ),
           ),

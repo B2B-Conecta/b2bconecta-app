@@ -7,6 +7,7 @@ import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 import 'catalog_photo_adjustments.dart';
 import 'catalog_photo_mask_editor.dart';
 import 'catalog_photo_processing.dart';
+import 'inventory_web_link.dart';
 
 typedef CatalogPhotoEditorResult = ({
   CatalogPhotoAdjustments adjustments,
@@ -285,8 +286,15 @@ class _CatalogPhotoEditorState extends State<CatalogPhotoEditor> {
                   FilledButton.tonalIcon(
                     onPressed:
                         _busy || _preview == null ? null : _prepareForCatalog,
-                    icon: const MaterialLucideIcon(Icons.auto_fix_high_outlined),
+                    icon:
+                        const MaterialLucideIcon(Icons.auto_fix_high_outlined),
                     label: const Text('Preparar foto para el catálogo'),
+                  )
+                else if (!kIsWeb)
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : () => openInventoryOnWeb(context),
+                    icon: const MaterialLucideIcon(Icons.open_in_new_outlined),
+                    label: const Text('Quitar el fondo desde Inventario web'),
                   ),
                 if (prepared) ...[
                   Text(

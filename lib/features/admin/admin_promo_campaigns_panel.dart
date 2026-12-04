@@ -775,11 +775,7 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
   TextEditingController _qtyCtrlFor(String productId) {
     return _productQtyCtrls.putIfAbsent(productId, () {
       final saved = widget.existing?.productQuantities[productId];
-      var minimum = 1;
-      for (final product in _products) {
-        if (product.id == productId) minimum = product.minOrderQtyEffective;
-      }
-      return TextEditingController(text: (saved ?? minimum).toString());
+      return TextEditingController(text: (saved ?? 1).toString());
     });
   }
 
@@ -896,7 +892,7 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
               if (p.id == id) product = p;
             }
             return qty == null ||
-                qty < (product?.minOrderQtyEffective ?? 1) ||
+                qty < 1 || qty > 999999 ||
                 qty > (product?.stockForSale ?? 0);
           });
       if (badPct) {
@@ -913,7 +909,7 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'La cantidad del combo debe cubrir el mínimo y no superar el stock.',
+              'Ingresa entre 1 y 999.999 unidades por referencia, sin superar el stock.',
             ),
           ),
         );
@@ -1303,7 +1299,7 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
                                                 labelText:
                                                     'Cantidad fija en el combo',
                                                 helperText:
-                                                    'Mín. ${p.minOrderQtyEffective} · Stock ${p.stockForSale}',
+                                                    'Stock disponible: ${p.stockForSale} uds',
                                                 border:
                                                     const OutlineInputBorder(),
                                               ),

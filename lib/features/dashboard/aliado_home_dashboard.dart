@@ -78,6 +78,7 @@ class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
   late Future<AliadoHomeData> _data;
   bool _promoPopupCheckScheduled = false;
   bool _promoPopupOpen = false;
+  Timer? _promoPopupTimer;
 
   @override
   void initState() {
@@ -106,6 +107,7 @@ class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.profile.id != widget.profile.id ||
         (!oldWidget.isActiveTab && widget.isActiveTab)) {
+      _promoPopupTimer?.cancel();
       _promoPopupCheckScheduled = false;
     }
     if (oldWidget.profile.id != widget.profile.id ||
@@ -118,6 +120,7 @@ class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
 
   Future<void> _refresh() async {
     final next = _load();
+    _promoPopupTimer?.cancel();
     setState(() {
       _data = next;
       _promoPopupCheckScheduled = false;
@@ -129,20 +132,17 @@ class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
   }
 
   void _schedulePromoPopup(AliadoHomeData? data) {
-    if (!mounted || !widget.isActiveTab || data == null ||
-        _promoPopupCheckScheduled || data.errors.contains('las promociones')) {
-      return;
-    }
+    if (!mounted || !widget.isActiveTab || _promoPopupCheckScheduled) return;
+    final popups = _activeHomePopups(data);
+    if (popups.isEmpty) return;
     _promoPopupCheckScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      // Esperar a que el shell/navegación del primer ingreso termine de montar.
-      await Future<void>.delayed(const Duration(milliseconds: 450));
-      if (!mounted) return;
-      if (!widget.isActiveTab) {
-        _promoPopupCheckScheduled = false;
-        return;
-      }
-      await _showPromoPopup(data.promotions);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_promoPopupCheckScheduled) return;
+      // Esperar a que el shell termine de montar antes de mostrar el pop-up.
+      _promoPopupTimer = Timer(const Duration(milliseconds: 450), () {
+        if (!mounted) return;
+        unawaited(_showPromoPopup(popups));
+      });
     });
   }
 
@@ -190,6 +190,7 @@ class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
 
   @override
   void dispose() {
+    _promoPopupTimer?.cancel();
     if (widget.embedInDesktopShell) {
       MainShellTabController.registerAliadoHomeReload(null);
     }

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/widgets/chat_conversation_widgets.dart';
 import 'package:motolink_pro_app/features/orders/shared/mobile_chat_widgets.dart';
@@ -80,6 +82,58 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('chat scopes stay in the conversation list on mobile and desktop',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await Supabase.initialize(
+      url: 'https://test.supabase.co',
+      anonKey: 'test-key',
+      authOptions: const FlutterAuthClientOptions(
+          autoRefreshToken: false, detectSessionInUri: false),
+    );
+    addTearDown(() async => Supabase.instance.dispose());
+    for (final width in [390.0, 1280.0]) {
+      await pump(
+        tester,
+        OrderChatInboxSheet(
+          homeRole: AppHomeRole.aliado,
+          asPage: true,
+          hasSession: () => true,
+          fetchOrders: () async => [order],
+        ),
+        width: width,
+      );
+      expect(find.text('Pedidos y consultas'), findsNothing);
+      final direct = find.text('Directos');
+      expect(direct, findsOneWidget);
+      if (width == 390) {
+        expect(tester.getCenter(direct).dy,
+            greaterThan(tester.getCenter(find.text('Chats')).dy));
+      } else {
+        final search = tester.getRect(find.byType(TextField));
+        final tabs = tester.getRect(direct);
+        final divider = tester.getRect(find.byType(VerticalDivider));
+        expect(tabs.bottom, lessThan(search.top));
+        expect(tabs.right, lessThan(divider.left));
+        expect(find.text('Selecciona una conversación'), findsOneWidget);
+        expect(find.text('Centro de Mensajes B2B'), findsNothing);
+      }
+      await tester.tap(direct);
+      await tester.pumpAndSettle();
+      expect(find.text('Sin conversaciones para esta vista.'), findsOneWidget);
+      expect(find.text('Directos'), findsOneWidget);
+      if (width == 1280) {
+        expect(tester.getRect(find.text('Directos')).right,
+            lessThan(tester.getRect(find.byType(VerticalDivider)).left));
+      }
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Pedidos'));
+      await tester.pumpAndSettle();
+      expect(find.text('Repuestos Delta Caracas C.A.'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
 
   testWidgets('mobile keyboard leaves the inbox usable', (tester) async {
     await pump(

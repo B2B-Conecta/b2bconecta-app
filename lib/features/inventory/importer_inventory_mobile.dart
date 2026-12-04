@@ -369,6 +369,10 @@ class _InventoryToolsSheet extends StatelessWidget {
                 detail: 'Archivo Excel'),
             const Divider(),
             item('select', LucideGlyph.circlePause, 'Publicar o pausar varios'),
+            if (!kIsWeb)
+              item('inventory-web', LucideGlyph.externalLink,
+                  'Abrir Inventario en la web',
+                  detail: 'Importa PDF y prepara fotos automáticamente'),
             ExpansionTile(
               initiallyExpanded: false,
               title: const Text('Más herramientas'),

@@ -16,21 +16,32 @@ import '../../core/notifications/notifications_service.dart';
 import '../orders/shared/order_message_attachment.dart';
 import '../orders/shared/order_message_media.dart';
 import '../orders/shared/order_message_pick.dart';
+import '../../core/layout/app_breakpoints.dart';
+import '../../core/widgets/lucide_icon.dart';
+import '../orders/shared/mobile_chat_widgets.dart';
 import 'direct_admin_service.dart';
 
 void openDirectNotification(String id) {
   final nav = rootNavigatorKey.currentState;
   if (nav == null || id.isEmpty) return;
   unawaited(NotificationsService.noteMessageAttention('uso'));
-  nav.push(MaterialPageRoute<void>(builder: (_) => DirectAdminChat(thread: id)));
+  nav.push(
+      MaterialPageRoute<void>(builder: (_) => DirectAdminChat(thread: id)));
 }
 
 class DirectContactButton extends StatefulWidget {
-  const DirectContactButton({super.key, this.merchant, this.request, this.reference, this.label = 'Escribir a Administración'});
+  const DirectContactButton(
+      {super.key,
+      this.merchant,
+      this.request,
+      this.reference,
+      this.label = 'Escribir a Administración',
+      this.iconOnly = false});
   final String? merchant;
   final String? request;
   final String? reference;
   final String label;
+  final bool iconOnly;
   @override
   State<DirectContactButton> createState() => _ContactState();
 }
@@ -42,24 +53,50 @@ class _ContactState extends State<DirectContactButton> {
     try {
       final id = await DirectAdminService.open(widget.merchant);
       if (!mounted) return;
-      await Navigator.push(context, MaterialPageRoute<void>(
-        builder: (_) => DirectAdminChat(thread: id, request: widget.request, reference: widget.reference)));
+      await Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+              builder: (_) => DirectAdminChat(
+                  thread: id,
+                  request: widget.request,
+                  reference: widget.reference)));
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Contacto privado no disponible. Puedes volver a intentarlo.')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text(
+                'Contacto privado no disponible. Puedes volver a intentarlo.')));
     } finally {
       if (mounted) setState(() => opening = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) => TextButton.icon(
-    onPressed: opening ? null : open, icon: const Icon(Icons.lock_outline, size: 18),
-    label: Text(widget.label));
+  Widget build(BuildContext context) {
+    const icon = LucideIcon(LucideGlyph.lockKeyhole, size: 18);
+    if (widget.iconOnly) {
+      return IconButton(
+        tooltip: widget.label,
+        onPressed: opening ? null : open,
+        color: Colors.white,
+        disabledColor: Colors.white70,
+        icon: icon,
+      );
+    }
+    return TextButton.icon(
+      onPressed: opening ? null : open,
+      icon: icon,
+      label: Text(widget.label),
+    );
+  }
 }
 
 class DirectAdminChat extends StatefulWidget {
-  const DirectAdminChat({super.key, required this.thread, this.request, this.reference, this.embedded = false});
+  const DirectAdminChat(
+      {super.key,
+      required this.thread,
+      this.request,
+      this.reference,
+      this.embedded = false});
   final String thread;
   final String? request;
   final String? reference;
@@ -89,13 +126,17 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
       final file = kind == 'image'
           ? await prepareOrderChatImage(fromCamera: false)
           : await prepareOrderChatVideo(fromCamera: false);
-      if (mounted && file != null) setState(() {
-        attachment = file;
-        sendKey = null;
-      });
+      if (mounted && file != null)
+        setState(() {
+          attachment = file;
+          sendKey = null;
+        });
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-        error is OrderMessageLimitException ? error.message : 'No se pudo leer el archivo.')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(error is OrderMessageLimitException
+                ? error.message
+                : 'No se pudo leer el archivo.')));
     } finally {
       if (mounted) setState(() => picking = false);
     }
@@ -103,9 +144,12 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
 
   bool busy = false, loading = false, sending = false, more = false;
   int seen = 0;
-  bool get visible => mounted && user != null && user == DirectAdminService.user &&
-    ModalRoute.of(context)?.isCurrent == true &&
-    WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+  bool get visible =>
+      mounted &&
+      user != null &&
+      user == DirectAdminService.user &&
+      ModalRoute.of(context)?.isCurrent == true &&
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
   @override
   void initState() {
@@ -133,11 +177,15 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
       if (!mounted || user != DirectAdminService.user) return;
       final merged = {for (final m in rows) m['seq'] as int: m};
       // More than one page arrived while offline. Start a contiguous window.
-      final gap = !older && page.length == 50 && rows.isNotEmpty &&
+      final gap = !older &&
+          page.length == 50 &&
+          rows.isNotEmpty &&
           (page.last['seq'] as int) > (rows.first['seq'] as int) + 1;
       if (gap) merged.clear();
-      for (final m in page) { merged[m['seq'] as int] = m; }
-      final sorted = merged.keys.toList()..sort((a,b) => b.compareTo(a));
+      for (final m in page) {
+        merged[m['seq'] as int] = m;
+      }
+      final sorted = merged.keys.toList()..sort((a, b) => b.compareTo(a));
       setState(() {
         if (older || rows.isEmpty || gap) more = page.length == 50;
         contact = info.first;
@@ -146,12 +194,23 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
       });
       WidgetsBinding.instance.addPostFrameCallback((_) => markVisible());
     } catch (_) {
-      if (mounted) setState(() { contact = null; rows = []; error = 'No se pudo abrir la conversación.'; });
-    } finally { busy = false; }
+      if (mounted)
+        setState(() {
+          contact = null;
+          rows = [];
+          error = 'No se pudo abrir la conversación.';
+        });
+    } finally {
+      busy = false;
+    }
   }
 
   Future<void> markVisible() async {
-    if (!visible || loading || rows.isEmpty || !scroll.hasClients || scroll.offset > 4) return;
+    if (!visible ||
+        loading ||
+        rows.isEmpty ||
+        !scroll.hasClients ||
+        scroll.offset > 4) return;
     final seq = rows.first['seq'] as int;
     if (seq <= seen) return;
     loading = true;
@@ -161,20 +220,24 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
       await NotificationProvider.active?.reload();
     } catch (_) {
       // Retry on the next visible refresh.
-    } finally { loading = false; }
+    } finally {
+      loading = false;
+    }
   }
 
   Future<void> send() async {
     final text = draft.text.trim();
     final file = attachment;
-    if ((text.isEmpty && file == null) || sending || picking || contact == null) return;
+    if ((text.isEmpty && file == null) || sending || picking || contact == null)
+      return;
     setState(() => sending = true);
     sendKey ??= const Uuid().v4();
     try {
       if (file == null) {
         await DirectAdminService.send(widget.thread, sendKey!, text, request);
       } else {
-        await DirectAdminService.sendMedia(widget.thread, sendKey!, text, request, file);
+        await DirectAdminService.sendMedia(
+            widget.thread, sendKey!, text, request, file);
       }
       if (!mounted) return;
       attachment = null;
@@ -184,8 +247,9 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
       if (scroll.hasClients) scroll.jumpTo(0);
       await refresh();
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('No se confirmó el envío. Puedes reintentarlo.')));
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('No se confirmó el envío. Puedes reintentarlo.')));
     } finally {
       if (mounted) setState(() => sending = false);
     }
@@ -214,129 +278,255 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
       'administrador' => name,
       _ => '',
     };
+    final mobile = !widget.embedded &&
+        MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
     final conversation = Column(children: [
-      ColoredBox(color: theme.surfaceCard, child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(children: [
-          if (!widget.embedded) const BackButton(),
-          CircleAvatar(backgroundColor: theme.brandContainer,
-            child: Icon(isAdminContact ? Icons.support_agent : Icons.storefront_outlined,
-                color: theme.brand)),
-          const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title.isEmpty ? 'Mensaje directo' : title, maxLines: 2,
-                overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleMedium),
-            Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              const Icon(Icons.lock_outline, size: 14),
-              Text(role.isEmpty ? 'Privado' : 'Privado · $role',
-                  style: Theme.of(context).textTheme.bodySmall),
-            ]),
-          ])),
-        ]),
-      )),
-      Divider(height: 1, color: theme.borderSubtle),
-      Expanded(child: contact == null
-        ? Center(child: error == null ? const CircularProgressIndicator() :
-            TextButton(onPressed: refresh, child: Text('$error Reintentar')))
-        : rows.isEmpty ? const Center(child: Text('Escribe el primer mensaje privado.'))
-        : ListView.builder(controller: scroll, reverse: true, padding: const EdgeInsets.all(12),
-          itemCount: rows.length + (more ? 1 : 0), itemBuilder: (_, i) {
-            if (i == rows.length) return TextButton(onPressed: () => refresh(older: true),
-              child: const Text('Ver mensajes anteriores'));
-            final row = rows[i];
-            final mine = row['sender_id'] == user;
-            final media = OrderMessageAttachment.tryParse(row['media']);
-            final order = row['order_request_id'] as String?;
-            final at = DateTime.parse(row['created_at'] as String).toLocal();
-            final older = i + 1 < rows.length
-                ? DateTime.parse(rows[i + 1]['created_at'] as String).toLocal()
-                : null;
-            final startsDay = older == null || !DateUtils.isSameDay(at, older);
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Column(children: [
-                if (startsDay) Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Text(DateUtils.isSameDay(at, DateTime.now()) ? 'Hoy' : formatEsShortDate(at),
-                      style: Theme.of(context).textTheme.labelSmall),
-                ),
-                ChatMessageBubble(mine: mine, at: at,
-                  child: Column(mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      if (order != null) TextButton.icon(
-                        icon: const Icon(Icons.receipt_long_outlined, size: 16),
-                        label: Text('Pedido #${(row["order_reference"] as String? ?? order).substring(0,8).toUpperCase()}'),
-                        onPressed: () {
-                          final role = !isAdminContact ? AppHomeRole.administrador :
-                            contact?['viewer_role'] == 'aliado' ? AppHomeRole.aliado : AppHomeRole.importador;
-                          Navigator.push(context, MaterialPageRoute<void>(builder: (_) =>
-                            TransactionRequestDetailScreen(requestId: order, homeRole: role)));
-                        }),
-                      if (media != null) OrderMessageMediaStrip(
-                        key: ValueKey(media.path), attachments: [media],
-                        resolveUrl: DirectAdminService.mediaUrl),
-                      SelectableText(row['body'] as String),
+      if (!mobile)
+        ColoredBox(
+            color: theme.surfaceCard,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(children: [
+                if (!widget.embedded) const BackButton(),
+                CircleAvatar(
+                    backgroundColor: theme.brandContainer,
+                    child: LucideIcon(
+                        isAdminContact
+                            ? LucideGlyph.headset
+                            : LucideGlyph.store,
+                        color: theme.brand,
+                        size: 18)),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(title.isEmpty ? 'Mensaje directo' : title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium),
+                      Wrap(
+                          spacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            const LucideIcon(LucideGlyph.lockKeyhole, size: 14),
+                            Text(role.isEmpty ? 'Privado' : 'Privado · $role',
+                                style: Theme.of(context).textTheme.bodySmall),
+                          ]),
                     ])),
               ]),
-            );
-          })),
+            )),
       Divider(height: 1, color: theme.borderSubtle),
-      if (request != null) InputChip(label: Text('Sobre el pedido #${(widget.reference ?? request!).substring(0,8).toUpperCase()}'),
-        onDeleted: sending ? null : () => setState(() { request = null; sendKey = null; })),
+      Expanded(
+          child: contact == null
+              ? Center(
+                  child: error == null
+                      ? const CircularProgressIndicator()
+                      : TextButton(
+                          onPressed: refresh, child: Text('$error Reintentar')))
+              : rows.isEmpty
+                  ? const Center(
+                      child: Text('Escribe el primer mensaje privado.'))
+                  : ListView.builder(
+                      controller: scroll,
+                      reverse: true,
+                      padding: const EdgeInsets.all(12),
+                      itemCount: rows.length + (more ? 1 : 0),
+                      itemBuilder: (_, i) {
+                        if (i == rows.length)
+                          return TextButton(
+                              onPressed: () => refresh(older: true),
+                              child: const Text('Ver mensajes anteriores'));
+                        final row = rows[i];
+                        final mine = row['sender_id'] == user;
+                        final media =
+                            OrderMessageAttachment.tryParse(row['media']);
+                        final order = row['order_request_id'] as String?;
+                        final at = DateTime.parse(row['created_at'] as String)
+                            .toLocal();
+                        final older = i + 1 < rows.length
+                            ? DateTime.parse(
+                                    rows[i + 1]['created_at'] as String)
+                                .toLocal()
+                            : null;
+                        final startsDay =
+                            older == null || !DateUtils.isSameDay(at, older);
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Column(children: [
+                            if (startsDay)
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 10),
+                                child: Text(
+                                    DateUtils.isSameDay(at, DateTime.now())
+                                        ? 'Hoy'
+                                        : formatEsShortDate(at),
+                                    style:
+                                        Theme.of(context).textTheme.labelSmall),
+                              ),
+                            ChatMessageBubble(
+                                mine: mine,
+                                at: at,
+                                mobileStyle: mobile,
+                                child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      if (order != null)
+                                        TextButton.icon(
+                                            icon: const Icon(
+                                                Icons.receipt_long_outlined,
+                                                size: 16),
+                                            label: Text(
+                                                'Pedido #${(row["order_reference"] as String? ?? order).substring(0, 8).toUpperCase()}'),
+                                            onPressed: () {
+                                              final role = !isAdminContact
+                                                  ? AppHomeRole.administrador
+                                                  : contact?['viewer_role'] ==
+                                                          'aliado'
+                                                      ? AppHomeRole.aliado
+                                                      : AppHomeRole.importador;
+                                              Navigator.push(
+                                                  context,
+                                                  MaterialPageRoute<void>(
+                                                      builder: (_) =>
+                                                          TransactionRequestDetailScreen(
+                                                              requestId: order,
+                                                              homeRole: role)));
+                                            }),
+                                      if (media != null)
+                                        OrderMessageMediaStrip(
+                                            key: ValueKey(media.path),
+                                            attachments: [media],
+                                            resolveUrl:
+                                                DirectAdminService.mediaUrl),
+                                      SelectableText(row['body'] as String),
+                                    ])),
+                          ]),
+                        );
+                      })),
+      Divider(height: 1, color: theme.borderSubtle),
+      if (request != null)
+        InputChip(
+            label: Text(
+                'Sobre el pedido #${(widget.reference ?? request!).substring(0, 8).toUpperCase()}'),
+            onDeleted: sending
+                ? null
+                : () => setState(() {
+                      request = null;
+                      sendKey = null;
+                    })),
       if (attachment case final file?)
         ListTile(
           leading: file.kind == 'image'
-              ? Image.memory(file.bytes, width: 44, height: 44, cacheWidth: 88, fit: BoxFit.cover)
+              ? Image.memory(file.bytes,
+                  width: 44, height: 44, cacheWidth: 88, fit: BoxFit.cover)
               : const Icon(Icons.videocam_outlined),
           title: Text(file.kind == 'image' ? 'Foto adjunta' : 'Video adjunto'),
-          subtitle: Text('${(file.bytes.length / 1048576).toStringAsFixed(1)} MB'),
-          trailing: IconButton(tooltip: 'Quitar adjunto', icon: const Icon(Icons.close),
-            onPressed: sending ? null : () => setState(() { attachment = null; sendKey = null; })),
+          subtitle:
+              Text('${(file.bytes.length / 1048576).toStringAsFixed(1)} MB'),
+          trailing: IconButton(
+              tooltip: 'Quitar adjunto',
+              icon: const Icon(Icons.close),
+              onPressed: sending
+                  ? null
+                  : () => setState(() {
+                        attachment = null;
+                        sendKey = null;
+                      })),
         ),
-      SafeArea(top: false, child: Padding(padding: const EdgeInsets.all(10),
-        child: Row(children: [
-          PopupMenuButton<String>(
-            tooltip: 'Adjuntar foto o video', icon: const Icon(Icons.attach_file),
-            enabled: contact != null && !sending && !picking, onSelected: pick,
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'image', child: Text('Elegir foto')),
-              PopupMenuItem(value: 'video', child: Text('Elegir video')),
-            ],
-          ),
-          Expanded(child: TextField(controller: draft, enabled: contact != null && !sending,
-            minLines: 1, maxLines: 4, maxLength: 4000,
-            onChanged: (_) => sendKey = null,
-            decoration: const InputDecoration(hintText: 'Escribe un mensaje privado', counterText: ''))),
-          const SizedBox(width: 8),
-          ValueListenableBuilder<TextEditingValue>(valueListenable: draft,
-            builder: (context, value, _) => IconButton.filled(
-              tooltip: 'Enviar mensaje privado',
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              onPressed: contact == null || sending || picking || (value.text.trim().isEmpty && attachment == null) ? null : send,
-              icon: sending ? const SizedBox.square(dimension: 18,
-                child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send_rounded),
-            )),
-        ]))),
+      SafeArea(
+          top: false,
+          child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Row(children: [
+                PopupMenuButton<String>(
+                  tooltip: 'Adjuntar foto o video',
+                  icon: const LucideIcon(LucideGlyph.paperclip, size: 20),
+                  enabled: contact != null && !sending && !picking,
+                  onSelected: pick,
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'image', child: Text('Elegir foto')),
+                    PopupMenuItem(value: 'video', child: Text('Elegir video')),
+                  ],
+                ),
+                Expanded(
+                    child: TextField(
+                        controller: draft,
+                        enabled: contact != null && !sending,
+                        minLines: 1,
+                        maxLines: 4,
+                        maxLength: 4000,
+                        onChanged: (_) => sendKey = null,
+                        decoration: InputDecoration(
+                            hintText: 'Escribe un mensaje privado',
+                            counterText: '',
+                            border: mobile
+                                ? OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(24))
+                                : null))),
+                const SizedBox(width: 8),
+                ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: draft,
+                    builder: (context, value, _) => IconButton.filled(
+                          tooltip: 'Enviar mensaje privado',
+                          constraints:
+                              const BoxConstraints(minWidth: 48, minHeight: 48),
+                          onPressed: contact == null ||
+                                  sending ||
+                                  picking ||
+                                  (value.text.trim().isEmpty &&
+                                      attachment == null)
+                              ? null
+                              : send,
+                          icon: sending
+                              ? const SizedBox.square(
+                                  dimension: 18,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2))
+                              : const LucideIcon(LucideGlyph.send, size: 19),
+                        )),
+              ]))),
     ]);
     if (widget.embedded) return conversation;
-    return Scaffold(backgroundColor: theme.background, body: SafeArea(
-      child: LayoutBuilder(builder: (context, constraints) {
-        final desktop = constraints.maxWidth >= 760 && constraints.maxHeight >= 520;
-        return Center(child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: 920, maxHeight: desktop ? 820 : double.infinity),
-          child: Padding(padding: EdgeInsets.all(desktop ? 20 : 0),
-            child: Material(
-              color: theme.surfaceCard,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(desktop ? 18 : 0),
-                side: desktop ? BorderSide(color: theme.borderSubtle) : BorderSide.none,
+    if (mobile) {
+      return Scaffold(
+        backgroundColor: theme.background,
+        appBar: MobileChatAppBar(
+          title: title.isEmpty ? 'Mensaje directo' : title,
+          subtitle: 'Chat privado',
+        ),
+        body: SafeArea(top: false, child: conversation),
+      );
+    }
+    return Scaffold(
+        backgroundColor: theme.background,
+        body: SafeArea(
+          child: LayoutBuilder(builder: (context, constraints) {
+            final desktop =
+                constraints.maxWidth >= 760 && constraints.maxHeight >= 520;
+            return Center(
+                child: ConstrainedBox(
+              constraints: BoxConstraints(
+                  maxWidth: 920, maxHeight: desktop ? 820 : double.infinity),
+              child: Padding(
+                padding: EdgeInsets.all(desktop ? 20 : 0),
+                child: Material(
+                  color: theme.surfaceCard,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(desktop ? 18 : 0),
+                    side: desktop
+                        ? BorderSide(color: theme.borderSubtle)
+                        : BorderSide.none,
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: conversation,
+                ),
               ),
-              clipBehavior: Clip.antiAlias,
-              child: conversation,
-            ),
-          ),
+            ));
+          }),
         ));
-      }),
-    ));
   }
 }

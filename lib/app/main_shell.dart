@@ -94,10 +94,12 @@ class MainShell extends StatefulWidget {
     super.key,
     required this.homeRole,
     required this.profile,
+    this.openInventory = false,
   });
 
   final AppHomeRole homeRole;
   final ProfileModel profile;
+  final bool openInventory;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -188,6 +190,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       unawaited(_aliadoOrderBadges!.start());
       unawaited(_loadAliadoFavorites());
     } else if (widget.homeRole == AppHomeRole.importador) {
+      if (kIsWeb && widget.openInventory) {
+        _tabIndex = ImporterShellTabs.inventario;
+        _visitedImporterTabs.add(_tabIndex);
+      }
       MainShellTabController.registerB2BNavigation(
         home: ImporterShellTabs.inicio,
         pedidos: ImporterShellTabs.pedidos,
@@ -2047,7 +2053,7 @@ class _ProfileTabState extends State<_ProfileTab>
       accountActionsInShell: true,
       omitKycDocuments: _isAliado,
       overviewSupport: showSupportEntry
-          ? _buildSupportEntryCard(inProfileGroup: widget.embedInDesktopShell)
+          ? _buildSupportEntryCard(inProfileGroup: true)
           : null,
       key: ValueKey<Object>(
         '${widget.profile.id}_${widget.profile.businessName}_${widget.profile.rif}_${widget.profile.role}_${widget.profile.kycStatus}_${widget.profile.primerosPedidosContadoEntregados}_${widget.profile.creditLimit}_${widget.profile.creditoPreactivadoPorAdmin}_${widget.profile.logoStoragePath}_${widget.profile.fiscalMapsUrl}',

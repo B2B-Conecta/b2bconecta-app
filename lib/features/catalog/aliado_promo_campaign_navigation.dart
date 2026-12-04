@@ -47,10 +47,12 @@ Future<bool> _openDestination(
   }
   if (!campaign.opensProduct) return false;
   final importerId = campaign.importadorId!.trim();
-  CartService.instance.setPromoAttribution(
-    importadorId: importerId,
-    campaignId: campaign.id,
-  );
+  if (!campaign.opensCombo) {
+    CartService.instance.setPromoAttribution(
+      importadorId: importerId,
+      campaignId: campaign.id,
+    );
+  }
   final ids = campaign.resolvedProductIds;
 
   final byId = <String, PartModel>{};
@@ -82,6 +84,7 @@ Future<bool> _openDestination(
       final fetched = await SupabaseService.fetchVisibleImporterStoreProducts(
         importerId: importerId,
         productIds: missing,
+        includeBelowIndividualMinimum: campaign.opensCombo,
       );
       for (final part in fetched) {
         byId[part.id] = _withCampaignDiscount(part, campaign);

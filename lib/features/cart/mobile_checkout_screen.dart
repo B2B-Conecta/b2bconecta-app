@@ -97,17 +97,17 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
   late bool _payUsd = widget.initialPayUsd;
   late final Map<String, bool> _payUsdBySupplier = {
     for (final entry in _groups.entries)
-      entry.key: CartService.instance
-                  .importadorRequiresUsdForPromo(entry.key) ||
-              entry.value.any((line) => line.part.ownerPagoSoloDivisas) ||
+      entry.key: entry.value.any(
+                  (line) => line.isCombo || line.part.ownerPagoSoloDivisas) ||
               (widget.rate ?? 0) <= 0
           ? true
           : widget.initialPayUsdBySupplier[entry.key] ?? widget.initialPayUsd,
   };
   bool _supplierPaysUsd(String id) {
-    if (CartService.instance.importadorRequiresUsdForPromo(id)) return true;
+    if ((_groups[id]?.any((line) => line.isCombo) ?? false)) return true;
     return _payUsdBySupplier[id] ?? _payUsd;
   }
+
   bool _profileAddress = true,
       _loading = false,
       _sending = false,
@@ -941,13 +941,22 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
             'Las tarifas de transporte son estimadas. Cada proveedor confirma disponibilidad, envío y factura.'),
       ];
 
+  String? _lockedCurrencyMessage(String supplierId) {
+    final lines = _groups[supplierId]!;
+    if (lines.any((line) => line.isCombo)) {
+      return 'Este combo se paga solo en divisas (USD).';
+    }
+    if (lines.any((line) => line.part.ownerPagoSoloDivisas)) {
+      return 'Este proveedor solo acepta divisas.';
+    }
+    if ((widget.rate ?? 0) <= 0) {
+      return 'No hay una tasa BCV disponible para pagar en bolívares.';
+    }
+    return null;
+  }
+
   Future<void> _changeCurrency(String supplierId) async {
-    if (_sending) return;
-    final comboLocksUsd =
-        CartService.instance.importadorRequiresUsdForPromo(supplierId);
-    final canPayBs = !comboLocksUsd &&
-        !_groups[supplierId]!.any((line) => line.part.ownerPagoSoloDivisas) &&
-        (widget.rate ?? 0) > 0;
+    if (_sending || _lockedCurrencyMessage(supplierId) != null) return;
     final supplier = _totals.suppliers[supplierId]!;
     final choice = await showModalBottomSheet<bool>(
       context: context,
@@ -974,18 +983,7 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
                       title: const Text('Bolívares · REF al BCV'),
                       value: false,
                       groupValue: _supplierPaysUsd(supplierId),
-                      subtitle: canPayBs
-                          ? null
-                          : Text(comboLocksUsd
-                              ? 'Este combo se paga solo en divisas (USD).'
-                              : _groups[supplierId]!
-                                      .any((line) =>
-                                          line.part.ownerPagoSoloDivisas)
-                                  ? 'Hay proveedores que requieren pago en divisas.'
-                                  : 'No hay una tasa BCV disponible.'),
-                      onChanged: canPayBs
-                          ? (value) => Navigator.pop(sheetContext, value)
-                          : null),
+                      onChanged: (value) => Navigator.pop(sheetContext, value)),
                   RadioListTile<bool>(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Divisas · USD'),
@@ -1010,6 +1008,7 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
   Widget _supplierCurrency(String id) {
     final quote = _totals.suppliers[id]!;
     final usd = _supplierPaysUsd(id);
+    final lockedCurrency = _lockedCurrencyMessage(id);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         const MaterialLucideIcon(Icons.payments_outlined, size: 22),
@@ -1021,10 +1020,11 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
               style: TextStyle(fontWeight: FontWeight.w700)),
           Text(usd ? 'USD' : 'Bolívares al BCV'),
         ])),
-        TextButton(
-            key: ValueKey('currency-$id'),
-            onPressed: _sending ? null : () => _changeCurrency(id),
-            child: const Text('Cambiar')),
+        if (lockedCurrency == null)
+          TextButton(
+              key: ValueKey('currency-$id'),
+              onPressed: _sending ? null : () => _changeCurrency(id),
+              child: const Text('Cambiar')),
       ]),
       if (quote.usdSavings > 0.009)
         Text(
@@ -1034,12 +1034,8 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
             style: TextStyle(
                 fontSize: 12,
                 color: B2BThemeExtension.of(context).textPrimary)),
-      if (CartService.instance.importadorRequiresUsdForPromo(id))
-        const Text('Este combo se paga solo en divisas (USD).',
-            style: TextStyle(fontSize: 12))
-      else if (_groups[id]!.any((line) => line.part.ownerPagoSoloDivisas))
-        const Text('Este proveedor solo acepta divisas.',
-            style: TextStyle(fontSize: 12)),
+      if (lockedCurrency != null)
+        Text(lockedCurrency, style: const TextStyle(fontSize: 12)),
       _row('Subtotal a este proveedor', _supplierAmount(id, quote.net),
           bold: true),
       if (quote.credit > 0)
@@ -1183,7 +1179,8 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
 
   List<Widget> _success() => _recoveredOrder
       ? [
-          const MaterialLucideIcon(Icons.check_circle_outline, color: Colors.green, size: 64),
+          const MaterialLucideIcon(Icons.check_circle_outline,
+              color: Colors.green, size: 64),
           _heading('Recuperamos tu pedido anterior'),
           Text('Referencia: #${_orderId!.substring(0, 8).toUpperCase()}',
               textAlign: TextAlign.center),
@@ -1403,10 +1400,9 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
                                             ? const SizedBox(
                                                 width: 22,
                                                 height: 22,
-                                                child:
-                                                    CircularProgressIndicator(
-                                                        strokeWidth: 2,
-                                                        color: Colors.white))
+                                                child: CircularProgressIndicator(
+                                                    strokeWidth: 2,
+                                                    color: Colors.white))
                                             : Text([
                                                 'Continuar con la entrega →',
                                                 'Revisar pedido →',

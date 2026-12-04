@@ -6,7 +6,7 @@ import 'cart_service.dart';
 abstract final class CartProductActions {
   static CartLine? lineFor(PartModel part, CartService cart) {
     for (final line in cart.lines) {
-      if (line.part.id == part.id) return line;
+      if (!line.isCombo && line.part.id == part.id) return line;
     }
     return null;
   }
@@ -50,8 +50,9 @@ abstract final class CartProductActions {
       return 'No se pudo identificar al importador.';
     }
     if (!part.isActive) return 'Este producto está pausado por el proveedor.';
-    if (part.stockForSale < 1) return 'Sin stock disponible.';
-    if (part.stockForSale < part.minOrderQtyEffective) {
+    final stock = cart.individualStock(part);
+    if (stock < 1) return 'Sin stock disponible.';
+    if (stock < part.minOrderQtyEffective) {
       return 'Stock insuficiente para el mínimo de pedido (${part.minOrderQtyLabelEs}).';
     }
     return null;
@@ -75,9 +76,9 @@ abstract final class CartProductActions {
       required CartService cart,
       required int quantity}) {
     if (blockReason(part: part, profile: profile, cart: cart) != null ||
-        cart.lines.any((line) => line.part.id == part.id)) return 0;
+        lineFor(part, cart) != null) return 0;
     final selected =
-        quantity.clamp(part.minOrderQtyEffective, part.stockForSale);
+        quantity.clamp(part.minOrderQtyEffective, cart.individualStock(part));
     cart.addOrIncrement(part,
         delta: selected,
         precioUnitarioAliadoRef:
@@ -102,7 +103,7 @@ abstract final class CartProductActions {
             part: part, profile: profile, cart: cart);
     if (blocked != null) return 0;
 
-    final maximum = part.stockForSale;
+    final maximum = cart.individualStock(part);
     if (maximum < 1) return 0;
     if (quantity < 1) {
       if (lineFor(part, cart) != null) {

@@ -380,14 +380,10 @@ class _CartScreenState extends State<CartScreen> {
 
   Future<void> _openCheckout() async {
     final revision = _cart.accountRevision;
-    final snapshot = _cart.lines
-        .map((line) => CartLine(
-            part: line.part,
-            quantity: line.quantity,
-            precioUnitarioAliadoRef: line.precioUnitarioAliadoRef))
-        .toList();
+    final snapshot = _cart.lines.map((line) => line.snapshot()).toList();
     String fingerprint(Iterable<CartLine> lines) => lines
-        .map((l) => '${l.part.id}:${l.quantity}:${l.precioUnitarioAliadoRef}')
+        .map((l) =>
+            '${l.key}:${l.quantity}:${l.precioUnitarioAliadoRef}:${l.comboPriceCents}')
         .join('|');
     final original = fingerprint(snapshot);
     final promos =
@@ -435,7 +431,8 @@ class _CartScreenState extends State<CartScreen> {
                       }
                       if (snapshot.any((line) =>
                           !submission.paysUsd(line.part.ownerId ?? '') &&
-                          (line.part.ownerPagoSoloDivisas ||
+                          (line.isCombo ||
+                              line.part.ownerPagoSoloDivisas ||
                               (_tasa ?? 0) <= 0))) {
                         throw const MobileCheckoutException(
                             'Revisa la moneda de pago. Hay proveedores que requieren divisas o falta la tasa BCV.');
@@ -445,11 +442,7 @@ class _CartScreenState extends State<CartScreen> {
                         final attempt = await _cart.prepareCheckoutAttempt(
                             CheckoutAttempt.signatureFor({
                               'lines': [
-                                for (final l in snapshot)
-                                  {
-                                    'product_id': l.part.id,
-                                    'cantidad': l.quantity
-                                  }
+                                for (final l in snapshot) l.checkoutPayload
                               ],
                               'destination': {
                                 'profile': submission.destination.useProfile,
@@ -467,11 +460,7 @@ class _CartScreenState extends State<CartScreen> {
                         final id =
                             await SupabaseService.checkoutMultiImportadorCart(
                                 lines: [
-                              for (final l in snapshot)
-                                {
-                                  'product_id': l.part.id,
-                                  'cantidad': l.quantity
-                                }
+                              for (final l in snapshot) l.checkoutPayload
                             ],
                                 destinoEntregaUsaPerfil:
                                     submission.destination.useProfile,
@@ -534,7 +523,9 @@ class _CartScreenState extends State<CartScreen> {
                         }
                         if (error is PostgrestException &&
                             error.code == '23514' &&
-                            error.message.startsWith('El mínimo combinado')) {
+                            (error.hint == 'FIXED_PROMO_COMBO' ||
+                                error.message
+                                    .startsWith('El mínimo combinado'))) {
                           throw MobileCheckoutException(error.message);
                         }
                         final minOrderError = cartMinOrderErrorMessage(error);
@@ -625,6 +616,13 @@ class _CartScreenState extends State<CartScreen> {
   }
 
   void _removeLine(CartLine line) {
+    if (line.comboCampaignId case final campaignId?) {
+      _cart.removePromoCombo(campaignId);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Combo eliminado de tu bolsa.')),
+      );
+      return;
+    }
     final accountRevision = _cart.accountRevision;
     final campaign = _cart.promoCampaignIdForImportador(line.part.ownerId);
     _cart.removeProduct(line.part.id);
@@ -633,7 +631,7 @@ class _CartScreenState extends State<CartScreen> {
       if (!mounted || _submitting || accountRevision != _cart.accountRevision) {
         return;
       }
-      if (_cart.lines.any((item) => item.part.id == line.part.id)) return;
+      if (_cart.lines.any((item) => item.key == line.key)) return;
       _cart.addOrIncrement(line.part,
           precioUnitarioAliadoRef: line.precioUnitarioAliadoRef,
           delta: line.quantity);
@@ -864,8 +862,9 @@ class _CartScreenState extends State<CartScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Divider(height: 1, color: AppColors.divider)),
               _CartLineDismissible(
-                lineId: entry.value[i].part.id,
-                enabled: !_submitting && _cart.canEdit,
+                lineId: entry.value[i].key,
+                enabled:
+                    !_submitting && _cart.canEdit && !entry.value[i].isCombo,
                 onDismissed: () => _removeLine(entry.value[i]),
                 child: _CartLineCard(
                   line: entry.value[i],
@@ -878,8 +877,7 @@ class _CartScreenState extends State<CartScreen> {
                           !_cart.canEdit ||
                           entry.value[i].unitPriceLocked
                       ? null
-                      : (qty) =>
-                          _cart.setQuantity(entry.value[i].part.id, qty),
+                      : (qty) => _cart.setQuantity(entry.value[i].part.id, qty),
                 ),
               ),
             ],
@@ -898,8 +896,8 @@ class _CartScreenState extends State<CartScreen> {
                         _CartCurrencySelector(
                             selected: mode.index,
                             labels: const ['Bolívares', 'USD'],
-                            canPayBolivares: _supplierCanPayBolivares(
-                                ownerId, entry.value),
+                            canPayBolivares:
+                                _supplierCanPayBolivares(ownerId, entry.value),
                             onSelected: _submitting ||
                                     _choosingDelivery ||
                                     !_cart.canEdit
@@ -1272,86 +1270,89 @@ class _CartScreenState extends State<CartScreen> {
                                   shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(14)),
                                   textStyle: const TextStyle(
-                                      fontSize: 15, fontWeight: FontWeight.w700),
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700),
                                 ),
                                 child: _submitting
                                     ? const SizedBox(
                                         height: 20,
                                         width: 20,
                                         child: CircularProgressIndicator(
-                                            strokeWidth: 2, color: Colors.white))
+                                            strokeWidth: 2,
+                                            color: Colors.white))
                                     : const Text('Continuar con la entrega →',
                                         textAlign: TextAlign.center),
                               ),
                             ),
-                            ],
-                          ]),
-                    );
-                    final checkoutBar = Material(
-                      color: AppColors.card,
-                      elevation: 10,
-                      shadowColor: AppColors.black.withOpacity(0.12),
-                      child: SafeArea(
-                        top: false,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const LucideIcon(LucideGlyph.truck,
-                                      size: 18, color: Color(0xFF004BDD)),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      'El envío se revisa en el siguiente paso.',
-                                      softWrap: true,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        height: 1.35,
-                                        color: AppColors.textSecondary,
-                                      ),
+                          ],
+                        ]),
+                  );
+                  final checkoutBar = Material(
+                    color: AppColors.card,
+                    elevation: 10,
+                    shadowColor: AppColors.black.withOpacity(0.12),
+                    child: SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const LucideIcon(LucideGlyph.truck,
+                                    size: 18, color: Color(0xFF004BDD)),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'El envío se revisa en el siguiente paso.',
+                                    softWrap: true,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      height: 1.35,
+                                      color: AppColors.textSecondary,
                                     ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              SizedBox(
-                                width: double.infinity,
-                                height: 50,
-                                child: RetailerTourTarget(
-                                  topic: RetailerCartTopic.delivery,
-                                  child: FilledButton(
-                                    onPressed: canConfirm ? _checkout : null,
-                                    style: FilledButton.styleFrom(
-                                      disabledBackgroundColor:
-                                          AppColors.primaryAction.withOpacity(0.35),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(14),
-                                      ),
-                                      textStyle: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    child: _submitting
-                                        ? const SizedBox(
-                                            height: 20,
-                                            width: 20,
-                                            child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                color: Colors.white))
-                                        : const FittedBox(
-                                            fit: BoxFit.scaleDown,
-                                            child:
-                                                Text('Continuar con la entrega →'),
-                                          ),
                                   ),
                                 ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 50,
+                              child: RetailerTourTarget(
+                                topic: RetailerCartTopic.delivery,
+                                child: FilledButton(
+                                  onPressed: canConfirm ? _checkout : null,
+                                  style: FilledButton.styleFrom(
+                                    disabledBackgroundColor: AppColors
+                                        .primaryAction
+                                        .withOpacity(0.35),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    textStyle: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  child: _submitting
+                                      ? const SizedBox(
+                                          height: 20,
+                                          width: 20,
+                                          child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white))
+                                      : const FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                              'Continuar con la entrega →'),
+                                        ),
+                                ),
                               ),
+                            ),
                           ],
                         ),
                       ),
@@ -1513,9 +1514,11 @@ class _CartLineCard extends StatelessWidget {
     final lineTotalLabel = showUsd
         ? '${formatRefAmount(unit * line.quantity)} USD'
         : '${formatRefAmount(unit * line.quantity)} REF';
-    final stockHint = part.hasSupplierMinOrderQty
-        ? '${part.minOrderQtyLabelEs} • Disp. ${part.stockForSale}'
-        : 'Disp. ${part.stockForSale}';
+    final stockHint = line.isCombo
+        ? '${line.comboUnitsPerProduct} uds. por combo'
+        : part.hasSupplierMinOrderQty
+            ? '${part.minOrderQtyLabelEs} • Disp. ${part.stockForSale}'
+            : 'Disp. ${part.stockForSale}';
     final thumbnail = ClipRRect(
         borderRadius: BorderRadius.circular(10),
         child: SizedBox(
@@ -1579,7 +1582,7 @@ class _CartLineCard extends StatelessWidget {
     ]);
     final remove = IconButton(
         onPressed: onRemove,
-        tooltip: 'Eliminar',
+        tooltip: line.isCombo ? 'Eliminar combo' : 'Eliminar',
         style: IconButton.styleFrom(
             minimumSize: const Size(44, 44),
             padding: EdgeInsets.zero,
@@ -1667,7 +1670,8 @@ class _CartLineCard extends StatelessWidget {
 
   Widget _thumbPlaceholder() => ColoredBox(
         color: AppColors.surfaceTinted,
-        child: LucideIcon(LucideGlyph.image, size: 20, color: AppColors.textMuted),
+        child:
+            LucideIcon(LucideGlyph.image, size: 20, color: AppColors.textMuted),
       );
 }
 
@@ -1677,6 +1681,9 @@ class _CartQuantityControl extends StatelessWidget {
   final ValueChanged<int>? onChanged;
   @override
   Widget build(BuildContext context) {
+    if (line.isCombo) {
+      return Text('${line.quantity} uds. · Combo');
+    }
     final canDec =
         onChanged != null && line.quantity > line.part.minOrderQtyEffective;
     final canInc = onChanged != null && line.quantity < line.part.stockForSale;
@@ -1690,8 +1697,8 @@ class _CartQuantityControl extends StatelessWidget {
               borderRadius: BorderRadius.circular(12)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             _QtyButton(
-                icon: Icons.remove_rounded,
-                enabled: canDec,
+                glyph: LucideGlyph.minus,
+                label: 'Reducir cantidad',
                 onTap: canDec ? () => onChanged!(line.quantity - 1) : null),
             CartQuantityField(
                 quantity: line.quantity,
@@ -1700,8 +1707,8 @@ class _CartQuantityControl extends StatelessWidget {
                 onChanged: onChanged,
                 embedded: true),
             _QtyButton(
-                icon: Icons.add_rounded,
-                enabled: canInc,
+                glyph: LucideGlyph.plus,
+                label: 'Aumentar cantidad',
                 onTap: canInc ? () => onChanged!(line.quantity + 1) : null),
           ])),
     );
@@ -1922,23 +1929,21 @@ class _CartOfferChip extends StatelessWidget {
 
 class _QtyButton extends StatelessWidget {
   const _QtyButton({
-    required this.icon,
-    required this.enabled,
+    required this.glyph,
+    required this.label,
     required this.onTap,
   });
 
-  final IconData icon;
-  final bool enabled;
+  final LucideGlyph glyph;
+  final String label;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
         button: true,
-        enabled: enabled,
-        label: icon == Icons.add_rounded
-            ? 'Aumentar cantidad'
-            : 'Reducir cantidad',
+        enabled: onTap != null,
+        label: label,
         child: Material(
           color: Colors.transparent,
           borderRadius: BorderRadius.circular(8),
@@ -1948,12 +1953,14 @@ class _QtyButton extends StatelessWidget {
             child: SizedBox(
               width: 44,
               height: 44,
-              child: MaterialLucideIcon(
-                icon,
-                size: 18,
-                color: enabled
-                    ? Theme.of(context).colorScheme.primary
-                    : AppColors.textMuted,
+              child: Center(
+                child: LucideIcon(
+                  glyph,
+                  size: 16,
+                  color: onTap == null
+                      ? AppColors.textMuted
+                      : Theme.of(context).colorScheme.primary,
+                ),
               ),
             ),
           ),

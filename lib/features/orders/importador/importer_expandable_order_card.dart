@@ -211,7 +211,8 @@ class ImporterExpandableOrderCard extends StatelessWidget {
             TransactionRequestAliadoContactSection(
                 request: lines.first,
                 embedded: true,
-                showMapsButton: !web),
+                showMapsButton: !web,
+                showFiscalAddress: !lines.first.destinoEntregaUsaPerfil),
             if (web)
               _ImporterContactActions(
                 mapsUrl: lines.first.aliadoFiscalMapsUrl,
@@ -241,7 +242,8 @@ class ImporterExpandableOrderCard extends StatelessWidget {
           canNotifyQtyAdjustment || qtyAdjustmentDisabledHint != null
               ? OutlinedButton.icon(
                   onPressed: onNotifyQtyAdjustment,
-                  icon: const MaterialLucideIcon(Icons.inventory_2_outlined, size: 19),
+                  icon: const MaterialLucideIcon(Icons.inventory_2_outlined,
+                      size: 19),
                   label: const Text('Proponer ajuste de cantidad'),
                 )
               : null;
@@ -489,7 +491,8 @@ class ImporterExpandableOrderCard extends StatelessWidget {
                 children: [
                   OutlinedButton.icon(
                     onPressed: onNotifyQtyAdjustment,
-                    icon: const MaterialLucideIcon(Icons.inventory_2_outlined, size: 19),
+                    icon: const MaterialLucideIcon(Icons.inventory_2_outlined,
+                        size: 19),
                     label: const Text('Proponer ajuste de cantidad'),
                   ),
                   if (qtyAdjustmentDisabledHint != null &&
@@ -683,8 +686,9 @@ class ImporterExpandableOrderCard extends StatelessWidget {
                             alignment: Alignment.centerRight,
                             child: TextButton.icon(
                               onPressed: onToggle,
-                              icon:
-                                  const MaterialLucideIcon(Icons.keyboard_arrow_up, size: 20),
+                              icon: const MaterialLucideIcon(
+                                  Icons.keyboard_arrow_up,
+                                  size: 20),
                               label: const Text('Ocultar detalle'),
                               style: TextButton.styleFrom(
                                 foregroundColor: AppColors.textSecondary,
@@ -786,7 +790,8 @@ class ImporterExpandableOrderCard extends StatelessWidget {
                       child: CircularProgressIndicator(
                           strokeWidth: 2, color: Colors.white),
                     )
-                  : const MaterialLucideIcon(Icons.more_horiz, color: Colors.white),
+                  : const MaterialLucideIcon(Icons.more_horiz,
+                      color: Colors.white),
             ),
           const SizedBox(width: 6),
         ],

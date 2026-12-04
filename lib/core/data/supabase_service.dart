@@ -305,10 +305,12 @@ class SupabaseService {
   static Future<List<PartModel>> fetchVisibleImporterStoreProducts({
     required String importerId,
     required List<String> productIds,
+    bool includeBelowIndividualMinimum = false,
   }) =>
       CatalogService.fetchVisibleImporterStoreProducts(
         importerId: importerId,
         productIds: productIds,
+        includeBelowIndividualMinimum: includeBelowIndividualMinimum,
       );
 
   static Future<InventoryMetrics> fetchMyInventoryMetrics() =>

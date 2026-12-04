@@ -1193,7 +1193,7 @@ Future<PartModel?> showAliadoPromoProductsSheet({
           )
         : null;
     final comboTotals = campaign.opensCombo
-        ? _promoComboDisplayTotal(campaign, parts)
+        ? _promoComboDisplayTotal(campaign)
         : null;
 
     return SafeArea(
@@ -1334,8 +1334,8 @@ Future<PartModel?> showAliadoPromoProductsSheet({
                   parts: parts,
                   viewer: viewer,
                 ),
-                icon: const Icon(Icons.shopping_cart_outlined),
-                label: const Text('Agregar combo al carrito'),
+                icon: const MaterialLucideIcon(Icons.shopping_bag_outlined, size: 18),
+                label: const Text('Agregar combo a la bolsa'),
               ),
             ],
           ],
@@ -1371,72 +1371,8 @@ Future<PartModel?> showAliadoPromoProductsSheet({
 }
 
 /// Total promocional del combo: monto fijo en divisas, o suma de catálogo.
-double? _promoComboDisplayTotal(
-  PromoCampaignModel campaign,
-  List<PartModel> parts,
-) {
-  final fixed = campaign.comboPriceUsd;
-  if (fixed != null && fixed > 0) return fixed;
-  var usdTotal = 0.0;
-  for (final part in parts) {
-    final quantity = campaign.productQuantities[part.id] ?? 0;
-    if (quantity <= 0) continue;
-    final refUnit = ProductCatalogPricing.aliadoUnitRef(
-      listPriceUsd: part.precio,
-      discountRules: part.discountRules,
-      quantity: quantity,
-      campaignDiscountPercent: part.activeCampaignDiscountPercent,
-    );
-    usdTotal += ProductCatalogPricing.aliadoUnitUsdPaymentLine(
-          refUnitUsd: refUnit,
-          salePriceUsd: part.salePriceUsd,
-          discountRules: part.discountRules,
-          ownerPagoSoloDivisas: part.ownerPagoSoloDivisas,
-        ) *
-        quantity;
-  }
-  return usdTotal > 0 ? usdTotal : null;
-}
-
-Map<String, double> _promoComboUnitPricesUsd(
-  PromoCampaignModel campaign,
-  List<PartModel> parts,
-) {
-  final fixed = campaign.comboPriceUsd;
-  if (fixed == null || fixed <= 0) return const {};
-
-  final catalogLines = <String, double>{};
-  var catalogTotal = 0.0;
-  var totalUnits = 0;
-  for (final part in parts) {
-    final qty = campaign.productQuantities[part.id] ?? 0;
-    if (qty <= 0) continue;
-    totalUnits += qty;
-    final unit = part.precioUnitarioParaAliado(quantity: qty);
-    final line = (unit > 0 ? unit : part.precio) * qty;
-    catalogLines[part.id] = line;
-    catalogTotal += line;
-  }
-  if (totalUnits <= 0) return const {};
-
-  final out = <String, double>{};
-  if (catalogTotal <= 0) {
-    final even = fixed / totalUnits;
-    for (final part in parts) {
-      final qty = campaign.productQuantities[part.id] ?? 0;
-      if (qty > 0) out[part.id] = double.parse(even.toStringAsFixed(4));
-    }
-    return out;
-  }
-
-  for (final part in parts) {
-    final qty = campaign.productQuantities[part.id] ?? 0;
-    if (qty <= 0) continue;
-    final share = catalogLines[part.id]! / catalogTotal;
-    out[part.id] = double.parse(((fixed * share) / qty).toStringAsFixed(4));
-  }
-  return out;
-}
+double? _promoComboDisplayTotal(PromoCampaignModel campaign) =>
+    campaign.comboPriceUsd;
 
 class _PromoComboTotalCard extends StatelessWidget {
   const _PromoComboTotalCard({required this.totalUsd});
@@ -1526,77 +1462,27 @@ void _addPromoComboToCart(
   required ProfileModel viewer,
 }) {
   final cart = CartService.instance;
-  final quantities = campaign.productQuantities;
-  final errors = <String>[];
-  for (final part in parts) {
-    final qty = quantities[part.id] ?? 0;
-    final blocked = CartProductActions.blockReason(
-      part: part,
-      profile: viewer,
-      cart: cart,
-    );
-    final current = CartProductActions.lineFor(part, cart)?.quantity ?? 0;
-    if (blocked != null) {
-      errors.add('${part.nombre}: $blocked');
-    } else if (qty < part.minOrderQtyEffective ||
-        current + qty > part.stockForSale) {
-      errors.add('${part.nombre}: no hay disponibilidad para las $qty unidades del combo.');
-    }
-  }
-  if (errors.isNotEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(errors.first)),
-    );
-    return;
-  }
-
-  final importerId = campaign.importadorId?.trim();
-  final comboPrice = campaign.comboPriceUsd;
-  if (importerId == null ||
-      importerId.isEmpty ||
-      comboPrice == null ||
-      comboPrice <= 0) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Este combo no tiene un monto promocional en divisas.'),
-      ),
-    );
-    return;
-  }
-
-  final unitPrices = _promoComboUnitPricesUsd(campaign, parts);
-  final items = <({PartModel part, int quantity, double unitPrice})>[];
-  for (final part in parts) {
-    final qty = quantities[part.id] ?? 0;
-    final unit = unitPrices[part.id] ?? 0;
-    if (qty < 1 || unit <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'No se pudo calcular el precio promocional de ${part.nombre}.',
-          ),
-        ),
-      );
-      return;
-    }
-    items.add((part: part, quantity: qty, unitPrice: unit));
-  }
-
-  cart.addPromoComboBundle(
-    importadorId: importerId,
-    campaignId: campaign.id,
-    comboPriceUsd: comboPrice,
-    items: items,
-  );
   final messenger = ScaffoldMessenger.of(context);
+  if (!viewer.isAliado ||
+      !viewer.hasActiveAccountAccess ||
+      viewer.pedidosSuspendidosMorosidad) {
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Tu cuenta debe estar habilitada para comprar.')),
+    );
+    return;
+  }
+  final count = cart.promoComboCount(campaign.id) + 1;
+  if (!cart.setPromoCombo(campaign, parts, count)) {
+    messenger.showSnackBar(
+      const SnackBar(content: Text('El combo no está disponible completo. Revisa el stock y la vigencia.')),
+    );
+    return;
+  }
   Navigator.pop(context);
   messenger.showSnackBar(
-    SnackBar(
-      content: Text(
-        'Combo agregado por ${comboPrice.toStringAsFixed(2)} USD. '
-        'El pago de este proveedor queda en divisas.',
-      ),
-    ),
+    SnackBar(content: Text(count == 1
+        ? 'Combo agregado a tu bolsa. El proveedor se paga en divisas.'
+        : 'Tienes $count combos en tu bolsa.')),
   );
 }
 

@@ -40,7 +40,7 @@ class CatalogCartButton extends StatelessWidget {
   }
 
   void _activate(CartService service) {
-    if (service.lines.any((line) => line.part.id == part.id)) {
+    if (CartProductActions.lineFor(part, service) != null) {
       return;
     }
     CartProductActions.addMinimum(part: part, profile: profile, cart: service);

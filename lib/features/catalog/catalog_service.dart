@@ -1352,6 +1352,7 @@ class CatalogService {
   static Future<List<PartModel>> fetchVisibleImporterStoreProducts({
     required String importerId,
     required List<String> productIds,
+    bool includeBelowIndividualMinimum = false,
   }) {
     final owner = importerId.trim();
     final ids = <String>[];
@@ -1365,13 +1366,16 @@ class CatalogService {
     return retryOnJwtIssuedAtFuture(() async {
       final embed = _catalogProfileSelect(CatalogFilters.empty);
       final profileFuture = fetchImporterStoreProfile(owner);
-      final rowsFuture = SupabaseAccess.client
+      var query = SupabaseAccess.client
           .from('products')
           .select('*, $embed')
           .inFilter('id', ids)
           .eq('owner_id', owner)
-          .eq('is_active', true)
-          .eq('stock_covers_min_order', true);
+          .eq('is_active', true);
+      if (!includeBelowIndividualMinimum) {
+        query = query.eq('stock_covers_min_order', true);
+      }
+      final rowsFuture = query.then((rows) => rows);
       final profile = await profileFuture;
       final rows = await rowsFuture;
       if (profile == null) return const <PartModel>[];

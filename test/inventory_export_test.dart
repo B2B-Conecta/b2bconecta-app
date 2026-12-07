@@ -25,9 +25,13 @@ void main() {
       compatibilidad: 'CG150',
       imagenUrl: 'https://cdn.example/aceite.jpg',
       hasWarranty: true,
+      sourceSupplierName: 'Alpha',
     );
 
-    final cells = ExcelCatalogService.inventoryExportCells(part);
+    final cells = ExcelCatalogService.inventoryExportCells(
+      part,
+      includeSourceSupplier: true,
+    );
     expect(cells, hasLength(ExcelCatalogService.templateHeaders.length));
     expect(cells[0], 'ACE-4');
     expect(cells[3], '24.00');
@@ -41,6 +45,23 @@ void main() {
     expect(cells[13], 'https://cdn.example/aceite.jpg');
     expect(cells[14], 'si');
     expect(cells[15], 'si');
+    expect(cells[16], 'Alpha');
+  });
+
+  test('sin permiso de origen omite proveedor_tercero', () {
+    final part = PartModel(
+      id: 'p2',
+      sku: 'X-1',
+      nombre: 'Pieza',
+      precio: 1,
+      stock: 1,
+      sourceSupplierName: 'Beta',
+    );
+    final cells = ExcelCatalogService.inventoryExportCells(part);
+    final headers = ExcelCatalogService.headersForExport();
+    expect(cells, hasLength(headers.length));
+    expect(headers, isNot(contains(ExcelCatalogService.sourceSupplierHeader)));
+    expect(cells, isNot(contains('Beta')));
   });
 
   test('las cabeceras incluyen variantes e imagen', () {
@@ -52,5 +73,6 @@ void main() {
     expect(headers, contains('url_imagen (opcional)'));
     expect(headers, contains('activo (opcional)'));
     expect(headers, contains('cantidad_minima'));
+    expect(headers, contains(ExcelCatalogService.sourceSupplierHeader));
   });
 }

@@ -67,9 +67,13 @@ class ExcelInventoryRow {
 class ExcelCatalogService {
   ExcelCatalogService._();
 
+  /// Cabecera de origen interno (solo con permiso de segmentación).
+  static const sourceSupplierHeader = 'proveedor_tercero (opcional)';
+
   /// Cabeceras exportadas en la plantilla y en el inventario (orden fijo).
   /// Obligatorias en cada fila de datos: sku, nombre, precio, stock.
   /// El resto se etiqueta como "(opcional)" para guiar la carga masiva.
+  /// Incluye [sourceSupplierHeader] al final.
   static const templateHeaders = [
     'sku',
     'nombre',
@@ -87,7 +91,7 @@ class ExcelCatalogService {
     'url_imagen (opcional)',
     'garantia (opcional)',
     'activo (opcional)',
-    'proveedor_tercero (opcional)',
+    sourceSupplierHeader,
   ];
 
   static const templateExampleRow = [
@@ -110,16 +114,41 @@ class ExcelCatalogService {
     'Mayorista Norte',
   ];
 
+  /// Cabeceras según permiso de segmentación por origen.
+  static List<String> headersForExport({
+    bool includeSourceSupplier = false,
+  }) {
+    if (includeSourceSupplier) return List<String>.from(templateHeaders);
+    return templateHeaders
+        .where((h) => h != sourceSupplierHeader)
+        .toList(growable: false);
+  }
+
+  static List<String> exampleRowForExport({
+    bool includeSourceSupplier = false,
+  }) {
+    if (includeSourceSupplier) return List<String>.from(templateExampleRow);
+    return templateExampleRow.sublist(0, templateExampleRow.length - 1);
+  }
+
   /// Bytes de un .xlsx con cabeceras (columnas alineadas al formulario y a BD).
-  static Uint8List buildTemplateBytes() {
+  static Uint8List buildTemplateBytes({
+    bool includeSourceSupplier = false,
+  }) {
+    final headers = headersForExport(
+      includeSourceSupplier: includeSourceSupplier,
+    );
+    final example = exampleRowForExport(
+      includeSourceSupplier: includeSourceSupplier,
+    );
     final excel = Excel.createExcel();
     final sheet = excel['Sheet1'];
     sheet.appendRow(
-      templateHeaders.map((h) => TextCellValue(h)).toList(),
+      headers.map((h) => TextCellValue(h)).toList(),
     );
     // Fila ignorada al importar (SKU que empieza por "EJEMPLO").
     sheet.appendRow(
-      templateExampleRow.map((h) => TextCellValue(h)).toList(),
+      example.map((h) => TextCellValue(h)).toList(),
     );
     final bytes = excel.encode();
     if (bytes == null) {
@@ -129,7 +158,9 @@ class ExcelCatalogService {
   }
 
   /// CSV con coma (estándar B2B Conecta) y la misma fila de ejemplo.
-  static Uint8List buildCsvTemplateBytes() {
+  static Uint8List buildCsvTemplateBytes({
+    bool includeSourceSupplier = false,
+  }) {
     String csvCell(String raw) {
       if (raw.contains(',') || raw.contains('"') || raw.contains('\n')) {
         return '"${raw.replaceAll('"', '""')}"';
@@ -137,28 +168,51 @@ class ExcelCatalogService {
       return raw;
     }
 
-    final header = templateHeaders.map(csvCell).join(',');
-    final example = templateExampleRow.map(csvCell).join(',');
-    return Uint8List.fromList(utf8.encode('$header\n$example\n'));
+    final headers = headersForExport(
+      includeSourceSupplier: includeSourceSupplier,
+    );
+    final example = exampleRowForExport(
+      includeSourceSupplier: includeSourceSupplier,
+    );
+    final header = headers.map(csvCell).join(',');
+    final exampleLine = example.map(csvCell).join(',');
+    return Uint8List.fromList(utf8.encode('$header\n$exampleLine\n'));
   }
 
   /// Exporta filas reales del inventario del importador con el mismo layout
   /// que la plantilla de carga masiva.
-  static Uint8List buildInventoryExportBytes(List<PartModel> parts) =>
-      buildInventoryRowsBytes(parts.map(inventoryExportCells));
+  static Uint8List buildInventoryExportBytes(
+    List<PartModel> parts, {
+    bool includeSourceSupplier = false,
+  }) =>
+      buildInventoryRowsBytes(
+        parts.map(
+          (p) => inventoryExportCells(
+            p,
+            includeSourceSupplier: includeSourceSupplier,
+          ),
+        ),
+        includeSourceSupplier: includeSourceSupplier,
+      );
 
-  static Uint8List buildInventoryRowsBytes(Iterable<List<String>> rows) {
+  static Uint8List buildInventoryRowsBytes(
+    Iterable<List<String>> rows, {
+    bool includeSourceSupplier = false,
+  }) {
+    final headers = headersForExport(
+      includeSourceSupplier: includeSourceSupplier,
+    );
     final excel = Excel.createExcel();
     final sheet = excel['Sheet1'];
     sheet.appendRow(
-      templateHeaders.map((h) => TextCellValue(h)).toList(),
+      headers.map((h) => TextCellValue(h)).toList(),
     );
 
     for (final row in rows) {
-      if (row.length != templateHeaders.length) {
+      if (row.length != headers.length) {
         throw StateError(
           'Exportación desalineada: ${row.length} celdas vs '
-          '${templateHeaders.length} columnas.',
+          '${headers.length} columnas.',
         );
       }
       sheet.appendRow(row.map((cell) => TextCellValue(cell)).toList());
@@ -171,9 +225,12 @@ class ExcelCatalogService {
     return Uint8List.fromList(bytes);
   }
 
-  /// Celdas de una fila de inventario, en el mismo orden que [templateHeaders].
-  static List<String> inventoryExportCells(PartModel p) {
-    return [
+  /// Celdas de una fila de inventario, alineadas a [headersForExport].
+  static List<String> inventoryExportCells(
+    PartModel p, {
+    bool includeSourceSupplier = false,
+  }) {
+    final cells = <String>[
       (p.sku ?? '').trim(),
       p.nombre,
       p.descripcion ?? '',
@@ -191,6 +248,10 @@ class ExcelCatalogService {
       p.hasWarranty ? 'si' : 'no',
       p.isActive ? 'si' : 'no',
     ];
+    if (includeSourceSupplier) {
+      cells.add(p.sourceSupplierName?.trim() ?? '');
+    }
+    return cells;
   }
 
   /// Lee filas de datos (omite la fila de cabecera).

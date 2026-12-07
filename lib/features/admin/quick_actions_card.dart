@@ -20,9 +20,11 @@ class QuickActionsCard extends StatelessWidget {
     this.onReviewOrders,
     this.onOpenReports,
     this.onOpenSettings,
+    this.mobile = false,
   });
 
   final bool allowAdminRole;
+  final bool mobile;
 
   /// Overrides (tests / demos).
   final VoidCallback? onInviteTaller;
@@ -75,7 +77,7 @@ class QuickActionsCard extends StatelessWidget {
     final theme = B2BThemeExtension.of(context);
     final actions = [
       _QuickAction(
-        label: 'Invitar / Nuevo Taller',
+        label: mobile ? 'Invitar taller' : 'Invitar / Nuevo Taller',
         hint: 'Cuentas',
         icon: LucideGlyph.userPlus,
         bg: theme.brandContainer,
@@ -83,7 +85,7 @@ class QuickActionsCard extends StatelessWidget {
         onTap: () => _invite(context),
       ),
       _QuickAction(
-        label: 'Revisar Pedidos',
+        label: mobile ? 'Revisar pedidos' : 'Revisar Pedidos',
         hint: 'Operaciones',
         icon: LucideGlyph.packageCheck,
         bg: theme.successBg,
@@ -91,7 +93,7 @@ class QuickActionsCard extends StatelessWidget {
         onTap: _reviewOrders,
       ),
       _QuickAction(
-        label: 'Ver Reportes',
+        label: mobile ? 'Ver reportes' : 'Ver Reportes',
         hint: 'Encomiendas',
         icon: LucideGlyph.barChart3,
         bg: theme.surfaceSubtle,
@@ -99,7 +101,7 @@ class QuickActionsCard extends StatelessWidget {
         onTap: _openReports,
       ),
       _QuickAction(
-        label: 'Ajustes del Sistema',
+        label: mobile ? 'Ajustes' : 'Ajustes del Sistema',
         hint: 'Perfil',
         icon: LucideGlyph.settings,
         bg: theme.inputFill,
@@ -107,6 +109,40 @@ class QuickActionsCard extends StatelessWidget {
         onTap: _openSettings,
       ),
     ];
+
+    if (mobile) {
+      return LayoutBuilder(builder: (context, constraints) {
+        final width = (constraints.maxWidth - 8) / 2;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final action in actions)
+              SizedBox(
+                width: width,
+                child: OutlinedButton(
+                  onPressed: action.onTap,
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    backgroundColor: theme.surfaceCard,
+                    foregroundColor: theme.textPrimary,
+                    side: BorderSide(color: theme.borderSubtle),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: Row(children: [
+                    LucideIcon(action.icon, size: 19, color: theme.brand),
+                    const SizedBox(width: 8),
+                    Flexible(child: Text(action.label)),
+                  ]),
+                ),
+              ),
+          ],
+        );
+      });
+    }
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),

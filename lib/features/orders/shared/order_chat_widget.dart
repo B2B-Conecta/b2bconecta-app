@@ -291,7 +291,7 @@ class _Fab extends StatelessWidget {
                 alignment: Alignment.center,
                 children: [
                   LucideIcon(
-                    LucideGlyph.messageSquare,
+                    LucideGlyph.messageCircle,
                     size: 22,
                     color: theme.surfaceCard,
                   ),
@@ -402,7 +402,7 @@ class _Panel extends StatelessWidget {
                     ),
                     alignment: Alignment.center,
                     child: LucideIcon(
-                      LucideGlyph.messageSquare,
+                      LucideGlyph.messageCircle,
                       size: 18,
                       color: theme.brand,
                     ),

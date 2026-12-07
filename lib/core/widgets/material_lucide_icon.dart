@@ -183,7 +183,7 @@ final _glyphs = <IconData, LucideGlyph>{
   Icons.campaign: LucideGlyph.megaphone,
   Icons.campaign_outlined: LucideGlyph.megaphone,
   Icons.menu: LucideGlyph.menu,
-  Icons.chat_bubble_outline: LucideGlyph.messageSquare,
+  Icons.chat_bubble_outline: LucideGlyph.messageCircle,
   Icons.add_comment_outlined: LucideGlyph.messageSquarePlus,
   Icons.remove: LucideGlyph.minus,
   Icons.remove_rounded: LucideGlyph.minus,

@@ -49,8 +49,7 @@ Future<void> showAdminGlobalSearchModal(
   String initialQuery = '',
 }) {
   final theme = B2BThemeExtension.of(context);
-  final mobile =
-      MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
+  final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
   final host = context;
 
   if (mobile) {
@@ -62,12 +61,15 @@ Future<void> showAdminGlobalSearchModal(
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (ctx) => SizedBox(
-        height: MediaQuery.sizeOf(ctx).height * 0.92,
-        child: _AdminGlobalSearchDialog(
-          initialQuery: initialQuery,
-          hostContext: host,
-          compact: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+        child: SafeArea(
+          top: false,
+          child: _AdminGlobalSearchDialog(
+            initialQuery: initialQuery,
+            hostContext: host,
+            compact: true,
+          ),
         ),
       ),
     );
@@ -299,7 +301,8 @@ class _AdminGlobalSearchDialogState extends State<_AdminGlobalSearchDialog> {
                 if ((r.ownerBusinessName ?? '').trim().isNotEmpty)
                   r.ownerBusinessName!.trim(),
               ],
-              if ((r.productName ?? '').trim().isNotEmpty) r.productName!.trim(),
+              if ((r.productName ?? '').trim().isNotEmpty)
+                r.productName!.trim(),
             ].join(' · '),
             glyph: LucideGlyph.package,
             badge: r.statusLabelEs(),
@@ -322,7 +325,8 @@ class _AdminGlobalSearchDialogState extends State<_AdminGlobalSearchDialog> {
         for (final part in result.products)
           AdminGlobalSearchHit(
             kind: AdminGlobalSearchKind.product,
-            title: part.nombre.trim().isNotEmpty ? part.nombre.trim() : 'Producto',
+            title:
+                part.nombre.trim().isNotEmpty ? part.nombre.trim() : 'Producto',
             subtitle: [
               if ((part.sku ?? '').trim().isNotEmpty) 'SKU ${part.sku}',
               if ((part.ownerBusinessName ?? '').trim().isNotEmpty)
@@ -414,12 +418,35 @@ class _AdminGlobalSearchDialogState extends State<_AdminGlobalSearchDialog> {
     final theme = B2BThemeExtension.of(context);
     final isMac = Theme.of(context).platform == TargetPlatform.macOS ||
         Theme.of(context).platform == TargetPlatform.iOS;
-    AdminGlobalSearchKind? lastKind;
-
+    final emptyState = Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          LucideIcon(
+            LucideGlyph.searchX,
+            size: 28,
+            color: theme.textMuted,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            _query.length < 2
+                ? 'Escribe al menos 2 caracteres o elige un acceso rápido.'
+                : 'No se encontraron resultados para «$_query»',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: theme.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
     final body = Focus(
       autofocus: false,
       onKeyEvent: _onKey,
       child: Column(
+        mainAxisSize: widget.compact ? MainAxisSize.min : MainAxisSize.max,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (widget.compact)
@@ -513,41 +540,20 @@ class _AdminGlobalSearchDialogState extends State<_AdminGlobalSearchDialog> {
               color: theme.brand,
               backgroundColor: theme.brandContainer,
             ),
-          Expanded(
+          Flexible(
+            fit: widget.compact ? FlexFit.loose : FlexFit.tight,
             child: _hits.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          LucideIcon(
-                            LucideGlyph.searchX,
-                            size: 28,
-                            color: theme.textMuted,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            _query.length < 2
-                                ? 'Escribe al menos 2 caracteres o elige un acceso rápido.'
-                                : 'No se encontraron resultados para «$_query»',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: theme.textSecondary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
+                ? widget.compact
+                    ? SingleChildScrollView(child: Center(child: emptyState))
+                    : Center(child: emptyState)
                 : ListView.builder(
+                    shrinkWrap: widget.compact,
                     padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
                     itemCount: _hits.length,
                     itemBuilder: (context, i) {
                       final hit = _hits[i];
-                      final showHeader = hit.kind != lastKind;
-                      lastKind = hit.kind;
+                      final showHeader =
+                          i == 0 || hit.kind != _hits[i - 1].kind;
                       final selected = i == _selectedIndex;
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,

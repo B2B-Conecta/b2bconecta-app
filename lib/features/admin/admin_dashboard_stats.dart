@@ -59,10 +59,17 @@ class AdminDashboardStatsSnapshot {
 
 /// Carga periódica de métricas clave del panel admin.
 class AdminDashboardStats extends ChangeNotifier {
-  AdminDashboardStats({AdminDashboardStatsSnapshot? seed})
-      : _snapshot = seed ?? AdminDashboardStatsSnapshot.empty;
+  AdminDashboardStats({
+    AdminDashboardStatsSnapshot? seed,
+    this.trackPendingConfirmation = false,
+  })  : _snapshot = seed ?? AdminDashboardStatsSnapshot.empty,
+        _hasSnapshot = seed != null;
+
+  final bool trackPendingConfirmation;
 
   AdminDashboardStatsSnapshot _snapshot;
+  bool _hasSnapshot;
+  int? _pendingConfirmation;
   bool _loading = false;
   bool _started = false;
   bool _disposed = false;
@@ -70,6 +77,8 @@ class AdminDashboardStats extends ChangeNotifier {
 
   AdminDashboardStatsSnapshot get snapshot => _snapshot;
   bool get loading => _loading;
+  bool get hasSnapshot => _hasSnapshot;
+  int? get pendingConfirmation => _pendingConfirmation;
 
   /// Inyecta un snapshot (tests / demos) sin pegarle a Supabase.
   @visibleForTesting
@@ -78,6 +87,7 @@ class AdminDashboardStats extends ChangeNotifier {
     bool loading = false,
   }) {
     _snapshot = snapshot;
+    _hasSnapshot = true;
     _loading = loading;
     notifyListeners();
   }
@@ -96,6 +106,7 @@ class AdminDashboardStats extends ChangeNotifier {
     if (_loading || _disposed) return;
     _loading = true;
     notifyListeners();
+    final pending = trackPendingConfirmation ? _refreshPendingOrders() : null;
     try {
       final period = CommissionCollectedIncomePeriod.fromPreset(
         CommissionCollectedIncomePreset.thisMonth,
@@ -169,13 +180,25 @@ class AdminDashboardStats extends ChangeNotifier {
         conversionPct: conversion,
         conversionDeltaPct: conversion - prevConversion,
       );
+      _hasSnapshot = true;
     } catch (_) {
       // Conserva el último snapshot.
     } finally {
+      await pending;
       if (!_disposed) {
         _loading = false;
         notifyListeners();
       }
+    }
+  }
+
+  Future<void> _refreshPendingOrders() async {
+    try {
+      final count =
+          await OrdersService.countPendingConfirmationOrdersForAdmin();
+      if (!_disposed) _pendingConfirmation = count;
+    } catch (_) {
+      // Conserva el último conteo válido.
     }
   }
 

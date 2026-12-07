@@ -1048,17 +1048,6 @@ class SupabaseService {
         kind: kind,
       );
 
-  static Future<int> adminDeletePedido({
-    required String transactionRequestId,
-    bool deleteCheckoutGroup = false,
-    String? motivo,
-  }) =>
-      OrdersService.adminDeletePedido(
-        transactionRequestId: transactionRequestId,
-        deleteCheckoutGroup: deleteCheckoutGroup,
-        motivo: motivo,
-      );
-
   static Future<void> adminAnulaPedidoPorMotolink({
     required String transactionRequestId,
     required String motivo,

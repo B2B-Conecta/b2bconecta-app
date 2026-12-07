@@ -1,0 +1,345 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:motolink_pro_app/app/main_shell_tab.dart';
+import 'package:motolink_pro_app/core/layout/aliado_bottom_nav.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
+import 'package:motolink_pro_app/features/admin/admin_home_mobile.dart';
+import 'package:motolink_pro_app/features/orders/admin/admin_checkout_group_expanded_section.dart';
+import 'package:motolink_pro_app/features/orders/admin/admin_expandable_order_card.dart';
+import 'package:motolink_pro_app/features/orders/admin/admin_mobile_order_detail.dart';
+import 'package:motolink_pro_app/features/orders/admin/admin_order_provider_selector.dart';
+import 'package:motolink_pro_app/features/orders/admin/admin_order_tracking.dart';
+import 'package:motolink_pro_app/features/orders/admin/admin_orders_panel.dart';
+import 'package:motolink_pro_app/features/orders/admin/admin_recalc_tasa_bcv_button.dart';
+import 'package:motolink_pro_app/features/orders/admin/transaction_request_admin_sections.dart';
+import 'package:motolink_pro_app/features/orders/importador/importer_aliado_solicitud_section.dart';
+import 'package:motolink_pro_app/features/orders/shared/courier_timeline_widget.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_chat_launch.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_delivery_stepper.dart';
+import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  Map<String, Object?> line(String id, String name, String sku,
+          {String? group,
+          String supplier = 'mayorista',
+          String status = 'pendiente'}) =>
+      {
+        'id': id,
+        'checkout_group_id': group,
+        'aliado_id': 'minorista',
+        'importador_id': supplier,
+        'product_id': id,
+        'status': status,
+        'cantidad': 5,
+        'precio_total_usd': 60,
+        'products': {'name': name, 'sku': sku},
+        'aliado': {'business_name': 'Taller de prueba'},
+        'importador': {'business_name': supplier},
+        'created_at': '2026-11-25T00:00:00Z',
+      };
+
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await Supabase.initialize(
+      url: 'https://fixture.supabase.co',
+      anonKey: 'test-only-key',
+      debug: false,
+      authOptions: const FlutterAuthClientOptions(
+          autoRefreshToken: false, detectSessionInUri: false),
+      httpClient: MockClient((request) async {
+        final rows = request.url.path.endsWith('/transaction_requests')
+            ? [
+                line('AAAA0001', 'Disco de freno', 'DISCO-001'),
+                line('BBBB0002', 'Cadena de prueba', 'CADENA-002',
+                    group: 'GRUPO001'),
+                line('CCCC0003', 'Aceite de prueba', 'ACEITE-003',
+                    group: 'GRUPO001',
+                    supplier: 'segundo proveedor',
+                    status: 'en_preparacion'),
+              ]
+            : [];
+        return http.Response(jsonEncode(rows), 200,
+            request: request, headers: {'content-type': 'application/json'});
+      }),
+    );
+  });
+  tearDownAll(() => Supabase.instance.dispose());
+
+  testWidgets('desktop scopes the entire detail to the selected supplier',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1360, 900);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    TransactionRequestModel delivered(
+            String id, String name, String supplier, String deliveredAt) =>
+        TransactionRequestModel.fromJson({
+          ...line(id, name, 'SKU-$id',
+              supplier: supplier, group: 'GRUPO001', status: 'entregado'),
+          'at_entregado': deliveredAt,
+          'destino_entrega_usa_perfil': false,
+          'destino_entrega_texto': 'Entrega de $supplier',
+        });
+    final first =
+        delivered('A', 'Cadena', 'Proveedor A', '2026-11-25T10:00:00Z');
+    final second =
+        delivered('B', 'Aceite', 'Proveedor B', '2026-11-26T14:00:00Z');
+    final third =
+        delivered('C', 'Disco', 'Proveedor B', '2026-11-27T15:00:00Z');
+    final fourth =
+        delivered('D', 'Filtro', 'Proveedor B', '2026-11-27T15:00:00Z');
+    final cancelled = TransactionRequestModel.fromJson({
+      ...line('E', 'Guaya', 'SKU-E',
+          supplier: 'Proveedor B', group: 'GRUPO001', status: 'rechazado'),
+      'at_rechazado': '2026-11-27T16:00:00Z',
+    });
+
+    Future<void> open(List<TransactionRequestModel> lines) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: AdminExpandableOrderCard(
+              workspaceDetail: true,
+              request: first,
+              checkoutGroupLines: lines,
+              expanded: true,
+              onToggle: () {},
+              statusLabel: 'Varios estados',
+              expandedFooter: (selected) => AdminCheckoutGroupExpandedSection(
+                lines: selected,
+                onRefresh: () {},
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    final tracking = find.byType(AdminOrderTracking);
+    Finder inside(Finder element) =>
+        find.descendant(of: tracking, matching: element);
+    List<CourierTimelineWidget> histories() => tester
+        .widgetList<CourierTimelineWidget>(
+            inside(find.byType(CourierTimelineWidget)))
+        .toList();
+
+    await open([first, second, third, fourth, cancelled]);
+    expect(histories().single.request.id, first.id);
+    final picker = find.byType(AdminOrderProviderSelector);
+    expect(picker, findsOneWidget);
+    expect(find.text('Entrega de Proveedor A'), findsOneWidget);
+    await tester
+        .tap(find.descendant(of: picker, matching: find.text('Proveedor B')));
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<TransactionRequestProductosDesgloseSection>(
+                find.byType(TransactionRequestProductosDesgloseSection))
+            .lines,
+        [second, third, fourth, cancelled]);
+    expect(find.text('Entrega de Proveedor A'), findsNothing);
+    expect(find.text('Entrega de Proveedor B'), findsOneWidget);
+    expect(
+        tester
+            .widget<TransactionRequestPartiesContactSection>(
+                find.byType(TransactionRequestPartiesContactSection))
+            .request,
+        second);
+    expect(
+        tester
+            .widget<AdminCheckoutGroupExpandedSection>(
+                find.byType(AdminCheckoutGroupExpandedSection))
+            .lines,
+        [second, third, fourth, cancelled]);
+    final chat = find.byType(OrderChatIconButton);
+    expect(tester.widget<OrderChatIconButton>(chat).relatedOrderIds,
+        ['B', 'C', 'D', 'E']);
+    expect(
+        tester
+            .widget<LucideIcon>(
+                find.descendant(of: chat, matching: find.byType(LucideIcon)))
+            .glyph,
+        LucideGlyph.messageCircle);
+    expect(
+        tester
+            .widget<AdminRecalcTasaBcvButton>(
+                find.byType(AdminRecalcTasaBcvButton))
+            .lines,
+        [first, second, third, fourth, cancelled]);
+    expect(histories().map((widget) => widget.request.id), ['B', 'C', 'E']);
+    expect(histories().map((widget) => widget.request.atEntregado),
+        [second.atEntregado, third.atEntregado, null]);
+    expect(inside(find.byType(OrderDeliveryStepper)), findsNothing);
+    expect(inside(find.text('Disco (SKU-C) · Filtro (SKU-D)')), findsOneWidget);
+    expect(inside(find.textContaining('Pedido rechazado')), findsOneWidget);
+    expect(histories().every((widget) => !widget.showProgressBar), isTrue);
+
+    // Refresh can reorder the suppliers without changing the selection.
+    await open([second, third, fourth, first]);
+    expect(histories().map((widget) => widget.request.id), ['B', 'C']);
+    expect(inside(find.byType(OrderDeliveryStepper)), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (width, scale) in [(390.0, 1.0), (320.0, 1.45)]) {
+    testWidgets(
+        'admin orders keep the whole checkout and mobile actions at $width',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 820);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(MainShellTabController.unregister);
+
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: Scaffold(
+          extendBody: true,
+          bottomNavigationBar: AliadoBottomNav.admin(
+            currentIndex: MainShellTabController.adminPedidosTabIndex,
+            onTap: (_) {},
+            badgeFor: (_) => null,
+          ),
+          body: AdminOrdersPanel(
+            mobileHeaderBuilder: (search, open, progress) =>
+                AdminHomeMobileHeader(
+              onSearch: open,
+              onMessages: () {},
+              onNotifications: () {},
+              unreadMessages: 0,
+              unreadNotifications: 0,
+              search: search,
+              collapseProgress: progress,
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.text('Por gestionar'), findsOneWidget);
+      expect(find.byType(AdminMobileOrderSummary), findsNWidgets(2));
+      await tester.enterText(find.byType(TextField), 'ACEITE-003');
+      await tester.pumpAndSettle();
+
+      final card = tester.widget<AdminMobileOrderSummary>(
+          find.byType(AdminMobileOrderSummary));
+      expect(card.entry.lines, hasLength(2));
+      await tester.tap(find.byType(AdminMobileOrderSummary));
+      await tester.pumpAndSettle();
+      expect(find.text('Pedido #GRUPO001'), findsOneWidget);
+      expect(find.text('Partes del pedido'), findsOneWidget);
+      final tracking = find.byType(AdminOrderTracking);
+      Finder insideTracking(Finder finder) =>
+          find.descendant(of: tracking, matching: finder);
+      Future<void> tapVisible(Finder finder) async {
+        await Scrollable.ensureVisible(tester.element(finder), alignment: .35);
+        await tester.pumpAndSettle();
+        await tester.tap(finder.hitTestable());
+        await tester.pumpAndSettle();
+      }
+
+      final picker = find.byType(AdminOrderProviderSelector);
+      expect(picker, findsOneWidget);
+      Future<void> selectProvider(String name) async {
+        await tapVisible(find.byTooltip('Cambiar proveedor'));
+        await tapVisible(find.text(name).last);
+      }
+
+      await selectProvider('mayorista');
+      final historyToggle = insideTracking(find.text('Historial del envío'));
+      await tapVisible(historyToggle);
+      final timelines = insideTracking(find.byType(CourierTimelineWidget));
+      expect(tester.widget<CourierTimelineWidget>(timelines).request.id,
+          'BBBB0002');
+      await selectProvider('segundo proveedor');
+      await tapVisible(historyToggle);
+      final history = tester.widget<CourierTimelineWidget>(timelines);
+      expect(history.request.id, 'CCCC0003');
+      expect(history.showProgressBar, isFalse);
+      expect(insideTracking(find.byType(OrderDeliveryStepper)), findsOneWidget);
+      expect(
+          tester
+              .widget<AdminMobileOrderSummary>(
+                  find.byType(AdminMobileOrderSummary))
+              .entry
+              .lines
+              .single
+              .id,
+          'CCCC0003');
+      expect(
+          tester
+              .widget<OrderChatIconButton>(find.byType(OrderChatIconButton))
+              .relatedOrderIds,
+          ['CCCC0003']);
+      await tester.tap(find.byTooltip('Gestionar pedido'));
+      await tester.pumpAndSettle();
+      expect(find.text('Gestionar pago y envío'), findsOneWidget);
+      expect(find.text('Elegir partida para anular'), findsNothing);
+      expect(find.text('Cancelar pedido'), findsNothing);
+      await tester.tap(find.text('Gestionar pago y envío'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pago y factura'), findsOneWidget);
+      final payment = find.widgetWithText(ExpansionTile, 'Pago y factura');
+      expect(
+          find.descendant(
+              of: payment, matching: find.text('Gestión por proveedor')),
+          findsNothing);
+      expect(find.textContaining('Anular línea'), findsNothing);
+      expect(find.textContaining('Eliminar línea'), findsNothing);
+      expect(
+          tester
+              .widget<AdminCheckoutGroupExpandedSection>(
+                  find.byType(AdminCheckoutGroupExpandedSection))
+              .lines
+              .single
+              .id,
+          'CCCC0003');
+      expect(find.descendant(of: payment, matching: find.text('Seguimiento')),
+          findsNothing);
+      await tapVisible(find.text('Partes del pedido'));
+      final parties = find.byType(TransactionRequestPartiesContactSection);
+      expect(
+          tester
+              .widget<TransactionRequestPartiesContactSection>(parties)
+              .request
+              .ownerId,
+          'segundo proveedor');
+      await tapVisible(find.text('Productos'));
+      expect(
+          tester
+              .widget<TransactionRequestProductosDesgloseSection>(
+                  find.byType(TransactionRequestProductosDesgloseSection))
+              .lines
+              .single
+              .id,
+          'CCCC0003');
+      await tester.tap(find.byTooltip('Volver a pedidos'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AdminMobileOrderSummary), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'DISCO-001');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(AdminMobileOrderSummary));
+      await tester.pumpAndSettle();
+      expect(find.byType(AdminOrderProviderSelector), findsNothing);
+      await tapVisible(find.text('Pago y factura'));
+      expect(find.text('Eliminar pedido'), findsNothing);
+      await tester.tap(find.byTooltip('Gestionar pedido'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cancelar pedido'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+}

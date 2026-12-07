@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
-import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/layout/segmented_filter_bar.dart';
-import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/admin/admin_account_management_panel.dart';
 import 'package:motolink_pro_app/features/admin/admin_catalog_seals_panel.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_activity_log_panel.dart';
@@ -18,9 +17,13 @@ class AdminUsersHubPanel extends StatefulWidget {
     required this.viewer,
     this.section,
     this.onSectionChanged,
+    this.mobileHeaderBuilder,
+    this.mobileVisible = true,
   });
 
   final ProfileModel viewer;
+  final AdminMobileHeaderBuilder? mobileHeaderBuilder;
+  final bool mobileVisible;
 
   /// Sección controlada (p. ej. desde el rail anidado de escritorio).
   final AdminUsersHubSection? section;
@@ -61,12 +64,14 @@ class _AdminUsersHubPanelState extends State<AdminUsersHubPanel> {
 
   @override
   void dispose() {
-    MainShellTabController.adminPresenceRequest.removeListener(_onPresenceRequest);
+    MainShellTabController.adminPresenceRequest
+        .removeListener(_onPresenceRequest);
     MainShellTabController.registerAdminUsersHubDeepLink(null);
     super.dispose();
   }
 
   void _selectSection(AdminUsersHubSection section) {
+    FocusManager.instance.primaryFocus?.unfocus();
     if (_controlled) {
       widget.onSectionChanged?.call(section);
       setState(() => _visited.add(section));
@@ -100,80 +105,6 @@ class _AdminUsersHubPanelState extends State<AdminUsersHubPanel> {
 
   AdminUsersHubSection get _activeSection => widget.section ?? _section;
 
-  Future<void> _openSectionSheet(AdminUsersHubSection current) async {
-    final theme = B2BThemeExtension.of(context);
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: theme.dialogSurface,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: theme.borderSubtle,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Sección de Usuarios',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: theme.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                for (final s in AdminUsersHubSectionLabel.mobileSegments)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      s.labelEs,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: theme.textPrimary,
-                      ),
-                    ),
-                    subtitle: Text(
-                      s.hintEs,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: theme.textSecondary,
-                      ),
-                    ),
-                    trailing: s == current
-                        ? LucideIcon(
-                            LucideGlyph.check,
-                            size: 18,
-                            color: theme.brand,
-                          )
-                        : null,
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      _selectSection(s);
-                    },
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final section = _activeSection;
@@ -181,40 +112,40 @@ class _AdminUsersHubPanelState extends State<AdminUsersHubPanel> {
     final wide = width >= AppBreakpoints.adminDesktop;
     final mobile = width < AppBreakpoints.mobileMenu;
     final showSegments = !wide && !mobile;
-    final theme = B2BThemeExtension.of(context);
+    final header = widget.mobileHeaderBuilder;
+    Widget mobileChrome(
+      Widget? search,
+      VoidCallback? openSearch,
+      double progress,
+    ) =>
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (header != null)
+              header(search, openSearch, progress)
+            else if (search != null)
+              search,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+              child: AdminMobileChips(
+                options: const {
+                  AdminUsersHubSection.cuentas: 'Cuentas',
+                  AdminUsersHubSection.actividad: 'Actividad',
+                  AdminUsersHubSection.sellosYVitrina: 'Sellos y vitrina',
+                },
+                value: section,
+                onChanged: _selectSection,
+                alignment: WrapAlignment.center,
+                horizontalPadding: 14,
+              ),
+            ),
+          ],
+        );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (mobile)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: () => _openSectionSheet(section),
-                icon: LucideIcon(
-                  LucideGlyph.layoutGrid,
-                  size: 16,
-                  color: theme.brand,
-                ),
-                label: Text(
-                  section.labelEs,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: theme.brand,
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: theme.brand,
-                  side: BorderSide(color: theme.borderSubtle),
-                  minimumSize: const Size(0, 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                ),
-              ),
-            ),
-          )
-        else if (showSegments)
+        if (showSegments)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: SegmentedFilterBar(
@@ -242,12 +173,20 @@ class _AdminUsersHubPanelState extends State<AdminUsersHubPanel> {
                     AdminUsersHubSection.cuentas => AdminAccountManagementPanel(
                         viewer: widget.viewer,
                         embeddedInHub: true,
+                        mobileChrome: mobile ? mobileChrome : null,
+                        mobileVisible: widget.mobileVisible && section == s,
                       ),
-                    AdminUsersHubSection.actividad => AdminUsersActivityLogPanel(
+                    AdminUsersHubSection.actividad =>
+                      AdminUsersActivityLogPanel(
                         presenceRequest: _presenceTick,
+                        mobileChrome:
+                            mobile ? mobileChrome(null, null, 0) : null,
                       ),
                     AdminUsersHubSection.sellosYVitrina =>
-                      const AdminCatalogSealsPanel(),
+                      AdminCatalogSealsPanel(
+                        mobileChrome:
+                            mobile ? mobileChrome(null, null, 0) : null,
+                      ),
                   }
                 else
                   const SizedBox.shrink(),

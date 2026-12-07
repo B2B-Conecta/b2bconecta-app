@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/features/admin/admin_dashboard_stats.dart';
+import 'package:motolink_pro_app/features/admin/admin_home_mobile.dart';
 import 'package:motolink_pro_app/features/admin/admin_entrepreneur_alerts_card.dart';
 import 'package:motolink_pro_app/features/admin/admin_recent_activity.dart';
 import 'package:motolink_pro_app/features/admin/admin_revenue_over_time.dart';
@@ -18,10 +19,12 @@ class AdminDashboardPanel extends StatefulWidget {
   const AdminDashboardPanel({
     super.key,
     this.allowAdminRole = false,
+    this.mobileHeader,
   });
 
   /// Alta de otra cuenta admin (solo propietario).
   final bool allowAdminRole;
+  final Widget? mobileHeader;
 
   @override
   State<AdminDashboardPanel> createState() => _AdminDashboardPanelState();
@@ -36,10 +39,11 @@ class _AdminDashboardPanelState extends State<AdminDashboardPanel> {
   @override
   void initState() {
     super.initState();
-    _stats = AdminDashboardStats();
+    final mobile = widget.mobileHeader != null;
+    _stats = AdminDashboardStats(trackPendingConfirmation: mobile);
     _revenue = AdminRevenueOverTime();
     _activity = AdminRecentActivity();
-    _topProducts = AdminTopProductsWeek();
+    _topProducts = AdminTopProductsWeek(rankByUnits: mobile);
     unawaited(_stats.start());
     unawaited(_revenue.start());
     unawaited(_activity.start());
@@ -66,6 +70,17 @@ class _AdminDashboardPanelState extends State<AdminDashboardPanel> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.mobileHeader case final header?) {
+      return AdminHomeMobile(
+        header: header,
+        stats: _stats,
+        revenue: _revenue,
+        activity: _activity,
+        topProducts: _topProducts,
+        allowAdminRole: widget.allowAdminRole,
+        onRefresh: _refreshAll,
+      );
+    }
     return RefreshIndicator(
       onRefresh: _refreshAll,
       child: LayoutBuilder(

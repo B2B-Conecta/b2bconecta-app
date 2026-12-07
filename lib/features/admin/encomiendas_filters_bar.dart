@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
+import 'package:motolink_pro_app/core/layout/adaptive_admin_sheet.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/widgets/app_date_picker.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/catalog/catalog_filters.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
 import 'package:motolink_pro_app/features/payments/document_type_preference.dart';
+import 'admin_mobile_reports_widgets.dart';
 
 /// Píldora de estado rápido en Encomiendas.
 enum EncomiendasStatusPill {
@@ -47,7 +50,7 @@ extension EncomiendasStatusPillX on EncomiendasStatusPill {
 
 enum EncomiendasPeriodPreset { d7, d30, d90, custom }
 
-/// Barra de periodo, estados y filtros avanzados (popover compacto).
+/// Barra de periodo, estados y filtros avanzados.
 class EncomiendasFiltersBar extends StatelessWidget {
   const EncomiendasFiltersBar({
     super.key,
@@ -74,6 +77,7 @@ class EncomiendasFiltersBar extends StatelessWidget {
     required this.onRefresh,
     required this.onApplyAdvanced,
     required this.onClearAll,
+    this.mobile = false,
   });
 
   final DateTime desde;
@@ -103,6 +107,7 @@ class EncomiendasFiltersBar extends StatelessWidget {
     required int? topSoldLimit,
   }) onApplyAdvanced;
   final VoidCallback onClearAll;
+  final bool mobile;
 
   String get _periodLabel {
     switch (periodPreset) {
@@ -125,35 +130,29 @@ class EncomiendasFiltersBar extends StatelessWidget {
     var draftOwner = ownerId;
     var draftDoc = docPrefFilter;
     var draftTop = topSoldLimit;
-    final importerSearch = TextEditingController();
+    var importerQuery = '';
 
-    final result = await showDialog<_AdvancedDraft?>(
+    final result = await showAdaptiveAdminSheet<_AdvancedDraft>(
       context: context,
-      barrierColor: theme.textPrimary.withOpacity(0.28),
-      builder: (ctx) {
+      desktopMaxWidth: 420,
+      builder: (ctx, _) {
         return StatefulBuilder(
           builder: (ctx, setLocal) {
-            final q = importerSearch.text.trim().toLowerCase();
+            final q = importerQuery.trim().toLowerCase();
             final filteredImporters = importers.where((o) {
-              if (q.isEmpty) return true;
+              if (q.isEmpty || o.id == draftOwner) return true;
               return o.businessName.toLowerCase().contains(q);
             }).toList();
 
-            return Dialog(
-              backgroundColor: theme.dialogSurface,
-              surfaceTintColor: theme.dialogSurface,
-              insetPadding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 24,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: theme.borderSubtle),
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+            final keyboardInset = isAdminDesktopLayout(ctx)
+                ? 0.0
+                : MediaQuery.viewInsetsOf(ctx).bottom;
+            return Padding(
+              padding: EdgeInsets.only(bottom: keyboardInset),
+              child: SafeArea(
+                top: false,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -198,8 +197,8 @@ class EncomiendasFiltersBar extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       TextField(
-                        controller: importerSearch,
-                        onChanged: (_) => setLocal(() {}),
+                        onChanged: (value) =>
+                            setLocal(() => importerQuery = value),
                         decoration: InputDecoration(
                           hintText: 'Buscar mayorista…',
                           isDense: true,
@@ -229,7 +228,9 @@ class EncomiendasFiltersBar extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String?>(
-                        value: draftOwner,
+                        value: filteredImporters.any((o) => o.id == draftOwner)
+                            ? draftOwner
+                            : null,
                         isExpanded: true,
                         decoration: InputDecoration(
                           isDense: true,
@@ -392,8 +393,7 @@ class EncomiendasFiltersBar extends StatelessWidget {
       },
     );
 
-    importerSearch.dispose();
-    if (result == null) return;
+    if (!context.mounted || result == null) return;
     if (result.clearAll) {
       onClearAll();
       return;
@@ -408,6 +408,77 @@ class EncomiendasFiltersBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
+
+    if (mobile) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AdminReportToolbar(
+            period: _PeriodMenu(
+              theme: theme,
+              label: _periodLabel,
+              enabled: !loading,
+              preset: periodPreset,
+              onPreset: onPeriodPreset,
+              onCustom: onCustomRange,
+              mobile: true,
+            ),
+            filters: AdminReportFilterButton(
+              activeCount: advancedActiveCount,
+              onPressed: loading ? null : () => _openAdvanced(context),
+            ),
+          ),
+          ExpansionTile(
+            key: const PageStorageKey('mobile-report-shipment-search'),
+            shape: const Border(),
+            collapsedShape: const Border(),
+            tilePadding: EdgeInsets.zero,
+            expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+            initiallyExpanded: statusPill != EncomiendasStatusPill.todos ||
+                searchCtrl.text.isNotEmpty,
+            leading:
+                LucideIcon(LucideGlyph.search, size: 17, color: theme.brand),
+            title: const Text('Buscar y filtrar por estado',
+                style: TextStyle(fontSize: 13)),
+            children: [
+              TextField(
+                // Keep the input's scroll offset separate from the tile's open state.
+                key: const PageStorageKey('mobile-report-shipment-input'),
+                controller: searchCtrl,
+                onChanged: onSearchChanged,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Producto, SKU o tienda…',
+                  suffixIcon: IconButton(
+                    onPressed: onClearSearch,
+                    tooltip: 'Borrar búsqueda',
+                    icon: const LucideIcon(LucideGlyph.close, size: 16),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              AdminMobileChips(
+                options: {
+                  for (final pill in EncomiendasStatusPill.values)
+                    pill: pill.labelEs,
+                },
+                value: statusPill,
+                onChanged: onStatusPill,
+                enabled: !loading,
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+          if (advancedActiveCount > 0 ||
+              statusPill != EncomiendasStatusPill.todos)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                  onPressed: onClearAll, child: const Text('Limpiar filtros')),
+            ),
+        ],
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -661,6 +732,7 @@ class _PeriodMenu extends StatelessWidget {
     required this.preset,
     required this.onPreset,
     required this.onCustom,
+    this.mobile = false,
   });
 
   final B2BThemeExtension theme;
@@ -669,6 +741,7 @@ class _PeriodMenu extends StatelessWidget {
   final EncomiendasPeriodPreset preset;
   final ValueChanged<EncomiendasPeriodPreset> onPreset;
   final Future<void> Function() onCustom;
+  final bool mobile;
 
   @override
   Widget build(BuildContext context) {
@@ -713,47 +786,50 @@ class _PeriodMenu extends StatelessWidget {
           child: const Text('Rango personalizado'),
         ),
       ],
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: theme.surfaceCard,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: theme.borderStrong),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              LucideIcon(
-                LucideGlyph.activity,
-                size: 16,
-                color: theme.brand,
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: theme.textPrimary,
-                  ),
+      child: mobile
+          ? AdminReportPeriodLabel(label)
+          : ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: theme.surfaceCard,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: theme.borderStrong),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    LucideIcon(
+                      LucideGlyph.activity,
+                      size: 16,
+                      color: theme.brand,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: theme.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    LucideIcon(
+                      LucideGlyph.chevronDown,
+                      size: 16,
+                      color: theme.textSecondary,
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 4),
-              LucideIcon(
-                LucideGlyph.chevronDown,
-                size: 16,
-                color: theme.textSecondary,
-              ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 }

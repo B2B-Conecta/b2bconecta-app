@@ -2,26 +2,35 @@ import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
+import 'package:motolink_pro_app/core/layout/adaptive_admin_sheet.dart';
 import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/admin/accounts_table_skeleton.dart';
+import 'package:motolink_pro_app/features/admin/admin_mobile_reports_widgets.dart';
 import 'package:motolink_pro_app/features/admin/admin_service.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_chrome.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 
 enum _SealAudienceFilter { todos, mayoristas, minoristas }
 
+enum _SealStatusFilter { todos, verificados, destacados }
+
 /// Usuarios › Sellos y Vitrina: Verificado / Destacado (mayoristas + minoristas).
 class AdminCatalogSealsPanel extends StatefulWidget {
-  const AdminCatalogSealsPanel({super.key});
+  const AdminCatalogSealsPanel({super.key, this.mobileChrome});
+
+  final Widget? mobileChrome;
 
   @override
   State<AdminCatalogSealsPanel> createState() => _AdminCatalogSealsPanelState();
 }
 
 class _AdminCatalogSealsPanelState extends State<AdminCatalogSealsPanel> {
+  static const _defaultWindowDays = 30;
+  static const _defaultMobileAudience = _SealAudienceFilter.mayoristas;
   static const _windowOptions = <int>[7, 30];
   static const _featureDayOptions = <(int, String)>[
     (7, '7 días'),
@@ -33,11 +42,14 @@ class _AdminCatalogSealsPanelState extends State<AdminCatalogSealsPanel> {
   List<_SealStoreRow> _rows = const [];
   bool _loading = true;
   String? _error;
-  int _windowDays = 30;
+  int _windowDays = _defaultWindowDays;
   String? _busyId;
   int _pageIndex = 0;
   int _pageSize = listPageSizeOptions.first;
   _SealAudienceFilter _audience = _SealAudienceFilter.todos;
+  _SealAudienceFilter _mobileAudience = _defaultMobileAudience;
+  _SealStatusFilter _sealStatus = _SealStatusFilter.todos;
+  int _loadVersion = 0;
 
   @override
   void initState() {
@@ -53,6 +65,7 @@ class _AdminCatalogSealsPanelState extends State<AdminCatalogSealsPanel> {
   }
 
   Future<void> _load() async {
+    final version = ++_loadVersion;
     setState(() {
       _loading = true;
       _error = null;
@@ -85,13 +98,13 @@ class _AdminCatalogSealsPanelState extends State<AdminCatalogSealsPanel> {
         }
       }
 
-      if (!mounted) return;
+      if (!mounted || version != _loadVersion) return;
       setState(() {
         _rows = byId.values.toList();
         _loading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || version != _loadVersion) return;
       setState(() {
         _error = 'No se pudieron cargar mayoristas y minoristas.';
         _loading = false;
@@ -102,13 +115,21 @@ class _AdminCatalogSealsPanelState extends State<AdminCatalogSealsPanel> {
   List<_SealStoreRow> get _filtered {
     final q = _searchCtrl.text.trim().toLowerCase();
     final list = _rows.where((e) {
-      switch (_audience) {
+      switch (widget.mobileChrome == null ? _audience : _mobileAudience) {
         case _SealAudienceFilter.mayoristas:
           if (e.isMinorista) return false;
         case _SealAudienceFilter.minoristas:
           if (!e.isMinorista) return false;
         case _SealAudienceFilter.todos:
           break;
+      }
+      if (widget.mobileChrome != null) {
+        if (_sealStatus == _SealStatusFilter.verificados &&
+            !e.isCatalogVerified) return false;
+        if (_sealStatus == _SealStatusFilter.destacados &&
+            !e.isCatalogFeatured) {
+          return false;
+        }
       }
       if (q.isEmpty) return true;
       return e.name.toLowerCase().contains(q) ||
@@ -129,9 +150,8 @@ class _AdminCatalogSealsPanelState extends State<AdminCatalogSealsPanel> {
     return list;
   }
 
-  int get _featuredMayoristas => _rows
-      .where((e) => !e.isMinorista && e.isCatalogFeatured)
-      .length;
+  int get _featuredMayoristas =>
+      _rows.where((e) => !e.isMinorista && e.isCatalogFeatured).length;
 
   Future<void> _setFeaturedDays(_SealStoreRow row, int days) async {
     if (row.id.isEmpty || _busyId != null) return;
@@ -265,6 +285,254 @@ class _AdminCatalogSealsPanelState extends State<AdminCatalogSealsPanel> {
     if (days != null) await _setFeaturedDays(row, days);
   }
 
+  Future<void> _openMobileSeal(_SealStoreRow row) async {
+    final action = await showModalBottomSheet<int>(
+      context: context,
+      useRootNavigator: true,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: AdminMobileTitle(row.name)),
+          ListTile(
+            leading: const LucideIcon(LucideGlyph.shieldCheck, size: 20),
+            title: Text(row.isCatalogVerified
+                ? 'Quitar verificado'
+                : 'Marcar como verificado'),
+            onTap: () => Navigator.pop(sheet, 1),
+          ),
+          ListTile(
+            leading: const LucideIcon(LucideGlyph.star, size: 20),
+            title: Text(row.isCatalogFeatured
+                ? 'Cambiar vigencia de destacado'
+                : 'Destacar en el catálogo'),
+            onTap: () => Navigator.pop(sheet, 2),
+          ),
+          if (row.isCatalogFeatured)
+            ListTile(
+                title: const Text('Quitar destacado'),
+                onTap: () => Navigator.pop(sheet, 3)),
+        ])),
+      ),
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case 1:
+        await _setVerified(row, !row.isCatalogVerified);
+      case 2:
+        await _pickFeaturedDuration(row);
+      case 3:
+        await _setFeaturedDays(row, 0);
+    }
+  }
+
+  Future<void> _openMobileFilters() async {
+    FocusScope.of(context).unfocus();
+    var audience = _mobileAudience;
+    var days = _windowDays;
+    final result = await showAdaptiveAdminSheet<(_SealAudienceFilter, int)>(
+      context: context,
+      builder: (sheet, _) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: StatefulBuilder(
+            builder: (context, setDraft) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const AdminMobileTitle('Filtros de visibilidad'),
+                const SizedBox(height: 14),
+                const AdminMobileTitle('Tipo de cuenta', fontSize: 15),
+                const SizedBox(height: 4),
+                AdminMobileChips(
+                  options: const {
+                    _SealAudienceFilter.mayoristas: 'Mayoristas',
+                    _SealAudienceFilter.minoristas: 'Minoristas',
+                    _SealAudienceFilter.todos: 'Todas las cuentas',
+                  },
+                  value: audience,
+                  onChanged: (value) => setDraft(() => audience = value),
+                ),
+                const SizedBox(height: 12),
+                const AdminMobileTitle('Período de ventas', fontSize: 15),
+                const SizedBox(height: 4),
+                AdminMobileChips(
+                  options: {
+                    for (final option in _windowOptions) option: '$option días'
+                  },
+                  value: days,
+                  onChanged: (value) => setDraft(() => days = value),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => Navigator.pop(sheet, (audience, days)),
+                  child: const Text('Aplicar filtros'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(sheet),
+                  child: const Text('Cancelar'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
+    final (nextAudience, nextDays) = result;
+    final periodChanged = nextDays != _windowDays;
+    if (!periodChanged && nextAudience == _mobileAudience) return;
+    setState(() {
+      _mobileAudience = nextAudience;
+      _windowDays = nextDays;
+      _pageIndex = 0;
+    });
+    if (periodChanged) await _load();
+  }
+
+  Widget _buildMobile(List<_SealStoreRow> filtered, List<_SealStoreRow> page) {
+    final theme = B2BThemeExtension.of(context);
+    final title = switch (_mobileAudience) {
+      _SealAudienceFilter.mayoristas => 'Visibilidad de mayoristas',
+      _SealAudienceFilter.minoristas => 'Visibilidad de minoristas',
+      _SealAudienceFilter.todos => 'Visibilidad en el catálogo',
+    };
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      widget.mobileChrome!,
+      Expanded(
+          child: RefreshIndicator(
+              onRefresh: _load,
+              child: CustomScrollView(
+                key: const PageStorageKey('mobile-admin-seals'),
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(12, 7, 12, 5),
+                      sliver: SliverList.list(children: [
+                        LayoutBuilder(builder: (context, constraints) {
+                          final heading = AdminMobileTitle(title, fontSize: 22);
+                          final filters = AdminReportFilterButton(
+                              onPressed: _openMobileFilters,
+                              activeCount: (_mobileAudience ==
+                                          _defaultMobileAudience
+                                      ? 0
+                                      : 1) +
+                                  (_windowDays == _defaultWindowDays ? 0 : 1));
+                          final largeText =
+                              MediaQuery.textScalerOf(context).scale(14) > 18;
+                          if (constraints.maxWidth < 260 ||
+                              (constraints.maxWidth < 360 && largeText)) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                heading,
+                                Align(
+                                    alignment: Alignment.centerRight,
+                                    child: filters),
+                              ],
+                            );
+                          }
+                          return Row(children: [
+                            Expanded(child: heading),
+                            const SizedBox(width: 8),
+                            filters,
+                          ]);
+                        }),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: _searchCtrl,
+                          decoration: InputDecoration(
+                            hintText: _mobileAudience ==
+                                    _SealAudienceFilter.mayoristas
+                                ? 'Buscar mayorista…'
+                                : 'Buscar tienda…',
+                            prefixIcon:
+                                const LucideIcon(LucideGlyph.search, size: 18),
+                            filled: true,
+                            fillColor: theme.surfaceCard,
+                            isDense: true,
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12)),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        AdminMobileChips(
+                            options: const {
+                              _SealStatusFilter.todos: 'Todos',
+                              _SealStatusFilter.verificados: 'Verificados',
+                              _SealStatusFilter.destacados: 'Destacados',
+                            },
+                            value: _sealStatus,
+                            onChanged: (status) => setState(() {
+                                  _sealStatus = status;
+                                  _pageIndex = 0;
+                                })),
+                        if (_error case final message?)
+                          _ErrorBox(
+                              theme: theme, message: message, onRetry: _load)
+                        else if (_loading)
+                          const AccountsTableSkeleton(compact: true)
+                        else if (page.isEmpty)
+                          const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 20),
+                              child: Text(
+                                  'Ninguna tienda coincide con los filtros.')),
+                      ])),
+                  if (!_loading)
+                    SliverPadding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        sliver: SliverList.builder(
+                            itemCount: page.length,
+                            itemBuilder: (_, index) {
+                              final row = page[index];
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: AdminMobileRow(
+                                  appearance:
+                                      AdminMobileRowAppearance.storefront,
+                                  icon: LucideGlyph.store,
+                                  title: row.name,
+                                  subtitle: row.isMinorista
+                                      ? 'Tienda minorista'
+                                      : null,
+                                  badges: [
+                                    if (row.isCatalogVerified)
+                                      const AdminMobilePill('Verificado',
+                                          tone: AdminMobilePillTone.success),
+                                    if (row.isCatalogFeatured)
+                                      const AdminMobilePill('Destacado',
+                                          tone: AdminMobilePillTone.warning),
+                                    if (!row.isCatalogVerified &&
+                                        !row.isCatalogFeatured)
+                                      const AdminMobilePill('Sin sellos',
+                                          tone: AdminMobilePillTone.neutral),
+                                  ],
+                                  onTap: _busyId == null
+                                      ? () => _openMobileSeal(row)
+                                      : null,
+                                ),
+                              );
+                            })),
+                  SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                          12, 0, 12, 14 + MediaQuery.paddingOf(context).bottom),
+                      sliver: SliverToBoxAdapter(
+                          child: ListPageBar(
+                        total: filtered.length,
+                        pageIndex: _pageIndex,
+                        pageSize: _pageSize,
+                        compact: true,
+                        onPageIndex: (index) =>
+                            setState(() => _pageIndex = index),
+                      ))),
+                ],
+              ))),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
@@ -274,6 +542,7 @@ class _AdminCatalogSealsPanelState extends State<AdminCatalogSealsPanel> {
       pageIndex: _pageIndex,
       pageSize: _pageSize,
     );
+    if (widget.mobileChrome != null) return _buildMobile(filtered, page);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),

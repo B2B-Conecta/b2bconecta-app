@@ -18,15 +18,21 @@ void main() {
 
     expect(find.text('Crear / Invitar usuario'), findsOneWidget);
     expect(find.text('Cancelar'), findsOneWidget);
-    expect(find.text('Crear usuario / Enviar invitación'), findsOneWidget);
-    expect(find.text('Nombre completo / Razón social'), findsOneWidget);
-    expect(find.text('Correo electrónico'), findsOneWidget);
+    expect(find.text('Crear usuario'), findsOneWidget);
+    expect(find.text('Nombre comercial / Razón social'), findsOneWidget);
+    expect(find.text('Correo de login'), findsOneWidget);
 
-    await tester.tap(find.text('Crear usuario / Enviar invitación'));
+    await tester.tap(find.text('Crear usuario'));
     await tester.pumpAndSettle();
 
     expect(find.text('Indique el nombre comercial.'), findsOneWidget);
-    expect(find.text('Indique un correo válido.'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.widgetWithText(TextField, 'Correo de login'),
+        matching: find.text('Indique un correo válido.'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Minorista muestra datos fiscales y no departamento',
@@ -40,11 +46,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Datos fiscales'), findsOneWidget);
-    expect(find.text('RIF / Cédula fiscal'), findsOneWidget);
+    expect(find.text('Datos comerciales y fiscales'), findsOneWidget);
+    expect(find.text('RIF'), findsOneWidget);
     expect(find.text('Teléfono / WhatsApp'), findsOneWidget);
     expect(find.text('Departamento'), findsNothing);
-    expect(find.text('Tipo de usuario / Rol'), findsOneWidget);
+    expect(find.text('Tipo de cuenta'), findsOneWidget);
   });
 
   testWidgets('Escape cierra el modal vía diálogo', (tester) async {
@@ -55,7 +61,8 @@ void main() {
           builder: (context) => Scaffold(
             body: TextButton(
               onPressed: () async {
-                result = await AddUserModal.open(context, allowAdminRole: false);
+                result =
+                    await AddUserModal.open(context, allowAdminRole: false);
               },
               child: const Text('open'),
             ),

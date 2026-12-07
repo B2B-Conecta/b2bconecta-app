@@ -1,0 +1,267 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:motolink_pro_app/app/main_shell_tab.dart';
+import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_nav.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
+import 'package:motolink_pro_app/core/layout/shell/shell_destination.dart';
+import 'package:motolink_pro_app/core/layout/shell/shell_nav_badge.dart';
+import 'package:motolink_pro_app/features/admin/admin_settings_hub.dart';
+import 'package:motolink_pro_app/features/commissions/admin_commission_settlements_panel.dart';
+import 'package:motolink_pro_app/features/reputation/admin_order_ratings_panel.dart';
+import 'package:motolink_pro_app/features/support/admin_support_tickets_panel.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await Supabase.initialize(
+      url: 'https://fixture.supabase.co',
+      anonKey: 'test-key',
+      debug: false,
+      authOptions: const FlutterAuthClientOptions(
+          autoRefreshToken: false, detectSessionInUri: false),
+      httpClient: MockClient((request) async {
+        final endpoint = request.url.pathSegments.last;
+        final Object? payload = switch (endpoint) {
+          'platform_settings' => const {'value': 0.05},
+          'app_global_config' => const {'value_numeric': 123.45},
+          'motoconecta_importer_commission_volume_context' => null,
+          'commission_settlements' => [
+              _cut('c1', 'Importadora Valencia', '2026-11-23', '2026-11-29',
+                  'emitido', 100),
+              _cut('c2', 'Mayorista de prueba', '2026-11-23', '2026-11-29',
+                  'pagado', 55),
+              _cut('c3', 'Corte anterior', '2026-11-16', '2026-11-22',
+                  'emitido', 50),
+            ],
+          'list_admin_order_ratings' => [
+              _review('r1', 'D9B21ABA-1111', 'Taller Uno', 5),
+              _review('r2', 'FA6B6E4C-2222', 'Taller Dos', 4),
+            ],
+          'support_tickets' => [
+              _ticket('t1', 'Consulta de factura', 'abierto'),
+              _ticket('t2', 'Actualizar datos', 'en_revision'),
+              _ticket('t3', 'Pago verificado', 'cerrado'),
+              for (var index = 0; index < 8; index++)
+                _ticket('extra-$index', 'Reclamo de prueba $index', 'abierto'),
+            ],
+          _ => const [],
+        };
+        return http.Response(jsonEncode(payload), 200,
+            request: request, headers: {'content-type': 'application/json'});
+      }),
+    );
+  });
+  tearDownAll(() => Supabase.instance.dispose());
+
+  for (final (width, scale) in [(390.0, 1.0), (320.0, 1.45)]) {
+    testWidgets('Más navega a sus cuatro destinos y conserva filtros a $width',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 820);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(MainShellTabController.unregister);
+
+      await tester.pumpWidget(MaterialApp(
+        theme: buildAppTheme(),
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!),
+        home: const _PreviewShell(),
+      ));
+      Future<void> open(String title) async {
+        await tester.tap(find.text('Más').hitTestable());
+        await tester.pumpAndSettle();
+        expect(find.text('Gestión'), findsOneWidget);
+        expect(find.text('Cuenta'), findsOneWidget);
+        await tester.tap(find.text(title).hitTestable());
+        await tester.pumpAndSettle();
+      }
+
+      await open('Soporte');
+      expect(find.text('Consulta de factura'), findsOneWidget);
+      final search = find.widgetWithText(TextField, 'Buscar reclamo…');
+      final tickets = find.byType(CustomScrollView).hitTestable();
+      await tester.drag(tickets, const Offset(0, -230));
+      await tester.pumpAndSettle();
+      expect(search.hitTestable(), findsNothing);
+      await tester.tap(find.byTooltip('Abrir búsqueda de reclamos'));
+      await tester.pumpAndSettle();
+      await tester.enterText(search, 'Actualizar');
+      await tester.pumpAndSettle();
+      expect(find.text('Consulta de factura'), findsNothing);
+      await tester.tap(find.byTooltip('Borrar búsqueda').hitTestable());
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      await tester.drag(tickets, const Offset(0, 380));
+      await tester.pumpAndSettle();
+      expect(search.hitTestable(), findsOneWidget);
+      await tester.tap(find.text('En revisión').hitTestable().first);
+      await tester.pumpAndSettle();
+      expect(find.text('Consulta de factura'), findsNothing);
+      expect(find.text('Actualizar datos'), findsOneWidget);
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+
+      await open('Comisiones');
+      expect(find.text('Pendiente de cobro'), findsOneWidget);
+      expect(find.text('REF 116.00'), findsNWidgets(2));
+      await tester.tap(find.byTooltip('Filtros de cortes').hitTestable());
+      await tester.pumpAndSettle();
+      final filters = find.byType(BottomSheet);
+      final applyFilters = find.text('Aplicar filtros');
+      final scroll = find.descendant(
+        of: filters,
+        matching: find.byWidgetPredicate((widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down),
+      );
+      await tester.scrollUntilVisible(applyFilters.hitTestable(), 120,
+          scrollable: scroll);
+      expect(
+          tester.getBottomLeft(filters).dy -
+              tester.getBottomLeft(applyFilters).dy,
+          lessThan(60));
+      await tester.tap(applyFilters.hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('23/11 – 29/11'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('16/11 – 22/11 · 2026'));
+      await tester.pumpAndSettle();
+      expect(find.text('REF 58.00'), findsNWidgets(2));
+      expect(find.text('Corte anterior'), findsOneWidget);
+      expect(find.text('Importadora Valencia'), findsNothing);
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+
+      await open('Valoraciones');
+      await tester.tap(find.text('4 estrellas').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('#D9B21ABA'), findsNothing);
+      await tester.tap(find.text('#FA6B6E4C').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Detalle de valoración'), findsOneWidget);
+      expect(find.text('Ocultar comentario'), findsOneWidget);
+      await tester.tap(find.text('Cerrar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+
+      await open('Mi cuenta y ajustes');
+      expect(find.text('Ajustes'), findsOneWidget);
+      await tester.tap(find.text('Notificaciones').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Ajustes'), findsNothing);
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ajustes'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+}
+
+Map<String, Object> _ticket(String id, String title, String status) => {
+      'id': id,
+      'subject': title,
+      'status': status,
+      'author_role': 'aliado',
+      'creator': {'business_name': 'Taller de prueba'},
+    };
+
+Map<String, Object> _review(String id, String group, String store, int stars) =>
+    {
+      'id': id,
+      'checkout_group_id': group,
+      'aliado_name': store,
+      'overall_stars': stars,
+      'comment': 'Buena comunicación',
+      'rater_role': 'aliado',
+    };
+
+Map<String, Object> _cut(String id, String store, String start, String end,
+        String status, num total) =>
+    {
+      'id': id,
+      'importador_id': store,
+      'period_start': start,
+      'period_end': end,
+      'total_commission_usd': total,
+      'status': status,
+      'importador': {'business_name': store},
+    };
+
+class _PreviewShell extends StatefulWidget {
+  const _PreviewShell();
+
+  @override
+  State<_PreviewShell> createState() => _PreviewShellState();
+}
+
+class _PreviewShellState extends State<_PreviewShell> {
+  var _page = 0;
+  var _settings = false;
+
+  void _back() => setState(() {
+        _page = 0;
+        _settings = false;
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    Widget frame(String title, Widget child) => Column(children: [
+          AdminMobileSectionHeader(title: title, onBack: _back),
+          Expanded(child: child),
+        ]);
+    return Scaffold(
+      extendBody: true,
+      body: _settings
+          ? AdminSettingsHub(onMobileBack: _back)
+          : switch (_page) {
+              3 => frame(
+                  'Valoraciones', const AdminOrderRatingsPanel(mobile: true)),
+              4 => frame(
+                  'Comisiones',
+                  const AdminCommissionSettlementsPanel(
+                      viewerRole: 'administrador', mobile: true)),
+              6 => AdminSupportTicketsPanel(onMobileBack: _back),
+              _ => const SizedBox.shrink(),
+            },
+      bottomNavigationBar: AdminMobileNav(
+        currentIndex: _page,
+        accountSelected: _settings,
+        destinations: [
+          for (final label in [
+            'Inicio',
+            'Pedidos',
+            'Reportes',
+            'Valoraciones',
+            'Comisiones',
+            'Usuarios',
+            'Soporte'
+          ])
+            ShellDestination(
+                icon: Icons.home,
+                selectedIcon: Icons.home,
+                title: label,
+                label: label,
+                badgeKey: label),
+        ],
+        onSelect: (index) => setState(() {
+          _page = index;
+          _settings = false;
+        }),
+        onOpenAccountMenu: () => setState(() => _settings = true),
+        resolveNavBadge: (key) =>
+            key == 'Soporte' ? const ShellNavBadge.count(3) : null,
+      ),
+    );
+  }
+}

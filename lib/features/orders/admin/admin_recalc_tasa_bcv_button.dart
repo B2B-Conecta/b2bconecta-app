@@ -12,10 +12,12 @@ class AdminRecalcTasaBcvButton extends StatefulWidget {
     super.key,
     required this.lines,
     this.onDone,
+    this.allProviders = false,
   });
 
   final List<TransactionRequestModel> lines;
   final VoidCallback? onDone;
+  final bool allProviders;
 
   @override
   State<AdminRecalcTasaBcvButton> createState() =>
@@ -52,8 +54,7 @@ class _AdminRecalcTasaBcvButtonState extends State<AdminRecalcTasaBcvButton> {
     });
   }
 
-  bool get _alreadyUsed =>
-      widget.lines.any((l) => !l.tasaBcvRecalcDisponible);
+  bool get _alreadyUsed => widget.lines.any((l) => !l.tasaBcvRecalcDisponible);
 
   bool get _stale =>
       widget.lines.any((l) => l.tasaBcvDesactualizadaRespecto(_liveTasa));
@@ -89,13 +90,16 @@ class _AdminRecalcTasaBcvButtonState extends State<AdminRecalcTasaBcvButton> {
     final oldTasa = _frozenTasa;
     final projected = _newBs;
     if (live == null || projected == null || widget.lines.isEmpty) return;
+    final scope = widget.allProviders
+        ? ' El ajuste incluye a todos los proveedores del pedido.'
+        : '';
 
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Actualizar bolívares del pedido'),
         content: Text(
-          'Se reaplicará la tasa BCV vigente una sola vez.\n\n'
+          'Se reaplicará la tasa BCV vigente una sola vez.$scope\n\n'
           'Tasa congelada: ${oldTasa == null ? '—' : formatVesAmount(oldTasa, fractionDigits: 4)}\n'
           'Tasa vigente: ${formatVesAmount(live, fractionDigits: 4)}\n\n'
           'Bs actuales: ${formatBsLabel(_oldBs)}\n'
@@ -173,7 +177,8 @@ class _AdminRecalcTasaBcvButtonState extends State<AdminRecalcTasaBcvButton> {
             children: [
               Text(
                 'La tasa congelada difiere de la vigente. '
-                'Puede actualizar los bolívares de este pedido una sola vez.',
+                'Puede actualizar los bolívares de este pedido una sola vez.'
+                '${widget.allProviders ? ' El ajuste incluye a todos los proveedores.' : ''}',
                 style: TextStyle(
                   fontSize: 13,
                   height: 1.35,

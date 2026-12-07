@@ -38,6 +38,7 @@ class OrderWorkspace extends StatefulWidget {
       this.canCancelGroup,
       this.onCancelGroup,
       this.mobileDetailBuilder,
+      this.mobileRowBuilder,
       this.paymentShortcutBuilder,
       this.headerBuilder});
   final List<List<TransactionRequestModel>> groups;
@@ -47,6 +48,8 @@ class OrderWorkspace extends StatefulWidget {
   final Widget controls;
   final Widget Function(List<TransactionRequestModel>) detailBuilder;
   final Widget Function(List<TransactionRequestModel>)? mobileDetailBuilder;
+  final Widget Function(OrderListEntry entry, VoidCallback open)?
+      mobileRowBuilder;
   final Widget? Function(List<TransactionRequestModel>)? paymentShortcutBuilder;
   final Future<void> Function() onRefresh;
   final Object resetKey;
@@ -98,6 +101,7 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
           :onRefresh,
           :detailBuilder,
           :mobileDetailBuilder,
+          :mobileRowBuilder,
           :canCancelGroup,
           :onCancelGroup,
           :headerBuilder
@@ -114,6 +118,8 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
         final mobileRetailer =
             headerBuilder != null && viewerRole == AppHomeRole.aliado;
         final compactCards = mobileRetailer || mobileDetailBuilder != null;
+        final useCorporateAdmin =
+            viewerRole == AppHomeRole.administrador && mobileRowBuilder == null;
         final navigationInset =
             compactCards ? MediaQuery.paddingOf(context).bottom : 0.0;
         return ScrollCompactLayout(
@@ -173,10 +179,6 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                                   LayoutBuilder(builder:
                                                       (context,
                                                           listConstraints) {
-                                                final useCorporateAdmin =
-                                                    viewerRole ==
-                                                        AppHomeRole
-                                                            .administrador;
                                                 if (useCorporateAdmin) {
                                                   return SingleChildScrollView(
                                                     child: OrdersDataTable(
@@ -278,6 +280,10 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                                                             g,
                                                                             viewerRole:
                                                                                 viewerRole);
+                                                                    void open() => onSelect(_keyOf(g));
+                                                                    if (mobileRowBuilder case final buildRow?) {
+                                                                      return buildRow(entry, open);
+                                                                    }
                                                                     final guide =
                                                                         guideImporterRow &&
                                                                             !guidedPending &&
@@ -302,9 +308,7 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                                                       selected:
                                                                           _keyOf(g) ==
                                                                               selectedKey,
-                                                                      onOpen: () =>
-                                                                          onSelect(
-                                                                              _keyOf(g)),
+                                                                      onOpen: open,
                                                                     );
                                                                   },
                                                                 )),

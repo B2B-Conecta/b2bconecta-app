@@ -5,13 +5,17 @@ import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/b2b_data_table_shell.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/widgets/admin_list_skeleton.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_return_rules.dart';
 import 'package:motolink_pro_app/features/orders/shared/orders_service.dart';
+import 'admin_mobile_reports_widgets.dart';
 
 /// Lectura de devoluciones: frecuencia por importador y saldo vigente.
 class AdminReturnsReportPanel extends StatefulWidget {
-  const AdminReturnsReportPanel({super.key});
+  const AdminReturnsReportPanel({super.key, this.mobile = false});
+
+  final bool mobile;
 
   @override
   State<AdminReturnsReportPanel> createState() =>
@@ -24,6 +28,7 @@ class _AdminReturnsReportPanelState extends State<AdminReturnsReportPanel> {
   List<Map<String, dynamic>> _importers = const [];
   List<Map<String, dynamic>> _casos = const [];
   bool _openOnly = false;
+  int _recentDays = 30;
 
   @override
   void initState() {
@@ -120,12 +125,20 @@ class _AdminReturnsReportPanelState extends State<AdminReturnsReportPanel> {
         ? _importers.where((row) => _int(row['abiertas']) > 0).toList()
         : _importers;
     final visibleCasos = _openOnly
-        ? _casos
-            .where((row) => row['status']?.toString() == 'abierta')
-            .toList()
+        ? _casos.where((row) => row['status']?.toString() == 'abierta').toList()
         : _casos;
 
     final theme = B2BThemeExtension.of(context);
+    if (widget.mobile) {
+      return _buildMobile(
+        context,
+        totalCasos: totalCasos,
+        abiertas: abiertas,
+        saldo: saldo,
+        importers: visibleImporters,
+        cases: visibleCasos,
+      );
+    }
 
     Widget sectionTitle(String text) => Text(
           text,
@@ -274,6 +287,207 @@ class _AdminReturnsReportPanelState extends State<AdminReturnsReportPanel> {
       ),
     );
   }
+
+  Future<void> _openMobileFilters() async {
+    final selected = await showModalBottomSheet<bool>(
+      context: context,
+      useRootNavigator: true,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: AdminReportTitle('Filtros de devoluciones')),
+              for (final (value, label) in const [
+                (false, 'Todas'),
+                (true, 'En revisión')
+              ])
+                ListTile(
+                  title: Text(label),
+                  selected: value == _openOnly,
+                  trailing: value == _openOnly
+                      ? const LucideIcon(LucideGlyph.check, size: 19)
+                      : null,
+                  onTap: () => Navigator.pop(sheet, value),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (selected != null && mounted) setState(() => _openOnly = selected);
+  }
+
+  void _openImporterSummary(Map<String, dynamic> row) {
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      showDragHandle: true,
+      builder: (_) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+          child: _ImporterCard(row: row, number: _num, count: _int),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMobile(
+    BuildContext context, {
+    required int totalCasos,
+    required int abiertas,
+    required double saldo,
+    required List<Map<String, dynamic>> importers,
+    required List<Map<String, dynamic>> cases,
+  }) {
+    final theme = B2BThemeExtension.of(context);
+    final today = DateTime.now();
+    final firstDay =
+        DateTime(today.year, today.month, today.day - _recentDays + 1);
+    final recentCases = _recentDays == 0
+        ? cases
+        : cases.where((row) {
+            final date = DateTime.tryParse(row['created_at']?.toString() ?? '');
+            return date != null && !date.toLocal().isBefore(firstDay);
+          }).toList();
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+            sliver: SliverList.list(children: [
+              AdminReportToolbar(
+                period: PopupMenuButton<int>(
+                  tooltip: 'Período de solicitudes recientes',
+                  initialValue: _recentDays,
+                  onSelected: (days) => setState(() => _recentDays = days),
+                  itemBuilder: (_) => [
+                    for (final days in [7, 30, 90, 0])
+                      PopupMenuItem(
+                        value: days,
+                        child: Text(days == 0
+                            ? 'Todas las recientes'
+                            : 'Últimos $days días'),
+                      ),
+                  ],
+                  child: AdminReportPeriodLabel(_recentDays == 0
+                      ? 'Todas las recientes'
+                      : 'Últimos $_recentDays días'),
+                ),
+                filters: AdminReportFilterButton(
+                  onPressed: _openMobileFilters,
+                  activeCount: _openOnly ? 1 : 0,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const AdminReportTitle('Resumen de postventa'),
+              const SizedBox(height: 2),
+              Text('Histórico',
+                  style: TextStyle(fontSize: 12, color: theme.textSecondary)),
+              const SizedBox(height: 9),
+              AdminReportMetrics([
+                (label: 'Casos', value: '$totalCasos', color: null),
+                (
+                  label: 'En revisión',
+                  value: '$abiertas',
+                  color: theme.warningFg
+                ),
+              ], footer: (
+                label: 'Saldo vigente',
+                value: '${formatRefAmount(saldo)} REF',
+                color: theme.successFg
+              )),
+              const SizedBox(height: 17),
+              const AdminReportTitle('Por proveedor'),
+              if (importers.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                      _openOnly
+                          ? 'Ningún proveedor con casos en revisión.'
+                          : 'Todavía no hay devoluciones.',
+                      style: TextStyle(color: theme.textSecondary)),
+                ),
+            ]),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            sliver: SliverList.builder(
+              itemCount: importers.length,
+              itemBuilder: (context, index) {
+                final row = importers[index];
+                final count = _int(row['devoluciones']);
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: AdminReportSurface(
+                    child: ListTile(
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 10),
+                      leading: const AdminReportRowIcon(LucideGlyph.store),
+                      title: Text(
+                          row['importer_name']?.toString() ?? 'Proveedor',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w800, fontSize: 14)),
+                      subtitle: Text('$count ${count == 1 ? 'caso' : 'casos'}'),
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                              color: theme.successBg,
+                              borderRadius: BorderRadius.circular(9)),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 4),
+                            child: Text(
+                                '${formatRefAmount(_num(row['saldo_vigente']))} REF',
+                                style: TextStyle(
+                                    color: theme.successFg,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700)),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const LucideIcon(LucideGlyph.chevronRight, size: 16),
+                      ]),
+                      onTap: () => _openImporterSummary(row),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+            sliver: SliverList.list(children: [
+              const AdminReportTitle('Últimas solicitudes'),
+              if (recentCases.isEmpty)
+                Text('No hay solicitudes recientes en este período.',
+                    style: TextStyle(color: theme.textSecondary)),
+            ]),
+          ),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+                12, 0, 12, 16 + MediaQuery.paddingOf(context).bottom),
+            sliver: SliverList.builder(
+              itemCount: recentCases.length,
+              itemBuilder: (_, index) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _CaseCard(row: recentCases[index], number: _num),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Stat extends StatelessWidget {
@@ -344,6 +558,7 @@ class _ImporterCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(

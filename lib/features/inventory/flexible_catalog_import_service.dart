@@ -226,6 +226,7 @@ class FlexibleCatalogImportService {
       }
       for (final row in batch.validRows) {
         final warrantyDays = row.customFields['warranty_days'];
+        final source = row.sourceSupplierName?.trim() ?? '';
         rows.add([
           row.sku,
           row.name,
@@ -248,13 +249,17 @@ class FlexibleCatalogImportService {
           else
             '',
           if (row.isActive case final active?) active ? 'si' : 'no' else '',
+          source,
         ]);
       }
     }
     if (rows.isEmpty)
       throw const FormatException(
           'El archivo no contiene repuestos para descargar.');
-    return ExcelCatalogService.buildInventoryRowsBytes(rows);
+    return ExcelCatalogService.buildInventoryRowsBytes(
+      rows,
+      includeSourceSupplier: true,
+    );
   }
 
   /// Compatibilidad con plantilla fija existente → mapping automático.

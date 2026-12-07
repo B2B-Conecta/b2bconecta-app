@@ -582,7 +582,10 @@ class _ImporterInventoryDashboardState
         );
         return;
       }
-      final bytes = ExcelCatalogService.buildInventoryExportBytes(parts);
+      final bytes = ExcelCatalogService.buildInventoryExportBytes(
+        parts,
+        includeSourceSupplier: _sourceSegmentationEnabled,
+      );
       final result = await saveExcelForExport(
         name: 'b2bconecta_inventario',
         bytes: bytes,
@@ -904,7 +907,9 @@ class _ImporterInventoryDashboardState
       if (choice == 'csv') {
         final result = await saveCsvForExport(
           name: 'b2bconecta_plantilla_inventario',
-          bytes: ExcelCatalogService.buildCsvTemplateBytes(),
+          bytes: ExcelCatalogService.buildCsvTemplateBytes(
+            includeSourceSupplier: _sourceSegmentationEnabled,
+          ),
         );
         if (!mounted) return;
         if (result == ExcelExportResult.cancelled) return;
@@ -919,7 +924,9 @@ class _ImporterInventoryDashboardState
       }
       final result = await saveExcelForExport(
         name: 'b2bconecta_plantilla_inventario',
-        bytes: ExcelCatalogService.buildTemplateBytes(),
+        bytes: ExcelCatalogService.buildTemplateBytes(
+          includeSourceSupplier: _sourceSegmentationEnabled,
+        ),
       );
       if (!mounted) return;
       if (result == ExcelExportResult.cancelled) return;

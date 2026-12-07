@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
@@ -125,6 +126,9 @@ class UnifiedActionDialog extends StatelessWidget {
     final mq = MediaQuery.of(context);
     final mobile = mq.size.width < AppBreakpoints.mobileMenu;
     final isSheet = ModalRoute.of(context) is ModalBottomSheetRoute;
+    final primaryAction = mobile && tone == UnifiedActionTone.info;
+    final actionFill = primaryAction ? AppColors.primaryAction : accent;
+    final actionText = primaryAction ? Colors.white : theme.surfaceCard;
     final maxH = mq.size.height * 0.9;
 
     final panel = ConstrainedBox(
@@ -257,9 +261,9 @@ class UnifiedActionDialog extends StatelessWidget {
                         ? null
                         : onPrimary,
                     style: FilledButton.styleFrom(
-                      backgroundColor: accent,
-                      disabledBackgroundColor: accent.withOpacity(0.55),
-                      foregroundColor: theme.surfaceCard,
+                      backgroundColor: actionFill,
+                      disabledBackgroundColor: actionFill.withOpacity(0.55),
+                      foregroundColor: actionText,
                       minimumSize: const Size.fromHeight(40),
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       shape: RoundedRectangleBorder(
@@ -272,7 +276,7 @@ class UnifiedActionDialog extends StatelessWidget {
                             height: 18,
                             child: CircularProgressIndicator(
                               strokeWidth: 2.2,
-                              color: theme.surfaceCard,
+                              color: actionText,
                             ),
                           )
                         : Text(

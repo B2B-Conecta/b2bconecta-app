@@ -82,6 +82,12 @@ void main() {
           theme.colorScheme.primary);
       expect(admin.elevatedButtonTheme.style!.backgroundColor!.resolve({}),
           theme.colorScheme.primary);
+      final mobileAdmin = withAdminButtonColors(theme, mobile: true);
+      expect(mobileAdmin.filledButtonTheme.style!.backgroundColor!.resolve({}),
+          actionBlue);
+      expect(
+          mobileAdmin.elevatedButtonTheme.style!.backgroundColor!.resolve({}),
+          actionBlue);
     });
   }
 
@@ -103,7 +109,9 @@ void main() {
 double _relativeLuminance(Color c) {
   double channel(int v) {
     final s = v / 255.0;
-    return s <= 0.03928 ? s / 12.92 : math.pow((s + 0.055) / 1.055, 2.4).toDouble();
+    return s <= 0.03928
+        ? s / 12.92
+        : math.pow((s + 0.055) / 1.055, 2.4).toDouble();
   }
 
   return 0.2126 * channel(c.red) +

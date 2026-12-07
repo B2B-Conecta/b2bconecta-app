@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/notifications/web_push_settings_card.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/admin/admin_notification_prefs.dart';
@@ -60,6 +61,7 @@ class _NotificationPreferencesTabState
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
+    final mobile = AppBreakpoints.usesMobileShell(context);
 
     if (_loading || _prefs == null) {
       return Center(
@@ -219,10 +221,10 @@ class _NotificationPreferencesTabState
                       child: FilledButton(
                         onPressed: _saving ? null : _persist,
                         style: FilledButton.styleFrom(
-                          backgroundColor: theme.brand,
-                          foregroundColor: theme.surfaceCard,
+                          backgroundColor: mobile ? null : theme.brand,
+                          foregroundColor: mobile ? null : theme.surfaceCard,
                           disabledBackgroundColor:
-                              theme.brand.withOpacity(0.55),
+                              mobile ? null : theme.brand.withOpacity(0.55),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -233,7 +235,8 @@ class _NotificationPreferencesTabState
                                 height: 22,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2.5,
-                                  color: theme.surfaceCard,
+                                  color:
+                                      mobile ? Colors.white : theme.surfaceCard,
                                 ),
                               )
                             : const Text(

@@ -128,8 +128,7 @@ String _listoParaDespachoSubtitle(TransactionRequestModel r) {
 
 /// Escritorio: `20/11/2026 3:06 PM`. El panel estrecho conserva la hora de 24 h.
 String _timelineStamp(BuildContext context, DateTime? at) {
-  final desktop =
-      MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
+  final desktop = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
   return desktop ? formatEsShortDateTime12h(at) : formatEsShortDateTime(at);
 }
 
@@ -149,6 +148,7 @@ class CourierTimelineWidget extends StatelessWidget {
 
     /// La barra lineal. En el detalle web ya la cubre el stepper de fases.
     this.showProgressBar = true,
+    this.historyOnly = false,
   });
 
   final TransactionRequestModel request;
@@ -165,6 +165,9 @@ class CourierTimelineWidget extends StatelessWidget {
 
   /// Si es false, solo se listan los hitos (la barra vive en el stepper).
   final bool showProgressBar;
+
+  /// Show reached milestones and the current step, without future placeholders.
+  final bool historyOnly;
 
   Future<void> _openMaps(BuildContext context, String url) async {
     final uri = Uri.tryParse(url.trim());
@@ -194,14 +197,18 @@ class CourierTimelineWidget extends StatelessWidget {
     }
     final theme = OrderListColors.of(context).theme;
 
+    final pickup = historyOnly && r.customerPickup;
     final steps = <_CourierStep>[
       _CourierStep(
         icon: Icons.inventory_2_outlined,
         title: 'Recibido',
-        subtitle: _recibidoSubtitle(r, viewerRole: viewerRole),
-        at: _recibidoAt(r),
+        subtitle: historyOnly
+            ? 'La tienda minorista envió la solicitud.'
+            : _recibidoSubtitle(r, viewerRole: viewerRole),
+        at: historyOnly ? r.createdAt : _recibidoAt(r),
         done: _recibidoDone(r),
-        current: r.status == TransactionRequestStatus.pendiente,
+        current: r.status == TransactionRequestStatus.pendiente ||
+            (historyOnly && r.status == TransactionRequestStatus.aprobadoAdmin),
       ),
       _CourierStep(
         icon: Icons.precision_manufacturing_outlined,
@@ -213,37 +220,48 @@ class CourierTimelineWidget extends StatelessWidget {
       ),
       _CourierStep(
         icon: Icons.fact_check_outlined,
-        title: 'Listo para despacho',
-        subtitle: _listoParaDespachoSubtitle(r),
+        title: pickup ? 'Listo para retirar' : 'Listo para despacho',
+        subtitle: pickup
+            ? 'Disponible para retiro en tienda'
+            : _listoParaDespachoSubtitle(r),
         at: r.atPedidoListo,
         done: _pasoListoHecho(r),
         current: r.status == TransactionRequestStatus.pedidoListo,
       ),
-      _CourierStep(
-        icon: Icons.local_shipping_outlined,
-        title: 'En camino',
-        subtitle: _enCaminoRecogidaSubtitle(r),
-        at: r.atEnTransito,
-        done: _pasoEnCaminoHecho(r),
-        current: r.status == TransactionRequestStatus.enTransito ||
-            r.status == TransactionRequestStatus.enviado,
-        trailing: r.status == TransactionRequestStatus.enTransito &&
-                r.hasAdminRutaMapsUrl
-            ? TextButton.icon(
-                onPressed: () => _openMaps(context, r.adminRutaMapsUrl!),
-                icon: const MaterialLucideIcon(Icons.map_outlined, size: 16),
-                label: const Text('Ruta en Maps'),
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                ),
-              )
-            : null,
-      ),
+      if (!pickup ||
+          r.atEnTransito != null ||
+          r.status == TransactionRequestStatus.enTransito ||
+          r.status == TransactionRequestStatus.enviado)
+        _CourierStep(
+          icon: Icons.local_shipping_outlined,
+          title: 'En camino',
+          subtitle:
+              historyOnly && r.status == TransactionRequestStatus.entregado
+                  ? 'El proveedor despachó la mercancía.'
+                  : _enCaminoRecogidaSubtitle(r),
+          at: r.atEnTransito,
+          done: _pasoEnCaminoHecho(r),
+          current: r.status == TransactionRequestStatus.enTransito ||
+              r.status == TransactionRequestStatus.enviado,
+          trailing: r.status == TransactionRequestStatus.enTransito &&
+                  r.hasAdminRutaMapsUrl
+              ? TextButton.icon(
+                  onPressed: () => _openMaps(context, r.adminRutaMapsUrl!),
+                  icon: const MaterialLucideIcon(Icons.map_outlined, size: 16),
+                  label: const Text('Ruta en Maps'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                  ),
+                )
+              : null,
+        ),
       _CourierStep(
         icon: Icons.home_work_outlined,
-        title: 'Entregado',
-        subtitle: 'Cierre en taller de la tienda minorista',
+        title: pickup ? 'Retirado' : 'Entregado',
+        subtitle: pickup
+            ? 'La tienda minorista retiró el pedido'
+            : 'Cierre en taller de la tienda minorista',
         at: r.atEntregado,
         done: _pasoEntregadoHecho(r),
         current: r.status == TransactionRequestStatus.entregado,
@@ -251,6 +269,11 @@ class CourierTimelineWidget extends StatelessWidget {
     ];
 
     final barProgress = _timelineBarProgress(r);
+    final milestones = historyOnly
+        ? steps
+            .where((step) => step.done || step.current || step.at != null)
+            .toList()
+        : steps;
 
     final headingSize = compact ? 12.5 : 13.5;
     final timelineBody = Column(
@@ -265,8 +288,8 @@ class CourierTimelineWidget extends StatelessWidget {
           ),
           SizedBox(height: compact ? 10 : 14),
         ],
-        ...List.generate(steps.length, (i) {
-          final s = steps[i];
+        ...List.generate(milestones.length, (i) {
+          final s = milestones[i];
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -282,6 +305,8 @@ class CourierTimelineWidget extends StatelessWidget {
             ],
           );
         }),
+        if (milestones.isEmpty)
+          const Text('Todavía no hay hitos de envío registrados.'),
       ],
     );
 
@@ -365,7 +390,8 @@ class CourierTimelineWidget extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    MaterialLucideIcon(Icons.cancel_outlined, color: Colors.red.shade800),
+                    MaterialLucideIcon(Icons.cancel_outlined,
+                        color: Colors.red.shade800),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -489,9 +515,7 @@ class _ProgressBar extends StatelessWidget {
             children: steps.map((s) {
               final color = s.done
                   ? AppColors.brand
-                  : (s.current
-                      ? AppColors.brandAccent
-                      : AppColors.textMuted);
+                  : (s.current ? AppColors.brandAccent : AppColors.textMuted);
               return MaterialLucideIcon(
                 s.icon,
                 size: web ? 14 : (compact ? 18 : 22),

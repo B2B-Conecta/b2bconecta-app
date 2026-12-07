@@ -7,6 +7,7 @@ import 'package:motolink_pro_app/app/theme/app_dark_tokens.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/admin/admin_revenue_over_time.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_chrome.dart';
 
@@ -16,12 +17,14 @@ class RevenueOverTimeChart extends StatelessWidget {
     super.key,
     required this.series,
     this.fillHeight = false,
+    this.mobile = false,
   });
 
   final AdminRevenueOverTime series;
 
   /// Cuando está en un [SizedBox]/[Expanded] con altura fija (fila del dashboard).
   final bool fillHeight;
+  final bool mobile;
 
   /// Altura alineada con [RecentActivityFeed.preferredHeight].
   static const preferredHeight = 380.0;
@@ -58,6 +61,7 @@ class RevenueOverTimeChart extends StatelessWidget {
       builder: (context, _) {
         final snap = series.snapshot;
         final compare = series.comparePrevious;
+        if (mobile) return _mobileCard(context, snap, compare);
         final card = Container(
           padding: const EdgeInsets.all(20),
           decoration: AdminUsersChrome.card(),
@@ -168,13 +172,99 @@ class RevenueOverTimeChart extends StatelessWidget {
     );
   }
 
+  Widget _mobileCard(
+    BuildContext context,
+    AdminRevenueOverTimeSnapshot snapshot,
+    bool compare,
+  ) {
+    final theme = B2BThemeExtension.of(context);
+    final total = snapshot.points.fold<double>(0, (sum, day) => sum + day.usd);
+    final String? message = snapshot.isFallback
+        ? 'Ingresos temporalmente no disponibles.'
+        : snapshot.isEmpty
+            ? 'Sin ingresos cobrados en este período.'
+            : null;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: AdminUsersChrome.card(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Ingresos en el tiempo',
+              style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: theme.textPrimary)),
+          if (message == null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: PopupMenuButton<bool>(
+                initialValue: compare,
+                tooltip: 'Período de ingresos',
+                onSelected: (value) => series.comparePrevious = value,
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: false, child: Text('Últimos 30 días')),
+                  PopupMenuItem(
+                      value: true,
+                      child: Text('Comparar con los 30 días anteriores')),
+                ],
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Flexible(
+                        child: Text(compare
+                            ? 'Comparación de períodos'
+                            : 'Últimos 30 días')),
+                    const SizedBox(width: 6),
+                    LucideIcon(LucideGlyph.chevronDown,
+                        size: 16, color: theme.brand),
+                  ]),
+                ),
+              ),
+            ),
+          if (series.loading && (snapshot.isEmpty || snapshot.isFallback))
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else if (message != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child:
+                  Text(message, style: TextStyle(color: theme.textSecondary)),
+            )
+          else
+            SizedBox(
+              height: 180,
+              child: _ChartBody(
+                  snapshot: snapshot, comparePrevious: compare, mobile: true),
+            ),
+          if (message == null)
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: theme.brandContainer,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text('USD ${formatVesAmount(total)}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w800,
+                      color: theme.textPrimary)),
+            ),
+        ],
+      ),
+    );
+  }
+
   static String formatAxisUsd(double value) {
     if (value <= 0) return '\$0';
     if (value >= 1000) {
       final k = value / 1000;
-      final label = k == k.roundToDouble()
-          ? k.toStringAsFixed(0)
-          : k.toStringAsFixed(1);
+      final label =
+          k == k.roundToDouble() ? k.toStringAsFixed(0) : k.toStringAsFixed(1);
       return '\$${label}k';
     }
     return '\$${value.toStringAsFixed(0)}';
@@ -215,12 +305,12 @@ class _CompareToggle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    final bg = value
-        ? theme.brandContainer
-        : theme.inputFill;
+    final bg = value ? theme.brandContainer : theme.inputFill;
     final border = value ? theme.brand.withOpacity(0.45) : theme.borderSubtle;
     final fg = value ? theme.brand : theme.textSecondary;
-    final label = compact ? 'Comparar periodo anterior' : 'Comparar con los 30 días anteriores';
+    final label = compact
+        ? 'Comparar periodo anterior'
+        : 'Comparar con los 30 días anteriores';
     return Material(
       color: bg,
       borderRadius: BorderRadius.circular(999),
@@ -276,10 +366,12 @@ class _ChartBody extends StatelessWidget {
   const _ChartBody({
     required this.snapshot,
     required this.comparePrevious,
+    this.mobile = false,
   });
 
   final AdminRevenueOverTimeSnapshot snapshot;
   final bool comparePrevious;
+  final bool mobile;
 
   @override
   Widget build(BuildContext context) {
@@ -365,7 +457,9 @@ class _ChartBody extends StatelessWidget {
                 }
                 // Etiquetas cada ~5 días + extremos.
                 final isEdge = i == 0 || i == points.length - 1;
-                if (!isEdge && i % 5 != 0) {
+                if (!isEdge &&
+                    (i % (mobile ? 7 : 5) != 0 ||
+                        (mobile && i > points.length - 5))) {
                   return const SizedBox.shrink();
                 }
                 return Padding(

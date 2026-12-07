@@ -441,7 +441,8 @@ ThemeData buildAppDarkTheme() {
   );
 }
 
-ThemeData withAdminButtonColors(ThemeData theme) {
+ThemeData withAdminButtonColors(ThemeData theme, {bool mobile = false}) {
+  if (mobile) return theme;
   final colors = theme.colorScheme;
   final style = FilledButton.styleFrom(
     backgroundColor: colors.primary,

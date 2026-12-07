@@ -81,6 +81,7 @@ class AdminListSkeleton extends StatelessWidget {
     this.itemCount = 6,
     this.padding = const EdgeInsets.fromLTRB(16, 8, 16, 24),
     this.showHeader = false,
+    this.shrinkWrap = false,
   });
 
   final int itemCount;
@@ -88,12 +89,15 @@ class AdminListSkeleton extends StatelessWidget {
 
   /// Fila de métricas arriba (reportes).
   final bool showHeader;
+  final bool shrinkWrap;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       label: 'Cargando',
       child: ListView.builder(
+        shrinkWrap: shrinkWrap,
+        primary: shrinkWrap ? false : null,
         physics: const NeverScrollableScrollPhysics(),
         padding: padding,
         itemCount: itemCount + (showHeader ? 1 : 0),

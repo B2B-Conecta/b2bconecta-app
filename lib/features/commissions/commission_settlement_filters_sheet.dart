@@ -26,16 +26,16 @@ class CommissionSettlementFiltersSheet extends StatefulWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (ctx) => DraggableScrollableSheet(
-        initialChildSize: 0.9,
-        minChildSize: 0.45,
-        maxChildSize: 0.95,
-        expand: false,
-        builder: (_, scrollController) => SingleChildScrollView(
-          controller: scrollController,
-          child: CommissionSettlementFiltersSheet(
-            initial: initial,
-            importadorOptions: importadorOptions,
+      useSafeArea: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: CommissionSettlementFiltersSheet(
+              initial: initial,
+              importadorOptions: importadorOptions,
+            ),
           ),
         ),
       ),
@@ -92,7 +92,8 @@ class _CommissionSettlementFiltersSheetState
               ),
               if (hasFilters)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: Colors.blue.shade50,
                     borderRadius: BorderRadius.circular(999),
@@ -132,4 +133,3 @@ class _CommissionSettlementFiltersSheetState
     );
   }
 }
-

@@ -11,7 +11,7 @@ import 'package:motolink_pro_app/features/orders/shared/transaction_request_stat
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
-import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
+import 'package:motolink_pro_app/core/widgets/aliado_header_search.dart';
 import 'package:motolink_pro_app/features/orders/shared/admin_order_panel_utils.dart';
 import 'package:motolink_pro_app/features/orders/shared/aliado_order_grouping.dart';
 import 'package:motolink_pro_app/core/notifications/notification_related_order_match.dart';
@@ -21,8 +21,8 @@ import 'package:motolink_pro_app/features/orders/shared/transaction_request_filt
 import 'package:motolink_pro_app/features/orders/importador/importer_pedidos_filters_sheet.dart'
     show formatImporterPedidosFilterDate;
 import 'admin_checkout_group_expanded_section.dart';
-import 'admin_delete_pedido_dialog.dart';
 import 'admin_expandable_order_card.dart';
+import 'admin_mobile_order_detail.dart';
 import 'admin_motolink_anula_pedido_dialog.dart';
 import 'admin_order_pre_transit_section.dart';
 import 'admin_orders_filters_dialog.dart';
@@ -30,10 +30,12 @@ import 'package:motolink_pro_app/features/kyc/admin_aliado_morosidad_actions.dar
 import 'package:motolink_pro_app/features/payments/admin_pago_revision_section.dart';
 import 'package:motolink_pro_app/features/payments/efectivo_respaldo_registrar.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
-import 'package:motolink_pro_app/features/orders/shared/orders_service.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_chat_launch.dart';
+import 'package:motolink_pro_app/features/orders/shared/orders_service.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_card_collapsible_layout.dart'
+    show OrderSectionHelp;
 import 'package:motolink_pro_app/features/orders/shared/order_return_buttons.dart';
-import 'package:motolink_pro_app/features/orders/shared/order_card_collapsible_layout.dart';
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'package:motolink_pro_app/features/profile/profile_section_helpers.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_list_filter_bar.dart';
@@ -51,7 +53,11 @@ typedef OrdersModule = AdminOrdersPanel;
 
 /// Bandeja admin unificada: pedidos en curso, cerrados o todos, con filtros por estado.
 class AdminOrdersPanel extends StatefulWidget {
-  const AdminOrdersPanel({super.key});
+  const AdminOrdersPanel({super.key, this.mobileHeaderBuilder});
+
+  final Widget Function(
+          Widget search, VoidCallback openSearch, double progress)?
+      mobileHeaderBuilder;
 
   @override
   State<AdminOrdersPanel> createState() => _AdminOrdersPanelState();
@@ -60,12 +66,12 @@ class AdminOrdersPanel extends StatefulWidget {
 class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
   List<TransactionRequestModel> _rows = [];
   bool _loading = true;
+  int _loadGeneration = 0;
   String? _error;
   String? _expandedRequestId;
   late final TextEditingController _searchCtrl;
   String? _statusFilter;
   String? _anularMotolinkBusyId;
-  String? _deletePedidoBusyId;
   bool _morosoOnly = false;
   bool _creditOnly = false;
   bool _replacementOnly = false;
@@ -100,6 +106,8 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
 
   bool get _showMorosoChip =>
       _scope == PedidosListScope.entregados || _scope == PedidosListScope.todos;
+
+  bool get _mobile => widget.mobileHeaderBuilder != null;
 
   @override
   void initState() {
@@ -155,6 +163,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
   }
 
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
     final kind = _fetchKind;
     setState(() {
       _loading = true;
@@ -179,7 +188,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
           break;
       }
 
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       final pending = MainShellTabController.peekPendingNotificationRelatedId();
       var scope = _scope;
       if (pending != null && scope == PedidosListScope.entregados) {
@@ -199,7 +208,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       });
       _tryExpandFromPendingNotification();
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _error = e.toString();
         _loading = false;
@@ -232,7 +241,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       _fulfillmentFilters.clear();
       _pendingOnly = false;
     });
-    if (_fetchKind != _loadedKind) _load();
+    if (_fetchKind != _loadedKind || _loading) _load();
   }
 
   void _togglePaymentFilter(String key) {
@@ -279,7 +288,8 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     return _fulfillmentFilters.any((f) {
       switch (f) {
         case 'revision':
-          return group.any((r) => r.status == TransactionRequestStatus.pendiente);
+          return group
+              .any((r) => r.status == TransactionRequestStatus.pendiente);
         case 'preparacion':
           return group.any((r) =>
               r.status == TransactionRequestStatus.enPreparacion ||
@@ -310,12 +320,11 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       _creditOnly = draft.creditOnly;
       _replacementOnly = draft.replacementOnly;
     });
-    if (_fetchKind != _loadedKind) _load();
+    if (_fetchKind != _loadedKind || _loading) _load();
   }
 
   Future<void> _openPedidosFiltersSheet() async {
-    final narrow =
-        MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
+    final narrow = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
     if (narrow) {
       await _openMobileFiltersSheet();
       return;
@@ -333,6 +342,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     final theme = B2BThemeExtension.of(context);
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: theme.dialogSurface,
       shape: const RoundedRectangleBorder(
@@ -377,7 +387,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
             }
 
             final pendingBase = filterOrderGroupsBySignals(
-              groupAdminOrdersForDisplay(_filteredFlat),
+              _groupsMatchingSearch(),
               creditOnly: _creditOnly,
               replacementOnly: _replacementOnly,
             );
@@ -429,15 +439,10 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
                       section('Estado del listado', [
                         pill(
                           label: 'Todos',
-                          selected: !_pendingOnly &&
-                              _scope == PedidosListScope.todos,
+                          selected:
+                              !_pendingOnly && _scope == PedidosListScope.todos,
                           onTap: () {
-                            setState(() {
-                              _expandedRequestId = null;
-                              _scope = PedidosListScope.todos;
-                              _pendingOnly = false;
-                              _statusFilter = null;
-                            });
+                            _onScopeChanged(PedidosListScope.todos);
                             refreshModal();
                           },
                         ),
@@ -447,12 +452,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
                               : 'Por gestionar',
                           selected: _pendingOnly,
                           onTap: () {
-                            setState(() {
-                              _expandedRequestId = null;
-                              _scope = PedidosListScope.todos;
-                              _statusFilter = null;
-                              _pendingOnly = true;
-                            });
+                            _showPendingOrders();
                             refreshModal();
                           },
                         ),
@@ -527,8 +527,6 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
                           _applyFiltersDraft(draft);
                         },
                         style: FilledButton.styleFrom(
-                          backgroundColor: theme.brand,
-                          foregroundColor: theme.surfaceCard,
                           minimumSize: const Size.fromHeight(44),
                         ),
                         child: const Text('Periodo y más filtros…'),
@@ -670,13 +668,23 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
         _morosoOnly = false;
       }
     });
-    if (_fetchKind != _loadedKind) _load();
+    if (_fetchKind != _loadedKind || _loading) _load();
+  }
+
+  void _showPendingOrders() {
+    setState(() {
+      _expandedRequestId = null;
+      _scope = PedidosListScope.todos;
+      _statusFilter = null;
+      _pendingOnly = true;
+    });
+    if (_fetchKind != _loadedKind || _loading) _load();
   }
 
   List<TransactionRequestModel> get _filteredFlat {
     final list = TransactionRequestFilterUtils.apply(
       _rows,
-      searchQuery: _searchCtrl.text,
+      searchQuery: _mobile ? '' : _searchCtrl.text,
       statusFilter: _statusFilter,
       dateFrom: _dateFrom,
       dateTo: _dateTo,
@@ -695,8 +703,18 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     return scoped;
   }
 
+  List<List<TransactionRequestModel>> _groupsMatchingSearch() {
+    final groups = groupAdminOrdersForDisplay(_filteredFlat);
+    if (!_mobile || _searchCtrl.text.trim().isEmpty) return groups;
+    return groups
+        .where((group) => group.any((line) =>
+            TransactionRequestFilterUtils.matchesSearch(
+                line, _searchCtrl.text)))
+        .toList();
+  }
+
   List<List<TransactionRequestModel>> get _displayGroups {
-    var groups = groupAdminOrdersForDisplay(_filteredFlat);
+    var groups = _groupsMatchingSearch();
     if (_showMorosoChip && _morosoOnly) {
       groups = groups.where((g) => g.any((r) => r.esPedidoMoroso)).toList();
     }
@@ -706,9 +724,8 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       replacementOnly: _replacementOnly,
     );
     if (_pendingOnly) {
-      groups = groups
-          .where((g) => OrderListEntry(g).awaitingConfirmation)
-          .toList();
+      groups =
+          groups.where((g) => OrderListEntry(g).awaitingConfirmation).toList();
     }
     groups = groups
         .where(_groupMatchesPayment)
@@ -804,33 +821,30 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       await _cancelSuspendedGroup(context, group);
       return;
     }
-    TransactionRequestModel? target;
-    for (final r in group) {
-      if (r.motolinkPuedeAnularComoAdmin) {
-        target = r;
-        break;
-      }
-    }
-    if (target == null) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Este pedido no se puede cancelar en su estado actual.'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-    await _anularPedidoPorMotolink(context, target);
+    if (!_canCancelSingleOrder(group)) return;
+    await _anularPedidoPorMotolink(context, group.single);
   }
 
   bool _groupHasOperational(List<TransactionRequestModel> g) => g.any(
         (r) => TransactionRequestStatus.isAdminBandejaOperational(r.status),
       );
 
-  bool _groupCanAnular(List<TransactionRequestModel> g) =>
-      _pendingSuspendedLines(g).isNotEmpty ||
-      g.any((r) => r.motolinkPuedeAnularComoAdmin);
+  bool _groupCanAnular(List<TransactionRequestModel> group) =>
+      _pendingSuspendedLines(group).isNotEmpty || _canCancelSingleOrder(group);
+
+  bool _canCancelSingleOrder(List<TransactionRequestModel> group) {
+    if (group.length != 1) return false;
+    final line = group.single;
+    if (!line.motolinkPuedeAnularComoAdmin) return false;
+    final checkoutIds = {line.checkoutGroupId, line.originalCheckoutGroupId}
+        .whereType<String>()
+        .toSet();
+    return checkoutIds.isEmpty ||
+        !_rows.any((other) =>
+            other.id != line.id &&
+            (checkoutIds.contains(other.checkoutGroupId) ||
+                checkoutIds.contains(other.originalCheckoutGroupId)));
+  }
 
   Future<void> _anularPedidoPorMotolink(
     BuildContext context,
@@ -839,7 +853,8 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     if (_anularMotolinkBusyId != null) return;
     final m = await showAdminMotolinkAnulaPedidoDialog(
       context,
-      description: 'El pedido «${r.productName ?? 'Producto'}» pasará a cerrado '
+      description:
+          'El pedido «${r.productName ?? 'Producto'}» pasará a cerrado '
           'y se notificará a la tienda minorista e importador. '
           'Si ya se había descontado inventario, se reintegra la cantidad.',
     );
@@ -873,124 +888,6 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     }
   }
 
-  Future<void> _eliminarPedido(
-    BuildContext context,
-    TransactionRequestModel r,
-  ) async {
-    if (_deletePedidoBusyId != null) return;
-    List<TransactionRequestModel> lines;
-    try {
-      lines = await OrdersService.fetchCheckoutGroupLinesForTransactionRequest(
-        r.id,
-      );
-    } catch (_) {
-      lines = [r];
-    }
-    if (!context.mounted) return;
-    final siblings = lines.where((line) => line.id != r.id).toList();
-    final confirmed = await confirmAdminDeletePedido(context, line: r);
-    if (!confirmed || !context.mounted) return;
-
-    var deleteGroup = false;
-    final anySiblingDelivered = siblings.any(
-      (line) => line.status == TransactionRequestStatus.entregado,
-    );
-    if (siblings.isNotEmpty) {
-      final scope = await confirmAdminDeletePedidoGroup(
-        context,
-        siblings: siblings,
-        includesDelivered: anySiblingDelivered ||
-            r.status == TransactionRequestStatus.entregado,
-      );
-      if (scope == null || !context.mounted) return;
-      deleteGroup = scope == AdminDeletePedidoScope.checkoutGroup;
-    }
-
-    final touchesDelivered = r.status == TransactionRequestStatus.entregado ||
-        (deleteGroup && anySiblingDelivered);
-    String? motivo;
-    if (touchesDelivered) {
-      motivo = await askAdminDeleteEntregadoMotivo(context);
-      if (motivo == null || !context.mounted) return;
-    }
-
-    setState(() => _deletePedidoBusyId = r.id);
-    try {
-      final deleted = await SupabaseService.adminDeletePedido(
-        transactionRequestId: r.id,
-        deleteCheckoutGroup: deleteGroup,
-        motivo: motivo,
-      );
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            deleted > 1
-                ? 'Se eliminaron $deleted pedidos del carrito.'
-                : 'Pedido eliminado.',
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      await _load();
-    } catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo eliminar: $e')),
-      );
-    } finally {
-      if (mounted) setState(() => _deletePedidoBusyId = null);
-    }
-  }
-
-  Widget _deletePedidoButton(
-    BuildContext context,
-    TransactionRequestModel r, {
-    String? label,
-  }) {
-    final busy = _deletePedidoBusyId == r.id;
-    const danger = Color(0xFFDC2626);
-    final dangerBg = Theme.of(context).brightness == Brightness.dark
-        ? const Color(0x26DC2626)
-        : const Color(0xFFFEF2F2);
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: OutlinedButton.icon(
-        onPressed: _deletePedidoBusyId != null
-            ? null
-            : () => _eliminarPedido(context, r),
-        icon: busy
-            ? const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: danger,
-                ),
-              )
-            : const LucideIcon(
-                LucideGlyph.trash2,
-                size: 15,
-                color: danger,
-              ),
-        label: Text(busy ? 'Eliminando…' : (label ?? 'Eliminar pedido')),
-        style: OutlinedButton.styleFrom(
-          foregroundColor: danger,
-          backgroundColor: dangerBg,
-          side: BorderSide(color: danger.withOpacity(0.35)),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          minimumSize: const Size(0, 36),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-          textStyle:
-              const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-        ),
-      ),
-    );
-  }
-
   Future<void> _marcarEnTransito(
     BuildContext context,
     TransactionRequestModel r,
@@ -1016,12 +913,13 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
 
   Widget _buildOperationalSingleFooter(
     BuildContext context,
-    TransactionRequestModel r,
-  ) {
+    TransactionRequestModel r, {
+    required bool showCancel,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (r.motolinkPuedeAnularComoAdmin) ...[
+        if (showCancel) ...[
           Row(
             children: [
               Expanded(
@@ -1055,8 +953,6 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
           ),
           const SizedBox(height: 12),
         ],
-        _deletePedidoButton(context, r),
-        const SizedBox(height: 12),
         if (r.status == TransactionRequestStatus.enTransito ||
             r.status == TransactionRequestStatus.entregado)
           Padding(
@@ -1086,51 +982,19 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
                   r.pagoEstadoRevisionEfectivo == PagoRevisionEstado.aprobado,
             ),
           ),
-        const SizedBox(height: kOrderCardSectionGap),
-        OrderCardCollapsibleSection(
-          title: 'Mensajes',
-          subtitle:
-              'Hilo con tienda minorista, importador y supervisión B2B Conecta',
-          infoMessage: OrderSectionHelp.chatPedido,
-          initiallyExpanded: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              OrderOpenChatButton(
-                relatedOrderIds: [r.id],
-                onPressed: () {
-                  showOrderChatSheet(
-                    context: context,
-                    transactionRequestId: r.id,
-                    orderLines: [r],
-                    allowReplyAsAliado: false,
-                    allowReplyAsAdmin: true,
-                    title: 'Chat del pedido',
-                    onThreadChanged: _load,
-                  );
-                },
-              ),
-              OrderReturnButtons(
-                lines: [r],
-                allowReplyAsAliado: false,
-                allowReplyAsImportador: false,
-              ),
-            ],
-          ),
+        OrderReturnButtons(
+          lines: [r],
+          allowReplyAsAliado: false,
+          allowReplyAsImportador: false,
         ),
       ],
     );
   }
 
-  Widget _buildClosedSingleFooter(
-    BuildContext context,
-    TransactionRequestModel primary,
-  ) {
+  Widget _buildClosedSingleFooter(TransactionRequestModel primary) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _deletePedidoButton(context, primary),
-        const SizedBox(height: 12),
         if (primary.esPedidoMoroso) ...[
           AdminAliadoMorosidadActions(
             aliadoId: primary.aliadoId,
@@ -1155,37 +1019,10 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
           request: primary,
           onRegistered: _load,
         ),
-        const SizedBox(height: kOrderCardSectionGap),
-        OrderCardCollapsibleSection(
-          title: 'Mensajes',
-          subtitle:
-              'Hilo con tienda minorista, importador y supervisión B2B Conecta',
-          infoMessage: OrderSectionHelp.chatPedido,
-          initiallyExpanded: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              OrderOpenChatButton(
-                relatedOrderIds: [primary.id],
-                onPressed: () {
-                  showOrderChatSheet(
-                    context: context,
-                    transactionRequestId: primary.id,
-                    orderLines: [primary],
-                    allowReplyAsAliado: false,
-                    allowReplyAsAdmin: true,
-                    title: 'Chat del pedido',
-                    onThreadChanged: _load,
-                  );
-                },
-              ),
-              OrderReturnButtons(
-                lines: [primary],
-                allowReplyAsAliado: false,
-                allowReplyAsImportador: false,
-              ),
-            ],
-          ),
+        OrderReturnButtons(
+          lines: [primary],
+          allowReplyAsAliado: false,
+          allowReplyAsImportador: false,
         ),
       ],
     );
@@ -1193,53 +1030,96 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
 
   Widget _buildExpandedFooter(
     BuildContext context,
-    List<TransactionRequestModel> group, {
-    bool includeTracking = true,
+    List<TransactionRequestModel> lines, {
+    required bool isCheckoutGroup,
   }) {
-    if (group.length > 1) {
-      final morosoFooter = _showMorosoChip && adminCheckoutGroupEsMoroso(group)
+    if (isCheckoutGroup) {
+      final morosoFooter = _showMorosoChip && adminCheckoutGroupEsMoroso(lines)
           ? AdminAliadoMorosidadActions(
-              aliadoId: adminCheckoutGroupMorosoRef(group).aliadoId,
+              aliadoId: adminCheckoutGroupMorosoRef(lines).aliadoId,
               aliadoName:
-                  adminCheckoutGroupMorosoRef(group).aliadoBusinessName ??
+                  adminCheckoutGroupMorosoRef(lines).aliadoBusinessName ??
                       'Tienda minorista',
               pedidosSuspendidosMorosidad:
-                  _morosidadFlags[adminCheckoutGroupMorosoRef(group).aliadoId]
+                  _morosidadFlags[adminCheckoutGroupMorosoRef(lines).aliadoId]
                           ?.pedidosSuspendidosMorosidad ??
                       false,
               onChanged: _load,
             )
           : null;
       return AdminCheckoutGroupExpandedSection(
-        lines: group,
+        lines: lines,
         onRefresh: _load,
-        onMarcarEnTransito: _groupHasOperational(group)
+        onMarcarEnTransito: _groupHasOperational(lines)
             ? (r) => _marcarEnTransito(context, r)
             : null,
-        onAnularMotolink: group.any((r) => r.motolinkPuedeAnularComoAdmin)
-            ? (r) => _anularPedidoPorMotolink(context, r)
-            : null,
-        anularBusyId: _anularMotolinkBusyId,
-        onEliminarPedido: (r) => _eliminarPedido(context, r),
-        deleteBusyId: _deletePedidoBusyId,
         morosidadFooter: morosoFooter,
-        includeTracking: includeTracking,
       );
     }
 
-    final r = group.single;
+    final r = lines.single;
     if (TransactionRequestStatus.isAdminBandejaClosed(r.status)) {
-      return _buildClosedSingleFooter(context, r);
+      return _buildClosedSingleFooter(r);
     }
-    return _buildOperationalSingleFooter(context, r);
+    return _buildOperationalSingleFooter(
+      context,
+      r,
+      showCancel: !_mobile && _canCancelSingleOrder(lines),
+    );
+  }
+
+  Widget _headerSearch({
+    required int filterCount,
+    bool autofocus = false,
+    VoidCallback? onSearch,
+    VoidCallback? onFilters,
+  }) =>
+      AliadoHeaderSearch(
+        controller: _searchCtrl,
+        hint: 'Buscar pedido, tienda o SKU…',
+        searchLabel: 'Buscar pedidos',
+        filterLabel: 'Filtros de pedidos',
+        filterCount: filterCount,
+        autofocus: autofocus,
+        onSearch:
+            onSearch ?? () => FocusManager.instance.primaryFocus?.unfocus(),
+        onFilters: onFilters ?? _openPedidosFiltersSheet,
+        onChanged: (_) => setState(() => _expandedRequestId = null),
+        onClear: () => setState(() {
+          _searchCtrl.clear();
+          _expandedRequestId = null;
+        }),
+      );
+
+  Future<void> _openCompactSearch(int filterCount) async {
+    final filters = await showModalBottomSheet<bool>(
+      context: context,
+      useRootNavigator: true,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: Padding(
+          padding:
+              EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheet).bottom),
+          child: _headerSearch(
+            filterCount: filterCount,
+            autofocus: true,
+            onSearch: () => Navigator.pop(sheet, false),
+            onFilters: () => Navigator.pop(sheet, true),
+          ),
+        ),
+      ),
+    );
+    if (mounted && filters == true) await _openPedidosFiltersSheet();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_loading && _rows.isEmpty) {
+    if (!_mobile && _loading && _rows.isEmpty) {
       return const AdminListSkeleton();
     }
-    if (_error != null) {
+    if (!_mobile && _error != null) {
       return LayoutBuilder(
         builder: (context, constraints) {
           return SingleChildScrollView(
@@ -1253,7 +1133,8 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
                       padding: const EdgeInsets.all(16),
                       child: Text(_error!),
                     ),
-                    TextButton(onPressed: _load, child: const Text('Reintentar')),
+                    TextButton(
+                        onPressed: _load, child: const Text('Reintentar')),
                   ],
                 ),
               ),
@@ -1267,9 +1148,14 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     // para poder cambiar a Entregados / Cancelados / Todos.
     final groups = _displayGroups;
     final filterBadge = _currentFiltersDraft().activePanelFilterCount;
+    final filterCount = filterBadge +
+        _paymentFilters.length +
+        _fulfillmentFilters.length +
+        (_pendingOnly ? 1 : 0) +
+        (_scope != PedidosListScope.enCurso && !_pendingOnly ? 1 : 0);
     final activeFilterChips = _buildActiveFilterChipsRow();
     final pendingBase = filterOrderGroupsBySignals(
-      groupAdminOrdersForDisplay(_filteredFlat),
+      _groupsMatchingSearch(),
       creditOnly: _creditOnly,
       replacementOnly: _replacementOnly,
     );
@@ -1280,16 +1166,23 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       viewerRole: AppHomeRole.administrador,
       groups: groups,
       selectedKey: _expandedRequestId,
-      onSelect: (key) => setState(() => _expandedRequestId = key),
+      onSelect: (key) {
+        FocusManager.instance.primaryFocus?.unfocus();
+        setState(() => _expandedRequestId = key);
+      },
       onClose: () => setState(() => _expandedRequestId = null),
       onClearFilters: _clearFilters,
       loading: _loading,
       onRefresh: _load,
-      emptyMessage: groups.isEmpty
-          ? (_pendingOnly
-              ? 'No hay pedidos por gestionar.'
-              : _emptyMessage)
-          : null,
+      emptyMessage: _error != null && groups.isEmpty
+          ? 'No pudimos cargar los pedidos.'
+          : _loading && groups.isEmpty
+              ? 'Cargando pedidos…'
+              : groups.isEmpty
+                  ? (_pendingOnly
+                      ? 'No hay pedidos por gestionar.'
+                      : _emptyMessage)
+                  : null,
       canCancelGroup: _groupCanAnular,
       onCancelGroup: (g) => _cancelGroup(context, g),
       resetKey: Object.hash(
@@ -1307,15 +1200,46 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
         Object.hashAll(_fulfillmentFilters),
       ),
       detailBuilder: (group) => _orderDetail(context, group),
+      mobileRowBuilder: _mobile
+          ? (entry, open) => AdminMobileOrderSummary(entry: entry, onOpen: open)
+          : null,
+      mobileDetailBuilder:
+          _mobile ? (group) => _orderDetail(context, group) : null,
+      headerBuilder: !_mobile
+          ? null
+          : (progress, _) => widget.mobileHeaderBuilder!(
+                _headerSearch(filterCount: filterCount),
+                () => _openCompactSearch(filterCount),
+                progress,
+              ),
       controls: LayoutBuilder(
         builder: (context, constraints) {
-          final mobile =
-              constraints.maxWidth < AppBreakpoints.mobileMenu;
-          final filterCount = filterBadge +
-              _paymentFilters.length +
-              _fulfillmentFilters.length +
-              (_pendingOnly ? 1 : 0) +
-              (_scope != PedidosListScope.enCurso && !_pendingOnly ? 1 : 0);
+          if (_mobile) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                OrdersListHeading(count: groups.length, mobileTitle: 'Pedidos'),
+                OrderPriorityControls(
+                  compact: true,
+                  scope: _scope,
+                  onScope: _onScopeChanged,
+                  pendingOnly: _pendingOnly,
+                  pendingCount: pendingCount,
+                  onPending: _showPendingOrders,
+                  pendingFirst: _pendingFirst,
+                  onSort: (value) => setState(() => _pendingFirst = value),
+                ),
+                if (activeFilterChips != null) activeFilterChips,
+                if (_error != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                        onPressed: _load, child: const Text('Reintentar')),
+                  ),
+              ],
+            );
+          }
+          final mobile = constraints.maxWidth < AppBreakpoints.mobileMenu;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1338,12 +1262,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
                   onScope: _onScopeChanged,
                   pendingOnly: _pendingOnly,
                   pendingCount: pendingCount,
-                  onPending: () => setState(() {
-                    _expandedRequestId = null;
-                    _scope = PedidosListScope.todos;
-                    _statusFilter = null;
-                    _pendingOnly = true;
-                  }),
+                  onPending: _showPendingOrders,
                   pendingFirst: _pendingFirst,
                   onSort: (value) => setState(() => _pendingFirst = value),
                 ),
@@ -1453,35 +1372,42 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     List<TransactionRequestModel> group,
   ) {
     final expandKey = checkoutGroupExpandKey(group);
-    final desktop =
-        MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
     return AdminExpandableOrderCard(
       key: ValueKey<String>('admin-order-detail-card-$expandKey'),
       workspaceDetail: true,
       request: group.first,
       checkoutGroupLines: group.length > 1 ? group : null,
       expanded: true,
-      onToggle: () => setState(() => _expandedRequestId = null),
+      onToggle: () {
+        OrderFloatingChat.close();
+        setState(() => _expandedRequestId = null);
+      },
       statusLabel: adminCheckoutGroupStatusLabel(group),
-      expandedFooter: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (_pendingSuspendedLines(group).isNotEmpty)
-            Padding(
+      mobileWorkspace: _mobile,
+      onMobileCancel: _mobile &&
+              _canCancelSingleOrder(group) &&
+              _anularMotolinkBusyId == null
+          ? () => _cancelGroup(context, group)
+          : null,
+      checkoutAction: _pendingSuspendedLines(group).isEmpty
+          ? null
+          : Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: OutlinedButton.icon(
                 onPressed: _anularMotolinkBusyId == null
                     ? () => _cancelSuspendedGroup(context, group)
                     : null,
                 icon: const LucideIcon(LucideGlyph.circlePause, size: 18),
-                label: const Text('Anular partidas pendientes'),
+                label: const Text('Anular pendientes de cuenta suspendida'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.red.shade800,
+                  foregroundColor: Theme.of(context).colorScheme.error,
                 ),
               ),
             ),
-          _buildExpandedFooter(context, group, includeTracking: !desktop),
-        ],
+      expandedFooter: (lines) => _buildExpandedFooter(
+        context,
+        lines,
+        isCheckoutGroup: group.length > 1,
       ),
       onRequestMutated: _load,
     );

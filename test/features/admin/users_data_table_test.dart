@@ -50,7 +50,7 @@ void main() {
     expect(find.textContaining('Crear / Invitar Usuario'), findsOneWidget);
     expect(find.text('Taller Moto Ruices'), findsOneWidget);
     expect(find.text('Proveedor'), findsWidgets);
-    expect(find.text('Taller comprador'), findsWidgets);
+    expect(find.text('Tienda minorista'), findsWidgets);
   });
 
   testWidgets('filtra por nombre en tiempo real', (tester) async {

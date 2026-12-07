@@ -248,8 +248,6 @@ class OrdersService {
     return query(fields);
   }
 
-  static String get _trSelectForListFlat => _trSelectMotoconecta();
-
   /// Solicitudes del aliado autenticado (todas).
   static Future<List<TransactionRequestModel>>
       fetchMyTransactionRequests() async {
@@ -468,27 +466,24 @@ class OrdersService {
       999,
     ).toUtc();
 
-    dynamic query = SupabaseAccess.client
-        .from('transaction_requests')
-        .select(_trSelectForListFlat)
-        .gte('created_at', fromUtc.toIso8601String())
-        .lte('created_at', toUtc.toIso8601String());
-
-    if (statuses != null && statuses.isNotEmpty) {
-      query = query.inFilter('status', statuses);
-    }
     final owner = ownerId?.trim();
-    if (owner != null && owner.isNotEmpty) {
-      query = query.eq('importador_id', owner);
-    }
+    final response = await _readOrders((fields) {
+      var query = SupabaseAccess.client
+          .from('transaction_requests')
+          .select(fields)
+          .gte('created_at', fromUtc.toIso8601String())
+          .lte('created_at', toUtc.toIso8601String());
 
-    final response =
-        await query.order('created_at', ascending: false).limit(limit);
-    final list = response as List<dynamic>;
-    return list
-        .map((row) => TransactionRequestModel.fromJson(
-            Map<String, dynamic>.from(row as Map)))
-        .toList();
+      if (statuses != null && statuses.isNotEmpty) {
+        query = query.inFilter('status', statuses);
+      }
+      if (owner != null && owner.isNotEmpty) {
+        query = query.eq('importador_id', owner);
+      }
+
+      return query.order('created_at', ascending: false).limit(limit);
+    });
+    return response.map(TransactionRequestModel.fromJson).toList();
   }
 
   /// Perfiles aliado e importador (mayorista) para cola de verificación admin.
@@ -1645,27 +1640,6 @@ class OrdersService {
     );
     if (raw is Map) return Map<String, dynamic>.from(raw);
     return <String, dynamic>{};
-  }
-
-  /// Admin: borra la línea. Con [deleteCheckoutGroup] borra el carrito completo.
-  /// [motivo] es obligatorio si alguna línea está entregada.
-  static Future<int> adminDeletePedido({
-    required String transactionRequestId,
-    bool deleteCheckoutGroup = false,
-    String? motivo,
-  }) async {
-    final note = motivo?.trim();
-    final raw = await SupabaseAccess.client.rpc(
-      'admin_delete_pedido',
-      params: <String, dynamic>{
-        'p_request_id': transactionRequestId,
-        'p_delete_checkout_group': deleteCheckoutGroup,
-        if (note != null && note.isNotEmpty) 'p_motivo': note,
-      },
-    );
-    if (raw is int) return raw;
-    if (raw is num) return raw.toInt();
-    return int.tryParse('$raw') ?? 0;
   }
 
   /// Admin B2B Conecta: anula un pedido ya aprobado / en curso (no pendiente ni entregado), con motivo.

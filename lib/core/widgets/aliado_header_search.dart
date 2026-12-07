@@ -6,10 +6,10 @@ import 'aliado_header_metrics.dart';
 class AliadoHeaderSearch extends StatelessWidget {
   const AliadoHeaderSearch({
     super.key,
-    required this.controller,
+    required TextEditingController this.controller,
     required this.hint,
     required this.onSearch,
-    required this.onFilters,
+    this.onFilters,
     this.autofocus = false,
     this.focusNode,
     this.onClear,
@@ -17,12 +17,28 @@ class AliadoHeaderSearch extends StatelessWidget {
     this.filterCount = 0,
     this.searchLabel = 'Buscar en el catálogo',
     this.filterLabel = 'Filtros del catálogo',
-  });
+  }) : _opensSearchRoute = false;
 
-  final TextEditingController controller;
+  const AliadoHeaderSearch.launcher({
+    super.key,
+    required this.hint,
+    required this.onSearch,
+    required this.searchLabel,
+  })  : controller = null,
+        onFilters = null,
+        autofocus = false,
+        focusNode = null,
+        onClear = null,
+        onChanged = null,
+        filterCount = 0,
+        filterLabel = 'Filtros',
+        _opensSearchRoute = true;
+
+  final TextEditingController? controller;
+  final bool _opensSearchRoute;
   final String hint;
   final VoidCallback onSearch;
-  final VoidCallback onFilters;
+  final VoidCallback? onFilters;
   final bool autofocus;
   final FocusNode? focusNode;
   final VoidCallback? onClear;
@@ -48,6 +64,9 @@ class AliadoHeaderSearch extends StatelessWidget {
         controller: controller,
         focusNode: focusNode,
         autofocus: autofocus,
+        readOnly: _opensSearchRoute,
+        canRequestFocus: !_opensSearchRoute,
+        onTap: _opensSearchRoute ? onSearch : null,
         textInputAction: TextInputAction.search,
         onChanged: onChanged,
         onSubmitted: (_) => onSearch(),
@@ -75,42 +94,44 @@ class AliadoHeaderSearch extends StatelessWidget {
     );
   }
 
-  Widget _searchActions(Color muted) {
-    final filters = Padding(
-      padding: const EdgeInsets.only(right: 4),
-      child: IconButton(
-        tooltip: filterCount == 0
-            ? filterLabel
-            : '$filterLabel ($filterCount activos)',
-        onPressed: onFilters,
-        style: IconButton.styleFrom(
-          minimumSize: const Size.square(44),
-          padding: EdgeInsets.zero,
-          foregroundColor: const Color(0xFF245DE6),
-        ),
-        icon: Badge(
-          isLabelVisible: filterCount > 0,
-          label: Text('$filterCount'),
-          child: const SizedBox.square(
-            dimension: 32,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: Color(0xFF245DE6),
-                shape: BoxShape.circle,
+  Widget? _searchActions(Color muted) {
+    final filters = onFilters == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: IconButton(
+              tooltip: filterCount == 0
+                  ? filterLabel
+                  : '$filterLabel ($filterCount activos)',
+              onPressed: onFilters,
+              style: IconButton.styleFrom(
+                minimumSize: const Size.square(44),
+                padding: EdgeInsets.zero,
+                foregroundColor: const Color(0xFF245DE6),
               ),
-              child: Center(
-                child: LucideIcon(LucideGlyph.slidersHorizontal,
-                    size: 17, color: Colors.white),
+              icon: Badge(
+                isLabelVisible: filterCount > 0,
+                label: Text('$filterCount'),
+                child: const SizedBox.square(
+                  dimension: 32,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Color(0xFF245DE6),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: LucideIcon(LucideGlyph.slidersHorizontal,
+                          size: 17, color: Colors.white),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      ),
-    );
+          );
     final clear = onClear;
     if (clear == null) return filters;
     return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: controller,
+      valueListenable: controller!,
       child: filters,
       builder: (context, value, child) => Row(
         mainAxisSize: MainAxisSize.min,
@@ -121,7 +142,7 @@ class AliadoHeaderSearch extends StatelessWidget {
               onPressed: clear,
               icon: LucideIcon(LucideGlyph.close, size: 17, color: muted),
             ),
-          child!,
+          if (child != null) child,
         ],
       ),
     );

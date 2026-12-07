@@ -13,6 +13,7 @@ import 'package:motolink_pro_app/features/payments/document_type_preference.dart
 import 'package:motolink_pro_app/features/payments/pago_metodo.dart';
 import 'package:motolink_pro_app/features/payments/pago_revision_estado.dart';
 import 'package:motolink_pro_app/features/admin/encomiendas_order_detail_view.dart';
+import 'admin_mobile_reports_widgets.dart';
 
 enum EncomiendasTableSort { product, date, amount, status }
 
@@ -26,6 +27,7 @@ class EncomiendasOrdersTable extends StatefulWidget {
     this.onRetry,
     this.onRefresh,
     this.pageSize = 10,
+    this.mobile = false,
   });
 
   final List<TransactionRequestModel> orders;
@@ -34,6 +36,7 @@ class EncomiendasOrdersTable extends StatefulWidget {
   final Future<void> Function()? onRetry;
   final Future<void> Function()? onRefresh;
   final int pageSize;
+  final bool mobile;
 
   @override
   State<EncomiendasOrdersTable> createState() => _EncomiendasOrdersTableState();
@@ -118,6 +121,47 @@ class _EncomiendasOrdersTableState extends State<EncomiendasOrdersTable> {
       pageIndex: _pageIndex,
       pageSize: _pageSize,
     );
+
+    if (widget.mobile) {
+      if (widget.errorMessage case final message?) {
+        return _ErrorBanner(
+          theme: theme,
+          message: message,
+          onRetry: widget.onRetry ?? widget.onRefresh,
+        );
+      }
+      if (widget.loading) {
+        return const Padding(
+          padding: EdgeInsets.all(16),
+          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        );
+      }
+      if (page.isEmpty) {
+        return AdminReportSurface(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text('Sin pedidos en el período filtrado.',
+                style: TextStyle(color: theme.textSecondary)),
+          ),
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final order in page) ...[
+            _MobileShipmentRow(order: order, onOpen: () => _openDetail(order)),
+            const SizedBox(height: 8),
+          ],
+          ListPageBar(
+            total: sorted.length,
+            pageIndex: _pageIndex,
+            pageSize: _pageSize,
+            compact: true,
+            onPageIndex: (index) => setState(() => _pageIndex = index),
+          ),
+        ],
+      );
+    }
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -207,6 +251,84 @@ class _EncomiendasOrdersTableState extends State<EncomiendasOrdersTable> {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _MobileShipmentRow extends StatelessWidget {
+  const _MobileShipmentRow({required this.order, required this.onOpen});
+
+  final TransactionRequestModel order;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    final id = order.id;
+    final reference = id.length > 8 ? id.substring(0, 8) : id;
+    final status = TransactionRequestStatus.labelEs(order.status);
+    final (background, foreground) = switch (order.status) {
+      TransactionRequestStatus.entregado => (theme.successBg, theme.successFg),
+      TransactionRequestStatus.enTransito ||
+      TransactionRequestStatus.enviado =>
+        (theme.warningBg, theme.warningFg),
+      _ => (theme.brandContainer, theme.textPrimary),
+    };
+    return AdminReportSurface(
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          child: Row(
+            children: [
+              AdminReportRowIcon(
+                  order.customerPickup ? LucideGlyph.store : LucideGlyph.truck),
+              const SizedBox(width: 9),
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('#${reference.toUpperCase()}',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w800, fontSize: 14)),
+                    Text(order.destinoEntregaLineaCompactaEs,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 12, color: theme.textSecondary)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                flex: 2,
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                        color: background,
+                        borderRadius: BorderRadius.circular(20)),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      child: Text(status,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              color: foreground,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 3),
+              LucideIcon(LucideGlyph.chevronRight,
+                  size: 16, color: theme.textSecondary),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -481,8 +603,8 @@ class _OrderRow extends StatelessWidget {
         if (_pagoLabel != null)
           softBadge(
             _pagoLabel!,
-            accent: order.pagoEstadoRevision?.trim() ==
-                PagoRevisionEstado.aprobado,
+            accent:
+                order.pagoEstadoRevision?.trim() == PagoRevisionEstado.aprobado,
           ),
         if (metodoLabel != null) softBadge(metodoLabel),
         if (hasRating)
@@ -637,11 +759,9 @@ class _OrderRow extends StatelessWidget {
   }
 
   String _amountLine({required double? bs, required double? rate}) {
-    final ref =
-        '${order.precioTotal.toStringAsFixed(2)} REF / USD';
+    final ref = '${order.precioTotal.toStringAsFixed(2)} REF / USD';
     if (bs != null) {
-      final rateLabel =
-          rate == null ? '' : ' · BCV ${rate.toStringAsFixed(2)}';
+      final rateLabel = rate == null ? '' : ' · BCV ${rate.toStringAsFixed(2)}';
       return '$ref\n${formatVesAmount(bs)}$rateLabel';
     }
     return ref;

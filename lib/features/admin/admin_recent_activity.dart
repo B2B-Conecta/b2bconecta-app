@@ -71,10 +71,12 @@ class AdminRecentActivitySnapshot {
   const AdminRecentActivitySnapshot({
     required this.items,
     this.isFallback = false,
+    this.loadFailed = false,
   });
 
   final List<RecentActivityItem> items;
   final bool isFallback;
+  final bool loadFailed;
 
   bool get isEmpty => items.isEmpty;
 
@@ -184,14 +186,16 @@ class AdminRecentActivity extends ChangeNotifier {
     int orderLimit = 16,
     int profileLimit = 12,
     int take = 8,
+    String? profileId,
+    bool useFallback = true,
   }) async {
     if (_loading || _disposed) return;
     _loading = true;
     notifyListeners();
     try {
       final results = await Future.wait([
-        _fetchRecentOrders(limit: orderLimit),
-        _fetchRecentProfiles(limit: profileLimit),
+        _fetchRecentOrders(limit: orderLimit, profileId: profileId),
+        _fetchRecentProfiles(limit: profileLimit, profileId: profileId),
       ]);
       if (_disposed) return;
       final merged = <RecentActivityItem>[
@@ -199,14 +203,17 @@ class AdminRecentActivity extends ChangeNotifier {
         ...results[1],
       ]..sort((a, b) => b.at.compareTo(a.at));
       final top = merged.take(take.clamp(1, 500)).toList();
-      if (top.isEmpty) {
+      if (top.isEmpty && useFallback) {
         _snapshot = AdminRecentActivitySnapshot.structuredFallback();
       } else {
         _snapshot = AdminRecentActivitySnapshot(items: top);
       }
     } catch (_) {
       if (_disposed) return;
-      if (_snapshot.isEmpty || _snapshot.isFallback) {
+      if (!useFallback) {
+        _snapshot = AdminRecentActivitySnapshot(
+            items: _snapshot.items, loadFailed: true);
+      } else if (_snapshot.isEmpty || _snapshot.isFallback) {
         _snapshot = AdminRecentActivitySnapshot.structuredFallback();
       }
     } finally {
@@ -219,15 +226,19 @@ class AdminRecentActivity extends ChangeNotifier {
 
   static Future<List<RecentActivityItem>> _fetchRecentOrders({
     int limit = 16,
+    String? profileId,
   }) async {
     const select = '''
 id, status, created_at, updated_at, checkout_group_id,
 aliado:profiles!transaction_requests_aliado_id_fkey ( business_name, logo_storage_path, role ),
 importador:profiles!transaction_requests_importador_id_fkey ( business_name, logo_storage_path, role )
 ''';
-    final raw = await SupabaseAccess.client
-        .from('transaction_requests')
-        .select(select)
+    var query =
+        SupabaseAccess.client.from('transaction_requests').select(select);
+    if (profileId != null) {
+      query = query.or('aliado_id.eq.$profileId,importador_id.eq.$profileId');
+    }
+    final raw = await query
         .order('updated_at', ascending: false)
         .limit(limit.clamp(1, 200));
     final list = raw as List<dynamic>;
@@ -268,8 +279,7 @@ importador:profiles!transaction_requests_importador_id_fkey ( business_name, log
 
       final aliadoLogo = aliado?['logo_storage_path']?.toString();
       final importerLogo = importador?['logo_storage_path']?.toString();
-      final logo =
-          actorIsAliado ? aliadoLogo : (importerLogo ?? aliadoLogo);
+      final logo = actorIsAliado ? aliadoLogo : (importerLogo ?? aliadoLogo);
 
       final ref = _orderRef(map['checkout_group_id']?.toString() ?? id);
       final kind = isNew
@@ -287,9 +297,7 @@ importador:profiles!transaction_requests_importador_id_fkey ( business_name, log
           description: description,
           at: at.toLocal(),
           logoStoragePath: logo,
-          actorRole: actorIsAliado
-              ? 'aliado'
-              : importador?['role']?.toString(),
+          actorRole: actorIsAliado ? 'aliado' : importador?['role']?.toString(),
         ),
       );
     }
@@ -298,13 +306,14 @@ importador:profiles!transaction_requests_importador_id_fkey ( business_name, log
 
   static Future<List<RecentActivityItem>> _fetchRecentProfiles({
     int limit = 12,
+    String? profileId,
   }) async {
-    final raw = await SupabaseAccess.client
-        .from('profiles')
-        .select(
+    final query = SupabaseAccess.client.from('profiles').select(
           'id, business_name, role, account_access_status, created_at, logo_storage_path',
-        )
-        .inFilter('role', const ['aliado', 'importador'])
+        );
+    final raw = await (profileId == null
+            ? query.inFilter('role', const ['aliado', 'importador'])
+            : query.eq('id', profileId))
         .order('created_at', ascending: false)
         .limit(limit.clamp(1, 100));
     final list = raw as List<dynamic>;

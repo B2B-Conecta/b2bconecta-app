@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/features/catalog/catalog_filters.dart';
 import 'package:motolink_pro_app/features/payments/document_type_preference.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
@@ -13,16 +15,20 @@ import 'executive_summary_cards.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_filter_utils.dart';
+import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
+import 'admin_mobile_reports_widgets.dart';
 
 /// Reportes de encomiendas: facturación (preferencia de documento) y métricas gerenciales.
 class AdminEncomiendasReportPanel extends StatefulWidget {
   const AdminEncomiendasReportPanel({
     super.key,
     this.embeddedInHub = false,
+    this.mobile = false,
   });
 
   /// Cuando vive dentro de [AdminReportsHubPanel] (sin tabs internas).
   final bool embeddedInHub;
+  final bool mobile;
 
   @override
   State<AdminEncomiendasReportPanel> createState() =>
@@ -35,6 +41,7 @@ class _AdminEncomiendasReportPanelState
   List<TransactionRequestModel> _filtered = [];
   List<ImporterOption> _importers = [];
   bool _loading = false;
+  int _loadGeneration = 0;
   String? _error;
 
   late DateTime _desde;
@@ -60,17 +67,22 @@ class _AdminEncomiendasReportPanelState
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
-    _hasta = DateTime(now.year, now.month, now.day);
-    _desde = _hasta.subtract(const Duration(days: 90));
-    _periodPreset = EncomiendasPeriodPreset.d90;
+    _loading = widget.mobile;
+    _resetPeriod();
     _searchCtrl.addListener(_applyLocalFilters);
     _bootstrap();
   }
 
   Future<void> _bootstrap() async {
     await _reloadImporters();
-    await _load();
+    if (mounted && _loadGeneration == 0) await _load();
+  }
+
+  void _resetPeriod() {
+    final now = DateTime.now();
+    _hasta = DateTime(now.year, now.month, now.day);
+    _desde = _hasta.subtract(Duration(days: widget.mobile ? 29 : 90));
+    _periodPreset = widget.mobile ? EncomiendasPeriodPreset.d30 : EncomiendasPeriodPreset.d90;
   }
 
   Future<void> _reloadImporters() async {
@@ -89,6 +101,7 @@ class _AdminEncomiendasReportPanelState
   }
 
   Future<void> _load() async {
+    final generation = ++_loadGeneration;
     setState(() {
       _loading = true;
       _error = null;
@@ -101,16 +114,17 @@ class _AdminEncomiendasReportPanelState
         statuses: statuses,
         ownerId: _ownerId,
       );
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _raw = rows;
         _loading = false;
       });
       _applyLocalFilters();
     } catch (e) {
-      if (!mounted) return;
+      if (kDebugMode) debugPrint('Error al cargar Encomiendas: $e');
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
-        _error = e.toString();
+        _error = 'No pudimos cargar el reporte de encomiendas.';
         _loading = false;
       });
     }
@@ -160,10 +174,7 @@ class _AdminEncomiendasReportPanelState
       _docPrefFilter = 'all';
       _topSoldLimit = null;
       _searchCtrl.clear();
-      _periodPreset = EncomiendasPeriodPreset.d90;
-      final now = DateTime.now();
-      _hasta = DateTime(now.year, now.month, now.day);
-      _desde = _hasta.subtract(const Duration(days: 90));
+      _resetPeriod();
     });
     _load();
   }
@@ -189,7 +200,7 @@ class _AdminEncomiendasReportPanelState
     setState(() {
       _periodPreset = preset;
       _hasta = end;
-      _desde = end.subtract(Duration(days: days));
+      _desde = end.subtract(Duration(days: widget.mobile ? days - 1 : days));
     });
     _load();
   }
@@ -229,6 +240,7 @@ class _AdminEncomiendasReportPanelState
 
   Widget _buildFiltersBar() {
     return EncomiendasFiltersBar(
+      mobile: widget.mobile,
       desde: _desde,
       hasta: _hasta,
       periodPreset: _periodPreset,
@@ -585,7 +597,83 @@ class _AdminEncomiendasReportPanelState
 
   @override
   Widget build(BuildContext context) {
+    if (widget.mobile) return _buildMobileReport(context);
     return _buildEncomiendasBody();
+  }
+
+  Widget _buildMobileReport(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    final inTransit = _filtered.where((row) =>
+        row.status == TransactionRequestStatus.enTransito ||
+        row.status == TransactionRequestStatus.enviado).length;
+    final delivered = _filtered
+        .where((row) => row.status == TransactionRequestStatus.entregado).length;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(12, 8, 12, 16 + MediaQuery.paddingOf(context).bottom),
+        children: [
+          _buildFiltersBar(),
+          const SizedBox(height: 7),
+          const AdminReportTitle('Resumen de envíos'),
+          const SizedBox(height: 10),
+          if (_loading && _raw.isEmpty)
+            const LinearProgressIndicator(minHeight: 2)
+          else if (_error == null)
+            AdminReportMetrics([
+              (label: 'Envíos', value: '${_filtered.length}', color: null),
+              (label: 'En tránsito', value: '$inTransit', color: null),
+              (label: 'Entregados', value: '$delivered', color: theme.successFg),
+            ]),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: _filtered.isEmpty || _exporting || _loading || _error != null
+                ? null : _exportExcel,
+            icon: _exporting
+                ? const SizedBox.square(dimension: 17, child: CircularProgressIndicator(strokeWidth: 2))
+                : const LucideIcon(LucideGlyph.download, size: 18),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 46),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              side: BorderSide(
+                  color: _filtered.isEmpty || _loading || _exporting || _error != null
+                      ? theme.borderStrong
+                      : AppColors.primaryAction),
+              foregroundColor: AppColors.primaryAction,
+              textStyle: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            label: Text(_exporting ? 'Exportando…' : 'Exportar Excel'),
+          ),
+          const SizedBox(height: 16),
+          const AdminReportTitle('Envíos del período'),
+          const SizedBox(height: 10),
+          EncomiendasOrdersTable(
+            mobile: true,
+            orders: _filtered,
+            loading: _loading,
+            errorMessage: _error,
+            onRetry: _load,
+          ),
+          if (!_loading && _error == null && _filtered.isNotEmpty)
+            ExpansionTile(
+              key: const PageStorageKey('mobile-shipping-report-more'),
+              tilePadding: EdgeInsets.zero,
+              title: const Text('Más datos del reporte'),
+              children: [
+                _summary(),
+                const SizedBox(height: 12),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Productos más vendidos', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                const SizedBox(height: 8),
+                _topSoldProductsSection(),
+              ],
+            ),
+        ],
+      ),
+    );
   }
 }
 

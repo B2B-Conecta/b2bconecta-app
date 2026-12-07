@@ -3,32 +3,27 @@ import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
-import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/features/reputation/order_rating_eligibility.dart';
-import 'admin_checkout_group_master_header.dart';
-import 'package:motolink_pro_app/features/orders/shared/courier_timeline_widget.dart';
+import 'package:motolink_pro_app/features/orders/shared/admin_order_panel_utils.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_card_collapsible_layout.dart';
 import 'package:motolink_pro_app/features/commissions/order_commission_summary.dart';
 import 'package:motolink_pro_app/features/orders/importador/importer_aliado_solicitud_section.dart';
-import 'package:motolink_pro_app/features/orders/shared/order_delivery_stepper.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_detail_layout.dart';
-import 'admin_recalc_tasa_bcv_button.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_list_entry.dart';
+import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
+import 'package:motolink_pro_app/features/payments/pago_revision_estado.dart';
+import 'admin_mobile_order_detail.dart';
 import 'admin_order_alert_sheet.dart';
+import 'admin_order_provider_selector.dart';
+import 'admin_order_tracking.dart';
+import 'admin_recalc_tasa_bcv_button.dart';
 import 'transaction_request_admin_sections.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_chat_launch.dart';
 
 /// Alias de producto del detalle de pedido admin (`/admin/orders/detail`).
 typedef OrderDetailModule = AdminExpandableOrderCard;
-
-String _adminHistoryLineLabel(TransactionRequestModel line) {
-  final supplier = (line.ownerBusinessName ?? '').trim();
-  final product = (line.productName ?? '').trim();
-  if (supplier.isEmpty) return product.isEmpty ? 'Partida' : product;
-  if (product.isEmpty) return supplier;
-  return '$supplier · $product';
-}
 
 Widget _adminOrderAlertButton(
   BuildContext context,
@@ -55,7 +50,7 @@ Widget _adminOrderAlertButton(
 }
 
 /// Ficha compacta admin: una línea o carrito completo (`checkout_group_id`).
-class AdminExpandableOrderCard extends StatelessWidget {
+class AdminExpandableOrderCard extends StatefulWidget {
   const AdminExpandableOrderCard({
     super.key,
     required this.request,
@@ -67,6 +62,9 @@ class AdminExpandableOrderCard extends StatelessWidget {
     this.expandedFooter,
     this.onRequestMutated,
     this.workspaceDetail = false,
+    this.mobileWorkspace = false,
+    this.onMobileCancel,
+    this.checkoutAction,
   });
 
   final TransactionRequestModel request;
@@ -78,25 +76,67 @@ class AdminExpandableOrderCard extends StatelessWidget {
 
   /// Detalle a pantalla completa vía [OrderWorkspace] (sin accordion).
   final bool workspaceDetail;
+  final bool mobileWorkspace;
+  final VoidCallback? onMobileCancel;
+  final Widget? checkoutAction;
   final VoidCallback onToggle;
   final String statusLabel;
-  final Widget? expandedFooter;
+  final Widget Function(List<TransactionRequestModel> lines)? expandedFooter;
   final VoidCallback? onRequestMutated;
 
   @override
-  Widget build(BuildContext context) {
-    final lines = (checkoutGroupLines != null && checkoutGroupLines!.isNotEmpty)
-        ? checkoutGroupLines!
-        : <TransactionRequestModel>[request];
-    final isCheckoutGroup = lines.length > 1;
-    final r = request;
-    final showBody = workspaceDetail || expanded;
+  State<AdminExpandableOrderCard> createState() =>
+      _AdminExpandableOrderCardState();
+}
 
-    if (workspaceDetail) {
+class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
+  AdminOrderProviderKey? _selectedProvider;
+
+  @override
+  Widget build(BuildContext context) {
+    final checkoutLines = widget.checkoutGroupLines;
+    final orderLines = checkoutLines != null && checkoutLines.isNotEmpty
+        ? checkoutLines
+        : [widget.request];
+    final providers = adminOrderProviders(orderLines);
+    final selected = providers.containsKey(_selectedProvider)
+        ? _selectedProvider!
+        : providers.keys.first;
+    _selectedProvider = selected;
+    final lines = providers[selected]!;
+    final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
+    final selector = providers.length > 1
+        ? AdminOrderProviderSelector(
+            providers: providers,
+            selected: selected,
+            mobile: mobile,
+            onSelected: (key) {
+              if (key == selected) return;
+              OrderFloatingChat.close();
+              setState(() => _selectedProvider = key);
+            },
+          )
+        : null;
+    final paymentActions = widget.expandedFooter == null
+        ? null
+        : KeyedSubtree(
+            key: ValueKey(selected),
+            child: widget.expandedFooter!(lines),
+          );
+    final recalc = AdminRecalcTasaBcvButton(
+      lines: orderLines,
+      onDone: widget.onRequestMutated,
+      allProviders: selector != null,
+    );
+
+    if (widget.workspaceDetail) {
       return _buildWorkspaceDetail(
         context,
         lines: lines,
-        isCheckoutGroup: isCheckoutGroup,
+        reference: OrderListEntry(orderLines).reference,
+        selector: selector,
+        paymentActions: paymentActions,
+        recalc: recalc,
       );
     }
 
@@ -104,8 +144,8 @@ class AdminExpandableOrderCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.hardEdge,
-      color: highlighted ? theme.brandContainer : theme.surfaceCard,
-      shape: highlighted
+      color: widget.highlighted ? theme.brandContainer : theme.surfaceCard,
+      shape: widget.highlighted
           ? RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
               side: BorderSide(
@@ -122,23 +162,22 @@ class AdminExpandableOrderCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           OrderSummaryHeader(
-            lines: lines,
+            lines: orderLines,
             viewerRole: AppHomeRole.administrador,
-            expanded: showBody,
-            onToggle: onToggle,
-            statusLabel: statusLabel,
+            expanded: widget.expanded,
+            onToggle: widget.onToggle,
+            statusLabel: widget.statusLabel,
             showToggle: true,
             detailSummary: false,
             onCancel: null,
             cancelBusy: false,
             chatAction: _chatButton(
               context,
-              lines: lines,
-              isCheckoutGroup: isCheckoutGroup,
+              lines: widget.expanded ? lines : orderLines,
               showLabel: false,
             ),
           ),
-          if (showBody) ...[
+          if (widget.expanded) ...[
             const Divider(height: 1),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
@@ -147,33 +186,24 @@ class AdminExpandableOrderCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const SizedBox(height: kOrderCardSectionGap),
-                  if (lines.any(
-                    (line) => TransactionRequestStatus
-                        .isAdminBandejaOperational(line.status),
-                  )) ...[
-                    _adminOrderAlertButton(
-                      context,
-                      lines.firstWhere(
-                        (line) => TransactionRequestStatus
-                            .isAdminBandejaOperational(line.status),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
+                  if (selector != null) ...[
+                    selector,
+                    const SizedBox(height: kOrderCardSectionGap),
                   ],
-                  AdminRecalcTasaBcvButton(
-                    lines: lines,
-                    onDone: onRequestMutated,
+                  if (widget.checkoutAction case final action?) action,
+                  recalc,
+                  ..._legacyAccordionSections(lines),
+                  const SizedBox(height: kOrderCardSectionGap),
+                  OrderCardCollapsibleSection(
+                    title: 'Seguimiento',
+                    child: AdminOrderTracking(
+                        lines: lines,
+                        mobile: MediaQuery.sizeOf(context).width <
+                            AppBreakpoints.mobileMenu),
                   ),
-                  if (isCheckoutGroup)
-                    AdminCheckoutGroupMasterHeader(
-                      lines: lines,
-                      onMutated: onRequestMutated,
-                    )
-                  else
-                    ..._legacyAccordionSections(r),
-                  if (expandedFooter != null) ...[
+                  if (paymentActions != null) ...[
                     const SizedBox(height: 12),
-                    expandedFooter!,
+                    paymentActions,
                   ],
                 ],
               ),
@@ -187,83 +217,23 @@ class AdminExpandableOrderCard extends StatelessWidget {
   Widget _buildWorkspaceDetail(
     BuildContext context, {
     required List<TransactionRequestModel> lines,
-    required bool isCheckoutGroup,
+    required String reference,
+    required Widget? selector,
+    required Widget? paymentActions,
+    required Widget recalc,
   }) {
     final theme = B2BThemeExtension.of(context);
     final desktop =
         MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
-    final sameShipping = lines.every((l) => l.status == lines.first.status);
-    final historyLines = sameShipping ? [lines.first] : lines;
-    // Escritorio: una sola barra de fases y los hitos. El panel estrecho
-    // conserva el historial plegado.
+    final alertLine = lines
+        .where((line) =>
+            TransactionRequestStatus.isAdminBandejaOperational(line.status))
+        .firstOrNull;
     final tracking = OrderDetailSection(
       title: 'Seguimiento',
       icon: Icons.local_shipping_outlined,
       tonal: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          OrderDeliveryStepper(lines: lines),
-          if (desktop) ...[
-            const SizedBox(height: 12),
-            for (var i = 0; i < historyLines.length; i++) ...[
-              if (i > 0) const SizedBox(height: 12),
-              if (historyLines.length > 1)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Text(
-                    _adminHistoryLineLabel(historyLines[i]),
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: theme.textPrimary,
-                    ),
-                  ),
-                ),
-              CourierTimelineWidget(
-                request: historyLines[i],
-                compact: true,
-                viewerRole: AppHomeRole.administrador,
-                showHeading: false,
-                embedded: true,
-                showProgressBar: false,
-              ),
-            ],
-          ] else ...[
-            const SizedBox(height: 4),
-            Theme(
-              data: Theme.of(context)
-                  .copyWith(dividerColor: theme.borderSubtle),
-              child: ExpansionTile(
-                key: PageStorageKey('admin-history-${lines.first.id}'),
-                tilePadding: EdgeInsets.zero,
-                childrenPadding: const EdgeInsets.only(top: 4, bottom: 2),
-                initiallyExpanded: false,
-                title: Text(
-                  'Historial del envío',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: theme.textSecondary,
-                  ),
-                ),
-                children: [
-                  for (final line in lines)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: CourierTimelineWidget(
-                        request: line,
-                        compact: true,
-                        viewerRole: AppHomeRole.administrador,
-                        showHeading: lines.length > 1,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
+      child: AdminOrderTracking(lines: lines, mobile: !desktop),
     );
     final payments = OrderDetailSection(
       title: 'Pagos y gestión',
@@ -271,36 +241,22 @@ class AdminExpandableOrderCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Estado del pago, comprobantes y acciones administrativas.',
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.35,
-              color: theme.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 10),
-          if (lines.any(
-            (line) => TransactionRequestStatus
-                .isAdminBandejaOperational(line.status),
-          )) ...[
-            _adminOrderAlertButton(
-              context,
-              lines.firstWhere(
-                (line) => TransactionRequestStatus
-                    .isAdminBandejaOperational(line.status),
+          if (!widget.mobileWorkspace) ...[
+            Text(
+              'Estado del pago, comprobantes y acciones administrativas.',
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.35,
+                color: theme.textSecondary,
               ),
             ),
             const SizedBox(height: 10),
           ],
-          AdminRecalcTasaBcvButton(
-            lines: lines,
-            onDone: onRequestMutated,
-          ),
-          if (expandedFooter != null) ...[
-            const SizedBox(height: 8),
-            expandedFooter!,
+          if (alertLine != null) ...[
+            _adminOrderAlertButton(context, alertLine),
+            const SizedBox(height: 10),
           ],
+          if (paymentActions != null) paymentActions,
         ],
       ),
     );
@@ -311,6 +267,7 @@ class AdminExpandableOrderCard extends StatelessWidget {
         lines: lines,
         compact: false,
         viewer: PedidoDesgloseViewer.importador,
+        showImporterGroupHeaders: false,
         hideSectionTitle: true,
         showPrecioHelp: false,
       ),
@@ -320,10 +277,7 @@ class AdminExpandableOrderCard extends StatelessWidget {
       title: 'Datos de entrega',
       icon: Icons.location_on_outlined,
       flat: true,
-      child: TransactionRequestDestinoEntregaSection(
-        request: lines.first,
-        hideSectionTitle: true,
-      ),
+      child: _deliveryFor(lines),
     );
     final parties = OrderDetailSection(
       title: 'Partes del pedido',
@@ -332,7 +286,6 @@ class AdminExpandableOrderCard extends StatelessWidget {
       child: TransactionRequestPartiesContactSection(
         request: lines.first,
         embedded: true,
-        orderLines: desktop ? lines : null,
       ),
     );
     final commission = orderCardCommissionSubtitle(lines) == null
@@ -363,7 +316,7 @@ class AdminExpandableOrderCard extends StatelessWidget {
                   child: TransactionRequestAliadoExperienceAdminSection(
                     request: line,
                     hideSectionTitle: true,
-                    onMutated: onRequestMutated,
+                    onMutated: widget.onRequestMutated,
                   ),
                 ),
             ],
@@ -385,7 +338,7 @@ class AdminExpandableOrderCard extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: TransactionRequestImporterRatingAdminSection(
                     request: line,
-                    onMutated: onRequestMutated,
+                    onMutated: widget.onRequestMutated,
                   ),
                 ),
             ],
@@ -393,10 +346,37 @@ class AdminExpandableOrderCard extends StatelessWidget {
         ),
     ];
 
+    if (widget.mobileWorkspace) {
+      final paymentStates = lines.map(_mobilePaymentLabel).toSet();
+      return AdminMobileOrderDetail(
+        entry: OrderListEntry(lines, viewerRole: AppHomeRole.administrador),
+        reference: reference,
+        providerSelector: selector,
+        orderActions: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.checkoutAction case final action?) action,
+            recalc
+          ],
+        ),
+        onBack: widget.onToggle,
+        onChat: () => _openOrderChat(context, lines),
+        contacts: parties.child,
+        tracking: tracking,
+        products: products.child,
+        delivery: delivery.child,
+        payment: payments.child,
+        paymentStatus:
+            paymentStates.length == 1 ? paymentStates.single : 'Varios estados',
+        extras: [if (commission != null) commission, ...ratings],
+        onCancel: widget.onMobileCancel,
+      );
+    }
+
     final primary = <Widget>[
       tracking,
-      payments,
       products,
+      payments,
     ];
     final secondary = <Widget>[
       delivery,
@@ -408,35 +388,34 @@ class AdminExpandableOrderCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (selector != null) ...[
+          selector,
+          const SizedBox(height: 12),
+        ],
         OrderSummaryHeader(
           lines: lines,
           viewerRole: AppHomeRole.administrador,
           expanded: true,
-          onToggle: onToggle,
-          statusLabel: statusLabel,
+          onToggle: widget.onToggle,
+          statusLabel: adminCheckoutGroupStatusLabel(lines),
           showToggle: false,
           detailSummary: true,
           showRoutineGuidance: false,
           actionsInHeader: true,
           onCancel: null,
           cancelBusy: false,
-          chatAction: desktop
-              ? null
-              : _chatButton(
-                  context,
-                  lines: lines,
-                  isCheckoutGroup: isCheckoutGroup,
-                  showLabel: false,
-                ),
+          chatAction: _chatButton(context, lines: lines, showLabel: false),
         ),
         const SizedBox(height: 12),
+        if (widget.checkoutAction case final action?) action,
+        recalc,
         OrderDetailColumns(
           primary: primary,
           secondary: secondary,
           mobileOrder: [
             tracking,
-            payments,
             products,
+            payments,
             delivery,
             parties,
             if (commission != null) commission,
@@ -447,7 +426,39 @@ class AdminExpandableOrderCard extends StatelessWidget {
     );
   }
 
-  List<Widget> _legacyAccordionSections(TransactionRequestModel r) {
+  Widget _deliveryFor(List<TransactionRequestModel> lines) {
+    final destinations = <(bool, String), List<TransactionRequestModel>>{};
+    for (final line in lines) {
+      final key = (line.customerPickup, line.destinoEntregaTextoParaMapa);
+      (destinations[key] ??= []).add(line);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, group) in destinations.values.indexed) ...[
+          if (index > 0) const Divider(height: 18),
+          if (destinations.length > 1)
+            Text(
+              group
+                  .map((line) =>
+                      line.productName ??
+                      line.productSku ??
+                      'Partida ${line.id.split('-').first}')
+                  .join(' · '),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          TransactionRequestDestinoEntregaSection(
+            request: group.first,
+            hideSectionTitle: true,
+          ),
+        ],
+      ],
+    );
+  }
+
+  List<Widget> _legacyAccordionSections(List<TransactionRequestModel> lines) {
+    final r = lines.first;
     return [
       OrderCardCollapsibleSection(
         title: 'Partes del pedido',
@@ -463,36 +474,33 @@ class AdminExpandableOrderCard extends StatelessWidget {
       OrderCardCollapsibleSection(
         title: 'Entrega',
         subtitle: r.destinoEntregaLineaCompactaEs,
-        child: TransactionRequestDestinoEntregaSection(
-          request: r,
-          hideSectionTitle: true,
-        ),
+        child: _deliveryFor(lines),
       ),
       const SizedBox(height: kOrderCardSectionGap),
       OrderCardCollapsibleSection(
         title: 'Productos',
         subtitle: orderCardProductosSubtitle(
-          [r],
+          lines,
           viewer: PedidoDesgloseViewer.importador,
         ),
         initiallyExpanded: orderCardProductsInitiallyExpanded(r.status),
         child: TransactionRequestProductosDesgloseSection(
-          lines: [r],
+          lines: lines,
           compact: true,
           viewer: PedidoDesgloseViewer.importador,
           hideSectionTitle: true,
           showPrecioHelp: false,
         ),
       ),
-      if (orderCardCommissionSubtitle([r]) != null) ...[
+      if (orderCardCommissionSubtitle(lines) != null) ...[
         const SizedBox(height: kOrderCardSectionGap),
         OrderCardCollapsibleSection(
           title: 'Comisión B2B Conecta',
-          subtitle: orderCardCommissionSubtitle([r]),
+          subtitle: orderCardCommissionSubtitle(lines),
           infoMessage:
               'Comisión devengada o estimada según el estado del pedido.',
           child: OrderCommissionSummary(
-            lines: orderLinesEligibleForCommission([r]),
+            lines: orderLinesEligibleForCommission(lines),
             suppressOuterTitle: true,
           ),
         ),
@@ -510,7 +518,7 @@ class AdminExpandableOrderCard extends StatelessWidget {
           child: TransactionRequestAliadoExperienceAdminSection(
             request: r,
             hideSectionTitle: true,
-            onMutated: onRequestMutated,
+            onMutated: widget.onRequestMutated,
           ),
         ),
       ],
@@ -522,47 +530,47 @@ class AdminExpandableOrderCard extends StatelessWidget {
           subtitle: 'A la tienda minorista de este pedido',
           child: TransactionRequestImporterRatingAdminSection(
             request: r,
-            onMutated: onRequestMutated,
+            onMutated: widget.onRequestMutated,
           ),
         ),
       ],
-      const SizedBox(height: kOrderCardSectionGap),
-      OrderCardCollapsibleSection(
-        title: 'Seguimiento',
-        subtitle: orderCardTimelineSubtitle(r),
-        initiallyExpanded: orderCardTimelineInitiallyExpanded(r),
-        child: CourierTimelineWidget(
-          request: r,
-          compact: true,
-          viewerRole: AppHomeRole.administrador,
-          showHeading: false,
-        ),
-      ),
     ];
   }
 
   Widget _chatButton(
     BuildContext context, {
     required List<TransactionRequestModel> lines,
-    required bool isCheckoutGroup,
     required bool showLabel,
   }) {
     return OrderChatIconButton(
       showLabel: showLabel,
       relatedOrderIds: lines.map((e) => e.id).toList(),
-      onOpen: () {
-        showOrderChatSheet(
-          context: context,
-          transactionRequestId: lines.first.id,
-          mergedThreadRequestIds:
-              isCheckoutGroup ? lines.map((e) => e.id).toList() : null,
-          orderLines: lines,
-          allowReplyAsAliado: false,
-          allowReplyAsAdmin: true,
-          title: 'Chat del pedido',
-          onThreadChanged: onRequestMutated,
-        );
-      },
+      onOpen: () => _openOrderChat(context, lines),
     );
+  }
+
+  void _openOrderChat(
+      BuildContext context, List<TransactionRequestModel> lines) {
+    showOrderChatSheet(
+      context: context,
+      transactionRequestId: lines.first.id,
+      mergedThreadRequestIds:
+          lines.length > 1 ? lines.map((e) => e.id).toList() : null,
+      orderLines: lines,
+      allowReplyAsAliado: false,
+      allowReplyAsAdmin: true,
+      title: 'Chat del pedido',
+      onThreadChanged: widget.onRequestMutated,
+    );
+  }
+
+  static String _mobilePaymentLabel(TransactionRequestModel line) {
+    if (line.status == TransactionRequestStatus.rechazado) return 'Cancelado';
+    return switch (line.pagoEstadoRevisionEfectivo) {
+      PagoRevisionEstado.aprobado => 'Pago confirmado',
+      PagoRevisionEstado.enRevision => 'Pago en revisión',
+      PagoRevisionEstado.rechazado => 'Pago rechazado',
+      _ => line.hasProveedorFactura ? 'Pago pendiente' : 'Factura pendiente',
+    };
   }
 }

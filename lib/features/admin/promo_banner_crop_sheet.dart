@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/features/catalog/promo_banner_layout.dart';
 
 /// Resultado del recorte obligatorio de una valla.
@@ -308,8 +309,12 @@ class _PromoBannerCropDialogState extends State<_PromoBannerCropDialog> {
                             _controller.crop();
                           },
                     style: FilledButton.styleFrom(
-                      backgroundColor: theme.brand,
-                      foregroundColor: theme.surfaceCard,
+                      backgroundColor: size.width < AppBreakpoints.mobileMenu
+                          ? null
+                          : theme.brand,
+                      foregroundColor: size.width < AppBreakpoints.mobileMenu
+                          ? null
+                          : theme.surfaceCard,
                     ),
                     icon: _busy
                         ? SizedBox(

@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:motolink_pro_app/app/app_scaffold_messenger.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/auth/auth_service.dart';
+import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/admin/admin_security_prefs.dart';
 
@@ -357,6 +358,7 @@ class _SecuritySettingsTabState extends State<SecuritySettingsTab>
   Widget build(BuildContext context) {
     super.build(context);
     final theme = B2BThemeExtension.of(context);
+    final mobile = AppBreakpoints.usesMobileShell(context);
 
     if (_loadingPrefs) {
       return Center(
@@ -484,11 +486,13 @@ class _SecuritySettingsTabState extends State<SecuritySettingsTab>
                         onPressed:
                             _saving || !_canUpdatePassword ? null : _updatePassword,
                         style: FilledButton.styleFrom(
-                          backgroundColor: theme.brand,
-                          foregroundColor: theme.surfaceCard,
-                          disabledBackgroundColor: theme.brand.withOpacity(0.5),
-                          disabledForegroundColor:
-                              theme.surfaceCard.withOpacity(0.85),
+                          backgroundColor: mobile ? null : theme.brand,
+                          foregroundColor: mobile ? null : theme.surfaceCard,
+                          disabledBackgroundColor:
+                              mobile ? null : theme.brand.withOpacity(0.5),
+                          disabledForegroundColor: mobile
+                              ? null
+                              : theme.surfaceCard.withOpacity(0.85),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -499,7 +503,8 @@ class _SecuritySettingsTabState extends State<SecuritySettingsTab>
                                 height: 22,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2.5,
-                                  color: theme.surfaceCard,
+                                  color:
+                                      mobile ? Colors.white : theme.surfaceCard,
                                 ),
                               )
                             : const Text(
@@ -675,6 +680,7 @@ class _TwoFactorSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mobile = AppBreakpoints.usesMobileShell(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -860,9 +866,10 @@ class _TwoFactorSection extends StatelessWidget {
                           ? null
                           : onConfirm,
                       style: FilledButton.styleFrom(
-                        backgroundColor: theme.brand,
-                        foregroundColor: theme.surfaceCard,
-                        disabledBackgroundColor: theme.brand.withOpacity(0.5),
+                        backgroundColor: mobile ? null : theme.brand,
+                        foregroundColor: mobile ? null : theme.surfaceCard,
+                        disabledBackgroundColor:
+                            mobile ? null : theme.brand.withOpacity(0.5),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -873,7 +880,8 @@ class _TwoFactorSection extends StatelessWidget {
                               height: 20,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2.4,
-                                color: theme.surfaceCard,
+                                color:
+                                    mobile ? Colors.white : theme.surfaceCard,
                               ),
                             )
                           : const Text(

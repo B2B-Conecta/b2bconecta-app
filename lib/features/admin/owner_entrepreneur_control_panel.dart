@@ -306,8 +306,14 @@ class _OwnerEntrepreneurControlPanelState
             FilledButton.icon(
               onPressed: _busy ? null : _pickExtend,
               style: FilledButton.styleFrom(
-                backgroundColor: theme.brand,
-                foregroundColor: theme.surfaceCard,
+                backgroundColor: MediaQuery.sizeOf(context).width <
+                        AppBreakpoints.mobileMenu
+                    ? null
+                    : theme.brand,
+                foregroundColor: MediaQuery.sizeOf(context).width <
+                        AppBreakpoints.mobileMenu
+                    ? null
+                    : theme.surfaceCard,
                 minimumSize: const Size.fromHeight(44),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),

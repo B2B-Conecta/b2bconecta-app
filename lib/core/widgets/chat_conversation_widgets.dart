@@ -169,7 +169,7 @@ class ChatConversationNotice extends StatelessWidget {
           children: [
             icon == null
                 ? LucideIcon(
-                    LucideGlyph.messageSquare,
+                    LucideGlyph.messageCircle,
                     size: 28,
                     color: theme.textMuted,
                   )

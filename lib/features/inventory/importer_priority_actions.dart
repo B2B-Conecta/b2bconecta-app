@@ -1,7 +1,6 @@
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
-import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/onboarding/importer_web_induction.dart';
@@ -68,7 +67,9 @@ class ImporterPriorityActions extends StatelessWidget {
                       Expanded(
                           child: ConstrainedBox(
                               constraints: BoxConstraints(
-                                minHeight: mobileHome ? 118 : tileWidth,
+                                // Un poco más de aire en móvil: valor + label +
+                                // footnote/CTA no deben desbordar 1px.
+                                minHeight: mobileHome ? 126 : tileWidth,
                               ),
                               child: _priorityCard(i))),
                     ],
@@ -138,7 +139,9 @@ class ImporterPriorityCard extends StatelessWidget {
         );
 
     final body = Column(
-      mainAxisSize: MainAxisSize.min,
+      // En móvil las tarjetas se estiran a la misma altura: el Column debe
+      // ocupar todo el alto para que el Spacer no genere overflow de 1px.
+      mainAxisSize: mobileHome ? MainAxisSize.max : MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(children: [
@@ -169,24 +172,24 @@ class ImporterPriorityCard extends StatelessWidget {
             ),
           ],
         ]),
-        const SizedBox(height: 6),
+        SizedBox(height: mobileHome ? 4 : 6),
         Text(
           action.label,
-          maxLines: mobileHome ? null : 2,
-          overflow: mobileHome ? null : TextOverflow.ellipsis,
+          maxLines: mobileHome ? 2 : 2,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: compact ? 13 : 12,
-            height: 1.25,
+            height: 1.2,
             fontWeight: FontWeight.w600,
             color: theme.textSecondary,
           ),
         ),
         if (action.footnote != null) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Text(
             action.footnote!,
-            maxLines: mobileHome ? null : 1,
-            overflow: mobileHome ? null : TextOverflow.ellipsis,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
@@ -195,11 +198,11 @@ class ImporterPriorityCard extends StatelessWidget {
           ),
         ],
         if (action.cta != null) ...[
-          if (mobileHome) const Spacer(),
-          SizedBox(height: mobileHome ? 8 : 6),
+          if (mobileHome) const Spacer(flex: 1),
+          SizedBox(height: mobileHome ? 6 : 6),
           DecoratedBox(
             decoration: BoxDecoration(
-              color: primary ? AppColors.primaryAction : null,
+              color: primary ? theme.brand : null,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Padding(
@@ -208,12 +211,12 @@ class ImporterPriorityCard extends StatelessWidget {
                   : EdgeInsets.zero,
               child: Text(
                 primary ? action.cta!.replaceFirst(' →', '') : action.cta!,
-                maxLines: mobileHome ? null : 1,
-                overflow: mobileHome ? null : TextOverflow.ellipsis,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: primary ? Colors.white : theme.brand,
+                  color: primary ? theme.surfaceCard : theme.brand,
                 ),
               ),
             ),

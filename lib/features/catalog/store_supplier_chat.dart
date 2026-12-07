@@ -15,6 +15,7 @@ import '../../core/layout/app_breakpoints.dart';
 import '../orders/shared/mobile_chat_widgets.dart';
 import '../orders/shared/order_message_attachment.dart';
 import '../orders/shared/order_message_pick.dart';
+import 'catalog_seller_identity.dart';
 import 'consultation_media.dart';
 
 /// El botón de la vitrina solo lo ve la tienda, y no sobre su propio usuario.
@@ -163,7 +164,7 @@ class StoreSupplierChatService {
         .select(
           'id, aliado_id, importador_id, '
           'aliado:profiles!store_supplier_threads_aliado_id_fkey(business_name,logo_storage_path), '
-          'importador:profiles!store_supplier_threads_importador_id_fkey(business_name,logo_storage_path)',
+          'importador:profiles!store_supplier_threads_importador_id_fkey(business_name,logo_storage_path,catalog_publish_as_platform)',
         )
         .eq('id', id)
         .maybeSingle();
@@ -173,7 +174,7 @@ class StoreSupplierChatService {
       aliadoId: row['aliado_id']?.toString() ?? '',
       importadorId: row['importador_id']?.toString() ?? '',
       aliadoName: _embeddedName(row['aliado']),
-      importadorName: _embeddedName(row['importador']),
+      importadorName: _embeddedImporterDisplayName(row['importador']),
       aliadoLogo: _embeddedLogo(row['aliado']),
       importadorLogo: _embeddedLogo(row['importador']),
     );
@@ -355,7 +356,7 @@ class StoreSupplierChatService {
             .select(
               'id, aliado_id, importador_id, created_at, '
               'aliado:profiles!store_supplier_threads_aliado_id_fkey(business_name,logo_storage_path), '
-              'importador:profiles!store_supplier_threads_importador_id_fkey(business_name,logo_storage_path), '
+              'importador:profiles!store_supplier_threads_importador_id_fkey(business_name,logo_storage_path,catalog_publish_as_platform), '
               '$relation($messageColumns)',
             )
             .order('id')
@@ -375,7 +376,7 @@ class StoreSupplierChatService {
               aliadoId: row['aliado_id'] as String,
               importadorId: row['importador_id'] as String,
               aliadoName: _embeddedName(row['aliado']),
-              importadorName: _embeddedName(row['importador']),
+              importadorName: _embeddedImporterDisplayName(row['importador']),
               aliadoLogo: _embeddedLogo(row['aliado']),
               importadorLogo: _embeddedLogo(row['importador']),
             ),
@@ -406,6 +407,25 @@ class StoreSupplierChatService {
       return _embeddedName(raw.first);
     }
     return null;
+  }
+
+  /// Cara minorista: B2B Conecta si el mayorista publica bajo la marca.
+  static String? _embeddedImporterDisplayName(dynamic raw) {
+    Map<String, dynamic>? map;
+    if (raw is Map) {
+      map = Map<String, dynamic>.from(raw);
+    } else if (raw is List && raw.isNotEmpty && raw.first is Map) {
+      map = Map<String, dynamic>.from(raw.first as Map);
+    }
+    if (map == null) return null;
+    final publish = map['catalog_publish_as_platform'] == true ||
+        map['catalog_publish_as_platform']?.toString().toLowerCase() == 'true';
+    final name = CatalogSellerIdentity.displaySupplier(
+      ownerBusinessName: map['business_name']?.toString(),
+      publishAsPlatform: publish,
+      fallback: '',
+    );
+    return name.isEmpty ? null : name;
   }
 
   static String? _embeddedLogo(dynamic raw) {

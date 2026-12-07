@@ -530,7 +530,7 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
           _HomeLogo(path: supplier.logoStoragePath, size: 40),
           const SizedBox(height: 6),
           Text(
-            supplier.businessName,
+            supplier.displayName,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,

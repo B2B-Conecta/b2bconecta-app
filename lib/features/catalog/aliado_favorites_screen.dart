@@ -189,7 +189,7 @@ class _FavoriteRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final importer = (part.ownerBusinessName ?? '').trim();
+    final importer = part.displaySupplierName;
     return Opacity(
       opacity: _purchasable ? 1 : 0.72,
       child: Material(

@@ -188,7 +188,7 @@ class _NewConsultationScreenState extends State<NewConsultationScreen> {
     final query = _search.text.trim().toLowerCase();
     final title = _choosing ? 'Elegir proveedor' : 'Nueva consulta';
     final suppliers = widget.suppliers
-        .where((s) => '${s.businessName} ${s.ubicacionLine}'
+        .where((s) => '${s.displayName} ${s.ubicacionLine}'
             .toLowerCase()
             .contains(query))
         .toList();
@@ -336,7 +336,7 @@ class _NewConsultationScreenState extends State<NewConsultationScreen> {
                                                                 .logoStoragePath,
                                                             size: 44),
                                                     title: Text(
-                                                        supplier.businessName,
+                                                        supplier.displayName,
                                                         style: const TextStyle(
                                                             fontWeight:
                                                                 FontWeight
@@ -392,7 +392,7 @@ class _NewConsultationScreenState extends State<NewConsultationScreen> {
                                                       ? 'La consulta no genera un pedido.'
                                                       : _supplier == null
                                                           ? 'Elige un proveedor para enviar la consulta.'
-                                                          : 'Se enviará solo a ${_supplier!.businessName}.'))
+                                                          : 'Se enviará solo a ${_supplier!.displayName}.'))
                                             ])),
                                         const SizedBox(height: 16),
                                         FilledButton.icon(

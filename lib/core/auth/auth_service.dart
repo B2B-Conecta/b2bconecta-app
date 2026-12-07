@@ -124,13 +124,17 @@ class AuthService {
   /// Mensajes legibles para [AuthException.message] y respuestas genéricas.
   ///
   /// [kind] evita mostrar copy de «recuperación» en confirmación de registro.
+  /// [code] es el [AuthException.code] de GoTrue cuando está disponible.
   static String mapAuthErrorMessage(
     String? raw, {
     AuthCallbackKind kind = AuthCallbackKind.other,
     bool pendingPasswordRecovery = false,
+    String? code,
   }) {
     final m = raw?.toLowerCase() ?? '';
-    if (m.contains('invalid') && m.contains('credential')) {
+    final c = code?.toLowerCase() ?? '';
+    if (c == 'invalid_credentials' ||
+        (m.contains('invalid') && m.contains('credential'))) {
       return 'Correo o contraseña incorrectos.';
     }
     if (m.contains('email') && m.contains('confirm')) {

@@ -1401,7 +1401,7 @@ class _DesktopSuggestionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
     final part = suggestion.part;
-    final supplier = (part.ownerBusinessName ?? '').trim();
+    final supplier = part.displaySupplierName;
     final cover = part.coverImageUrl?.trim();
     return Material(
       color: theme.surfaceCard,

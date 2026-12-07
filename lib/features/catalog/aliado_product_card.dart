@@ -58,7 +58,7 @@ class AliadoProductCard extends StatelessWidget {
     final brightness = Theme.of(context).brightness;
     AppColors.brightness = brightness;
     final scaler = MediaQuery.textScalerOf(context);
-    final importer = (part.ownerBusinessName ?? '').trim();
+    final importer = part.displaySupplierName;
     final supplier = importer.isEmpty ? 'Sin proveedor' : importer;
     final hasRating =
         part.ownerRatingAvg != null && (part.ownerRatingCount ?? 0) > 0;

@@ -161,6 +161,8 @@ class _ImporterFlexibleImportScreenState
         'Usa si/no, o días numéricos del ERP (ej. 30, 90 días).',
     CatalogImportField.isActive:
         'si = visible en catálogo; no = pausado. Vacío: nuevos siguen el selector de la importación; existentes no cambian.',
+    CatalogImportField.sourceSupplierName:
+        'Proveedor tercero origen (solo gestión interna; no se muestra al minorista).',
   };
 
   String _labelVe(CatalogImportField field) => switch (field) {
@@ -184,6 +186,8 @@ class _ImporterFlexibleImportScreenState
         CatalogImportField.isActive => 'Activo / visible',
         CatalogImportField.usdPaymentDiscountPct => 'Descuento pago en USD (%)',
         CatalogImportField.volumeTiersJson => 'Tramos por volumen (JSON)',
+        CatalogImportField.sourceSupplierName =>
+          'Proveedor tercero origen (interno)',
       };
 
   @override

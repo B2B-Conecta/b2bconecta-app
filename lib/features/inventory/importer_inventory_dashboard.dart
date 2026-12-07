@@ -83,6 +83,7 @@ class _ImporterInventoryDashboardState
   /// Productos que coinciden con la búsqueda y los filtros, no solo el lote cargado.
   int? _matchingTotal;
   String _categoryFilter = 'Todas';
+  String _sourceSupplierFilter = '';
   bool _filterLowStock = false;
   bool _filterOutOfStock = false;
   bool _filterInStock = false;
@@ -92,6 +93,9 @@ class _ImporterInventoryDashboardState
   _InventorySelectionMode _selectionMode = _InventorySelectionMode.none;
   bool _pagoSoloDivisas = false;
   ProfileModel? _priorityProfile;
+
+  bool get _sourceSegmentationEnabled =>
+      _priorityProfile?.sourceSupplierSegmentation == true;
   final Set<String> _selectedIds = <String>{};
   final Set<String> _togglingProductIds = <String>{};
 
@@ -189,6 +193,9 @@ class _ImporterInventoryDashboardState
 
     final searchQuery = _searchController.text;
     final category = _categoryFilter;
+    final sourceSupplier = _sourceSegmentationEnabled
+        ? _sourceSupplierFilter.trim()
+        : '';
     final onlyLowStock = _filterLowStock;
     final onlyOutOfStock = _filterOutOfStock;
     final onlyInactive = _filterHidden;
@@ -199,6 +206,8 @@ class _ImporterInventoryDashboardState
         ? SupabaseService.countMyInventory(
             searchQuery: searchQuery,
             category: category,
+            sourceSupplierName:
+                sourceSupplier.isEmpty ? null : sourceSupplier,
             onlyLowStock: onlyLowStock,
             onlyOutOfStock: onlyOutOfStock,
             onlyInStock: onlyInStock,
@@ -212,6 +221,7 @@ class _ImporterInventoryDashboardState
       offset: reset ? 0 : _loadedParts.length,
       searchQuery: searchQuery,
       category: category,
+      sourceSupplierName: sourceSupplier.isEmpty ? null : sourceSupplier,
       onlyLowStock: onlyLowStock,
       onlyOutOfStock: onlyOutOfStock,
       onlyInStock: onlyInStock,
@@ -650,7 +660,9 @@ class _ImporterInventoryDashboardState
                       icon: Icons.view_column_outlined,
                       title: 'Confirma las columnas',
                       body: 'B2B Conecta propone SKU, nombre, precio y stock. '
-                          'Revisa el mapeo; el resto puede quedar como dato interno.',
+                          'Si Admin habilitó segmentación, mapea también '
+                          'proveedor_tercero (origen interno). '
+                          'El resto puede quedar como dato interno.',
                     ),
                     _helpGuideStep(
                       step: '3',
@@ -1172,7 +1184,7 @@ class _ImporterInventoryDashboardState
         matching: _matchingTotal,
       );
 
-  bool get _inventoryFiltersActive =>
+  bool get _productFiltersActive =>
       _filterOutOfStock ||
       _filterInStock ||
       _filterLowStock ||
@@ -1180,7 +1192,10 @@ class _ImporterInventoryDashboardState
       _filterActiveOnly ||
       _photoFilter != ProductPhotoListFilter.all ||
       _categoryFilter != 'Todas' ||
-      _searchController.text.trim().isNotEmpty;
+      _sourceSupplierFilter.trim().isNotEmpty;
+
+  bool get _inventoryFiltersActive =>
+      _productFiltersActive || _searchController.text.trim().isNotEmpty;
 
   void _refreshInventoryMetricsQuietly() {
     _metricsFuture = SupabaseService.fetchMyInventoryMetrics();
@@ -1353,40 +1368,175 @@ class _ImporterInventoryDashboardState
     _reloadInventory(refreshMetrics: false);
   }
 
-  int get _quickView {
+  /// 0 = todos, 1 = publicados, 2 = pausados.
+  int get _statusFilterIndex {
     if (_filterActiveOnly) return 1;
     if (_filterHidden) return 2;
-    if (_filterInStock) return 3;
-    if (_filterOutOfStock) return 4;
     return 0;
   }
 
-  void _selectQuickView(int index) {
-    setState(() {
-      _filterActiveOnly = index == 1;
-      _filterHidden = index == 2;
-      _filterInStock = index == 3;
-      _filterOutOfStock = index == 4;
-    });
-    _reloadInventory(refreshMetrics: false);
+  /// 0 = todos, 1 = con stock, 2 = sin stock.
+  int get _stockFilterIndex {
+    if (_filterInStock) return 1;
+    if (_filterOutOfStock) return 2;
+    return 0;
   }
 
-  void _resetFilters() {
+  void _applyStatusFilter(int index) {
+    _filterActiveOnly = index == 1;
+    _filterHidden = index == 2;
+  }
+
+  void _applyStockFilter(int index) {
+    _filterInStock = index == 1;
+    _filterOutOfStock = index == 2;
+  }
+
+  void _clearProductFilters({bool clearSearch = false}) {
     setState(() {
       _categoryFilter = 'Todas';
+      _sourceSupplierFilter = '';
       _photoFilter = ProductPhotoListFilter.all;
-      _filterInStock = false;
-      _filterLowStock =
-          _filterOutOfStock = _filterHidden = _filterActiveOnly = false;
-      _searchController.clear();
+      _filterLowStock = false;
+      _applyStatusFilter(0);
+      _applyStockFilter(0);
+      if (clearSearch) _searchController.clear();
     });
     _reloadInventory(refreshMetrics: false);
   }
 
+  void _resetFilters() => _clearProductFilters(clearSearch: true);
+
+  /// Badge del botón de filtros: todos los criterios del modal.
   int get _advancedFilterCount =>
+      (_statusFilterIndex != 0 ? 1 : 0) +
+      (_stockFilterIndex != 0 ? 1 : 0) +
+      (_filterLowStock ? 1 : 0) +
       (_categoryFilter != 'Todas' ? 1 : 0) +
       (_photoFilter != ProductPhotoListFilter.all ? 1 : 0) +
-      (_filterLowStock ? 1 : 0);
+      (_sourceSupplierFilter.trim().isNotEmpty ? 1 : 0);
+
+  List<({String label, VoidCallback onRemove})> get _activeFilterChips {
+    final chips = <({String label, VoidCallback onRemove})>[];
+    if (_filterActiveOnly) {
+      chips.add((
+        label: 'Publicados',
+        onRemove: () {
+          setState(() => _applyStatusFilter(0));
+          _reloadInventory(refreshMetrics: false);
+        },
+      ));
+    }
+    if (_filterHidden) {
+      chips.add((
+        label: 'Pausados',
+        onRemove: () {
+          setState(() => _applyStatusFilter(0));
+          _reloadInventory(refreshMetrics: false);
+        },
+      ));
+    }
+    if (_filterInStock) {
+      chips.add((
+        label: 'Con stock',
+        onRemove: () {
+          setState(() => _applyStockFilter(0));
+          _reloadInventory(refreshMetrics: false);
+        },
+      ));
+    }
+    if (_filterOutOfStock) {
+      chips.add((
+        label: 'Sin stock',
+        onRemove: () {
+          setState(() => _applyStockFilter(0));
+          _reloadInventory(refreshMetrics: false);
+        },
+      ));
+    }
+    if (_filterLowStock) {
+      chips.add((
+        label: 'No alcanza el mínimo',
+        onRemove: () {
+          setState(() => _filterLowStock = false);
+          _reloadInventory(refreshMetrics: false);
+        },
+      ));
+    }
+    if (_categoryFilter != 'Todas') {
+      final cat = _categoryFilter;
+      chips.add((
+        label: cat,
+        onRemove: () {
+          setState(() => _categoryFilter = 'Todas');
+          _reloadInventory(refreshMetrics: false);
+        },
+      ));
+    }
+    final source = _sourceSupplierFilter.trim();
+    if (source.isNotEmpty) {
+      chips.add((
+        label: 'Origen · $source',
+        onRemove: () {
+          setState(() => _sourceSupplierFilter = '');
+          _reloadInventory(refreshMetrics: false);
+        },
+      ));
+    }
+    if (_photoFilter == ProductPhotoListFilter.withPhotos) {
+      chips.add((
+        label: 'Con fotos',
+        onRemove: () {
+          setState(() => _photoFilter = ProductPhotoListFilter.all);
+          _reloadInventory(refreshMetrics: false);
+        },
+      ));
+    }
+    if (_photoFilter == ProductPhotoListFilter.withoutPhotos) {
+      chips.add((
+        label: 'Sin fotos',
+        onRemove: () {
+          setState(() => _photoFilter = ProductPhotoListFilter.all);
+          _reloadInventory(refreshMetrics: false);
+        },
+      ));
+    }
+    return chips;
+  }
+
+  Widget _filterSectionTitle(B2BThemeExtension theme, String title) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 14, bottom: 8),
+      child: Text(
+        title,
+        style: TextStyle(
+          fontWeight: FontWeight.w700,
+          fontSize: 13,
+          color: theme.textPrimary,
+        ),
+      ),
+    );
+  }
+
+  Widget _filterChoiceWrap({
+    required List<(int, String)> options,
+    required int selected,
+    required ValueChanged<int> onSelect,
+  }) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final (index, label) in options)
+          ChoiceChip(
+            label: Text(label),
+            selected: selected == index,
+            showCheckmark: false,
+            onSelected: (_) => onSelect(index),
+          ),
+      ],
+    );
+  }
 
   Future<void> _openFilters() async {
     InventoryMetrics? metrics;
@@ -1394,11 +1544,22 @@ class _ImporterInventoryDashboardState
       metrics = await _metricsFuture;
     } catch (_) {/* La hoja sigue siendo usable. */}
     if (!mounted) return;
+    const allSourcesLabel = 'Todos';
     final categories =
         <String>{'Todas', ...?metrics?.categories, _categoryFilter}.toList();
+    final sourceOptions = <String>{
+      allSourcesLabel,
+      ...?metrics?.sourceSuppliers,
+      if (_sourceSupplierFilter.trim().isNotEmpty) _sourceSupplierFilter.trim(),
+    }.toList();
     var category = _categoryFilter;
     var photo = _photoFilter;
     var lowStock = _filterLowStock;
+    var statusIndex = _statusFilterIndex;
+    var stockIndex = _stockFilterIndex;
+    var sourceSupplier = _sourceSupplierFilter.trim().isEmpty
+        ? allSourcesLabel
+        : _sourceSupplierFilter.trim();
     final applied = await showAdaptiveAdminSheet<bool>(
       context: context,
       draggable: false,
@@ -1407,109 +1568,186 @@ class _ImporterInventoryDashboardState
         builder: (ctx, update) {
           final theme = B2BThemeExtension.of(ctx);
           final bottom = MediaQuery.viewInsetsOf(ctx).bottom;
-          return SingleChildScrollView(
+          return AnimatedPadding(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
             padding: EdgeInsets.fromLTRB(20, 8, 20, 16 + bottom),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(children: [
-                  Expanded(
-                    child: Text(
-                      'Filtrar productos',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [
+                    Expanded(
+                      child: Text(
+                        'Filtrar productos',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: theme.textPrimary,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Cerrar filtros',
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: MaterialLucideIcon(
+                        Icons.close,
                         color: theme.textPrimary,
                       ),
                     ),
+                  ]),
+                  _filterSectionTitle(theme, 'Estado'),
+                  _filterChoiceWrap(
+                    options: const [
+                      (0, 'Todos'),
+                      (1, 'Publicados'),
+                      (2, 'Pausados'),
+                    ],
+                    selected: statusIndex,
+                    onSelect: (i) => update(() => statusIndex = i),
                   ),
-                  IconButton(
-                    tooltip: 'Cerrar filtros',
-                    onPressed: () => Navigator.pop(ctx),
-                    icon: MaterialLucideIcon(Icons.close, color: theme.textPrimary),
+                  _filterSectionTitle(theme, 'Stock'),
+                  _filterChoiceWrap(
+                    options: const [
+                      (0, 'Todos'),
+                      (1, 'Con stock'),
+                      (2, 'Sin stock'),
+                    ],
+                    selected: stockIndex,
+                    onSelect: (i) => update(() => stockIndex = i),
                   ),
-                ]),
-                const SizedBox(height: 4),
-                DropdownButtonFormField<String>(
-                  value: category,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Categoría',
-                    isDense: true,
-                  ),
-                  items: categories
-                      .map((value) => DropdownMenuItem(
-                            value: value,
-                            child: Text(
-                              value,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ))
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) update(() => category = value);
-                  },
-                ),
-                if (metrics == null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      'No se pudieron cargar todas las categorías. Actualiza el inventario para reintentar.',
-                      style:
-                          TextStyle(color: theme.textSecondary, fontSize: 12),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(
+                      'No alcanza la compra mínima',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: theme.textPrimary,
+                      ),
                     ),
+                    subtitle: Text(
+                      'El stock disponible no cubre el mínimo de unidades del producto.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.textSecondary,
+                      ),
+                    ),
+                    value: lowStock,
+                    onChanged: (value) => update(() => lowStock = value),
                   ),
-                const SizedBox(height: 14),
-                Text(
-                  'Fotos',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: theme.textPrimary,
+                  _filterSectionTitle(theme, 'Categoría'),
+                  DropdownButtonFormField<String>(
+                    value: category,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                    ),
+                    items: categories
+                        .map((value) => DropdownMenuItem(
+                              value: value,
+                              child: Text(
+                                value,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value != null) update(() => category = value);
+                    },
                   ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final option in ProductPhotoListFilter.values)
-                    ChoiceChip(
-                      label: Text(switch (option) {
-                        ProductPhotoListFilter.all => 'Todas',
-                        ProductPhotoListFilter.withPhotos => 'Con fotos',
-                        ProductPhotoListFilter.withoutPhotos => 'Sin fotos',
+                  if (metrics == null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        'No se pudieron cargar todas las categorías. Actualiza el inventario para reintentar.',
+                        style: TextStyle(
+                          color: theme.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  if (_sourceSegmentationEnabled) ...[
+                    _filterSectionTitle(theme, 'Proveedor de origen'),
+                    DropdownButtonFormField<String>(
+                      value: sourceOptions.contains(sourceSupplier)
+                          ? sourceSupplier
+                          : allSourcesLabel,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        filled: true,
+                        fillColor: theme.inputFill,
+                      ),
+                      items: sourceOptions
+                          .map((value) => DropdownMenuItem(
+                                value: value,
+                                child: Text(
+                                  value,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ))
+                          .toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          update(() => sourceSupplier = value);
+                        }
+                      },
+                    ),
+                    if (sourceOptions.length <= 1)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          'Aún no hay orígenes cargados en tus productos.',
+                          style: TextStyle(
+                            color: theme.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                  ],
+                  _filterSectionTitle(theme, 'Fotos'),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final option in ProductPhotoListFilter.values)
+                        ChoiceChip(
+                          label: Text(switch (option) {
+                            ProductPhotoListFilter.all => 'Todas',
+                            ProductPhotoListFilter.withPhotos => 'Con fotos',
+                            ProductPhotoListFilter.withoutPhotos => 'Sin fotos',
+                          }),
+                          selected: photo == option,
+                          showCheckmark: false,
+                          onSelected: (_) => update(() => photo = option),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(children: [
+                    TextButton(
+                      onPressed: () => update(() {
+                        statusIndex = 0;
+                        stockIndex = 0;
+                        category = 'Todas';
+                        photo = ProductPhotoListFilter.all;
+                        lowStock = false;
+                        sourceSupplier = allSourcesLabel;
                       }),
-                      selected: photo == option,
-                      onSelected: (_) => update(() => photo = option),
+                      child: const Text('Restablecer'),
                     ),
-                ]),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  title: const Text('No alcanza la compra mínima'),
-                  subtitle: const Text(
-                    'El stock disponible no cubre el mínimo de unidades del producto.',
-                  ),
-                  value: lowStock,
-                  onChanged: (value) => update(() => lowStock = value),
-                ),
-                const SizedBox(height: 4),
-                Row(children: [
-                  TextButton(
-                    onPressed: () => update(() {
-                      category = 'Todas';
-                      photo = ProductPhotoListFilter.all;
-                      lowStock = false;
-                    }),
-                    child: const Text('Restablecer'),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('Aplicar filtros'),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(ctx, true),
+                        child: const Text('Aplicar filtros'),
+                      ),
                     ),
-                  ),
-                ]),
-              ],
+                  ]),
+                ],
+              ),
             ),
           );
         },
@@ -1517,11 +1755,86 @@ class _ImporterInventoryDashboardState
     );
     if (applied != true || !mounted) return;
     setState(() {
+      _applyStatusFilter(statusIndex);
+      _applyStockFilter(stockIndex);
       _categoryFilter = category;
       _photoFilter = photo;
       _filterLowStock = lowStock;
+      _sourceSupplierFilter = sourceSupplier == allSourcesLabel
+          ? ''
+          : sourceSupplier.trim();
     });
     _reloadInventory(refreshMetrics: false);
+  }
+
+  Widget _activeFiltersSummaryBar({
+    required B2BThemeExtension theme,
+    Widget? trailing,
+  }) {
+    final chips = _activeFilterChips;
+    if (_inSelectionMode) {
+      return Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Selecciona los productos',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: theme.textPrimary,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => _setSelectionMode(_InventorySelectionMode.none),
+            child: const Text('Cancelar'),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 4), trailing],
+        ],
+      );
+    }
+
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: chips.isEmpty
+                ? const SizedBox.shrink()
+                : Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final chip in chips)
+                        InputChip(
+                          label: Text(chip.label),
+                          onDeleted: chip.onRemove,
+                          deleteIconColor: theme.textSecondary,
+                          backgroundColor: theme.surfaceSubtle,
+                          side: BorderSide(color: theme.borderSubtle),
+                          labelStyle: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: theme.textPrimary,
+                          ),
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                    ],
+                  ),
+          ),
+          if (chips.isNotEmpty)
+            TextButton(
+              onPressed: () => _clearProductFilters(),
+              child: const Text('Restablecer'),
+            ),
+          if (trailing != null) ...[const SizedBox(width: 4), trailing],
+        ],
+      ),
+    );
   }
 
   Future<void> _runInventoryTool(String action) async {
@@ -1738,68 +2051,15 @@ class _ImporterInventoryDashboardState
       ),
       quickFilters: Padding(
         padding: EdgeInsets.symmetric(horizontal: hPad),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_inSelectionMode)
-              Row(children: [
-                const Expanded(
-                    child: Text('Selecciona los productos',
-                        style: TextStyle(fontWeight: FontWeight.w600))),
-                TextButton(
-                    onPressed: () =>
-                        _setSelectionMode(_InventorySelectionMode.none),
-                    child: const Text('Cancelar')),
-              ])
-            else
-              Row(children: [
-                Expanded(
-                    child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(children: [
-                          for (final (index, label) in const [
-                            'Todos',
-                            'Publicados',
-                            'Pausados',
-                            'Con stock',
-                            'Sin stock',
-                          ].indexed)
-                            Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: ChoiceChip(
-                                    showCheckmark: false,
-                                    label: Text(label),
-                                    selected: _quickView == index,
-                                    onSelected: (_) =>
-                                        _selectQuickView(index))),
-                        ]))),
-                isDesktop
-                    ? ImporterTourAnchor(
-                        target: ImporterTourTarget.inventoryTools,
-                        priority: 1,
-                        child: _toolsMenu(compact: false),
-                      )
-                    : _toolsMenu(compact: true),
-              ]),
-            if (_advancedFilterCount > 0)
-              Row(children: [
-                Expanded(
-                    child: Text(
-                        [
-                          if (_categoryFilter != 'Todas') _categoryFilter,
-                          if (_photoFilter == ProductPhotoListFilter.withPhotos)
-                            'Con fotos',
-                          if (_photoFilter ==
-                              ProductPhotoListFilter.withoutPhotos)
-                            'Sin fotos',
-                          if (_filterLowStock) 'No alcanza el mínimo',
-                        ].join(' · '),
-                        style: TextStyle(
-                            fontSize: 12, color: AppColors.textSecondary))),
-                TextButton(
-                    onPressed: _resetFilters, child: const Text('Restablecer')),
-              ]),
-          ],
+        child: _activeFiltersSummaryBar(
+          theme: B2BThemeExtension.of(context),
+          trailing: isDesktop
+              ? ImporterTourAnchor(
+                  target: ImporterTourTarget.inventoryTools,
+                  priority: 1,
+                  child: _toolsMenu(compact: false),
+                )
+              : _toolsMenu(compact: true),
         ),
       ),
       content: content,
@@ -1843,14 +2103,7 @@ class _ImporterInventoryDashboardState
     final parts = _pageParts;
 
     if (parts.isEmpty) {
-      final hasFilters = _filterOutOfStock ||
-          _filterInStock ||
-          _filterLowStock ||
-          _filterHidden ||
-          _filterActiveOnly ||
-          _photoFilter != ProductPhotoListFilter.all ||
-          _categoryFilter != 'Todas' ||
-          _searchController.text.trim().isNotEmpty;
+      final hasFilters = _inventoryFiltersActive;
       return [
         SliverFillRemaining(
           hasScrollBody: false,

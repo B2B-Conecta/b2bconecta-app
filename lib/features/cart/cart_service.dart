@@ -461,9 +461,7 @@ class CartService extends ChangeNotifier {
   Map<String, List<CartLine>> get linesGroupedByImporterName {
     final map = <String, List<CartLine>>{};
     for (final line in _lines) {
-      final name = line.part.ownerBusinessName?.trim().isNotEmpty == true
-          ? line.part.ownerBusinessName!.trim()
-          : 'Importador';
+      final name = line.part.displaySupplierName;
       map.putIfAbsent(name, () => []).add(line);
     }
     return map;
@@ -494,8 +492,7 @@ class CartService extends ChangeNotifier {
   String importadorDisplayName(String importadorId) {
     for (final line in _lines) {
       if (line.part.ownerId == importadorId) {
-        final name = line.part.ownerBusinessName?.trim();
-        if (name != null && name.isNotEmpty) return name;
+        return line.part.displaySupplierName;
       }
     }
     return 'Importador';

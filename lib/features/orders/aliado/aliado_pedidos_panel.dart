@@ -416,7 +416,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
             g.first.checkoutGroupId)
         ?.trim();
     final imp = ref.ownerId.trim();
-    final label = ref.ownerBusinessName?.trim();
+    final label = ref.displaySupplierName;
 
     if (!context.mounted) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -427,7 +427,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
         onSubmitted: _refreshExpandedCard,
         bundleCheckoutGroupId: (cg != null && cg.isNotEmpty) ? cg : null,
         bundleImportadorId: imp.isNotEmpty ? imp : null,
-        importadorLabel: (label != null && label.isNotEmpty) ? label : null,
+        importadorLabel: label.isNotEmpty ? label : null,
         cancellationReason: motivo,
       );
     });
@@ -701,7 +701,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
                   SizedBox(height: sectionGap + 4),
                   _PasarelaPagoMotoLinkCard(
                     lineCount: 1,
-                    importerName: r.ownerBusinessName,
+                    importerName: r.displaySupplierName,
                     montoRef: r.refBaseTotalForPago > 0
                         ? r.refBaseTotalForPago
                         : r.precioTotal,
@@ -732,7 +732,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
                   OrderOpenChatButton(
                     relatedOrderIds: [r.id],
                     onPressed: () {
-                      final counterpart = r.ownerBusinessName?.trim();
+                      final counterpart = r.displaySupplierName;
                       showOrderChatSheet(
                         context: context,
                         transactionRequestId: r.id,
@@ -740,7 +740,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
                         allowReplyAsAliado: orderLinesAllowChatReply([r]),
                         allowReplyAsAdmin: false,
                         deliveryGrace: orderLinesChatDeliveryGrace([r]),
-                        title: (counterpart != null && counterpart.isNotEmpty)
+                        title: counterpart.isNotEmpty
                             ? 'Chat · $counterpart'
                             : 'Chat del pedido',
                         onThreadChanged: _refreshExpandedCard,
@@ -772,7 +772,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
     required int importerTotal,
     required String? bundleCheckoutGroupId,
   }) {
-    final name = chunk.first.ownerBusinessName ?? 'Importador';
+    final name = chunk.first.displaySupplierName;
     final subtotal = refSubtotalBloqueImportador(chunk);
     final disc = computeVolumeDiscountForLines(chunk);
     final cg = chunk.first.checkoutGroupId?.trim() ?? '';
@@ -889,7 +889,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
           title: 'Mensajes',
           subtitle: chunk.length > 1
               ? OrderActionsFlowCopy.carritoChatImportador(
-                  chunk.first.ownerBusinessName)
+                  chunk.first.displaySupplierName)
               : 'Hilo con el importador y B2B Conecta',
           infoMessage: OrderSectionHelp.chatPedido,
           initiallyExpanded: false,
@@ -899,7 +899,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
               OrderOpenChatButton(
                 relatedOrderIds: chunk.map((e) => e.id).toList(),
                 onPressed: () {
-                  final counterpart = chunk.first.ownerBusinessName?.trim();
+                  final counterpart = chunk.first.displaySupplierName;
                   showOrderChatSheet(
                     context: context,
                     transactionRequestId: chunk.first.id,
@@ -910,7 +910,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
                     allowReplyAsAliado: orderLinesAllowChatReply(chunk),
                     allowReplyAsAdmin: false,
                     deliveryGrace: orderLinesChatDeliveryGrace(chunk),
-                    title: (counterpart != null && counterpart.isNotEmpty)
+                    title: counterpart.isNotEmpty
                         ? 'Chat · $counterpart'
                         : 'Chat del pedido',
                     onThreadChanged: _refreshExpandedCard,
@@ -1076,7 +1076,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
                     allowReplyAsAliado: orderLinesAllowChatReply(chunk),
                     allowReplyAsAdmin: false,
                     deliveryGrace: orderLinesChatDeliveryGrace(chunk),
-                    title: 'Chat · ${r.ownerBusinessName ?? 'Proveedor'}',
+                    title: 'Chat · ${r.displaySupplierName}',
                     onThreadChanged: _refreshExpandedCard,
                   ),
                 )));
@@ -1100,7 +1100,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
         _PasarelaPagoMotoLinkCard(
           lineCount: chunk.length,
           singleComprobantePorProveedor: unified,
-          importerName: r.ownerBusinessName,
+          importerName: r.displaySupplierName,
           pagoIndex: total > 1 ? index : null,
           pagoTotal: total > 1 ? total : null,
           montoRef: chunk.length == 1
@@ -1144,7 +1144,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
                 _buildAliadoRatingBar(context, chunk,
                     bundleCheckoutGroupId: checkoutGroupId,
                     importadorId: r.ownerId,
-                    importadorLabel: r.ownerBusinessName),
+                    importadorLabel: r.displaySupplierName),
               OrderReturnButtons(
                 lines: chunk,
                 allowReplyAsAliado: orderLinesAllowChatReply(chunk),

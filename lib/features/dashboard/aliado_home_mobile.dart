@@ -1243,10 +1243,10 @@ extension on _AliadoHomeDashboardState {
   Widget _supplierBadge(ImporterOption supplier) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 5),
         child: Semantics(
-          label: supplier.businessName,
+          label: supplier.displayName,
           button: true,
           child: Tooltip(
-            message: supplier.businessName,
+            message: supplier.displayName,
             excludeFromSemantics: true,
             child: InkWell(
               customBorder: const CircleBorder(),
@@ -1259,7 +1259,7 @@ extension on _AliadoHomeDashboardState {
                 child: ExcludeSemantics(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                   _HomeLogo(path: supplier.logoStoragePath, size: 40),
-                  Text(supplier.businessName,
+                  Text(supplier.displayName,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,

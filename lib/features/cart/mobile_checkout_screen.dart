@@ -130,7 +130,7 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
   }
 
   String _supplier(String id) =>
-      _groups[id]?.first.part.ownerBusinessName ?? 'Proveedor';
+      _groups[id]?.first.part.displaySupplierName ?? 'Proveedor';
   String get _profileSummary => [
         widget.profile.estado,
         widget.profile.ciudad,

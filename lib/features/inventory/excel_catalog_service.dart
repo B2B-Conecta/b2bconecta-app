@@ -87,6 +87,7 @@ class ExcelCatalogService {
     'url_imagen (opcional)',
     'garantia (opcional)',
     'activo (opcional)',
+    'proveedor_tercero (opcional)',
   ];
 
   static const templateExampleRow = [
@@ -106,6 +107,7 @@ class ExcelCatalogService {
     '',
     'si',
     'si',
+    'Mayorista Norte',
   ];
 
   /// Bytes de un .xlsx con cabeceras (columnas alineadas al formulario y a BD).

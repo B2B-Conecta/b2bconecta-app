@@ -111,90 +111,15 @@ extension on _ImporterInventoryDashboardState {
   }
 
   Widget _mobileQuickFilters(B2BThemeExtension theme) {
-    final filters = [
-      if (_categoryFilter != 'Todas') _categoryFilter,
-      if (_photoFilter == ProductPhotoListFilter.withPhotos) 'Con fotos',
-      if (_photoFilter == ProductPhotoListFilter.withoutPhotos) 'Sin fotos',
-      if (_filterLowStock) 'No alcanza el mínimo',
-    ];
+    final chips = _activeFilterChips;
+    final showBar = _inSelectionMode || chips.isNotEmpty;
+    if (!showBar) return const SizedBox.shrink();
+
     return ColoredBox(
-      color: AppColors.background,
+      color: theme.surfaceCard,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_inSelectionMode)
-              Row(
-                children: [
-                  const Expanded(child: Text('Selecciona los productos')),
-                  TextButton(
-                    onPressed: () =>
-                        _setSelectionMode(_InventorySelectionMode.none),
-                    child: const Text('Cancelar'),
-                  ),
-                ],
-              )
-            else
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final (index, label) in const [
-                      (0, 'Todos'),
-                      (1, 'Publicados'),
-                      (4, 'Sin stock'),
-                      (2, 'Pausados'),
-                      (3, 'Con stock'),
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(right: 7),
-                        child: ChoiceChip(
-                          label: Text(label),
-                          selected: _quickView == index,
-                          onSelected: (_) => _selectQuickView(index),
-                          showCheckmark: false,
-                          backgroundColor: theme.surfaceCard,
-                          selectedColor: const Color(0xFF004BDD),
-                          shape: const StadiumBorder(),
-                          side: BorderSide(
-                            color: _quickView == index
-                                ? Colors.transparent
-                                : theme.borderStrong,
-                          ),
-                          labelStyle: TextStyle(
-                            color: _quickView == index
-                                ? Colors.white
-                                : theme.textPrimary,
-                            fontWeight: _quickView == index
-                                ? FontWeight.w700
-                                : FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            if (filters.isNotEmpty)
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      filters.join(' · '),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style:
-                          TextStyle(fontSize: 12, color: theme.textSecondary),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: _resetFilters,
-                    child: const Text('Restablecer'),
-                  ),
-                ],
-              ),
-          ],
-        ),
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 2),
+        child: _activeFiltersSummaryBar(theme: theme),
       ),
     );
   }

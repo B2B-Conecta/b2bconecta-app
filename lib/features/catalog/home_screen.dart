@@ -895,7 +895,9 @@ class _HomeScreenState extends State<HomeScreen>
     final showReset = draft.hasAnyPanelFilter ||
         _onlyEnvioIncluido ||
         query.isNotEmpty;
-    final names = {for (final importer in importers) importer.id: importer.businessName};
+    final names = {
+      for (final importer in importers) importer.id: importer.displayName,
+    };
     final chips = <Widget>[
       if (query.isNotEmpty)
         AliadoCatalogWebChip(

@@ -1,5 +1,6 @@
 import 'package:motolink_pro_app/features/cart/min_order_currency.dart';
 import 'package:motolink_pro_app/features/catalog/catalog_filters.dart';
+import 'package:motolink_pro_app/features/catalog/catalog_seller_identity.dart';
 import 'package:motolink_pro_app/features/catalog/part_model.dart';
 import 'package:motolink_pro_app/features/logistics/envio_politica.dart';
 import 'package:motolink_pro_app/features/payments/pago_metodo.dart';
@@ -22,6 +23,7 @@ class ImporterStoreProfile {
     this.minOrderCurrency = MinOrderCurrency.ref,
     this.catalogFeaturedUntil,
     this.catalogVerifiedAt,
+    this.catalogPublishAsPlatform = false,
     this.pagoSoloDivisas = false,
     this.acceptedPagoMetodos = const [],
   });
@@ -41,6 +43,7 @@ class ImporterStoreProfile {
   final MinOrderCurrency minOrderCurrency;
   final DateTime? catalogFeaturedUntil;
   final DateTime? catalogVerifiedAt;
+  final bool catalogPublishAsPlatform;
   final bool pagoSoloDivisas;
   final List<String> acceptedPagoMetodos;
 
@@ -51,11 +54,10 @@ class ImporterStoreProfile {
 
   bool get isCatalogVerified => catalogVerifiedAt != null;
 
-  String get displayName {
-    final n = businessName?.trim();
-    if (n != null && n.isNotEmpty) return n;
-    return 'Mayorista';
-  }
+  String get displayName => CatalogSellerIdentity.displaySupplier(
+        ownerBusinessName: businessName,
+        publishAsPlatform: catalogPublishAsPlatform,
+      );
 
   String get locationLine {
     final e = estado?.trim();
@@ -122,6 +124,10 @@ class ImporterStoreProfile {
       catalogVerifiedAt: json['catalog_verified_at'] != null
           ? DateTime.tryParse(json['catalog_verified_at'].toString())
           : null,
+      catalogPublishAsPlatform:
+          json['catalog_publish_as_platform'] == true ||
+              json['catalog_publish_as_platform']?.toString().toLowerCase() ==
+                  'true',
       pagoSoloDivisas: json['pago_solo_divisas'] == true,
       acceptedPagoMetodos: metodos(json['accepted_pago_metodos']),
     );

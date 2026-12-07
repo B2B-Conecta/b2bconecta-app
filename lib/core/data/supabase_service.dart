@@ -352,6 +352,17 @@ class SupabaseService {
         verified: verified,
       );
 
+  static Future<void> adminSetImporterPlatformCatalogPermissions({
+    required String importadorId,
+    required bool publishAsPlatform,
+    required bool sourceSegmentation,
+  }) =>
+      CatalogService.adminSetImporterPlatformCatalogPermissions(
+        importadorId: importadorId,
+        publishAsPlatform: publishAsPlatform,
+        sourceSegmentation: sourceSegmentation,
+      );
+
   static Future<List<ImporterSalesSnapshot>> adminListImporterSalesSnapshots({
     int days = 30,
     int? limit,
@@ -366,6 +377,7 @@ class SupabaseService {
   static Future<int> countMyInventory({
     String? searchQuery,
     String? category,
+    String? sourceSupplierName,
     bool onlyLowStock = false,
     bool onlyOutOfStock = false,
     bool onlyInStock = false,
@@ -376,6 +388,7 @@ class SupabaseService {
       InventoryService.countMyInventory(
         searchQuery: searchQuery,
         category: category,
+        sourceSupplierName: sourceSupplierName,
         onlyLowStock: onlyLowStock,
         onlyOutOfStock: onlyOutOfStock,
         onlyInStock: onlyInStock,
@@ -389,6 +402,7 @@ class SupabaseService {
     int offset = 0,
     String? searchQuery,
     String? category,
+    String? sourceSupplierName,
     bool onlyLowStock = false,
     bool onlyOutOfStock = false,
     bool onlyInStock = false,
@@ -401,6 +415,7 @@ class SupabaseService {
           offset: offset,
           searchQuery: searchQuery,
           category: category,
+          sourceSupplierName: sourceSupplierName,
           onlyLowStock: onlyLowStock,
           onlyOutOfStock: onlyOutOfStock,
           onlyInStock: onlyInStock,
@@ -473,6 +488,7 @@ class SupabaseService {
     bool isActive = true,
     bool hasWarranty = false,
     Map<String, dynamic>? customFields,
+    String? sourceSupplierName,
   }) =>
       InventoryService.insertProduct(
           sku: sku,
@@ -489,7 +505,8 @@ class SupabaseService {
           imageUrls: imageUrls,
           isActive: isActive,
           hasWarranty: hasWarranty,
-          customFields: customFields);
+          customFields: customFields,
+          sourceSupplierName: sourceSupplierName);
 
   static Future<void> updateProduct({
     required String productId,
@@ -511,6 +528,8 @@ class SupabaseService {
     bool hasWarranty = false,
     Map<String, dynamic>? customFields,
     bool clearCustomFields = false,
+    String? sourceSupplierName,
+    bool clearSourceSupplierName = false,
   }) =>
       InventoryService.updateProduct(
           productId: productId,
@@ -531,7 +550,9 @@ class SupabaseService {
           isActive: isActive,
           hasWarranty: hasWarranty,
           customFields: customFields,
-          clearCustomFields: clearCustomFields);
+          clearCustomFields: clearCustomFields,
+          sourceSupplierName: sourceSupplierName,
+          clearSourceSupplierName: clearSourceSupplierName);
 
   static Future<void> setProductImageUrls({
     required String productId,

@@ -311,6 +311,9 @@ class FlexibleCatalogImportService {
           source: 'activo (opcional)',
           transform: CatalogImportTransform.booleanSiNo,
         ),
+        CatalogImportField.sourceSupplierName.key: CatalogImportColumnBinding(
+          source: 'proveedor_tercero (opcional)',
+        ),
         CatalogImportField.usdPaymentDiscountPct.key:
             CatalogImportColumnBinding(
           source: 'descuento_pago_usd_pct (opcional)',

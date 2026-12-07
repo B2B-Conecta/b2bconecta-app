@@ -167,7 +167,7 @@ class InventoryService {
       final rows = await SupabaseAccess.client
           .from('products')
           .select(
-              'stock, is_active, image_url, image_urls, stock_covers_min_order, category')
+              'stock, is_active, image_url, image_urls, stock_covers_min_order, category, source_supplier_name')
           .eq('owner_id', uid)
           .order('id')
           .range(offset, offset + batchSize - 1);
@@ -176,6 +176,7 @@ class InventoryService {
       offset += rows.length;
     }
     final categories = <String>{};
+    final sourceSuppliers = <String>{};
     var total = 0;
     var outOfStock = 0;
     var lowStock = 0;
@@ -187,6 +188,8 @@ class InventoryService {
       total++;
       final category = m['category']?.toString().trim();
       if (category != null && category.isNotEmpty) categories.add(category);
+      final source = m['source_supplier_name']?.toString().trim();
+      if (source != null && source.isNotEmpty) sourceSuppliers.add(source);
       final s = m['stock'];
       final stock = s is int ? s : int.tryParse(s?.toString() ?? '') ?? 0;
       if (stock <= 0) outOfStock++;
@@ -206,6 +209,8 @@ class InventoryService {
     return InventoryMetrics(
       totalProducts: total,
       categories: (categories.toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()))),
+      sourceSuppliers: (sourceSuppliers.toList()
         ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()))),
       outOfStock: outOfStock,
       lowStock: lowStock,
@@ -365,6 +370,7 @@ class InventoryService {
   static Future<int> countMyInventory({
     String? searchQuery,
     String? category,
+    String? sourceSupplierName,
     bool onlyLowStock = false,
     bool onlyOutOfStock = false,
     bool onlyInStock = false,
@@ -380,11 +386,12 @@ class InventoryService {
       query,
       searchQuery: searchQuery,
       category: category,
+      sourceSupplierName: sourceSupplierName,
       onlyLowStock: onlyLowStock,
       onlyOutOfStock: onlyOutOfStock,
       onlyInStock: onlyInStock,
-      onlyInactive: onlyInactive,
       onlyActive: onlyActive,
+      onlyInactive: onlyInactive,
       photoFilter: photoFilter,
     );
     final res = await query.count(CountOption.exact);
@@ -397,6 +404,7 @@ class InventoryService {
     int offset = 0,
     String? searchQuery,
     String? category,
+    String? sourceSupplierName,
     bool onlyLowStock = false,
     bool onlyOutOfStock = false,
     bool onlyInStock = false,
@@ -409,12 +417,17 @@ class InventoryService {
 
     dynamic query = SupabaseAccess.client
         .from('products')
-        .select('*, profiles!products_owner_id_fkey(business_name)')
+        .select(
+          '*, profiles!products_owner_id_fkey('
+          'business_name, catalog_publish_as_platform, '
+          'source_supplier_segmentation)',
+        )
         .eq('owner_id', uid);
     query = _applyMyInventoryFilters(
       query,
       searchQuery: searchQuery,
       category: category,
+      sourceSupplierName: sourceSupplierName,
       onlyLowStock: onlyLowStock,
       onlyOutOfStock: onlyOutOfStock,
       onlyInStock: onlyInStock,
@@ -437,6 +450,7 @@ class InventoryService {
     dynamic query, {
     required String? searchQuery,
     required String? category,
+    String? sourceSupplierName,
     required bool onlyLowStock,
     required bool onlyOutOfStock,
     required bool onlyInStock,
@@ -452,6 +466,11 @@ class InventoryService {
     final cat = category?.trim();
     if (cat != null && cat.isNotEmpty && cat != 'Todas') {
       query = query.eq('category', cat);
+    }
+
+    final source = sourceSupplierName?.trim();
+    if (source != null && source.isNotEmpty) {
+      query = query.ilike('source_supplier_name', source);
     }
 
     if (onlyLowStock) {
@@ -678,6 +697,7 @@ class InventoryService {
     bool isActive = true,
     bool hasWarranty = false,
     Map<String, dynamic>? customFields,
+    String? sourceSupplierName,
   }) async {
     final uid = SupabaseAccess.currentUserId;
     if (uid == null) throw StateError('No hay sesión activa.');
@@ -717,6 +737,9 @@ class InventoryService {
     if (customFields != null && customFields.isNotEmpty) {
       payload['custom_fields'] = customFields;
     }
+    final source = sourceSupplierName?.trim();
+    payload['source_supplier_name'] =
+        (source != null && source.isNotEmpty) ? source : null;
 
     final inserted = await SupabaseAccess.client
         .from('products')
@@ -746,6 +769,8 @@ class InventoryService {
     bool hasWarranty = false,
     Map<String, dynamic>? customFields,
     bool clearCustomFields = false,
+    String? sourceSupplierName,
+    bool clearSourceSupplierName = false,
   }) async {
     final upd = <String, dynamic>{
       'sku': sku.trim(),
@@ -785,6 +810,12 @@ class InventoryService {
       upd['custom_fields'] = <String, dynamic>{};
     } else if (customFields != null) {
       upd['custom_fields'] = customFields;
+    }
+    if (clearSourceSupplierName) {
+      upd['source_supplier_name'] = null;
+    } else if (sourceSupplierName != null) {
+      final source = sourceSupplierName.trim();
+      upd['source_supplier_name'] = source.isEmpty ? null : source;
     }
 
     await SupabaseAccess.client
@@ -962,6 +993,7 @@ class InventoryMetrics {
     this.withPhotos = 0,
     this.withoutPhotos = 0,
     this.categories = const [],
+    this.sourceSuppliers = const [],
   });
 
   static const InventoryMetrics zero = InventoryMetrics(
@@ -971,6 +1003,9 @@ class InventoryMetrics {
   );
 
   final List<String> categories;
+
+  /// Orígenes internos distintos (`source_supplier_name`) del inventario propio.
+  final List<String> sourceSuppliers;
   final int totalProducts;
   final int outOfStock;
 

@@ -18,6 +18,7 @@ enum CatalogImportField {
   isActive,
   usdPaymentDiscountPct,
   volumeTiersJson,
+  sourceSupplierName,
 }
 
 extension CatalogImportFieldX on CatalogImportField {
@@ -40,6 +41,7 @@ extension CatalogImportFieldX on CatalogImportField {
         CatalogImportField.isActive => 'is_active',
         CatalogImportField.usdPaymentDiscountPct => 'usd_payment_discount_pct',
         CatalogImportField.volumeTiersJson => 'volume_tiers_json',
+        CatalogImportField.sourceSupplierName => 'source_supplier_name',
       };
 
   bool get isRequired => switch (this) {
@@ -71,6 +73,8 @@ extension CatalogImportFieldX on CatalogImportField {
         CatalogImportField.isActive => 'Activo / visible en catálogo',
         CatalogImportField.usdPaymentDiscountPct => 'Descuento pago USD (%)',
         CatalogImportField.volumeTiersJson => 'Tramos volumen (JSON)',
+        CatalogImportField.sourceSupplierName =>
+            'Proveedor tercero origen (interno)',
       };
 
   static CatalogImportField? fromKey(String raw) {

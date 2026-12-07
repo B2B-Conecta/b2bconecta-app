@@ -9,6 +9,7 @@ import 'package:motolink_pro_app/core/data/supabase_access.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
+import 'package:motolink_pro_app/features/catalog/catalog_seller_identity.dart';
 import 'package:motolink_pro_app/features/inventory/product_images.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_adjustment_draft.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
@@ -523,6 +524,31 @@ class _AdjustmentFormState extends State<_AdjustmentForm> {
             name: line.etiquetaProductoAliado,
             sku: line.productSku,
           ),
+          if (line.sourceSupplier != null) ...[
+            const SizedBox(height: 6),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.brandContainer.withOpacity(0.55),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: theme.borderSubtle),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Text(
+                  CatalogSellerIdentity.sourceSupplierLabel(
+                    line.sourceSupplier!,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: theme.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           Wrap(
             spacing: 12,

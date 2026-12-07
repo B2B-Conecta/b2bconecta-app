@@ -60,6 +60,8 @@ class ProfileModel {
     this.minOrderUnits,
     this.catalogFeaturedUntil,
     this.catalogVerifiedAt,
+    this.catalogPublishAsPlatform = false,
+    this.sourceSupplierSegmentation = false,
     this.referralCode,
     this.referredByProfileId,
     this.referredByExternalId,
@@ -224,6 +226,12 @@ class ProfileModel {
 
   /// Verificado admin (`profiles.catalog_verified_at`).
   final DateTime? catalogVerifiedAt;
+
+  /// Admin: catálogo público bajo el nombre B2B Conecta.
+  final bool catalogPublishAsPlatform;
+
+  /// Admin: segmentar por proveedor tercero en carga masiva / inventario / ajustes.
+  final bool sourceSupplierSegmentation;
 
   bool get hasMinOrderAmount => minOrderAmountRef > 0;
 
@@ -469,6 +477,8 @@ class ProfileModel {
       minOrderUnits: minOrderUnits,
       catalogFeaturedUntil: catalogFeaturedUntil,
       catalogVerifiedAt: catalogVerifiedAt,
+      catalogPublishAsPlatform: catalogPublishAsPlatform,
+      sourceSupplierSegmentation: sourceSupplierSegmentation,
       referralCode: referralCode,
       referredByProfileId: referredByProfileId,
       retailerTier: retailerTier,
@@ -625,6 +635,9 @@ class ProfileModel {
       catalogVerifiedAt: json['catalog_verified_at'] != null
           ? DateTime.tryParse(json['catalog_verified_at'].toString())
           : null,
+      catalogPublishAsPlatform: _parseBool(json['catalog_publish_as_platform']),
+      sourceSupplierSegmentation:
+          _parseBool(json['source_supplier_segmentation']),
       referralCode: _text(json['referral_code']),
       referredByProfileId: _text(json['referred_by_profile_id']),
       referredByExternalId: _text(json['referred_by_external_id']),

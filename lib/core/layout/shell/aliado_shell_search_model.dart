@@ -213,7 +213,7 @@ List<ImporterOption> aliadoShellSupplierHits(
   final hits = <ImporterOption>[];
   for (final importer in importers) {
     final haystack = foldAliadoSearch(
-      '${importer.businessName} ${importer.estado ?? ''} ${importer.ciudad ?? ''}',
+      '${importer.displayName} ${importer.estado ?? ''} ${importer.ciudad ?? ''}',
     );
     if (!haystack.contains(needle)) continue;
     hits.add(importer);
@@ -296,7 +296,7 @@ class AliadoShellSearchItem {
   AliadoShellSearchItem.supplier(ImporterOption supplier)
       : this._(
           kind: AliadoShellSearchKind.supplier,
-          label: supplier.businessName,
+          label: supplier.displayName,
           supplier: supplier,
         );
 

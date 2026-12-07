@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/app_notice_message.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -315,14 +316,33 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await AuthService.signInWithPassword(email: email, password: password);
     } on AuthException catch (e) {
-      debugPrint('[signIn] ${e.message}');
-      _showSnackBar(AuthService.mapAuthErrorMessage(e.message), isError: true);
+      debugPrint('[signIn] ${e.message} code=${e.code}');
+      _showSnackBar(_passwordLoginErrorMessage(e), isError: true);
     } catch (e, stackTrace) {
       debugPrint('[signIn] $e\n$stackTrace');
       _showSnackBar('Ocurrió un error inesperado.', isError: true);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  /// Mensaje tras fallo de email/contraseña.
+  ///
+  /// Supabase no distingue «contraseña incorrecta» de «cuenta solo Google»
+  /// (`invalid_credentials`); en web de escritorio se añade la pista de OAuth
+  /// sin consultar el proveedor del correo.
+  String _passwordLoginErrorMessage(AuthException e) {
+    final mapped = AuthService.mapAuthErrorMessage(e.message, code: e.code);
+    final desktopWeb = kIsWeb &&
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.authDesktop;
+    final looksInvalidCredentials = (e.code?.toLowerCase() ==
+            'invalid_credentials') ||
+        mapped == 'Correo o contraseña incorrectos.';
+    if (desktopWeb && looksInvalidCredentials) {
+      return 'Correo o contraseña incorrectos. Si te registraste con Google, '
+          'usa Continuar con Google.';
+    }
+    return mapped;
   }
 
   Future<void> _register() async {
@@ -811,6 +831,10 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _buildGoogleButton({required bool gmailOnly}) {
     final theme = B2BThemeExtension.of(context);
     final onBrand = Theme.of(context).colorScheme.onPrimary;
+    final showDesktopGoogleHint = kIsWeb &&
+        !gmailOnly &&
+        _mode == _AuthMode.login &&
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.authDesktop;
     final button = OutlinedButton(
           onPressed: _isLoading ? null : _signInWithGoogle,
           style: OutlinedButton.styleFrom(
@@ -854,27 +878,46 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         );
     if (!gmailOnly) {
+      // Web escritorio: sin separador «o»; el espacio y la ayuda bastan.
+      // Móvil / web estrecha: se conserva el separador actual.
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(child: Divider(color: AppColors.borderSubtle)),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Text(
-                  'o',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontWeight: FontWeight.w600,
+          if (!showDesktopGoogleHint) ...[
+            Row(
+              children: [
+                Expanded(child: Divider(color: AppColors.borderSubtle)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Text(
+                    'o',
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
-              Expanded(child: Divider(color: AppColors.borderSubtle)),
-            ],
-          ),
-          const SizedBox(height: 12),
+                Expanded(child: Divider(color: AppColors.borderSubtle)),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ] else
+            const SizedBox(height: 10),
           button,
+          if (showDesktopGoogleHint) ...[
+            const SizedBox(height: 10),
+            Text(
+              '¿Te registraste con Google? Continúa con Google. La contraseña de Google no se usa en este formulario.',
+              textAlign: TextAlign.center,
+              softWrap: true,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.35,
+                fontWeight: FontWeight.w500,
+                color: theme.textSecondary,
+              ),
+            ),
+          ],
         ],
       );
     }

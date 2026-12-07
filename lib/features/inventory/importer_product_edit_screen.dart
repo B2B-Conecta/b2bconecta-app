@@ -56,6 +56,8 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
   bool _saving = false;
   bool _exportingLabel = false;
   bool _pagoSoloDivisas = false;
+  bool _sourceSegmentation = false;
+  late final TextEditingController _sourceSupplierController;
   Map<String, dynamic> _customFields = const {};
 
   bool get _isEdit => widget.initial != null && widget.initial!.id.isNotEmpty;
@@ -120,6 +122,9 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
     _isActive = p?.isActive ?? true;
     _hasWarranty = p?.hasWarranty ?? false;
     _customFields = Map<String, dynamic>.from(p?.customFields ?? const {});
+    _sourceSupplierController = TextEditingController(
+      text: p?.sourceSupplierName?.trim() ?? '',
+    );
     for (final controller in [
       _priceController,
       _salePriceController,
@@ -135,7 +140,10 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
     try {
       final profile = await ProfileService.fetchMyProfile();
       if (!mounted) return;
-      setState(() => _pagoSoloDivisas = profile?.pagoSoloDivisas ?? false);
+      setState(() {
+        _pagoSoloDivisas = profile?.pagoSoloDivisas ?? false;
+        _sourceSegmentation = profile?.sourceSupplierSegmentation ?? false;
+      });
     } catch (_) {
       // Conserva el valor por defecto (modo REF + Bs).
     }
@@ -186,6 +194,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
     _stockController.dispose();
     _minOrderQtyController.dispose();
     _compatController.dispose();
+    _sourceSupplierController.dispose();
     super.dispose();
   }
 
@@ -275,6 +284,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
         ),
       );
 
+      final sourceSupplier = _sourceSupplierController.text.trim();
       if (_isEdit) {
         await SupabaseService.updateProduct(
           productId: widget.initial!.id,
@@ -293,6 +303,8 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
           isActive: _isActive,
           hasWarranty: _hasWarranty,
           customFields: _customFields,
+          sourceSupplierName: sourceSupplier,
+          clearSourceSupplierName: sourceSupplier.isEmpty,
         );
       } else {
         final productId = await SupabaseService.insertProduct(
@@ -309,6 +321,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
           isActive: _isActive,
           hasWarranty: _hasWarranty,
           customFields: _customFields,
+          sourceSupplierName: sourceSupplier.isEmpty ? null : sourceSupplier,
         );
         await _suggestCombinedMinimum(productId, _selectedCategory);
       }
@@ -816,6 +829,16 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
         controller: _compatController,
         decoration: _dec('Compatibilidad'),
       ),
+      if (_sourceSegmentation) ...[
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _sourceSupplierController,
+          decoration: _dec(
+            'Proveedor tercero origen (interno)',
+            hint: 'Solo visible en gestión interna',
+          ),
+        ),
+      ],
       const SizedBox(height: 12),
       ProductCustomFieldsEditor(
         initial: _customFields,

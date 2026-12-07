@@ -27,6 +27,7 @@ import 'package:motolink_pro_app/features/admin/admin_account_dossier_rail_web.d
 import 'package:motolink_pro_app/features/admin/admin_action_rules.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/features/admin/admin_mobile_account_detail.dart';
+import 'package:motolink_pro_app/features/admin/admin_platform_catalog_permissions_section.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_activity_log_panel.dart';
 import 'package:motolink_pro_app/features/admin/admin_standard_filter_bar.dart';
 import 'package:motolink_pro_app/features/admin/add_user_modal.dart';
@@ -347,6 +348,13 @@ class _AdminAccountManagementPanelState
                 if (mounted) setState(() {});
               },
             ),
+            if (p.isImportador)
+              AdminPlatformCatalogPermissionsSection(
+                profile: p,
+                onChanged: () {
+                  unawaited(_load());
+                },
+              ),
             _previewRoleToggle(p),
           ],
         );

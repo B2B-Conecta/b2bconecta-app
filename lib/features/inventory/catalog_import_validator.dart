@@ -1,5 +1,6 @@
 import '../catalog/product_variants.dart';
 import '../catalog/catalog_taxonomy.dart';
+import '../catalog/catalog_seller_identity.dart';
 import 'catalog_import/catalog_import_field.dart';
 import 'catalog_import/catalog_import_mapping.dart';
 import 'catalog_import/catalog_import_result.dart';
@@ -31,6 +32,7 @@ class CatalogImportNormalizedRow {
     this.variantAttributesInvalid = false,
     this.discountRules,
     this.customFields = const {},
+    this.sourceSupplierName,
     this.priceColumn,
     this.priceRaw,
   });
@@ -58,6 +60,9 @@ class CatalogImportNormalizedRow {
   final bool variantAttributesInvalid;
   final Map<String, dynamic>? discountRules;
   final Map<String, dynamic> customFields;
+
+  /// Proveedor tercero origen (interno; no se muestra al minorista).
+  final String? sourceSupplierName;
 
   /// Columna de origen del precio (para mensajes de error).
   final String? priceColumn;
@@ -90,7 +95,12 @@ class CatalogImportNormalizedRow {
     }
     if (isActive != null) payload['is_active'] = isActive;
     if (discountRules != null) payload['discount_rules'] = discountRules;
-    if (customFields.isNotEmpty) payload['custom_fields'] = customFields;
+    final cf = Map<String, dynamic>.from(customFields);
+    final source = sourceSupplierName?.trim();
+    if (source != null && source.isNotEmpty) {
+      cf[CatalogSellerIdentity.sourceSupplierCustomFieldKey] = source;
+    }
+    if (cf.isNotEmpty) payload['custom_fields'] = cf;
     return payload;
   }
 }
@@ -406,6 +416,8 @@ class CatalogImportValidator {
       variantAttributes: attrs,
       variantAttributesInvalid: attrsInvalid,
       customFields: customFieldsPayload,
+      sourceSupplierName:
+          _nullable(readField(CatalogImportField.sourceSupplierName.key)),
       priceColumn: priceBinding?.source,
       priceRaw: priceRaw,
     );

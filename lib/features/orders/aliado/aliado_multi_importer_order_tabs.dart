@@ -303,7 +303,7 @@ class _ImporterSelectorChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = chunk.first.ownerBusinessName?.trim() ?? 'Importador';
+    final name = chunk.first.displaySupplierName;
     final fase = fasePagoBloqueImportador(chunk);
     final envio = chunk.first.statusLabelEs(aliadoViewer: true);
 
@@ -429,7 +429,7 @@ class _AliadoImporterUnifiedPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ref = chunk.first;
-    final name = ref.ownerBusinessName?.trim() ?? 'Importador';
+    final name = ref.displaySupplierName;
     final fase = fasePagoBloqueImportador(chunk);
     final monto = subtotalBloqueImportador(chunk);
     final envio = ref.statusLabelEs(aliadoViewer: true);
@@ -518,7 +518,7 @@ class _AliadoImporterUnifiedPanel extends StatelessWidget {
                 OrderCardCollapsibleSection(
                   title: 'Importador',
                   subtitle: orderCardPartySubtitle(
-                    businessName: ref.ownerBusinessName,
+                    businessName: ref.displaySupplierName,
                     ciudad: ref.ownerCiudad,
                     estado: ref.ownerEstado,
                   ),

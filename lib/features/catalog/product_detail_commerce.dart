@@ -244,7 +244,7 @@ class ProductDetailSupplier extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = part.ownerBusinessName?.trim() ?? '';
+    final name = part.displaySupplierName;
     if (name.isEmpty) return const SizedBox.shrink();
     final location = [part.ownerEstado, part.ownerCiudad]
         .whereType<String>()

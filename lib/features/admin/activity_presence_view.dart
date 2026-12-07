@@ -8,6 +8,8 @@ import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
 import 'package:motolink_pro_app/core/widgets/app_date_picker.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/admin/admin_audit_event.dart';
+import 'package:motolink_pro_app/features/admin/admin_mobile_reports_widgets.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/features/admin/admin_recent_activity.dart';
 import 'package:motolink_pro_app/features/admin/admin_user_monitoring_panel.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_chrome.dart';
@@ -19,9 +21,15 @@ class ActivityPresenceView extends StatefulWidget {
   const ActivityPresenceView({
     super.key,
     this.presenceRequest = 0,
+    this.mobileChrome,
+    this.profileId,
+    this.fitContent = false,
   });
 
   final int presenceRequest;
+  final Widget? mobileChrome;
+  final String? profileId;
+  final bool fitContent;
 
   @override
   State<ActivityPresenceView> createState() => _ActivityPresenceViewState();
@@ -35,6 +43,9 @@ class _ActivityPresenceViewState extends State<ActivityPresenceView> {
   bool _loading = true;
   bool _usingSamples = false;
   bool _showPresence = false;
+  bool _mobileFiltersOpen = false;
+  int _mobileDays = 7;
+  AdminAuditAction? _mobileAction;
   int _pageIndex = 0;
   int _pageSize = listPageSizeOptions.first;
 
@@ -112,6 +123,8 @@ class _ActivityPresenceViewState extends State<ActivityPresenceView> {
       orderLimit: 100,
       profileLimit: 60,
       take: 160,
+      profileId: widget.profileId,
+      useFallback: widget.mobileChrome == null,
     );
     if (!mounted) return;
     _applyFromFeed(_activity.snapshot);
@@ -120,7 +133,8 @@ class _ActivityPresenceViewState extends State<ActivityPresenceView> {
 
   void _applyFromFeed(AdminRecentActivitySnapshot snap) {
     final mapped = snap.items.map(_fromRecent).toList();
-    final useSamples = mapped.isEmpty || snap.isFallback;
+    final useSamples =
+        widget.mobileChrome == null && (mapped.isEmpty || snap.isFallback);
     setState(() {
       _usingSamples = useSamples;
       _events = useSamples ? AdminAuditEvent.sampleRows() : mapped;
@@ -132,7 +146,9 @@ class _ActivityPresenceViewState extends State<ActivityPresenceView> {
       RecentActivityKind.orderCreated => AdminAuditAction.orderCreated,
       RecentActivityKind.orderUpdated => AdminAuditAction.orderUpdated,
       RecentActivityKind.accountRegistered => AdminAuditAction.accountCreated,
-      RecentActivityKind.accountPendingReview => AdminAuditAction.kycSubmitted,
+      RecentActivityKind.accountPendingReview => widget.mobileChrome == null
+          ? AdminAuditAction.kycSubmitted
+          : AdminAuditAction.accountCreated,
     };
     return AdminAuditEvent(
       id: item.id,
@@ -141,7 +157,10 @@ class _ActivityPresenceViewState extends State<ActivityPresenceView> {
       actorName: item.actorName,
       targetName: item.actorName,
       source: 'plataforma',
-      detail: item.description,
+      detail: widget.mobileChrome != null &&
+              item.kind == RecentActivityKind.accountPendingReview
+          ? 'El registro figura pendiente de revisión.'
+          : item.description,
     );
   }
 
@@ -150,6 +169,10 @@ class _ActivityPresenceViewState extends State<ActivityPresenceView> {
     final year = DateTime.now().year;
     final range = _customRange;
     final month = _monthFilter;
+    final now = DateTime.now();
+    final cutoff = widget.mobileChrome != null && _mobileDays > 0
+        ? DateTime(now.year, now.month, now.day - _mobileDays + 1)
+        : null;
 
     return _events.where((e) {
       if (q.isNotEmpty) {
@@ -180,7 +203,12 @@ class _ActivityPresenceViewState extends State<ActivityPresenceView> {
         if (at.isBefore(start) || at.isAfter(end)) return false;
       } else if (month != null) {
         if (at.year != year || at.month != month) return false;
+      } else if (cutoff != null && at.isBefore(cutoff)) {
+        return false;
       }
+      if (widget.mobileChrome != null &&
+          _mobileAction != null &&
+          e.action != _mobileAction) return false;
       return true;
     }).toList();
   }
@@ -193,8 +221,7 @@ class _ActivityPresenceViewState extends State<ActivityPresenceView> {
   }
 
   void _setPageIndex(int index) {
-    final offset =
-        _auditScrollCtrl.hasClients ? _auditScrollCtrl.offset : null;
+    final offset = _auditScrollCtrl.hasClients ? _auditScrollCtrl.offset : null;
     setState(() => _pageIndex = index);
     if (offset == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -205,8 +232,7 @@ class _ActivityPresenceViewState extends State<ActivityPresenceView> {
   }
 
   void _setPageSize(int size) {
-    final offset =
-        _auditScrollCtrl.hasClients ? _auditScrollCtrl.offset : null;
+    final offset = _auditScrollCtrl.hasClients ? _auditScrollCtrl.offset : null;
     setState(() {
       _pageSize = size;
       _pageIndex = 0;
@@ -259,11 +285,227 @@ class _ActivityPresenceViewState extends State<ActivityPresenceView> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.mobileChrome case final chrome?) {
+      return Column(
+          mainAxisSize: widget.fitContent ? MainAxisSize.min : MainAxisSize.max,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            chrome,
+            Flexible(
+                fit: widget.fitContent ? FlexFit.loose : FlexFit.tight,
+                child: _showPresence
+                    ? Padding(
+                        padding: EdgeInsets.only(
+                            bottom: MediaQuery.paddingOf(context).bottom),
+                        child: _presencePane())
+                    : _mobileAuditPane()),
+          ]);
+    }
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 240),
       switchInCurve: Curves.easeOutCubic,
       switchOutCurve: Curves.easeInCubic,
       child: _showPresence ? _presencePane() : _auditPane(),
+    );
+  }
+
+  String _mobileDayLabel(DateTime time) {
+    final local = time.toLocal();
+    final now = DateTime.now();
+    if (DateUtils.isSameDay(local, now)) return 'Hoy';
+    if (DateUtils.isSameDay(
+        local, DateTime(now.year, now.month, now.day - 1))) {
+      return 'Ayer';
+    }
+    return '${local.day} ${_monthsShort[local.month - 1]} ${local.year}';
+  }
+
+  void _showMobileEvent(AdminAuditEvent event) {
+    showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+              title: Text(event.action.labelEs),
+              content: SingleChildScrollView(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                    Text(event.targetName,
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                    Text(_formatAt(event.at)),
+                    if (event.detail case final detail?) ...[
+                      const SizedBox(height: 10),
+                      Text(detail)
+                    ],
+                  ])),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(dialog),
+                    child: const Text('Cerrar'))
+              ],
+            ));
+  }
+
+  Future<void> _pickMobileDays() async {
+    final value = await showModalBottomSheet<int>(
+      context: context,
+      useRootNavigator: true,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final (days, label) in const [
+              (7, 'Últimos 7 días'),
+              (30, 'Últimos 30 días'),
+              (0, 'Todo el período'),
+              (-1, 'Rango personalizado'),
+            ])
+              ListTile(
+                title: Text(label),
+                onTap: () => Navigator.pop(sheet, days),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || value == null) return;
+    if (value == -1) {
+      await _pickCustomRange();
+      return;
+    }
+    setState(() {
+      _mobileDays = value;
+      _customRange = null;
+      _pageIndex = 0;
+    });
+  }
+
+  Widget _mobileAuditPane() {
+    final theme = B2BThemeExtension.of(context);
+    final filtered = _filtered;
+    final page = sliceListPage(
+        items: filtered, pageIndex: _pageIndex, pageSize: _pageSize);
+    final period = _customRange != null
+        ? _rangePillLabel
+        : _mobileDays == 0
+            ? 'Todo el período'
+            : 'Últimos $_mobileDays días';
+    final availableActions = _events.map((event) => event.action).toSet();
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        key: const PageStorageKey('mobile-admin-audit'),
+        controller: _auditScrollCtrl,
+        shrinkWrap: widget.fitContent,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(
+            12, 8, 12, 20 + MediaQuery.paddingOf(context).bottom),
+        children: [
+          AdminReportToolbar(
+            period: Semantics(
+              button: true,
+              child: InkWell(
+                onTap: _pickMobileDays,
+                borderRadius: BorderRadius.circular(10),
+                child: AdminReportPeriodLabel(period),
+              ),
+            ),
+            filters: AdminReportFilterButton(
+              onPressed: () =>
+                  setState(() => _mobileFiltersOpen = !_mobileFiltersOpen),
+              activeCount: (_searchCtrl.text.isNotEmpty ? 1 : 0) +
+                  (_mobileAction != null ? 1 : 0),
+            ),
+          ),
+          if (_mobileFiltersOpen) ...[
+            const SizedBox(height: 8),
+            TextField(controller: _searchCtrl, decoration: _searchDecoration()),
+            const SizedBox(height: 8),
+            AdminMobileChips<AdminAuditAction?>(
+              options: {
+                null: 'Todas las acciones',
+                for (final action in availableActions) action: action.labelEs
+              },
+              value: _mobileAction,
+              onChanged: (value) => setState(() {
+                _mobileAction = value;
+                _pageIndex = 0;
+              }),
+            ),
+            if (widget.profileId == null)
+              TextButton.icon(
+                  onPressed: () => setState(() => _showPresence = true),
+                  icon: const LucideIcon(LucideGlyph.activity, size: 17),
+                  label: const Text('Ver presencia')),
+          ],
+          const SizedBox(height: 12),
+          if (widget.profileId == null)
+            const AdminMobileTitle('Registro de actividad', fontSize: 22),
+          const SizedBox(height: 8),
+          if (_loading && _events.isEmpty)
+            const Center(
+                child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: CircularProgressIndicator()))
+          else if (_activity.snapshot.loadFailed) ...[
+            const Text('No se pudo actualizar el registro de actividad.'),
+            TextButton(onPressed: _load, child: const Text('Reintentar')),
+          ] else if (page.isEmpty)
+            const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child:
+                    Text('No hay actividad para los filtros seleccionados.')),
+          for (var i = 0; i < page.length; i++) ...[
+            if (i == 0 ||
+                !DateUtils.isSameDay(
+                    page[i - 1].at.toLocal(), page[i].at.toLocal()))
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 6),
+                child: DecoratedBox(
+                    decoration: BoxDecoration(
+                        color: Color.alphaBlend(
+                            theme.brand.withOpacity(0.06), theme.surfaceSubtle),
+                        borderRadius: BorderRadius.circular(8)),
+                    child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 7),
+                        child: Text(_mobileDayLabel(page[i].at),
+                            style: const TextStyle(
+                                fontSize: 13, fontWeight: FontWeight.w800)))),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: AdminMobileRow(
+                appearance: AdminMobileRowAppearance.tile,
+                icon: switch (page[i].action) {
+                  AdminAuditAction.accountCreated => LucideGlyph.userPlus,
+                  AdminAuditAction.kycSubmitted ||
+                  AdminAuditAction.kycApproved =>
+                    LucideGlyph.shieldCheck,
+                  AdminAuditAction.accessBlocked => LucideGlyph.lockKeyhole,
+                  AdminAuditAction.orderCreated ||
+                  AdminAuditAction.orderUpdated =>
+                    LucideGlyph.package,
+                  _ => LucideGlyph.clock,
+                },
+                title: page[i].action.labelEs,
+                subtitle: page[i].targetName,
+                trailing: MaterialLocalizations.of(context).formatTimeOfDay(
+                    TimeOfDay.fromDateTime(page[i].at.toLocal()),
+                    alwaysUse24HourFormat: true),
+                onTap: () => _showMobileEvent(page[i]),
+              ),
+            ),
+          ],
+          ListPageBar(
+              total: filtered.length,
+              pageIndex: _pageIndex,
+              pageSize: _pageSize,
+              compact: true,
+              onPageIndex: _setPageIndex),
+        ],
+      ),
     );
   }
 
@@ -304,8 +546,7 @@ class _ActivityPresenceViewState extends State<ActivityPresenceView> {
 
   Widget _auditPane() {
     final theme = B2BThemeExtension.of(context);
-    final mobile =
-        MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
+    final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
     final filtered = _filtered;
     final page = sliceListPage(
       items: filtered,

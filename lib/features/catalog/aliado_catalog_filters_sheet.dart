@@ -158,7 +158,7 @@ class _AliadoCatalogFiltersSheetState extends State<AliadoCatalogFiltersSheet> {
     if (_importerQuery.isEmpty) return widget.importers;
     return widget.importers.where((o) {
       final haystack = [
-        o.businessName,
+        o.displayName,
         o.estado,
         o.ciudad,
       ].whereType<String>().join(' ').toLowerCase();
@@ -711,7 +711,7 @@ class _AliadoCatalogFiltersSheetState extends State<AliadoCatalogFiltersSheet> {
                       contentPadding: EdgeInsets.zero,
                       activeColor: AppColors.brand,
                       title: Text(
-                        o.businessName,
+                        o.displayName,
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 14,

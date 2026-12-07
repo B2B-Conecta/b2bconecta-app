@@ -283,8 +283,7 @@ class _MobileCancelOrderScreenState extends State<MobileCancelOrderScreen> {
                                     ? _cancelled
                                             .firstWhere((line) =>
                                                 line.ownerId == supplier)
-                                            .ownerBusinessName ??
-                                        'Proveedor'
+                                            .displaySupplierName
                                     : 'Comparte tu experiencia'),
                                 trailing: const MaterialLucideIcon(Icons.chevron_right),
                                 onTap: () => widget.onRate!(

@@ -3,6 +3,7 @@ import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 
 import 'package:motolink_pro_app/app/aliado_shell_tabs.dart';
 import 'package:motolink_pro_app/app/importer_shell_tabs.dart';
+import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/widgets/ios_chrome.dart';
@@ -18,7 +19,8 @@ class AliadoBottomNav extends StatelessWidget {
     this.orderBadges,
     required this.onTap,
   })  : _destinations = _items,
-        _ordersBadge = null;
+        _ordersBadge = null,
+        badgeFor = null;
 
   const AliadoBottomNav.importer({
     super.key,
@@ -27,13 +29,48 @@ class AliadoBottomNav extends StatelessWidget {
     Widget? ordersBadge,
   })  : _destinations = _importerItems,
         orderBadges = null,
-        _ordersBadge = ordersBadge;
+        _ordersBadge = ordersBadge,
+        badgeFor = null;
+
+  const AliadoBottomNav.admin({
+    super.key,
+    required this.currentIndex,
+    required this.onTap,
+    required this.badgeFor,
+  })  : _destinations = _adminItems,
+        orderBadges = null,
+        _ordersBadge = null;
+
+  static const adminMoreIndex = -1;
 
   final int currentIndex;
   final ImporterShellBadges? orderBadges;
   final ValueChanged<int> onTap;
   final List<_AliadoNavItem> _destinations;
   final Widget? _ordersBadge;
+  final Widget? Function(int index)? badgeFor;
+
+  static const _adminItems = <_AliadoNavItem>[
+    _AliadoNavItem(
+        index: MainShellTabController.adminInicioTabIndex,
+        label: 'Inicio',
+        icon: LucideGlyph.house),
+    _AliadoNavItem(
+        index: MainShellTabController.adminPedidosTabIndex,
+        label: 'Pedidos',
+        icon: LucideGlyph.package),
+    _AliadoNavItem(
+        index: MainShellTabController.adminReportesTabIndex,
+        label: 'Reportes',
+        icon: LucideGlyph.barChart3,
+        circled: true),
+    _AliadoNavItem(
+        index: MainShellTabController.adminUsersTabIndex,
+        label: 'Usuarios',
+        icon: LucideGlyph.users),
+    _AliadoNavItem(
+        index: adminMoreIndex, label: 'Más', icon: LucideGlyph.ellipsis),
+  ];
 
   static const _items = <_AliadoNavItem>[
     _AliadoNavItem(
@@ -146,9 +183,10 @@ class AliadoBottomNav extends StatelessWidget {
                     orderBadges: item.index == AliadoShellTabs.pedidos
                         ? orderBadges
                         : null,
-                    badge: item.index == ImporterShellTabs.pedidos
-                        ? _ordersBadge
-                        : null,
+                    badge: badgeFor?.call(item.index) ??
+                        (item.index == ImporterShellTabs.pedidos
+                            ? _ordersBadge
+                            : null),
                     selected: currentIndex == item.index,
                     onTap: () => onTap(item.index),
                   )),

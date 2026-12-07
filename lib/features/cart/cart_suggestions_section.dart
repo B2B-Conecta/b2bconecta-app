@@ -130,7 +130,7 @@ class _CompactSuggestionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final part = suggestion.part;
     final brightness = Theme.of(context).brightness;
-    final supplier = (part.ownerBusinessName ?? '').trim();
+    final supplier = part.displaySupplierName;
     final supplierLabel = supplier.isEmpty ? 'Proveedor' : supplier;
     final cover = part.coverImageUrl?.trim();
     final radius = BorderRadius.circular(14);

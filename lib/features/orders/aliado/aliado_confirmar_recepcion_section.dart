@@ -188,7 +188,7 @@ List<AliadoConfirmarRecepcionBloque> aliadoRecepcionBloquesDesdePedido({
     out.add(
       AliadoConfirmarRecepcionBloque(
         importadorNombre:
-            multiImp ? (ref.ownerBusinessName ?? 'Importador') : null,
+            multiImp ? (ref.displaySupplierName) : null,
         busy: busy,
         puedeConfirmar: chunk.length == 1
             ? lineaPuedeConfirmar(ref)

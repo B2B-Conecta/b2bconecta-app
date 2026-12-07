@@ -27,7 +27,7 @@ class AliadoImportadorPedidoBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = chunk.first.ownerBusinessName ?? 'Importador';
+    final name = chunk.first.displaySupplierName;
     final fase = fasePagoBloqueImportador(chunk);
     final monto = subtotalBloqueImportador(chunk);
     final credito = chunk.fold<double>(

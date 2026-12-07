@@ -76,8 +76,7 @@ class AddUserModal extends StatefulWidget {
   }) {
     final theme = B2BThemeExtension.of(context);
     final barrier = theme.textPrimary.withOpacity(0.45);
-    final mobile =
-        MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
+    final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
     if (mobile) {
       return showModalBottomSheet<bool>(
         context: context,
@@ -188,14 +187,14 @@ class _AddUserModalState extends State<AddUserModal> {
   String? get _passwordError =>
       OwnerAccountCreateRules.passwordError(_passwordCtrl.text);
 
-  String? get _password2Error =>
-      OwnerAccountCreateRules.passwordConfirmError(
+  String? get _password2Error => OwnerAccountCreateRules.passwordConfirmError(
         _passwordCtrl.text,
         _password2Ctrl.text,
       );
 
-  String? get _rifError =>
-      _type.needsFiscal ? OwnerAccountCreateRules.rifError(_rifCtrl.text) : null;
+  String? get _rifError => _type.needsFiscal
+      ? OwnerAccountCreateRules.rifError(_rifCtrl.text)
+      : null;
 
   String? get _phoneError => _type.needsFiscal
       ? OwnerAccountCreateRules.phoneError(_phoneCtrl.text)
@@ -759,12 +758,14 @@ class _RoleChip extends StatelessWidget {
                 color: fg,
               ),
               const SizedBox(width: 7),
-              Text(
-                type.labelEs,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: fg,
+              Flexible(
+                child: Text(
+                  type.labelEs,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: fg,
+                  ),
                 ),
               ),
             ],
@@ -1092,6 +1093,7 @@ class _Footer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
+    final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
     final toggle = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1150,8 +1152,8 @@ class _Footer extends StatelessWidget {
         style: FilledButton.styleFrom(
           minimumSize: const Size(140, 48),
           padding: const EdgeInsets.symmetric(horizontal: 18),
-          backgroundColor: theme.brand,
-          foregroundColor: theme.surfaceCard,
+          backgroundColor: mobile ? null : theme.brand,
+          foregroundColor: mobile ? null : theme.surfaceCard,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
           ),
@@ -1165,7 +1167,7 @@ class _Footer extends StatelessWidget {
                 height: 20,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.2,
-                  color: theme.surfaceCard,
+                  color: mobile ? Colors.white : theme.surfaceCard,
                 ),
               )
             : Text(
@@ -1177,7 +1179,7 @@ class _Footer extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
                   height: 1.2,
-                  color: theme.surfaceCard,
+                  color: mobile ? null : theme.surfaceCard,
                 ),
               ),
       ),

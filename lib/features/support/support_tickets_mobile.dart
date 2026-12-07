@@ -39,6 +39,7 @@ extension _MobileSupportTickets on _SupportTicketsScreenState {
     return Scaffold(
       backgroundColor: theme.background,
       appBar: mobileSupportAppBar(context, 'Atención al cliente', actions: [
+        const DirectContactButton(iconOnly: true),
         IconButton(
             tooltip: 'Actualizar reclamos',
             onPressed: _loading ? null : _load,
@@ -54,7 +55,6 @@ extension _MobileSupportTickets on _SupportTicketsScreenState {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(16),
                 children: [
-                  const DirectContactButton(),
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Container(
                         width: 54,
@@ -228,7 +228,8 @@ extension _MobileSupportTickets on _SupportTicketsScreenState {
                                     fontSize: 12, color: theme.textSecondary)),
                           ])),
                       const SizedBox(width: 4),
-                      MaterialLucideIcon(Icons.chevron_right, color: theme.brand),
+                      MaterialLucideIcon(Icons.chevron_right,
+                          color: theme.brand),
                     ]),
               )),
         ));

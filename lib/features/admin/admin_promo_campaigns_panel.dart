@@ -1,5 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/widgets/aliado_quick_filter.dart';
+import 'admin_mobile_reports_widgets.dart';
 import 'package:http/http.dart' as http;
 
 import 'package:motolink_pro_app/features/admin/promo_banner_crop_sheet.dart';
@@ -45,12 +47,16 @@ String _productOptionLabel(PartModel part) {
 
 /// Subsección admin: CRUD de campañas promocionales E1.2.
 class AdminPromoCampaignsPanel extends StatefulWidget {
-  const AdminPromoCampaignsPanel({super.key});
+  const AdminPromoCampaignsPanel({super.key, this.mobile = false});
+
+  final bool mobile;
 
   @override
   State<AdminPromoCampaignsPanel> createState() =>
       _AdminPromoCampaignsPanelState();
 }
+
+enum _MobileCampaignFilter { all, active, scheduled }
 
 class _AdminPromoCampaignsPanelState extends State<AdminPromoCampaignsPanel> {
   List<PromoCampaignModel> _rows = [];
@@ -58,6 +64,7 @@ class _AdminPromoCampaignsPanelState extends State<AdminPromoCampaignsPanel> {
   bool _loading = true;
   String? _error;
   bool _saving = false;
+  _MobileCampaignFilter _mobileFilter = _MobileCampaignFilter.all;
 
   @override
   void initState() {
@@ -196,13 +203,15 @@ class _AdminPromoCampaignsPanelState extends State<AdminPromoCampaignsPanel> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(_error!, textAlign: TextAlign.center),
+            Text(widget.mobile ? 'No pudimos cargar las campañas.' : _error!,
+                textAlign: TextAlign.center),
             TextButton(onPressed: _bootstrap, child: const Text('Reintentar')),
           ],
         ),
       );
     }
 
+    if (widget.mobile) return _buildMobile(context);
     final theme = B2BThemeExtension.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -405,6 +414,186 @@ class _AdminPromoCampaignsPanelState extends State<AdminPromoCampaignsPanel> {
                 ),
         ),
       ],
+    );
+  }
+
+  Widget _buildMobile(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    final rows = switch (_mobileFilter) {
+      _MobileCampaignFilter.all => _rows,
+      _MobileCampaignFilter.active => _rows
+          .where((c) => c.isActive && c.isScheduleLive).toList(),
+      _MobileCampaignFilter.scheduled => _rows
+          .where((c) => c.adminScheduleSealLabel == 'Programada').toList(),
+    };
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
+          child: Row(children: [
+            const Expanded(child: AdminReportTitle('Campañas')),
+            const SizedBox(width: 6),
+            Flexible(
+              child: FilledButton.icon(
+                onPressed: _saving ? null : () => _openEditor(),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                icon: const LucideIcon(LucideGlyph.plus, size: 17, color: Colors.white),
+                label: const Text('Nueva campaña', textAlign: TextAlign.center),
+              ),
+            ),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 5,
+            children: [
+              for (final (filter, label) in const [
+                (_MobileCampaignFilter.all, 'Todas'),
+                (_MobileCampaignFilter.active, 'Activas'),
+                (_MobileCampaignFilter.scheduled, 'Programadas'),
+              ])
+                AliadoQuickFilterChip(
+                  label: label,
+                  selected: _mobileFilter == filter,
+                  onTap: () => setState(() => _mobileFilter = filter),
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: rows.isEmpty
+              ? RefreshIndicator(
+                  onRefresh: _bootstrap,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.fromLTRB(12, 16, 12, bottom + 16),
+                    children: [
+                      Text(_rows.isEmpty
+                          ? 'Aún no hay campañas.'
+                          : 'No hay campañas con este estado.',
+                          style: TextStyle(color: theme.textSecondary)),
+                    ],
+                  ),
+                )
+              : PagedItems(
+                  items: rows,
+                  itemKey: (c) => c.id,
+                  resetKey: _mobileFilter,
+                  padding: EdgeInsets.fromLTRB(12, 0, 12, bottom + 16),
+                  separator: 8,
+                  compactPageBar: true,
+                  pagerAtBottom: true,
+                  scrollPageBar: true,
+                  onRefresh: _bootstrap,
+                  itemBuilder: _mobileCampaignCard,
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _mobileCampaignCard(PromoCampaignModel campaign) {
+    final theme = B2BThemeExtension.of(context);
+    final sponsor = campaign.isThirdParty
+        ? campaign.advertiserName
+        : _importers.where((o) => o.id == campaign.importadorId)
+            .map((o) => o.businessName).firstOrNull;
+    final schedule = campaign.adminScheduleSealLabel;
+    final status = schedule == 'En vitrina'
+        ? 'Activa' : schedule ?? 'Desactivada';
+    final live = status == 'Activa';
+    final image = campaign.imageUrlForWidth(390);
+    final imageSize = MediaQuery.sizeOf(context).width >= 360 ? 96.0 : 76.0;
+    final placeholder = Container(
+      color: theme.brandContainer,
+      alignment: Alignment.center,
+      child: LucideIcon(LucideGlyph.megaphone, size: 25, color: theme.brand),
+    );
+    return AdminReportSurface(
+      child: Row(children: [
+        Expanded(
+          child: InkWell(
+            onTap: _saving ? null : () => _openEditor(existing: campaign),
+            child: Padding(
+              padding: const EdgeInsets.all(9),
+              child: Row(children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: SizedBox.square(
+                    dimension: imageSize,
+                    child: image.isEmpty ? placeholder
+                        : Image.network(image, fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => placeholder),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(campaign.internalTitle,
+                          style: TextStyle(color: theme.textPrimary,
+                              fontSize: 15, fontWeight: FontWeight.w800)),
+                      Text([
+                        campaign.isBanner ? 'Banner' : 'Pop-up',
+                        if (sponsor != null && sponsor.isNotEmpty) sponsor,
+                      ].join(' · '), style: TextStyle(color: theme.textSecondary, fontSize: 12)),
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: live ? theme.successBg : theme.brandContainer,
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Text(status, style: TextStyle(
+                          fontSize: 11, fontWeight: FontWeight.w700,
+                          color: live ? theme.successFg : theme.brand,
+                        )),
+                      ),
+                      const SizedBox(height: 3),
+                      Text([
+                        if (campaign.opensCombo) 'Combo',
+                        if (status == 'Programada')
+                          _formatPromoDate(campaign.startsAt)
+                        else
+                          '${_formatPromoDate(campaign.startsAt)} – ${_formatPromoDate(campaign.endsAt)}',
+                      ].join(' · '),
+                          style: TextStyle(fontSize: 12, color: theme.textSecondary)),
+                    ],
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+        PopupMenuButton<String>(
+          tooltip: 'Gestionar campaña',
+          enabled: !_saving,
+          icon: const LucideIcon(LucideGlyph.ellipsisVertical, size: 18),
+          onSelected: (value) async {
+            switch (value) {
+              case 'edit':
+                await _openEditor(existing: campaign);
+              case 'toggle':
+                await _toggleActive(campaign);
+              case 'delete':
+                await _delete(campaign);
+            }
+          },
+          itemBuilder: (_) => [
+            const PopupMenuItem(value: 'edit', child: Text('Editar')),
+            PopupMenuItem(value: 'toggle', child: Text(campaign.isActive ? 'Desactivar' : 'Activar')),
+            const PopupMenuItem(value: 'delete', child: Text('Eliminar')),
+          ],
+        ),
+      ]),
     );
   }
 }
@@ -775,11 +964,7 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
   TextEditingController _qtyCtrlFor(String productId) {
     return _productQtyCtrls.putIfAbsent(productId, () {
       final saved = widget.existing?.productQuantities[productId];
-      var minimum = 1;
-      for (final product in _products) {
-        if (product.id == productId) minimum = product.minOrderQtyEffective;
-      }
-      return TextEditingController(text: (saved ?? minimum).toString());
+      return TextEditingController(text: (saved ?? 1).toString());
     });
   }
 
@@ -896,7 +1081,7 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
               if (p.id == id) product = p;
             }
             return qty == null ||
-                qty < (product?.minOrderQtyEffective ?? 1) ||
+                qty < 1 || qty > 999999 ||
                 qty > (product?.stockForSale ?? 0);
           });
       if (badPct) {
@@ -913,7 +1098,7 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
-              'La cantidad del combo debe cubrir el mínimo y no superar el stock.',
+              'Ingresa entre 1 y 999.999 unidades por referencia, sin superar el stock.',
             ),
           ),
         );
@@ -1303,7 +1488,7 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
                                                 labelText:
                                                     'Cantidad fija en el combo',
                                                 helperText:
-                                                    'Mín. ${p.minOrderQtyEffective} · Stock ${p.stockForSale}',
+                                                    'Stock disponible: ${p.stockForSale} uds',
                                                 border:
                                                     const OutlineInputBorder(),
                                               ),

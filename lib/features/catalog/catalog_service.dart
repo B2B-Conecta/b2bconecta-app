@@ -89,16 +89,20 @@ class CatalogService {
       final response = await SupabaseAccess.client
           .from('profiles')
           .select(
-            'id, business_name, estado, ciudad, catalog_featured_until, logo_storage_path',
+            'id, business_name, estado, ciudad, catalog_featured_until, '
+            'logo_storage_path, catalog_publish_as_platform',
           )
           .eq('role', 'importador')
           .order('business_name', ascending: true);
       final list = response as List<dynamic>;
-      return list
+      final options = list
           .map((row) {
             final m = Map<String, dynamic>.from(row as Map);
             final id = m['id']?.toString() ?? '';
             final name = m['business_name']?.toString().trim() ?? '';
+            final publish = m['catalog_publish_as_platform'] == true ||
+                m['catalog_publish_as_platform']?.toString().toLowerCase() ==
+                    'true';
             return ImporterOption(
               id: id,
               businessName: name,
@@ -108,10 +112,15 @@ class CatalogService {
                   ? DateTime.tryParse(m['catalog_featured_until'].toString())
                   : null,
               logoStoragePath: m['logo_storage_path']?.toString(),
+              catalogPublishAsPlatform: publish,
             );
           })
           .where((o) => o.id.isNotEmpty && o.businessName.isNotEmpty)
           .toList();
+      options.sort(
+        (a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()),
+      );
+      return options;
     });
   }
 
@@ -269,7 +278,7 @@ class CatalogService {
 
   static String _catalogProfileSelect(CatalogFilters filters) {
     const rep =
-        'rating_avg_received_rolling100, rating_count_received_rolling100, catalog_paid_orders_30d, min_order_amount_ref, min_order_currency, min_order_units, catalog_featured_until, catalog_verified_at';
+        'rating_avg_received_rolling100, rating_count_received_rolling100, catalog_paid_orders_30d, min_order_amount_ref, min_order_currency, min_order_units, catalog_featured_until, catalog_verified_at, catalog_publish_as_platform, source_supplier_segmentation';
     final embed = _catalogNeedsProfileInner(filters)
         ? '$_ownerProfileEmbed!inner'
         : _ownerProfileEmbed;
@@ -434,6 +443,22 @@ class CatalogService {
     );
     if (res == null) return null;
     return DateTime.tryParse(res.toString());
+  }
+
+  /// Admin: publicar catálogo como B2B Conecta + segmentación de origen.
+  static Future<void> adminSetImporterPlatformCatalogPermissions({
+    required String importadorId,
+    required bool publishAsPlatform,
+    required bool sourceSegmentation,
+  }) async {
+    await SupabaseAccess.client.rpc(
+      'admin_set_importer_platform_catalog_permissions',
+      params: <String, dynamic>{
+        'p_importador_id': importadorId.trim(),
+        'p_publish_as_platform': publishAsPlatform,
+        'p_source_segmentation': sourceSegmentation,
+      },
+    );
   }
 
   /// Vallas publicitarias de terceros visibles para importadores.
@@ -1352,6 +1377,7 @@ class CatalogService {
   static Future<List<PartModel>> fetchVisibleImporterStoreProducts({
     required String importerId,
     required List<String> productIds,
+    bool includeBelowIndividualMinimum = false,
   }) {
     final owner = importerId.trim();
     final ids = <String>[];
@@ -1365,13 +1391,16 @@ class CatalogService {
     return retryOnJwtIssuedAtFuture(() async {
       final embed = _catalogProfileSelect(CatalogFilters.empty);
       final profileFuture = fetchImporterStoreProfile(owner);
-      final rowsFuture = SupabaseAccess.client
+      var query = SupabaseAccess.client
           .from('products')
           .select('*, $embed')
           .inFilter('id', ids)
           .eq('owner_id', owner)
-          .eq('is_active', true)
-          .eq('stock_covers_min_order', true);
+          .eq('is_active', true);
+      if (!includeBelowIndividualMinimum) {
+        query = query.eq('stock_covers_min_order', true);
+      }
+      final rowsFuture = query.then((rows) => rows);
       final profile = await profileFuture;
       final rows = await rowsFuture;
       if (profile == null) return const <PartModel>[];

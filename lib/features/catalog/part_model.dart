@@ -2,6 +2,7 @@ import 'package:motolink_pro_app/features/logistics/envio_politica.dart';
 import 'package:motolink_pro_app/features/inventory/product_custom_fields.dart';
 import 'package:motolink_pro_app/features/inventory/product_images.dart';
 import 'package:motolink_pro_app/features/payments/broker_pricing.dart';
+import 'package:motolink_pro_app/features/catalog/catalog_seller_identity.dart';
 import 'product_catalog_pricing.dart';
 import 'combined_minimum.dart';
 import 'package:motolink_pro_app/features/inventory/product_min_order_qty.dart';
@@ -42,6 +43,9 @@ class PartModel {
     this.ownerMinOrderUnits,
     this.ownerCatalogFeaturedUntil,
     this.ownerCatalogVerifiedAt,
+    this.ownerCatalogPublishAsPlatform = false,
+    this.ownerSourceSupplierSegmentation = false,
+    this.sourceSupplierName,
     this.priceBs,
     this.salePriceUsd,
     this.discountRules,
@@ -67,8 +71,21 @@ class PartModel {
   /// FK `profiles.id` del importador dueño del stock.
   final String? ownerId;
 
-  /// Nombre comercial del dueño (join `profiles`).
+  /// Nombre comercial del dueño (join `profiles`). Identidad legal / ops.
   final String? ownerBusinessName;
+
+  /// Nombre público al minorista (`displaySupplier`): B2B Conecta o [ownerBusinessName].
+  String get displaySupplierName => CatalogSellerIdentity.displaySupplier(
+        ownerBusinessName: ownerBusinessName,
+        publishAsPlatform: ownerCatalogPublishAsPlatform,
+      );
+
+  /// Proveedor tercero origen (solo Admin / gestión interna).
+  String? get sourceSupplier => CatalogSellerIdentity.sourceSupplier(
+        sourceSupplierName: sourceSupplierName,
+        segmentationEnabled: ownerSourceSupplierSegmentation ||
+            (sourceSupplierName?.trim().isNotEmpty ?? false),
+      );
 
   /// Foto de perfil del importador (`profiles.logo_storage_path`).
   final String? ownerLogoStoragePath;
@@ -148,6 +165,15 @@ class PartModel {
 
   /// Verificado admin — azul (`profiles.catalog_verified_at`).
   final DateTime? ownerCatalogVerifiedAt;
+
+  /// Admin: catálogo público bajo marca B2B Conecta.
+  final bool ownerCatalogPublishAsPlatform;
+
+  /// Admin: segmentación interna por proveedor tercero.
+  final bool ownerSourceSupplierSegmentation;
+
+  /// Origen interno (`products.source_supplier_name`).
+  final String? sourceSupplierName;
 
   bool get isCatalogFeatured {
     final until = ownerCatalogFeaturedUntil;
@@ -316,6 +342,17 @@ class PartModel {
     final verifiedAt = _ownerVerifiedAtFromProfiles(json['profiles']);
     final soloDivisas = _ownerPagoSoloDivisasFromProfiles(json['profiles']);
     final ownerProfile = _profilesMap(json['profiles']);
+    final publishAsPlatform = _parseBool(
+      ownerProfile?['catalog_publish_as_platform'],
+    );
+    final sourceSegmentation = _parseBool(
+      ownerProfile?['source_supplier_segmentation'],
+    );
+    final sourceFromColumn = _nullableText(json['source_supplier_name']);
+    final customFields = parseProductCustomFieldsJson(json['custom_fields']);
+    final sourceFromCustom = _nullableText(
+      customFields[CatalogSellerIdentity.sourceSupplierCustomFieldKey],
+    );
 
     final isActiveRaw = json['is_active'];
     final isActive = isActiveRaw is bool
@@ -344,6 +381,9 @@ class PartModel {
       ownerMinOrderUnits: minUnits,
       ownerCatalogFeaturedUntil: featuredUntil,
       ownerCatalogVerifiedAt: verifiedAt,
+      ownerCatalogPublishAsPlatform: publishAsPlatform,
+      ownerSourceSupplierSegmentation: sourceSegmentation,
+      sourceSupplierName: sourceFromColumn ?? sourceFromCustom,
       ownerPagoSoloDivisas: soloDivisas,
       ownerEnvioTipo: EnvioPolitica.normalize(ownerProfile?['envio_tipo']),
       ownerEnvioGratisMinimo:
@@ -376,7 +416,7 @@ class PartModel {
       category: _nullableText(json['category']),
       distanceKmFromReference: null,
       hasWarranty: hasWarranty,
-      customFields: parseProductCustomFieldsJson(json['custom_fields']),
+      customFields: customFields,
       parentSku: _nullableText(json['parent_sku']),
       variantAttributeName: _nullableText(json['variant_attribute_name']),
       variantAttributeValue: _nullableText(json['variant_attribute_value']),
@@ -415,6 +455,9 @@ class PartModel {
     int? ownerMinOrderUnits,
     DateTime? ownerCatalogFeaturedUntil,
     DateTime? ownerCatalogVerifiedAt,
+    bool? ownerCatalogPublishAsPlatform,
+    bool? ownerSourceSupplierSegmentation,
+    String? sourceSupplierName,
     double? salePriceUsd,
     Map<String, dynamic>? discountRules,
     double? activeCampaignDiscountPercent,
@@ -471,6 +514,11 @@ class PartModel {
           ownerCatalogFeaturedUntil ?? this.ownerCatalogFeaturedUntil,
       ownerCatalogVerifiedAt:
           ownerCatalogVerifiedAt ?? this.ownerCatalogVerifiedAt,
+      ownerCatalogPublishAsPlatform: ownerCatalogPublishAsPlatform ??
+          this.ownerCatalogPublishAsPlatform,
+      ownerSourceSupplierSegmentation: ownerSourceSupplierSegmentation ??
+          this.ownerSourceSupplierSegmentation,
+      sourceSupplierName: sourceSupplierName ?? this.sourceSupplierName,
       salePriceUsd: salePriceUsd ?? this.salePriceUsd,
       discountRules: discountRules ?? this.discountRules,
       activeCampaignDiscountPercent:
@@ -709,6 +757,11 @@ class PartModel {
     if (value == null) return null;
     final s = value.toString().trim();
     return s.isEmpty ? null : s;
+  }
+
+  static bool _parseBool(dynamic value) {
+    if (value is bool) return value;
+    return value?.toString().toLowerCase() == 'true';
   }
 
   static String? _nullableUrl(dynamic value) {

@@ -65,14 +65,14 @@ Widget _buildDesktopCartScreen(_CartScreenState state) {
                                 ? null
                                 : state._addSuggestion,
                           );
-                final header = _DesktopCartHeader(
-                    state: state, groups: groups.length);
+                final header =
+                    _DesktopCartHeader(state: state, groups: groups.length);
                 final bottom = 36 + MediaQuery.paddingOf(context).bottom;
                 final following = <Widget>[
-                    if (suggestions != null) ...[
-                      const SizedBox(height: 28),
-                      suggestions,
-                    ],
+                  if (suggestions != null) ...[
+                    const SizedBox(height: 28),
+                    suggestions,
+                  ],
                 ];
                 if (sideBySide) {
                   return Padding(
@@ -147,13 +147,15 @@ class _DesktopCartHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TextButton.icon(
-          onPressed: state._submitting ? null : () => _closeDesktopCart(context),
+          onPressed:
+              state._submitting ? null : () => _closeDesktopCart(context),
           style: TextButton.styleFrom(
             foregroundColor: theme.textSecondary,
             padding: const EdgeInsets.symmetric(horizontal: 4),
             minimumSize: const Size(0, 36),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            textStyle:
+                const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
           icon: const LucideIcon(LucideGlyph.arrowLeft, size: 16),
           label: const Text('Seguir comprando'),
@@ -243,7 +245,8 @@ class _DesktopStep extends StatelessWidget {
           decoration: BoxDecoration(
             color: active ? B2BBrandHero.start : theme.surfaceCard,
             shape: BoxShape.circle,
-            border: Border.all(color: active ? B2BBrandHero.start : theme.border),
+            border:
+                Border.all(color: active ? B2BBrandHero.start : theme.border),
           ),
           child: Text(
             index,
@@ -414,7 +417,8 @@ class _DesktopSupplierGroup extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
             child: Row(children: [
-              LucideIcon(LucideGlyph.store, size: 18, color: B2BBrandHero.start),
+              LucideIcon(LucideGlyph.store,
+                  size: 18, color: B2BBrandHero.start),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -486,8 +490,8 @@ class _DesktopSupplierGroup extends StatelessWidget {
                         ),
                       ),
                       child: Padding(
-                        padding:
-                            const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                         child: Text(
                           unitsMet
                               ? 'Este proveedor ya cumple su mínimo de $unitsMinimum unidades.'
@@ -496,7 +500,8 @@ class _DesktopSupplierGroup extends StatelessWidget {
                             fontSize: 12,
                             height: 1.35,
                             fontWeight: FontWeight.w600,
-                            color: unitsMet ? theme.successFg : theme.textPrimary,
+                            color:
+                                unitsMet ? theme.successFg : theme.textPrimary,
                           ),
                         ),
                       ),
@@ -507,7 +512,9 @@ class _DesktopSupplierGroup extends StatelessWidget {
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: amount.meets ? theme.successBg : theme.surfaceSubtle,
+                        color: amount.meets
+                            ? theme.successBg
+                            : theme.surfaceSubtle,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
                           color: amount.meets
@@ -527,8 +534,9 @@ class _DesktopSupplierGroup extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color:
-                                    amount.meets ? theme.successFg : theme.textPrimary,
+                                color: amount.meets
+                                    ? theme.successFg
+                                    : theme.textPrimary,
                               ),
                             ),
                             const SizedBox(height: 6),
@@ -615,7 +623,8 @@ class _DesktopSupplierGroup extends StatelessWidget {
                     !lines.any((line) => line.part.ownerPagoSoloDivisas))
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text('No hay tasa BCV vigente para cobrar en bolívares.',
+                    child: Text(
+                        'No hay tasa BCV vigente para cobrar en bolívares.',
                         style: TextStyle(color: theme.textSecondary)),
                   ),
                 if (quote.usdSavings > 0.009)
@@ -645,11 +654,10 @@ class _DesktopSupplierGroup extends StatelessWidget {
               onRemove: state._submitting || !cart.canEdit
                   ? null
                   : () => state._removeLine(lines[i]),
-              onQuantityChanged: state._submitting ||
-                      !cart.canEdit ||
-                      lines[i].unitPriceLocked
-                  ? null
-                  : (qty) => cart.setQuantity(lines[i].part.id, qty),
+              onQuantityChanged:
+                  state._submitting || !cart.canEdit || lines[i].unitPriceLocked
+                      ? null
+                      : (qty) => cart.setQuantity(lines[i].part.id, qty),
             ),
           ],
         ],
@@ -680,15 +688,16 @@ class _DesktopCartLine extends StatelessWidget {
     final cover = part.coverImageUrl?.trim();
     final sku = (part.sku ?? '').trim();
     final displayModo = part.ownerPagoSoloDivisas ||
-            CartService.instance
-                .importadorRequiresUsdForPromo(part.ownerId) ||
+            CartService.instance.importadorRequiresUsdForPromo(part.ownerId) ||
             line.unitPriceLocked
         ? _PagoMoneda.usd
         : modo;
     final unit = _cartUnitDollars(line, displayModo);
     final showUsd = displayModo == _PagoMoneda.usd;
     final currency = showUsd ? 'USD' : 'REF';
-    final unitLabel = '${formatRefAmount(unit)} $currency';
+    final unitLabel = line.isCombo
+        ? '${line.comboUnitsPerProduct} uds. por combo'
+        : '${formatRefAmount(unit)} $currency';
     final totalLabel = '${formatRefAmount(unit * line.quantity)} $currency';
     final showBs = !showUsd && tasa != null && tasa! > 0;
     final unitBs = showBs ? formatBsLabel(unit * tasa!) : null;
@@ -731,7 +740,8 @@ class _DesktopCartLine extends StatelessWidget {
                           size: 22,
                         ),
                       )
-                    : LucideIcon(LucideGlyph.image, color: theme.textMuted, size: 22),
+                    : LucideIcon(LucideGlyph.image,
+                        color: theme.textMuted, size: 22),
               ),
             ),
           ),
@@ -777,7 +787,8 @@ class _DesktopCartLine extends StatelessWidget {
                     if (unitBs != null)
                       Text(
                         unitBs,
-                        style: TextStyle(fontSize: 12, color: theme.textSecondary),
+                        style:
+                            TextStyle(fontSize: 12, color: theme.textSecondary),
                       ),
                     if (usdDiscount != null)
                       _CartOfferChip(
@@ -849,7 +860,9 @@ class _DesktopCartLine extends StatelessWidget {
               ],
             ),
           ),
-          _DesktopRemoveButton(onPressed: onRemove),
+          _DesktopRemoveButton(
+              onPressed: onRemove,
+              tooltip: line.isCombo ? 'Eliminar combo' : 'Eliminar'),
         ],
       ),
     );
@@ -864,6 +877,9 @@ class _DesktopQuantity extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (line.isCombo) {
+      return Text('${line.quantity} uds. · Combo');
+    }
     final theme = B2BThemeExtension.of(context);
     final canDec =
         onChanged != null && line.quantity > line.part.minOrderQtyEffective;
@@ -928,10 +944,12 @@ class _DesktopQtyButton extends StatelessWidget {
         child: SizedBox(
           width: 32,
           height: 44,
-          child: LucideIcon(
-            glyph,
-            size: 14,
-            color: enabled ? B2BBrandHero.start : theme.textMuted,
+          child: Center(
+            child: LucideIcon(
+              glyph,
+              size: 14,
+              color: enabled ? B2BBrandHero.start : theme.textMuted,
+            ),
           ),
         ),
       ),
@@ -940,9 +958,10 @@ class _DesktopQtyButton extends StatelessWidget {
 }
 
 class _DesktopRemoveButton extends StatefulWidget {
-  const _DesktopRemoveButton({required this.onPressed});
+  const _DesktopRemoveButton({required this.onPressed, required this.tooltip});
 
   final VoidCallback? onPressed;
+  final String tooltip;
 
   @override
   State<_DesktopRemoveButton> createState() => _DesktopRemoveButtonState();
@@ -961,13 +980,14 @@ class _DesktopRemoveButtonState extends State<_DesktopRemoveButton> {
       cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
       child: IconButton(
         onPressed: widget.onPressed,
-        tooltip: 'Eliminar',
+        tooltip: widget.tooltip,
         style: IconButton.styleFrom(
           minimumSize: const Size(36, 36),
           backgroundColor: _hover && enabled
               ? theme.textPrimary.withOpacity(0.06)
               : Colors.transparent,
-          foregroundColor: _hover && enabled ? theme.textPrimary : theme.textMuted,
+          foregroundColor:
+              _hover && enabled ? theme.textPrimary : theme.textMuted,
         ),
         icon: const LucideIcon(LucideGlyph.trash2, size: 16),
       ),
@@ -1055,7 +1075,8 @@ class _DesktopCartSummary extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                LucideIcon(LucideGlyph.truck, size: 16, color: B2BBrandHero.start),
+                LucideIcon(LucideGlyph.truck,
+                    size: 16, color: B2BBrandHero.start),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -1081,13 +1102,15 @@ class _DesktopCartSummary extends StatelessWidget {
                         : null,
                 style: FilledButton.styleFrom(
                   foregroundColor: B2BBrandHero.foreground,
-                  disabledBackgroundColor: AppColors.primaryAction.withOpacity(0.35),
+                  disabledBackgroundColor:
+                      AppColors.primaryAction.withOpacity(0.35),
                   disabledForegroundColor: B2BBrandHero.foreground,
                   minimumSize: const Size(double.infinity, 48),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  textStyle: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w700),
                 ),
                 child: state._submitting
                     ? const SizedBox(
@@ -1159,7 +1182,8 @@ class _DesktopCartSuggestions extends StatefulWidget {
   final double? bcvRate;
 
   @override
-  State<_DesktopCartSuggestions> createState() => _DesktopCartSuggestionsState();
+  State<_DesktopCartSuggestions> createState() =>
+      _DesktopCartSuggestionsState();
 }
 
 class _DesktopCartSuggestionsState extends State<_DesktopCartSuggestions> {
@@ -1277,7 +1301,8 @@ class _DesktopCartSuggestionsState extends State<_DesktopCartSuggestions> {
             ),
             IconButton(
               tooltip: 'Productos anteriores',
-              onPressed: widget.suggestions.length < 2 ? null : () => _nudge(-1),
+              onPressed:
+                  widget.suggestions.length < 2 ? null : () => _nudge(-1),
               icon: const LucideIcon(LucideGlyph.chevronLeft, size: 18),
             ),
             IconButton(
@@ -1376,7 +1401,7 @@ class _DesktopSuggestionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
     final part = suggestion.part;
-    final supplier = (part.ownerBusinessName ?? '').trim();
+    final supplier = part.displaySupplierName;
     final cover = part.coverImageUrl?.trim();
     return Material(
       color: theme.surfaceCard,
@@ -1391,7 +1416,8 @@ class _DesktopSuggestionCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(10)),
               child: ColoredBox(
                 color: theme.inputFill,
                 child: SizedBox(
@@ -1496,7 +1522,8 @@ class _DesktopSuggestButton extends StatelessWidget {
           disabledForegroundColor: B2BBrandHero.foreground,
           minimumSize: const Size(double.infinity, 36),
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
         ),
         icon: const LucideIcon(
@@ -1527,7 +1554,8 @@ class _DesktopCartEmpty extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  LucideIcon(LucideGlyph.handbag, size: 48, color: theme.textMuted),
+                  LucideIcon(LucideGlyph.handbag,
+                      size: 48, color: theme.textMuted),
                   const SizedBox(height: 12),
                   Text(
                     'Tu bolsa está vacía',
@@ -1587,7 +1615,8 @@ class _DesktopCartBack extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 4),
             minimumSize: const Size(0, 36),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            textStyle:
+                const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
           icon: const LucideIcon(LucideGlyph.arrowLeft, size: 16),
           label: const Text('Seguir comprando'),

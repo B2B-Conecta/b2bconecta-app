@@ -15,12 +15,15 @@ import 'package:motolink_pro_app/app/config/terms_config.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/features/onboarding/entrepreneur_signup_draft.dart';
 import 'package:motolink_pro_app/core/widgets/brand_loading_screen.dart';
+import '../inventory/inventory_web_link.dart';
 
 /// Tras login: carga `profiles` y muestra onboarding o [MainShell].
 class ProfileGate extends StatefulWidget {
-  const ProfileGate({super.key, this.startupDisplayElapsed = true});
+  const ProfileGate(
+      {super.key, this.startupDisplayElapsed = true, this.launchUri});
 
   final bool startupDisplayElapsed;
+  final Uri? launchUri;
 
   @override
   State<ProfileGate> createState() => _ProfileGateState();
@@ -181,7 +184,12 @@ class _ProfileGateState extends State<ProfileGate> {
         if (profile.isReadyForMainApp) {
           return ProductShareLinkHost(
             viewer: profile,
-            child: MainShell(homeRole: _homeRoleFor(profile), profile: profile),
+            child: MainShell(
+              homeRole: _homeRoleFor(profile),
+              profile: profile,
+              openInventory:
+                  opensImporterInventory(widget.launchUri ?? Uri.base),
+            ),
           );
         }
 

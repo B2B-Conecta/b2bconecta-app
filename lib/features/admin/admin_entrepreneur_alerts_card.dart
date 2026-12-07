@@ -13,7 +13,9 @@ import 'package:motolink_pro_app/features/profile/profile_model.dart';
 
 /// Atajos gerenciales: sin compra / KYC caducado / reactivación.
 class AdminEntrepreneurAlertsCard extends StatefulWidget {
-  const AdminEntrepreneurAlertsCard({super.key});
+  const AdminEntrepreneurAlertsCard({super.key, this.compact = false});
+
+  final bool compact;
 
   @override
   State<AdminEntrepreneurAlertsCard> createState() =>
@@ -24,6 +26,7 @@ class _AdminEntrepreneurAlertsCardState
     extends State<AdminEntrepreneurAlertsCard> {
   List<ProfileModel> _rows = const [];
   bool _loading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -38,12 +41,14 @@ class _AdminEntrepreneurAlertsCardState
       if (!mounted) return;
       setState(() {
         _rows = list;
+        _loadFailed = false;
         _loading = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _rows = const [];
+        if (!widget.compact) _rows = const [];
+        _loadFailed = true;
         _loading = false;
       });
     }
@@ -67,12 +72,94 @@ class _AdminEntrepreneurAlertsCardState
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    final mobile =
-        MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
+    final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
     final warning = _count(EntrepreneurStatus.pendingWarningPeriod) +
         _count(EntrepreneurStatus.pendingFirstPurchaseAlert);
     final caducado = _count(EntrepreneurStatus.expiredLocked);
     final reactivacion = _count(EntrepreneurStatus.reactivationRequested);
+    if (widget.compact) {
+      final alerts = [
+        (
+          'Por vencer',
+          warning,
+          theme.warningBg,
+          EntrepreneurStatus.pendingWarningPeriod
+        ),
+        (
+          'Plazo vencido',
+          caducado,
+          Theme.of(context).colorScheme.errorContainer,
+          EntrepreneurStatus.expiredLocked
+        ),
+        (
+          'Solicitudes de reactivación',
+          reactivacion,
+          theme.brandContainer,
+          EntrepreneurStatus.reactivationRequested
+        ),
+      ];
+      return Material(
+        color: theme.surfaceCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: theme.borderSubtle),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                LucideIcon(LucideGlyph.shieldAlert,
+                    size: 20, color: theme.brand),
+                const SizedBox(width: 8),
+                const Expanded(
+                    child: Text('Alertas Minorista-Emprendedor',
+                        style: TextStyle(fontWeight: FontWeight.w800))),
+                IconButton(
+                  tooltip: 'Actualizar alertas',
+                  onPressed: _loading ? null : _load,
+                  icon: LucideIcon(LucideGlyph.refreshCw,
+                      size: 17, color: theme.textSecondary),
+                ),
+              ]),
+              if (_loading)
+                const LinearProgressIndicator(minHeight: 2)
+              else if (_loadFailed)
+                Text('No pudimos cargar las alertas.',
+                    style: TextStyle(color: theme.textSecondary))
+              else
+                for (final (label, count, background, status) in alerts) ...[
+                  Divider(height: 1, color: theme.borderSubtle),
+                  InkWell(
+                    onTap: () => _open(status),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Row(children: [
+                        Expanded(
+                            child: Text(label,
+                                style: const TextStyle(fontSize: 13))),
+                        Container(
+                          constraints: const BoxConstraints(minWidth: 36),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                              color: background,
+                              borderRadius: BorderRadius.circular(8)),
+                          child: Text('$count',
+                              textAlign: TextAlign.center,
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                      ]),
+                    ),
+                  ),
+                ],
+            ],
+          ),
+        ),
+      );
+    }
     final trialNear = _rows
         .where((p) =>
             p.entrepreneurStatus?.trim().toLowerCase() ==
@@ -115,7 +202,8 @@ class _AdminEntrepreneurAlertsCardState
         children: [
           Row(
             children: [
-              LucideIcon(LucideGlyph.sparkles, size: 18, color: theme.warningFg),
+              LucideIcon(LucideGlyph.sparkles,
+                  size: 18, color: theme.warningFg),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(

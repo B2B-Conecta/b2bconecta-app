@@ -87,7 +87,7 @@ class OrdersService {
     aliado_id,
     importador_id,
     product_id,
-    products ( name, sku, discount_rules, image_urls ),
+    products ( name, sku, discount_rules, image_urls, source_supplier_name ),
     status,
     cantidad,
     precio_total_usd,
@@ -195,7 +195,7 @@ class OrdersService {
     aliado_entrepreneur_badge,
     aliado:profiles!transaction_requests_aliado_id_fkey ( business_name, rif, phone, estado, ciudad, direccion, fiscal_maps_url, latitude, longitude, logo_storage_path, kyc_status, catalog_verified_at${includeBuyerAccess ? ', account_access_status, deactivated_at' : ''} ),
     importer_carrier:importer_carriers!transaction_requests_importer_carrier_id_fkey ( company_name, contact_phone, flete_pago_modo, accepted_pago_metodos, pago_metodo_instrucciones ),
-    importador:profiles!transaction_requests_importador_id_fkey ( business_name, rif, phone, estado, ciudad, direccion, fiscal_maps_url, latitude, longitude, logo_storage_path, kyc_status, catalog_verified_at, accepted_pago_metodos, pago_metodo_instrucciones, pago_solo_divisas )
+    importador:profiles!transaction_requests_importador_id_fkey ( business_name, rif, phone, estado, ciudad, direccion, fiscal_maps_url, latitude, longitude, logo_storage_path, kyc_status, catalog_verified_at, catalog_publish_as_platform, source_supplier_segmentation, accepted_pago_metodos, pago_metodo_instrucciones, pago_solo_divisas )
   ''';
 
   // Keep order reads available while an environment catches up with phase 2.
@@ -247,8 +247,6 @@ class OrdersService {
     }
     return query(fields);
   }
-
-  static String get _trSelectForListFlat => _trSelectMotoconecta();
 
   /// Solicitudes del aliado autenticado (todas).
   static Future<List<TransactionRequestModel>>
@@ -375,14 +373,16 @@ class OrdersService {
   /// Pedidos en curso (pestaña Pedidos activos — admin).
   static Future<List<TransactionRequestModel>>
       fetchActiveTransactionRequestsForAdmin() async {
-    final response = await _readOrders((fields) => SupabaseAccess.client
-        .from('transaction_requests')
-        .select(fields)
-        .inFilter(
-          'status',
-          TransactionRequestStatus.motoconectaAdminOperationalActive,
-        )
-        .order('updated_at', ascending: false), includeBuyerAccess: true);
+    final response = await _readOrders(
+        (fields) => SupabaseAccess.client
+            .from('transaction_requests')
+            .select(fields)
+            .inFilter(
+              'status',
+              TransactionRequestStatus.motoconectaAdminOperationalActive,
+            )
+            .order('updated_at', ascending: false),
+        includeBuyerAccess: true);
 
     final list = response as List<dynamic>;
     return list
@@ -408,11 +408,13 @@ class OrdersService {
   /// Pedidos cerrados: entregados o rechazados (admin).
   static Future<List<TransactionRequestModel>>
       fetchClosedTransactionRequestsForAdmin() async {
-    final response = await _readOrders((fields) => SupabaseAccess.client
-        .from('transaction_requests')
-        .select(fields)
-        .inFilter('status', TransactionRequestStatus.adminClosedOrders)
-        .order('updated_at', ascending: false), includeBuyerAccess: true);
+    final response = await _readOrders(
+        (fields) => SupabaseAccess.client
+            .from('transaction_requests')
+            .select(fields)
+            .inFilter('status', TransactionRequestStatus.adminClosedOrders)
+            .order('updated_at', ascending: false),
+        includeBuyerAccess: true);
 
     final list = response as List<dynamic>;
     return list
@@ -424,12 +426,14 @@ class OrdersService {
   /// Admin: en curso + cerrados (una sola consulta para la bandeja unificada).
   static Future<List<TransactionRequestModel>>
       fetchUnifiedTransactionRequestsForAdmin() async {
-    final response = await _readOrders((fields) => SupabaseAccess.client
-        .from('transaction_requests')
-        .select(fields)
-        .inFilter(
-            'status', TransactionRequestStatus.adminBandejaUnifiedStatuses)
-        .order('updated_at', ascending: false), includeBuyerAccess: true);
+    final response = await _readOrders(
+        (fields) => SupabaseAccess.client
+            .from('transaction_requests')
+            .select(fields)
+            .inFilter(
+                'status', TransactionRequestStatus.adminBandejaUnifiedStatuses)
+            .order('updated_at', ascending: false),
+        includeBuyerAccess: true);
 
     final list = response as List<dynamic>;
     return list
@@ -462,27 +466,24 @@ class OrdersService {
       999,
     ).toUtc();
 
-    dynamic query = SupabaseAccess.client
-        .from('transaction_requests')
-        .select(_trSelectForListFlat)
-        .gte('created_at', fromUtc.toIso8601String())
-        .lte('created_at', toUtc.toIso8601String());
-
-    if (statuses != null && statuses.isNotEmpty) {
-      query = query.inFilter('status', statuses);
-    }
     final owner = ownerId?.trim();
-    if (owner != null && owner.isNotEmpty) {
-      query = query.eq('importador_id', owner);
-    }
+    final response = await _readOrders((fields) {
+      var query = SupabaseAccess.client
+          .from('transaction_requests')
+          .select(fields)
+          .gte('created_at', fromUtc.toIso8601String())
+          .lte('created_at', toUtc.toIso8601String());
 
-    final response =
-        await query.order('created_at', ascending: false).limit(limit);
-    final list = response as List<dynamic>;
-    return list
-        .map((row) => TransactionRequestModel.fromJson(
-            Map<String, dynamic>.from(row as Map)))
-        .toList();
+      if (statuses != null && statuses.isNotEmpty) {
+        query = query.inFilter('status', statuses);
+      }
+      if (owner != null && owner.isNotEmpty) {
+        query = query.eq('importador_id', owner);
+      }
+
+      return query.order('created_at', ascending: false).limit(limit);
+    });
+    return response.map(TransactionRequestModel.fromJson).toList();
   }
 
   /// Perfiles aliado e importador (mayorista) para cola de verificación admin.
@@ -698,13 +699,19 @@ class OrdersService {
         .any((value) => !['DIVISAS', 'BOLIVARES'].contains(value))) {
       throw ArgumentError('Moneda de pago inválida.');
     }
+    final hasCombo = lines.any((line) => line['combo_campaign_id'] != null);
+    if (hasCombo && requestId == null) {
+      throw ArgumentError('Falta la referencia para confirmar el combo.');
+    }
     final mixed = currencies.values.toSet().length > 1;
     final res = await SupabaseAccess.client.rpc(
-      requestId != null
-          ? 'aliado_checkout_confirmar_v2'
-          : mixed
-              ? 'aliado_checkout_proveedores_v1'
-              : 'aliado_checkout_multi_importador_moneda',
+      hasCombo
+          ? 'aliado_checkout_confirmar_combo_v1'
+          : requestId != null
+              ? 'aliado_checkout_confirmar_v2'
+              : mixed
+                  ? 'aliado_checkout_proveedores_v1'
+                  : 'aliado_checkout_multi_importador_moneda',
       params: <String, dynamic>{
         if (requestId == null)
           'p_moneda': currencies.isNotEmpty && !mixed
@@ -1635,27 +1642,6 @@ class OrdersService {
     return <String, dynamic>{};
   }
 
-  /// Admin: borra la línea. Con [deleteCheckoutGroup] borra el carrito completo.
-  /// [motivo] es obligatorio si alguna línea está entregada.
-  static Future<int> adminDeletePedido({
-    required String transactionRequestId,
-    bool deleteCheckoutGroup = false,
-    String? motivo,
-  }) async {
-    final note = motivo?.trim();
-    final raw = await SupabaseAccess.client.rpc(
-      'admin_delete_pedido',
-      params: <String, dynamic>{
-        'p_request_id': transactionRequestId,
-        'p_delete_checkout_group': deleteCheckoutGroup,
-        if (note != null && note.isNotEmpty) 'p_motivo': note,
-      },
-    );
-    if (raw is int) return raw;
-    if (raw is num) return raw.toInt();
-    return int.tryParse('$raw') ?? 0;
-  }
-
   /// Admin B2B Conecta: anula un pedido ya aprobado / en curso (no pendiente ni entregado), con motivo.
   static Future<void> adminAnulaPedidoPorMotolink({
     required String transactionRequestId,
@@ -1708,9 +1694,10 @@ class OrdersService {
     required Map<String, int> quantities,
     required String note,
     required Map<String, dynamic> additions,
-    required Map<String,dynamic> quote,
+    required Map<String, dynamic> quote,
   }) async {
-    await SupabaseAccess.client.rpc('importer_propose_catalog_adjustment', params: {
+    await SupabaseAccess.client
+        .rpc('importer_propose_catalog_adjustment', params: {
       'p_additions': additions,
       'p_expected': quote,
       'p_request_id': requestId,
@@ -1719,7 +1706,8 @@ class OrdersService {
     });
   }
 
-  static Future<void> respondOrderQuantities(String proposalId, bool accept) async {
+  static Future<void> respondOrderQuantities(
+      String proposalId, bool accept) async {
     await SupabaseAccess.client.rpc('aliado_respond_order_quantities', params: {
       'p_proposal_id': proposalId,
       'p_accept': accept,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/core/widgets/theme_mode_bubble.dart';
 import 'package:motolink_pro_app/features/admin/admin_settings_tab.dart';
@@ -16,6 +17,9 @@ class AdminSettingsHub extends StatefulWidget {
     this.initialTab = AdminSettingsTab.perfil,
     this.onProfileSaved,
     this.embedded = false,
+    this.onMobileBack,
+    this.mobileOverview = true,
+    this.accountName,
   });
 
   final AdminSettingsTab initialTab;
@@ -23,6 +27,9 @@ class AdminSettingsHub extends StatefulWidget {
 
   /// Sin Scaffold/AppBar propios: vive dentro del AppShell.
   final bool embedded;
+  final VoidCallback? onMobileBack;
+  final bool mobileOverview;
+  final String? accountName;
 
   @override
   State<AdminSettingsHub> createState() => _AdminSettingsHubState();
@@ -30,6 +37,7 @@ class AdminSettingsHub extends StatefulWidget {
 
 class _AdminSettingsHubState extends State<AdminSettingsHub> {
   late AdminSettingsTab _tab;
+  AdminSettingsTab? _mobileTab;
   final Set<AdminSettingsTab> _visited = {};
 
   static const _tabs = <(AdminSettingsTab, LucideGlyph)>[
@@ -43,6 +51,7 @@ class _AdminSettingsHubState extends State<AdminSettingsHub> {
   void initState() {
     super.initState();
     _tab = widget.initialTab;
+    _mobileTab = widget.mobileOverview ? null : _tab;
     _visited.add(_tab);
   }
 
@@ -51,6 +60,10 @@ class _AdminSettingsHubState extends State<AdminSettingsHub> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialTab != widget.initialTab) {
       _select(widget.initialTab);
+    }
+    if (oldWidget.mobileOverview != widget.mobileOverview ||
+        oldWidget.initialTab != widget.initialTab) {
+      _mobileTab = widget.mobileOverview ? null : widget.initialTab;
     }
   }
 
@@ -90,8 +103,71 @@ class _AdminSettingsHubState extends State<AdminSettingsHub> {
     );
   }
 
+  void _backMobile() {
+    if (_mobileTab == null) {
+      widget.onMobileBack?.call();
+    } else {
+      setState(() => _mobileTab = null);
+    }
+  }
+
+  Widget _buildMobile(BuildContext context) {
+    final tab = _mobileTab;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final name = widget.accountName?.trim() ?? '';
+    const subtitles = {
+      AdminSettingsTab.perfil: 'Datos de la cuenta',
+      AdminSettingsTab.notificaciones: 'Preferencias de avisos',
+      AdminSettingsTab.seguridad: 'Contraseña y sesión',
+      AdminSettingsTab.comisiones: 'Preferencias de cobro',
+    };
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _backMobile();
+      },
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        AdminMobileSectionHeader(
+          title: tab?.label ?? 'Ajustes',
+          onBack: _backMobile,
+          actions: const [ThemeModeBubble(compact: true)],
+        ),
+        Expanded(
+          child: tab != null
+              ? Padding(
+                  padding: EdgeInsets.only(bottom: bottomInset),
+                  child: KeyedSubtree(key: ValueKey(tab), child: _bodyFor(tab)))
+              : ListView(
+                  padding: EdgeInsets.fromLTRB(12, 12, 12, 16 + bottomInset),
+                  children: [
+                    AdminMobileRow(
+                      icon: LucideGlyph.userRound,
+                      title: 'Mi cuenta',
+                      subtitle: name.isEmpty
+                          ? 'Administrador'
+                          : '$name · Administrador',
+                    ),
+                    const SizedBox(height: 10),
+                    AdminMobileGroup(children: [
+                      for (final (destination, icon) in _tabs)
+                        AdminMobileRow(
+                          grouped: true,
+                          icon: icon,
+                          title: destination.label,
+                          subtitle: subtitles[destination],
+                          onTap: () => setState(() => _mobileTab = destination),
+                        ),
+                    ]),
+                  ],
+                ),
+        ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.onMobileBack != null) return _buildMobile(context);
     final strip = _SettingsTabStrip(
       tabs: _tabs,
       selected: _tab,
@@ -108,7 +184,8 @@ class _AdminSettingsHubState extends State<AdminSettingsHub> {
               border: Border(
                 bottom: BorderSide(color: AdminUsersChrome.border),
               ),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(12)),
             ),
             child: strip,
           ),

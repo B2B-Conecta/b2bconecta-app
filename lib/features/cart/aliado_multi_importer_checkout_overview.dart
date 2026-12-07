@@ -95,7 +95,7 @@ class AliadoMultiImporterCheckoutOverview extends StatelessWidget {
           ...List.generate(porImportador.length, (i) {
             final chunk = porImportador[i];
             final fase = fasePagoBloqueImportador(chunk);
-            final name = chunk.first.ownerBusinessName ?? 'Importador';
+            final name = chunk.first.displaySupplierName;
             final monto = subtotalBloqueImportador(chunk);
             return Padding(
               padding: EdgeInsets.only(bottom: i < nImp - 1 ? 8 : 0),

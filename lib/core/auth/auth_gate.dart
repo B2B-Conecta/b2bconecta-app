@@ -605,6 +605,7 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
       return ProfileGate(
         key: const ValueKey('profile_gate'),
         startupDisplayElapsed: _startupDisplayElapsed,
+        launchUri: widget.launchUri,
       );
     }
 

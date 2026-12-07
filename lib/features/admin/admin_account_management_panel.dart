@@ -24,6 +24,11 @@ import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
 import 'package:motolink_pro_app/core/widgets/admin_crud_toast.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/admin/admin_account_dossier_rail_web.dart';
+import 'package:motolink_pro_app/features/admin/admin_action_rules.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
+import 'package:motolink_pro_app/features/admin/admin_mobile_account_detail.dart';
+import 'package:motolink_pro_app/features/admin/admin_platform_catalog_permissions_section.dart';
+import 'package:motolink_pro_app/features/admin/admin_users_activity_log_panel.dart';
 import 'package:motolink_pro_app/features/admin/admin_standard_filter_bar.dart';
 import 'package:motolink_pro_app/features/admin/add_user_modal.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_chrome.dart';
@@ -42,12 +47,16 @@ class AdminAccountManagementPanel extends StatefulWidget {
     super.key,
     required this.viewer,
     this.embeddedInHub = false,
+    this.mobileChrome,
+    this.mobileVisible = true,
   });
 
   final ProfileModel viewer;
 
   /// Embebido en [AdminUsersHubPanel].
   final bool embeddedInHub;
+  final AdminMobileHeaderBuilder? mobileChrome;
+  final bool mobileVisible;
 
   @override
   State<AdminAccountManagementPanel> createState() =>
@@ -68,6 +77,7 @@ class _AdminAccountManagementPanelState
   _IncompleteFilter _incompleteFilter = _IncompleteFilter.todos;
   String? _busyId;
   String? _previewProfileId;
+  String? _mobilePreviewId;
   OwnerAccountSort _sort = OwnerAccountSort.newest;
   final _searchCtrl = TextEditingController();
   final _listScroll = ScrollController();
@@ -120,11 +130,13 @@ class _AdminAccountManagementPanelState
     }
     if (pendingProfile != null) {
       _previewProfileId = pendingProfile;
+      if (widget.mobileChrome != null) _mobilePreviewId = pendingProfile;
       // No limpiar búsqueda/filtros: el expediente se abre encima del listado.
     }
     if (openPreviewIfNeeded &&
         pendingProfile != null &&
         mounted &&
+        widget.mobileChrome == null &&
         !isAdminDesktopLayout(context)) {
       final p = _findProfile(pendingProfile);
       if (p != null) {
@@ -286,7 +298,14 @@ class _AdminAccountManagementPanelState
   }
 
   Future<void> _openAccountPreview(ProfileModel p) async {
-    setState(() => _previewProfileId = p.id);
+    if (widget.mobileChrome != null) {
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
+    setState(() {
+      _previewProfileId = p.id;
+      if (widget.mobileChrome != null) _mobilePreviewId = p.id;
+    });
+    if (widget.mobileChrome != null) return;
     if (isAdminDesktopLayout(context)) return;
     await showAdaptiveAdminSheet<void>(
       context: context,
@@ -320,8 +339,7 @@ class _AdminAccountManagementPanelState
                 unawaited(_load());
               },
               onDeactivate: _canOperate(p) ? () => _deactivate(p) : null,
-              onHardDelete:
-                  widget.viewer.isOwner ? () => _hardDelete(p) : null,
+              onHardDelete: widget.viewer.isOwner ? () => _hardDelete(p) : null,
             ),
             OwnerAccountKycDossierSection(
               profile: p,
@@ -330,6 +348,13 @@ class _AdminAccountManagementPanelState
                 if (mounted) setState(() {});
               },
             ),
+            if (p.isImportador)
+              AdminPlatformCatalogPermissionsSection(
+                profile: p,
+                onChanged: () {
+                  unawaited(_load());
+                },
+              ),
             _previewRoleToggle(p),
           ],
         );
@@ -456,7 +481,10 @@ class _AdminAccountManagementPanelState
     );
     if (ok != true || !mounted) return;
     if (_previewProfileId == p.id) {
-      setState(() => _previewProfileId = null);
+      setState(() {
+        _previewProfileId = null;
+        if (_mobilePreviewId == p.id) _mobilePreviewId = null;
+      });
     }
     await _load();
     if (!mounted) return;
@@ -525,7 +553,7 @@ class _AdminAccountManagementPanelState
                     size: 15,
                     color: AdminUsersChrome.brand,
                   ),
-                  SizedBox(width: 6),
+                  const SizedBox(width: 6),
                   Text(
                     'Rol de la cuenta',
                     style: TextStyle(
@@ -578,99 +606,216 @@ class _AdminAccountManagementPanelState
     );
   }
 
+  Future<void> _editAccount(ProfileModel profile) async {
+    final changed = await OwnerAccountDossierForm.open(
+      context,
+      existing: profile,
+      allowAdminRole: widget.viewer.isOwner,
+      canDeleteAccount: _canOperate(profile),
+    );
+    if (changed == true && mounted) {
+      AdminCrudToast.success(context, 'Taller actualizado correctamente.');
+      await _load();
+    }
+  }
+
+  void _closeMobileAccount() => setState(() => _mobilePreviewId = null);
+
+  Future<void> _openMobileAccountSection(
+      ProfileModel profile, int index) async {
+    final titles = [
+      'Datos de la cuenta',
+      'Documentos KYC',
+      'Actividad reciente'
+    ];
+    await showAdaptiveAdminSheet<void>(
+      context: context,
+      builder: (sheet, _) {
+        if (index == 2) {
+          return Padding(
+            padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(sheet).bottom),
+            child: AdminUsersActivityLogPanel(
+              profileId: profile.id,
+              mobileChrome: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: AdminMobileTitle(titles[index])),
+              fitContent: true,
+            ),
+          );
+        }
+        return ListView(
+          shrinkWrap: true,
+          padding: EdgeInsets.fromLTRB(
+              16, 0, 16, 16 + MediaQuery.paddingOf(sheet).bottom),
+          children: [
+            AdminMobileTitle(titles[index]),
+            const SizedBox(height: 10),
+            if (index == 0) ...[
+              OwnerAccountDossier(
+                  profile: profile, isSelf: profile.id == widget.viewer.id),
+              OwnerEntrepreneurControlPanel(
+                profile: profile,
+                onChanged: () => unawaited(_load()),
+                onDeactivate:
+                    _canOperate(profile) ? () => _deactivate(profile) : null,
+                onHardDelete:
+                    widget.viewer.isOwner ? () => _hardDelete(profile) : null,
+              ),
+              _previewRoleToggle(profile),
+            ] else
+              OwnerAccountKycDossierSection(
+                profile: profile,
+                viewerRole: widget.viewer.role,
+                onChanged: () => unawaited(_load()),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _mobileAccountsView(Widget accountsTable) {
+    final profile =
+        _mobilePreviewId == null ? null : _findProfile(_mobilePreviewId!);
+    final hasDetail = profile != null;
+    return PopScope(
+      canPop: !hasDetail || !widget.mobileVisible,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && hasDetail && widget.mobileVisible) _closeMobileAccount();
+      },
+      child: IndexedStack(index: hasDetail ? 1 : 0, children: [
+        accountsTable,
+        if (profile != null)
+          AdminMobileAccountDetail(
+            profile: profile,
+            onBack: _closeMobileAccount,
+            onData: () => _openMobileAccountSection(profile, 0),
+            onKyc: profile.isAliado
+                ? () => _openMobileAccountSection(profile, 1)
+                : null,
+            onActivity: () => _openMobileAccountSection(profile, 2),
+            canReview:
+                AdminActionRules.canReviewKyc(viewerRole: widget.viewer.role),
+            actions: {
+              'Editar expediente': () => _editAccount(profile),
+              if (_canOperate(profile) && _busyId != profile.id) ...{
+                if (profile.isDeactivated ||
+                    profile.accountAccessStatus == AccountAccessStatus.rejected)
+                  'Restablecer acceso': () => _reactivate(profile)
+                else if (OwnerAccountRules.canActivateAccess(
+                    accountAccessStatus: profile.accountAccessStatus,
+                    deactivatedAt: profile.deactivatedAt))
+                  'Activar cuenta': () => _reactivate(profile)
+                else if (!profile.isDeactivated)
+                  'Suspender acceso': () => _block(profile),
+                if (!profile.isDeactivated)
+                  'Desactivar cuenta': () => _deactivate(profile),
+                if (widget.viewer.isOwner)
+                  'Borrar cuenta': () => _hardDelete(profile),
+              },
+            },
+          )
+        else
+          const SizedBox.shrink(),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final desktop = isAdminDesktopLayout(context);
     final preview =
         _previewProfileId == null ? null : _findProfile(_previewProfileId!);
 
+    final accountsTable = UsersDataTable(
+      key: _usersTableKey,
+      mobileChrome: widget.mobileChrome,
+      onIncomplete: () => _selectMode(_AccountListMode.incompletos),
+      profiles: _rows,
+      viewer: widget.viewer,
+      loading: _loading,
+      errorMessage: _error,
+      onRetry: _load,
+      onRefresh: _load,
+      entrepreneursOnly: _entrepreneursOnly,
+      entrepreneurStatusFilter: _entrepreneurStatusFilter,
+      seedAccessFilter: _seedAccessFilter,
+      onEntrepreneursOnlyChanged: (v) {
+        setState(() {
+          _entrepreneursOnly = v;
+          if (!v) _entrepreneurStatusFilter = null;
+        });
+      },
+      onSeedAccessFilterConsumed: () {
+        if (_seedAccessFilter != null) {
+          setState(() => _seedAccessFilter = null);
+        }
+      },
+      onCreate: () async {
+        final created = await AddUserModal.open(
+          context,
+          allowAdminRole: widget.viewer.isOwner,
+        );
+        if (created == true && mounted) {
+          AdminCrudToast.success(
+            this.context,
+            'Usuario creado o invitación enviada.',
+          );
+          await _load();
+        }
+      },
+      onView: (p) {
+        setState(() => _previewProfileId = p.id);
+        if (!desktop) {
+          unawaited(_openAccountPreview(p));
+        }
+      },
+      onEdit: _editAccount,
+      onApprove: (p) {
+        setState(() => _previewProfileId = p.id);
+        if (!desktop) {
+          unawaited(_openAccountPreview(p));
+        }
+      },
+      onDeactivate: _deactivate,
+      onBlock: _block,
+      onReactivate: _reactivate,
+      onHardDelete: widget.viewer.isOwner ? _hardDelete : null,
+      onBulkDeactivate: (selected) async {
+        for (final p in selected) {
+          if (!_canOperate(p)) continue;
+          await SupabaseService.ownerDeactivateProfile(
+            profileId: p.id,
+            note: 'Desactivación masiva desde tabla de usuarios',
+          );
+        }
+        if (mounted) await _load();
+      },
+    );
+    if (widget.mobileChrome != null && _mode == _AccountListMode.cuentas) {
+      return _mobileAccountsView(accountsTable);
+    }
+
     final listBody = RefreshIndicator(
-      onRefresh: _mode == _AccountListMode.incompletos ? _loadIncomplete : _load,
+      onRefresh:
+          _mode == _AccountListMode.incompletos ? _loadIncomplete : _load,
       color: AppColors.brand,
       child: ListView(
         controller: _listScroll,
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: EdgeInsets.fromLTRB(
+            16,
+            8,
+            16,
+            24 +
+                (widget.mobileChrome == null
+                    ? 0
+                    : MediaQuery.paddingOf(context).bottom)),
         children: [
           if (_mode == _AccountListMode.incompletos)
             ..._incompleteSection()
           else ...[
-            UsersDataTable(
-              key: _usersTableKey,
-              profiles: _rows,
-              viewer: widget.viewer,
-              loading: _loading,
-              errorMessage: _error,
-              onRetry: _load,
-              onRefresh: _load,
-              entrepreneursOnly: _entrepreneursOnly,
-              entrepreneurStatusFilter: _entrepreneurStatusFilter,
-              seedAccessFilter: _seedAccessFilter,
-              onEntrepreneursOnlyChanged: (v) {
-                setState(() {
-                  _entrepreneursOnly = v;
-                  if (!v) _entrepreneurStatusFilter = null;
-                });
-              },
-              onSeedAccessFilterConsumed: () {
-                if (_seedAccessFilter != null) {
-                  setState(() => _seedAccessFilter = null);
-                }
-              },
-              onCreate: () async {
-                final created = await AddUserModal.open(
-                  context,
-                  allowAdminRole: widget.viewer.isOwner,
-                );
-                if (created == true && mounted) {
-                  AdminCrudToast.success(
-                    context,
-                    'Usuario creado o invitación enviada.',
-                  );
-                  await _load();
-                }
-              },
-              onView: (p) {
-                setState(() => _previewProfileId = p.id);
-                if (!desktop) {
-                  unawaited(_openAccountPreview(p));
-                }
-              },
-              onEdit: (p) async {
-                final changed = await OwnerAccountDossierForm.open(
-                  context,
-                  existing: p,
-                  allowAdminRole: widget.viewer.isOwner,
-                  canDeleteAccount: _canOperate(p),
-                );
-                if (changed == true && mounted) {
-                  AdminCrudToast.success(
-                    context,
-                    'Taller actualizado correctamente.',
-                  );
-                  await _load();
-                }
-              },
-              onApprove: (p) {
-                setState(() => _previewProfileId = p.id);
-                if (!desktop) {
-                  unawaited(_openAccountPreview(p));
-                }
-              },
-              onDeactivate: _deactivate,
-              onBlock: _block,
-              onReactivate: _reactivate,
-              onHardDelete: widget.viewer.isOwner ? _hardDelete : null,
-              onBulkDeactivate: (selected) async {
-                for (final p in selected) {
-                  if (!_canOperate(p)) continue;
-                  await SupabaseService.ownerDeactivateProfile(
-                    profileId: p.id,
-                    note: 'Desactivación masiva desde tabla de usuarios',
-                  );
-                }
-                if (mounted) await _load();
-              },
-            ),
+            accountsTable,
             const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
@@ -685,6 +830,13 @@ class _AdminAccountManagementPanelState
     );
 
     // Móvil / incompletos: listado a ancho de formulario.
+    if (widget.mobileChrome != null) {
+      return Column(
+          children: [
+            widget.mobileChrome!(null, null, 0),
+            Expanded(child: listBody),
+          ]);
+    }
     if (!desktop || _mode == _AccountListMode.incompletos) {
       return Align(
         alignment: Alignment.topCenter,
@@ -726,12 +878,10 @@ class _AdminAccountManagementPanelState
                   onChanged: () {
                     unawaited(_load());
                   },
-                  onDeactivate: _canOperate(preview)
-                      ? () => _deactivate(preview)
-                      : null,
-                  onHardDelete: widget.viewer.isOwner
-                      ? () => _hardDelete(preview)
-                      : null,
+                  onDeactivate:
+                      _canOperate(preview) ? () => _deactivate(preview) : null,
+                  onHardDelete:
+                      widget.viewer.isOwner ? () => _hardDelete(preview) : null,
                   onEnable: () => _reactivate(preview),
                 ),
               ),
@@ -785,8 +935,9 @@ class _AdminAccountManagementPanelState
             FilledButton(
               onPressed: _loadIncomplete,
               style: FilledButton.styleFrom(
-                backgroundColor: theme.brand,
-                foregroundColor: theme.surfaceCard,
+                backgroundColor: widget.mobileChrome == null ? theme.brand : null,
+                foregroundColor:
+                    widget.mobileChrome == null ? theme.surfaceCard : null,
               ),
               child: const Text('Reintentar'),
             ),
@@ -1139,7 +1290,6 @@ class _AdminAccountManagementPanelState
       if (mounted) setState(() => _busyIncompleteId = null);
     }
   }
-
 }
 
 class _IncompleteEmptyState extends StatelessWidget {
@@ -1292,7 +1442,7 @@ class _IncompleteTableRow extends StatelessWidget {
     final theme = B2BThemeExtension.of(context);
     final err = Theme.of(context).colorScheme.error;
     final pending = _pendingLabel;
-    final amberFg = const Color(0xFFD97706);
+    const amberFg = Color(0xFFD97706);
     final amberBg = theme.surfaceSubtle;
     final chipFg = row.isBanned
         ? err
@@ -1376,8 +1526,14 @@ class _IncompleteTableRow extends StatelessWidget {
         FilledButton.icon(
           onPressed: busy || row.isBanned ? null : onComplete,
           style: FilledButton.styleFrom(
-            backgroundColor: theme.brand,
-            foregroundColor: theme.surfaceCard,
+            backgroundColor: MediaQuery.sizeOf(context).width <
+                    AppBreakpoints.mobileMenu
+                ? null
+                : theme.brand,
+            foregroundColor: MediaQuery.sizeOf(context).width <
+                    AppBreakpoints.mobileMenu
+                ? null
+                : theme.surfaceCard,
             minimumSize: const Size(0, 36),
             padding: const EdgeInsets.symmetric(horizontal: 10),
           ),
@@ -1462,10 +1618,12 @@ class _IncompleteTableRow extends StatelessWidget {
             children: [
               Expanded(flex: 4, child: userCell),
               const SizedBox(width: 8),
-              Expanded(flex: 3, child: Align(
-                alignment: Alignment.centerLeft,
-                child: pendingChip,
-              )),
+              Expanded(
+                  flex: 3,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: pendingChip,
+                  )),
               const SizedBox(width: 8),
               Expanded(
                 flex: 2,
@@ -1503,8 +1661,7 @@ class _RolePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg =
-        selected ? AdminUsersChrome.brand : AdminUsersChrome.cardColor;
+    final bg = selected ? AdminUsersChrome.brand : AdminUsersChrome.cardColor;
     final fg = selected ? const Color(0xFFF8FAFC) : AdminUsersChrome.titleColor;
     return Material(
       color: bg,
@@ -1517,9 +1674,8 @@ class _RolePill extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: selected
-                  ? AdminUsersChrome.brand
-                  : AdminUsersChrome.border,
+              color:
+                  selected ? AdminUsersChrome.brand : AdminUsersChrome.border,
             ),
           ),
           alignment: Alignment.center,

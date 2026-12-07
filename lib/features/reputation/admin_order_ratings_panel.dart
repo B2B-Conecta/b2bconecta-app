@@ -5,6 +5,7 @@ import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/layout/b2b_data_table_shell.dart';
 import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
@@ -30,7 +31,9 @@ typedef RatingsModule = AdminOrderRatingsPanel;
 
 /// C4: expediente admin — resumen + listado estándar de valoraciones.
 class AdminOrderRatingsPanel extends StatefulWidget {
-  const AdminOrderRatingsPanel({super.key});
+  const AdminOrderRatingsPanel({super.key, this.mobile = false});
+
+  final bool mobile;
 
   @override
   State<AdminOrderRatingsPanel> createState() => _AdminOrderRatingsPanelState();
@@ -54,6 +57,7 @@ class _AdminOrderRatingsPanelState extends State<AdminOrderRatingsPanel> {
   static const _fetchSize = 100;
   bool _end = false;
   _AdminRatingFilter _filter = _AdminRatingFilter.all;
+  int? _mobileStars;
   int _pageIndex = 0;
   int _pageSize = listPageSizeOptions.first;
 
@@ -85,6 +89,9 @@ class _AdminOrderRatingsPanelState extends State<AdminOrderRatingsPanel> {
       case _AdminRatingFilter.commentHidden:
         list = list.where((r) => r.commentHidden);
     }
+    if (widget.mobile && _mobileStars != null) {
+      list = list.where((r) => r.overallStars == _mobileStars);
+    }
     final q = _searchCtrl.text.trim().toLowerCase();
     if (q.isNotEmpty) {
       list = list.where((r) {
@@ -94,6 +101,7 @@ class _AdminOrderRatingsPanelState extends State<AdminOrderRatingsPanel> {
           r.comment,
           r.raterLabelEs,
           r.checkoutGroupId ?? '',
+          if (widget.mobile) _mobileOrderRef(r),
         ].join(' ').toLowerCase();
         return hay.contains(q);
       });
@@ -289,7 +297,10 @@ class _AdminOrderRatingsPanelState extends State<AdminOrderRatingsPanel> {
 
   Future<void> _loadMore() async {
     if (_loading || _end) return;
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final batch = await SupabaseService.listAdminOrderRatings(
         limit: _fetchSize,
@@ -332,7 +343,7 @@ class _AdminOrderRatingsPanelState extends State<AdminOrderRatingsPanel> {
   Future<void> _showDetail(AdminOrderRatingRowModel row) async {
     final theme = B2BThemeExtension.of(context);
     final q = _questionnaireFor(row);
-    await showDialog<void>(
+    final moderate = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: theme.dialogSurface,
@@ -351,6 +362,13 @@ class _AdminOrderRatingsPanelState extends State<AdminOrderRatingsPanel> {
           ),
         ),
         actions: [
+          if (widget.mobile &&
+              (row.commentHidden || row.comment.trim().isNotEmpty))
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(row.commentHidden
+                    ? 'Restaurar comentario'
+                    : 'Ocultar comentario')),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Cerrar'),
@@ -358,6 +376,7 @@ class _AdminOrderRatingsPanelState extends State<AdminOrderRatingsPanel> {
         ],
       ),
     );
+    if (mounted && moderate == true) _onRowAction(row, 'moderate');
   }
 
   void _onRowAction(AdminOrderRatingRowModel row, String id) {
@@ -396,7 +415,7 @@ class _AdminOrderRatingsPanelState extends State<AdminOrderRatingsPanel> {
         return StatefulBuilder(
           builder: (ctx, setModal) {
             return SafeArea(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
                   16,
                   10,
@@ -445,6 +464,25 @@ class _AdminOrderRatingsPanelState extends State<AdminOrderRatingsPanel> {
                           ),
                       ],
                     ),
+                    if (widget.mobile)
+                      AdminMobileChips<int?>(
+                        options: const {
+                          null: 'Todas las estrellas',
+                          5: '5 estrellas',
+                          4: '4 estrellas',
+                          3: '3 estrellas',
+                          2: '2 estrellas',
+                          1: '1 estrella'
+                        },
+                        value: _mobileStars,
+                        onChanged: (value) {
+                          setState(() {
+                            _mobileStars = value;
+                            _pageIndex = 0;
+                          });
+                          setModal(() {});
+                        },
+                      ),
                     const SizedBox(height: 12),
                     TextButton(
                       onPressed: () => Navigator.of(ctx).pop(),
@@ -466,6 +504,165 @@ class _AdminOrderRatingsPanelState extends State<AdminOrderRatingsPanel> {
     );
   }
 
+  String _mobileOrderRef(AdminOrderRatingRowModel row) {
+    final id = row.checkoutGroupId?.trim().replaceAll('-', '') ?? '';
+    return id.isEmpty
+        ? 'Pedido B2B'
+        : '#${id.substring(0, id.length.clamp(0, 8)).toUpperCase()}';
+  }
+
+  Widget _buildMobile(
+      B2BThemeExtension theme,
+      List<AdminOrderRatingRowModel> filtered,
+      List<AdminOrderRatingRowModel> page) {
+    final loadedLastPage = clampListPageIndex(
+            pageIndex: _pageIndex + 1,
+            total: filtered.length,
+            pageSize: _pageSize) <=
+        _pageIndex;
+    return RefreshIndicator(
+        onRefresh: _load,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverPadding(
+                padding: const EdgeInsets.fromLTRB(12, 7, 12, 5),
+                sliver: SliverList.list(children: [
+                  Row(children: [
+                    const Expanded(
+                        child: AdminMobileTitle('Reseñas de pedidos')),
+                    IconButton(
+                        tooltip: 'Escribir una valoración',
+                        onPressed: _writeRating,
+                        icon: LucideIcon(LucideGlyph.messageSquarePlus,
+                            size: 19, color: theme.brand)),
+                  ]),
+                  Row(children: [
+                    Expanded(
+                        child: TextField(
+                            controller: _searchCtrl,
+                            decoration: InputDecoration(
+                              hintText: 'Buscar pedido o negocio…',
+                              prefixIcon: const LucideIcon(LucideGlyph.search,
+                                  size: 18),
+                              isDense: true,
+                              filled: true,
+                              fillColor: theme.surfaceCard,
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12)),
+                            ))),
+                    IconButton(
+                        tooltip: 'Filtrar valoraciones',
+                        onPressed: () => _openMobileFilters(theme),
+                        icon: Badge(
+                          isLabelVisible: _filter != _AdminRatingFilter.all ||
+                              (_mobileStars != null && _mobileStars! <= 3),
+                          child: LucideIcon(LucideGlyph.slidersHorizontal,
+                              size: 19, color: theme.brand),
+                        )),
+                  ]),
+                  const SizedBox(height: 5),
+                  AdminMobileChips<int?>(
+                      options: {
+                        null: 'Todas',
+                        5: '5 estrellas',
+                        4: '4 estrellas',
+                        if (_mobileStars case final stars? when stars <= 3)
+                          stars: stars == 1 ? '1 estrella' : '$stars estrellas'
+                      },
+                      value: _mobileStars,
+                      onChanged: (value) => setState(() {
+                            _mobileStars = value;
+                            _pageIndex = 0;
+                          })),
+                  if (_loading && _rows.isEmpty)
+                    const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(child: CircularProgressIndicator()))
+                  else if (_error != null)
+                    Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          const Text('No se pudieron cargar las valoraciones.'),
+                          TextButton(
+                              onPressed: _rows.isEmpty ? _load : _loadMore,
+                              child: const Text('Reintentar')),
+                        ])
+                  else if (page.isEmpty)
+                    Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 18),
+                        child: Text(
+                          _rows.isEmpty
+                              ? 'No hay valoraciones registradas.'
+                              : 'Ninguna valoración coincide en los resultados cargados.',
+                        )),
+                ])),
+            SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                sliver: SliverList.builder(
+                    itemCount: page.length,
+                    itemBuilder: (_, index) {
+                      final row = page[index];
+                      return Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: AdminMobileRow(
+                            icon: LucideGlyph.package,
+                            title: _mobileOrderRef(row),
+                            subtitle: row.aliadoName.trim().isNotEmpty
+                                ? row.aliadoName.trim()
+                                : row.importadorName.trim(),
+                            supporting: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(children: [
+                                    const LucideIcon(LucideGlyph.starFilled,
+                                        size: 17, color: _kRatingAmber),
+                                    const SizedBox(width: 5),
+                                    Text('${row.overallStars} / 5',
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w800)),
+                                  ]),
+                                  if (row.commentHidden)
+                                    const Text('Comentario oculto')
+                                  else if (row.comment.trim().isNotEmpty)
+                                    Text(row.comment.trim(),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis),
+                                ]),
+                            onTap: () => _showDetail(row),
+                          ));
+                    })),
+            SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                    12, 0, 12, 16 + MediaQuery.paddingOf(context).bottom),
+                sliver: SliverToBoxAdapter(
+                    child: Column(children: [
+                  ListPageBar(
+                      total: filtered.length,
+                      pageIndex: _pageIndex,
+                      pageSize: _pageSize,
+                      compact: true,
+                      alwaysShow: filtered.isNotEmpty,
+                      onPageIndex: (index) =>
+                          setState(() => _pageIndex = index)),
+                  if (loadedLastPage &&
+                      !_end &&
+                      _error == null &&
+                      _rows.isNotEmpty)
+                    TextButton(
+                        onPressed: _loading ? null : _loadMore,
+                        child: Text(_loading
+                            ? 'Cargando…'
+                            : 'Cargar más valoraciones')),
+                  if (_rows.isNotEmpty)
+                    ExpansionTile(
+                        title: const Text('Resumen de valoraciones'),
+                        children: [_RatingsSummaryHeader(summary: _summary)]),
+                ]))),
+          ],
+        ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
@@ -475,9 +672,9 @@ class _AdminOrderRatingsPanelState extends State<AdminOrderRatingsPanel> {
       pageIndex: _pageIndex,
       pageSize: _pageSize,
     );
+    if (widget.mobile) return _buildMobile(theme, filtered, page);
     final summary = _summary;
-    final mobile =
-        MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
+    final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
 
     if (_loading && _rows.isEmpty) {
       return Center(
@@ -702,9 +899,8 @@ class _RatingsSummaryHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    final avgLabel = summary.total == 0
-        ? '—'
-        : summary.average.toStringAsFixed(1);
+    final avgLabel =
+        summary.total == 0 ? '—' : summary.average.toStringAsFixed(1);
     final stars = summary.total == 0 ? 0 : summary.average.round().clamp(1, 5);
     final maxBucket = summary.buckets.isEmpty
         ? 1
@@ -961,11 +1157,8 @@ class _RatingTableRow extends StatelessWidget {
   }
 
   String _initials(String name) {
-    final parts = name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((p) => p.isNotEmpty)
-        .toList();
+    final parts =
+        name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
     if (parts.isEmpty) return '?';
     if (parts.length == 1) {
       final s = parts.first;
@@ -982,8 +1175,8 @@ class _RatingTableRow extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = forceCompact ||
-            constraints.maxWidth < AppBreakpoints.mobileMenu;
+        final compact =
+            forceCompact || constraints.maxWidth < AppBreakpoints.mobileMenu;
         final buyer = Row(
           children: [
             CircleAvatar(
@@ -1062,9 +1255,7 @@ class _RatingTableRow extends StatelessWidget {
         );
 
         final comment = Text(
-          row.comment.trim().isEmpty
-              ? 'Sin comentario'
-              : row.comment.trim(),
+          row.comment.trim().isEmpty ? 'Sin comentario' : row.comment.trim(),
           maxLines: compact ? 3 : 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
@@ -1087,9 +1278,7 @@ class _RatingTableRow extends StatelessWidget {
             ),
             B2bDataRowAction(
               id: 'moderate',
-              label: canRestore
-                  ? 'Restaurar comentario'
-                  : 'Moderar comentario',
+              label: canRestore ? 'Restaurar comentario' : 'Moderar comentario',
               glyph: canRestore ? LucideGlyph.eye : LucideGlyph.eyeOff,
               enabled: canHide || canRestore,
             ),

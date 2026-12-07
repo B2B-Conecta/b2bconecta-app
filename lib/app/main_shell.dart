@@ -35,13 +35,15 @@ import 'package:motolink_pro_app/core/layout/b2b_desktop_shell.dart';
 import 'package:motolink_pro_app/core/layout/responsive_scaffold.dart';
 import 'package:motolink_pro_app/core/layout/shell/aliado_shell_search.dart';
 import 'package:motolink_pro_app/core/layout/shell/admin_shell_badges.dart';
-import 'package:motolink_pro_app/core/layout/shell/admin_shell_top_bar.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
+import 'package:motolink_pro_app/core/layout/shell/admin_shell_top_bar.dart' show AdminShellBreadcrumb, adminShellBreadcrumbsFor;
 import 'package:motolink_pro_app/core/layout/shell/shell_body_navigator.dart';
 import 'package:motolink_pro_app/core/layout/shell/shell_user_menu.dart';
 import 'package:motolink_pro_app/features/onboarding/entrepreneur_rail_status_card.dart';
 import 'package:motolink_pro_app/features/onboarding/expired_account_lock_view.dart';
 import 'package:motolink_pro_app/features/admin/admin_global_search_modal.dart';
 import 'package:motolink_pro_app/features/admin/admin_dashboard_panel.dart';
+import 'package:motolink_pro_app/features/admin/admin_home_mobile.dart';
 import 'package:motolink_pro_app/features/admin/admin_daily_presence_card.dart';
 import 'package:motolink_pro_app/features/admin/user_presence.dart';
 import 'package:motolink_pro_app/features/admin/admin_reports_hub_panel.dart';
@@ -94,10 +96,12 @@ class MainShell extends StatefulWidget {
     super.key,
     required this.homeRole,
     required this.profile,
+    this.openInventory = false,
   });
 
   final AppHomeRole homeRole;
   final ProfileModel profile;
+  final bool openInventory;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -120,7 +124,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   String _aliadoAccessApprovedMessage =
       'Su acceso a B2B Conecta está habilitado. Ya puede operar en la plataforma.';
   bool _adminSettingsOpen = false;
+  bool _adminSettingsShowOverview = false;
   AdminSettingsTab _adminSettingsTab = AdminSettingsTab.perfil;
+  static const _adminPrimaryIndices = [
+    MainShellTabController.adminInicioTabIndex,
+    MainShellTabController.adminPedidosTabIndex,
+    MainShellTabController.adminReportesTabIndex,
+    MainShellTabController.adminUsersTabIndex,
+  ];
+  int _adminPreviousPrimary = MainShellTabController.adminInicioTabIndex;
   bool _entrepreneurWelcomeScheduled = false;
   final _aliadoSearchFocus = FocusNode();
   final _aliadoSearch = AliadoShellSearchController();
@@ -157,6 +169,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           _tabIndex = index;
           if (widget.homeRole == AppHomeRole.administrador) {
             _adminSettingsOpen = false;
+            if (_adminPrimaryIndices.contains(index)) _adminPreviousPrimary = index;
           }
           if (widget.homeRole == AppHomeRole.importador) {
             _visitedImporterTabs.add(index);
@@ -188,6 +201,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       unawaited(_aliadoOrderBadges!.start());
       unawaited(_loadAliadoFavorites());
     } else if (widget.homeRole == AppHomeRole.importador) {
+      if (kIsWeb && widget.openInventory) {
+        _tabIndex = ImporterShellTabs.inventario;
+        _visitedImporterTabs.add(_tabIndex);
+      }
       MainShellTabController.registerB2BNavigation(
         home: ImporterShellTabs.inicio,
         pedidos: ImporterShellTabs.pedidos,
@@ -398,11 +415,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   void _openAccountSettings({
     AdminSettingsTab initialTab = AdminSettingsTab.perfil,
+    bool showOverview = false,
   }) {
     if (widget.homeRole == AppHomeRole.administrador) {
       setState(() {
         _adminSettingsOpen = true;
         _adminSettingsTab = initialTab;
+        _adminSettingsShowOverview = showOverview;
       });
       return;
     }
@@ -749,28 +768,71 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     subtitle: 'Datos y cuenta',
   );
 
-  List<Widget> _adminPanelWidgets() {
+  List<Widget> _adminPanelWidgets({Widget? mobileHomeHeader, bool usersVisible = false}) {
     return [
-      AdminDashboardPanel(allowAdminRole: _profile.isOwner),
-      const AdminOrdersPanel(),
+      AdminDashboardPanel(
+        allowAdminRole: _profile.isOwner,
+        mobileHeader: mobileHomeHeader,
+      ),
+      AdminOrdersPanel(
+        mobileHeaderBuilder: mobileHomeHeader == null
+            ? null
+            : (search, openSearch, progress) => AdminHomeMobileHeader(
+                  search: search,
+                  onSearch: openSearch,
+                  searchLabel: 'Abrir búsqueda de pedidos',
+                  collapseProgress: progress,
+                  onMessages: _openMessagesInbox,
+                  onNotifications: _openNotificationCenter,
+                  unreadMessages: _notifications.unreadChatCount,
+                  unreadNotifications: _notifications.unreadCount,
+                ),
+      ),
       AdminReportsHubPanel(
         section: _adminReportsSection,
+        mobileHeader: mobileHomeHeader == null
+            ? null
+            : AdminHomeMobileHeader(
+                sectionTitle: 'Reportes',
+                sectionMark: LucideGlyph.shieldUser,
+                separateSectionMark: true,
+                onSearch: _openAdminGlobalSearch,
+                onMessages: _openMessagesInbox,
+                onNotifications: _openNotificationCenter,
+                unreadMessages: _notifications.unreadChatCount,
+                unreadNotifications: _notifications.unreadCount,
+              ),
         onSectionChanged: (section) {
           if (!mounted) return;
           setState(() => _adminReportsSection = section);
         },
       ),
-      const AdminOrderRatingsPanel(),
-      AdminCommissionSettlementsPanel(viewerRole: _profile.role),
+      AdminOrderRatingsPanel(mobile: mobileHomeHeader != null),
+      AdminCommissionSettlementsPanel(viewerRole: _profile.role, mobile: mobileHomeHeader != null),
       AdminUsersHubPanel(
         viewer: _profile,
         section: _adminUsersSection,
+        mobileVisible: usersVisible,
+        mobileHeaderBuilder: mobileHomeHeader == null
+            ? null
+            : (search, openSearch, progress) => AdminHomeMobileHeader(
+                  sectionTitle: 'Usuarios',
+                  sectionMark: LucideGlyph.shieldCheck,
+                  search: search,
+                  onSearch: openSearch ?? _openAdminGlobalSearch,
+                  searchLabel: 'Abrir búsqueda de cuentas',
+                  collapseProgress: progress,
+                  onMessages: _openMessagesInbox,
+                  onNotifications: _openNotificationCenter,
+                  unreadMessages: _notifications.unreadChatCount,
+                  unreadNotifications: _notifications.unreadCount,
+                ),
         onSectionChanged: (section) {
           if (!mounted) return;
           setState(() => _adminUsersSection = section);
         },
       ),
-      const AdminSupportTicketsPanel(),
+      AdminSupportTicketsPanel(onMobileBack: mobileHomeHeader == null ? null : _leaveAdminMoreDestination),
     ];
   }
 
@@ -809,15 +871,20 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void _onAdminDestinationSelected(int i) {
     setState(() {
       _tabIndex = i;
+      if (_adminPrimaryIndices.contains(i)) _adminPreviousPrimary = i;
       _adminSettingsOpen = false;
       MainShellTabController.clearAdminBreadcrumbTrail();
     });
-    _seedActionableFilterFromAdminNav(i);
+    if (i != MainShellTabController.adminSupportTabIndex ||
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu) {
+      _seedActionableFilterFromAdminNav(i);
+    }
   }
 
   void _onAdminNestedDestinationSelected(int parent, Object? nestedId) {
     setState(() {
       _tabIndex = parent;
+      if (_adminPrimaryIndices.contains(parent)) _adminPreviousPrimary = parent;
       _adminSettingsOpen = false;
       MainShellTabController.clearAdminBreadcrumbTrail();
       if (nestedId is AdminUsersHubSection) {
@@ -829,12 +896,24 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _seedActionableFilterFromAdminNav(parent, nestedId: nestedId);
   }
 
-  Widget _adminSettingsBody() {
+  void _leaveAdminMoreDestination() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _tabIndex = _adminPreviousPrimary;
+      _adminSettingsOpen = false;
+      MainShellTabController.clearAdminBreadcrumbTrail();
+    });
+  }
+
+  Widget _adminSettingsBody({bool mobile = false}) {
     return AdminSettingsHub(
       key: ValueKey('admin-settings-$_adminSettingsTab'),
       embedded: true,
       initialTab: _adminSettingsTab,
       onProfileSaved: _refreshProfile,
+      onMobileBack: mobile ? () => setState(() => _adminSettingsOpen = false) : null,
+      mobileOverview: _adminSettingsShowOverview,
+      accountName: mobile ? _profile.businessName : null,
     );
   }
 
@@ -892,53 +971,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     return crumbs;
   }
 
-  /// Título corto móvil (sin breadcrumbs largos que se truncan).
-  List<AdminShellBreadcrumb> _adminMobilePageTitle() {
-    if (_adminSettingsOpen) {
-      return const [AdminShellBreadcrumb(label: 'Ajustes del sistema')];
-    }
-    final trail = MainShellTabController.adminBreadcrumbTrail.value;
-    if (trail != null) {
-      return [AdminShellBreadcrumb(label: trail.leafLabel)];
-    }
-    final dest = _adminDestinations;
-    final index = _tabIndex.clamp(0, dest.length - 1);
-    final crumbs = adminShellBreadcrumbsFor(
-      destinations: dest,
-      selectedIndex: index,
-      nestedId: index == MainShellTabController.adminUsersTabIndex
-          ? _adminUsersSection
-          : index == MainShellTabController.adminReportesTabIndex
-              ? _adminReportsSection
-              : null,
-      onHome: () {},
-      onSelectParent: (_) {},
-    );
-    final label = crumbs.isEmpty ? dest[index].title : crumbs.last.label;
-    return [AdminShellBreadcrumb(label: label)];
-  }
-
-  /// Shell móvil: header con título de vista (sin hamburguesa / drawer).
-  Widget _adminOrdersScaffold({
-    required String title,
-    required Widget child,
-  }) {
-    final trail = MainShellTabController.adminBreadcrumbTrail.value;
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AdminShellTopBar(
-        breadcrumbs: _adminMobilePageTitle(),
-        onBreadcrumbBack: trail?.onBack,
-        profile: _profile,
-        unreadNotifications: _notifications.unreadCount,
-        onNotificationTap: _openNotificationCenter,
-        onOpenGlobalSearch: _openAdminGlobalSearch,
-        onUserMenuAction: _handleShellUserMenuAction,
-      ),
-      body: child,
-    );
-  }
-
   void _openAdminGlobalSearch() {
     showAdminGlobalSearchModal(context);
   }
@@ -946,11 +978,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Widget _buildAdminShell() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Rail fijo ≥768; cajón deslizable por debajo (AppShell móvil).
-        if (constraints.maxWidth >= AppBreakpoints.mobileMenu) {
-          return _buildAdminDesktopShell();
-        }
-        return _buildAdminMobileShell();
+        final mobile = constraints.maxWidth < AppBreakpoints.mobileMenu;
+        return Theme(
+          data: withAdminButtonColors(Theme.of(context), mobile: mobile),
+          child: mobile ? _buildAdminMobileShell() : _buildAdminDesktopShell(),
+        );
       },
     );
   }
@@ -1019,48 +1051,68 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Widget _buildAdminMobileShell() {
     final dest = _adminDestinations;
     final index = _tabIndex.clamp(0, dest.length - 1);
-    final panels = _adminPanelWidgets();
-    // Móvil: solo NavigationBar (Inicio · Pedidos · Reportes · Usuarios · Más).
-    // Sin drawer / hamburguesa — evita triple navegación redundante.
-    return ListenableBuilder(
-      listenable: MainShellTabController.adminBreadcrumbTrail,
-      builder: (context, _) {
-        return ResponsiveScaffold(
-          scaffoldKey: _adminMobileScaffoldKey,
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const WebPushEnableBanner(),
-              Expanded(
-                child: _adminSettingsOpen
-                    ? _adminOrdersScaffold(
-                        title: 'Ajustes del sistema',
-                        child: _adminSettingsBody(),
-                      )
-                    : IndexedStack(
-                        index: index,
+    final inMoreDestination = !_adminPrimaryIndices.contains(index);
+    final panels = _adminPanelWidgets(
+      usersVisible: index == MainShellTabController.adminUsersTabIndex &&
+          !_adminSettingsOpen,
+      mobileHomeHeader: AdminHomeMobileHeader(
+        onSearch: _openAdminGlobalSearch,
+        onMessages: _openMessagesInbox,
+        onNotifications: _openNotificationCenter,
+        unreadMessages: _notifications.unreadChatCount,
+        unreadNotifications: _notifications.unreadCount,
+      ),
+    );
+    return PopScope(
+      canPop: !inMoreDestination || _adminSettingsOpen,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && inMoreDestination && !_adminSettingsOpen) {
+          _leaveAdminMoreDestination();
+        }
+      },
+      child: ResponsiveScaffold(
+        scaffoldKey: _adminMobileScaffoldKey,
+        extendBody: true,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const WebPushEnableBanner(),
+            Expanded(
+              child: IndexedStack(
+                index: _adminSettingsOpen ? panels.length : index,
+                children: [
+                  for (var i = 0; i < panels.length; i++)
+                    if (_adminPrimaryIndices.contains(i) ||
+                        i == MainShellTabController.adminSupportTabIndex)
+                      panels[i]
+                    else
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          for (var i = 0; i < panels.length; i++)
-                            _adminOrdersScaffold(
-                              title: dest[i].title,
-                              child: panels[i],
-                            ),
+                          AdminMobileSectionHeader(
+                            title: dest[i].title,
+                            onBack: _leaveAdminMoreDestination,
+                          ),
+                          Expanded(child: panels[i]),
                         ],
                       ),
+                  if (_adminSettingsOpen) _adminSettingsBody(mobile: true),
+                ],
               ),
-            ],
-          ),
-          bottomNavigationBar: AdminMobileNav(
-            currentIndex: index,
-            destinations: dest,
-            primaryIndices: const [0, 1, 2, 5],
-            onSelect: _onAdminDestinationSelected,
-            onOpenAccountMenu: _openAccountSettings,
-            navBadges: _adminShellBadges,
-            resolveNavBadge: _adminShellBadges?.badgeFor,
-          ),
-        );
-      },
+            ),
+          ],
+        ),
+        bottomNavigationBar: AdminMobileNav(
+          currentIndex: index,
+          accountSelected: _adminSettingsOpen,
+          destinations: dest,
+          primaryIndices: _adminPrimaryIndices,
+          onSelect: _onAdminDestinationSelected,
+          onOpenAccountMenu: () => _openAccountSettings(showOverview: true),
+          navBadges: _adminShellBadges,
+          resolveNavBadge: _adminShellBadges?.badgeFor,
+        ),
+      ),
     );
   }
 
@@ -1670,10 +1722,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (widget.homeRole == AppHomeRole.administrador) {
-      return Theme(
-        data: withAdminButtonColors(Theme.of(context)),
-        child: _buildAdminShell(),
-      );
+      return _buildAdminShell();
     }
     if (widget.homeRole == AppHomeRole.importador) {
       return _buildImportadorShell();
@@ -2047,7 +2096,7 @@ class _ProfileTabState extends State<_ProfileTab>
       accountActionsInShell: true,
       omitKycDocuments: _isAliado,
       overviewSupport: showSupportEntry
-          ? _buildSupportEntryCard(inProfileGroup: widget.embedInDesktopShell)
+          ? _buildSupportEntryCard(inProfileGroup: true)
           : null,
       key: ValueKey<Object>(
         '${widget.profile.id}_${widget.profile.businessName}_${widget.profile.rif}_${widget.profile.role}_${widget.profile.kycStatus}_${widget.profile.primerosPedidosContadoEntregados}_${widget.profile.creditLimit}_${widget.profile.creditoPreactivadoPorAdmin}_${widget.profile.logoStoragePath}_${widget.profile.fiscalMapsUrl}',

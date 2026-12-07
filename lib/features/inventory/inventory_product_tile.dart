@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
+import 'package:motolink_pro_app/features/catalog/catalog_seller_identity.dart';
 import 'package:motolink_pro_app/features/catalog/part_model.dart';
 import 'package:motolink_pro_app/features/onboarding/importer_web_induction.dart';
 
@@ -68,6 +69,19 @@ class InventoryProductTile extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+      if (part.sourceSupplier != null) ...[
+        const SizedBox(height: 4),
+        Text(
+          CatalogSellerIdentity.sourceSupplierLabel(part.sourceSupplier!),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: theme.textSecondary,
+          ),
+        ),
+      ],
     ]);
     final price =
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

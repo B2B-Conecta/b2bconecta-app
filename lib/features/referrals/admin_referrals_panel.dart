@@ -9,13 +9,18 @@ import 'external_referrer_model.dart';
 import 'package:motolink_pro_app/features/profile/profile_role_labels.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
+import 'package:motolink_pro_app/features/admin/admin_mobile_reports_widgets.dart';
 import 'package:motolink_pro_app/core/layout/adaptive_admin_sheet.dart';
 import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 
 /// Admin: vendedores externos (código + QR) y usuarios referidos.
 class AdminReferralsPanel extends StatefulWidget {
-  const AdminReferralsPanel({super.key});
+  const AdminReferralsPanel({super.key, this.mobile = false});
+
+  final bool mobile;
 
   @override
   State<AdminReferralsPanel> createState() => _AdminReferralsPanelState();
@@ -292,7 +297,8 @@ class _AdminReferralsPanelState extends State<AdminReferralsPanel> {
                       Navigator.pop(ctx);
                       await _deleteReferrer(row);
                     },
-                    icon: Icon(Icons.delete_outline, color: Colors.red.shade800),
+                    icon:
+                        Icon(Icons.delete_outline, color: Colors.red.shade800),
                     label: Text(
                       'Eliminar vendedor',
                       style: TextStyle(color: Colors.red.shade800),
@@ -316,70 +322,69 @@ class _AdminReferralsPanelState extends State<AdminReferralsPanel> {
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
+        useSafeArea: true,
         showDragHandle: true,
         builder: (ctx) {
           return SafeArea(
-            child: SizedBox(
-              height: MediaQuery.sizeOf(ctx).height * 0.7,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Referidos de ${row.fullName}',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                      ),
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Referidos de ${row.fullName}',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
                     ),
-                    const SizedBox(height: 4),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Código ${row.code} · ${row.referredCount} registro(s)',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (users.isEmpty)
                     Text(
-                      'Código ${row.code} · ${row.referredCount} registro(s)',
+                      'Aún no hay registros con este código.',
+                      textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 12.5,
                         color: AppColors.textSecondary,
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Expanded(
-                      child: users.isEmpty
-                          ? Center(
-                              child: Text(
-                                'Aún no hay registros con este código.',
-                                style: TextStyle(
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            )
-                          : PagedItems(
-                              items: users,
-                              separator: 8,
-                              itemBuilder: (u) {
-                                return ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(
-                                    u.businessName ?? 'Sin nombre',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  subtitle: Text(
-                                    [
-                                      if (u.role != null)
-                                        ProfileRoleLabels.labelEs(u.role),
-                                      if (u.rif != null) u.rif!,
-                                      if (u.referredAt != null)
-                                        formatEsShortDateTime(u.referredAt),
-                                    ].whereType<String>().join(' · '),
-                                  ),
-                                );
-                              },
+                    )
+                  else
+                    PagedItems(
+                      items: users,
+                      embedded: true,
+                      separator: 8,
+                      itemBuilder: (u) {
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            u.businessName ?? 'Sin nombre',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
                             ),
+                          ),
+                          subtitle: Text(
+                            [
+                              if (u.role != null)
+                                ProfileRoleLabels.labelEs(u.role),
+                              if (u.rif != null) u.rif!,
+                              if (u.referredAt != null)
+                                formatEsShortDateTime(u.referredAt),
+                            ].whereType<String>().join(' · '),
+                          ),
+                        );
+                      },
                     ),
-                  ],
-                ),
+                ],
               ),
             ),
           );
@@ -405,7 +410,11 @@ class _AdminReferralsPanelState extends State<AdminReferralsPanel> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(_error!, textAlign: TextAlign.center),
+              Text(
+                  widget.mobile
+                      ? 'No pudimos cargar la red de referidos.'
+                      : _error!,
+                  textAlign: TextAlign.center),
               const SizedBox(height: 12),
               FilledButton(onPressed: _load, child: const Text('Reintentar')),
             ],
@@ -415,6 +424,7 @@ class _AdminReferralsPanelState extends State<AdminReferralsPanel> {
     }
 
     final rows = _filtered;
+    if (widget.mobile) return _buildMobile(context, rows);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -492,9 +502,11 @@ class _AdminReferralsPanelState extends State<AdminReferralsPanel> {
                                 borderRadius: BorderRadius.circular(12),
                                 onTap: () => _openDetail(r),
                                 child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
+                                  padding:
+                                      const EdgeInsets.fromLTRB(10, 6, 8, 6),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         r.fullName,
@@ -528,8 +540,7 @@ class _AdminReferralsPanelState extends State<AdminReferralsPanel> {
                               children: [
                                 Checkbox(
                                   value: r.active,
-                                  onChanged: (v) =>
-                                      _setActive(r, v ?? false),
+                                  onChanged: (v) => _setActive(r, v ?? false),
                                 ),
                                 Text(
                                   'Activo',
@@ -543,7 +554,7 @@ class _AdminReferralsPanelState extends State<AdminReferralsPanel> {
                                 ),
                               ],
                             ),
-                            Icon(
+                            const Icon(
                               Icons.qr_code_2,
                               color: AppColors.brandBlue,
                             ),
@@ -555,6 +566,113 @@ class _AdminReferralsPanelState extends State<AdminReferralsPanel> {
                 ),
         ),
       ],
+    );
+  }
+
+  Widget _buildMobile(BuildContext context, List<ExternalReferrerModel> rows) {
+    final theme = B2BThemeExtension.of(context);
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final referred = rows.fold<int>(0, (sum, row) => sum + row.referredCount);
+    final active = rows.where((row) => row.active).length;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(12, 9, 12, 8),
+            sliver: SliverList.list(children: [
+              const AdminReportTitle('Red de referidos'),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _searchCtrl,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Buscar referente o código…',
+                  fillColor: theme.surfaceCard,
+                  prefixIcon: LucideIcon(LucideGlyph.search,
+                      size: 19, color: theme.textSecondary),
+                  suffixIcon: _searchCtrl.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Borrar búsqueda',
+                          onPressed: _searchCtrl.clear,
+                          icon: const LucideIcon(LucideGlyph.close, size: 17),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              AdminReportMetrics([
+                (label: 'Referidos', value: '$referred', color: null),
+                (
+                  label: 'Referentes activos',
+                  value: '$active',
+                  color: theme.successFg
+                ),
+              ], separate: true),
+              const SizedBox(height: 14),
+              Row(children: [
+                const Expanded(child: AdminReportTitle('Referentes')),
+                TextButton.icon(
+                  onPressed: _openCreate,
+                  icon: const LucideIcon(LucideGlyph.userPlus, size: 17),
+                  label: const Text('Nuevo'),
+                ),
+              ]),
+              if (rows.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                      _rows.isEmpty
+                          ? 'Aún no hay referentes registrados.'
+                          : 'No encontramos referentes con esa búsqueda.',
+                      style: TextStyle(color: theme.textSecondary)),
+                ),
+            ]),
+          ),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(12, 0, 12, bottom + 16),
+            sliver: SliverList.builder(
+              itemCount: rows.length,
+              itemBuilder: (context, index) {
+                final row = rows[index];
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: AdminReportSurface(
+                    child: Row(children: [
+                      Expanded(
+                        child: ListTile(
+                          contentPadding:
+                              const EdgeInsets.symmetric(horizontal: 10),
+                          leading: const AdminReportRowIcon(LucideGlyph.store),
+                          title: Text(row.fullName,
+                              style: const TextStyle(
+                                  fontSize: 14, fontWeight: FontWeight.w800)),
+                          subtitle: Text(
+                              '${row.referredCount} ${row.referredCount == 1 ? 'referido' : 'referidos'} · ${row.code}'),
+                          trailing: const LucideIcon(LucideGlyph.chevronRight,
+                              size: 16),
+                          onTap: () => _openDetail(row),
+                        ),
+                      ),
+                      Tooltip(
+                        message:
+                            row.active ? 'Desactivar código' : 'Activar código',
+                        child: Switch(
+                          value: row.active,
+                          onChanged: (value) => _setActive(row, value),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                    ]),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -569,7 +687,8 @@ class _ExternalReferrerFormSheet extends StatefulWidget {
       _ExternalReferrerFormSheetState();
 }
 
-class _ExternalReferrerFormSheetState extends State<_ExternalReferrerFormSheet> {
+class _ExternalReferrerFormSheetState
+    extends State<_ExternalReferrerFormSheet> {
   late final TextEditingController _name;
   late final TextEditingController _phone;
   late final TextEditingController _email;
@@ -730,9 +849,8 @@ class _ExternalReferrerFormSheetState extends State<_ExternalReferrerFormSheet> 
                 'El código sigue ocupado. Para liberarlo, elimine el vendedor.',
               ),
               value: _active,
-              onChanged: _busy
-                  ? null
-                  : (v) => setState(() => _active = v ?? false),
+              onChanged:
+                  _busy ? null : (v) => setState(() => _active = v ?? false),
             ),
             const SizedBox(height: 14),
             FilledButton(
@@ -746,7 +864,8 @@ class _ExternalReferrerFormSheetState extends State<_ExternalReferrerFormSheet> 
                         color: Colors.white,
                       ),
                     )
-                  : Text(editing ? 'Guardar cambios' : 'Crear y generar código'),
+                  : Text(
+                      editing ? 'Guardar cambios' : 'Crear y generar código'),
             ),
           ],
         ),

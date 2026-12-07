@@ -235,7 +235,7 @@ class OrderChatIconButton extends StatelessWidget {
           return OutlinedButton.icon(
             onPressed: onOpen,
             icon: LucideIcon(
-              LucideGlyph.messageSquare,
+              LucideGlyph.messageCircle,
               size: 16,
               color: theme.brand,
             ),
@@ -269,7 +269,7 @@ class OrderChatIconButton extends StatelessWidget {
               ),
             ),
             child: LucideIcon(
-              LucideGlyph.messageSquare,
+              LucideGlyph.messageCircle,
               color:
                   iconColor ?? (unread > 0 ? theme.brand : theme.textSecondary),
             ),
@@ -320,7 +320,7 @@ class OrderOpenChatButton extends StatelessWidget {
                 ),
               ),
               child: LucideIcon(
-                LucideGlyph.messageSquare,
+                LucideGlyph.messageCircle,
                 size: 16,
                 color: theme.brand,
               ),

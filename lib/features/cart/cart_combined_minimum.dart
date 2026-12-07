@@ -18,6 +18,7 @@ class CartCombinedMinimum {
   static Iterable<CartCombinedMinimum> forLines(Iterable<CartLine> lines) {
     final groups = <(String, String), CartCombinedMinimum>{};
     for (final line in lines) {
+      if (line.isCombo) continue;
       final rule = line.part.combinedMinimum;
       final owner = line.part.ownerId;
       if (rule == null || owner == null || owner.isEmpty) continue;

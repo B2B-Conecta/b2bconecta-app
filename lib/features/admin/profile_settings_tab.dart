@@ -5,6 +5,7 @@ import 'package:motolink_pro_app/core/widgets/app_notice_message.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/utils/document_pick_utils.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_chrome.dart';
@@ -239,6 +240,7 @@ class _ProfileSettingsTabState extends State<ProfileSettingsTab>
   Widget build(BuildContext context) {
     super.build(context);
     final theme = B2BThemeExtension.of(context);
+    final mobile = AppBreakpoints.usesMobileShell(context);
     if (_loading) {
       return const Center(
         child: Padding(
@@ -423,8 +425,8 @@ class _ProfileSettingsTabState extends State<ProfileSettingsTab>
                   child: FilledButton(
                     onPressed: _saving ? null : _save,
                     style: FilledButton.styleFrom(
-                      backgroundColor: theme.brand,
-                      foregroundColor: theme.surfaceCard,
+                      backgroundColor: mobile ? null : theme.brand,
+                      foregroundColor: mobile ? null : theme.surfaceCard,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -435,7 +437,7 @@ class _ProfileSettingsTabState extends State<ProfileSettingsTab>
                             height: 22,
                             child: CircularProgressIndicator(
                               strokeWidth: 2.5,
-                              color: theme.surfaceCard,
+                              color: mobile ? Colors.white : theme.surfaceCard,
                             ),
                           )
                         : const Text(

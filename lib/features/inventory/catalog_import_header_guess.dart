@@ -147,6 +147,16 @@ class CatalogImportHeaderGuess {
       'volume_tiers',
       'tramos_volumen',
     ],
+    CatalogImportField.sourceSupplierName: [
+      'proveedor_tercero',
+      'proveedor_origen',
+      'source_supplier',
+      'source_supplier_name',
+      'origen',
+      'proveedor',
+      'supplier',
+      'vendor',
+    ],
   };
 
   static final _optionalSuffix = RegExp(r'_opcional$');

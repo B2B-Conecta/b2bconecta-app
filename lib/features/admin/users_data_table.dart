@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
+import 'package:motolink_pro_app/core/layout/adaptive_admin_sheet.dart';
 import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/admin/accounts_table_skeleton.dart';
 import 'package:motolink_pro_app/features/admin/admin_entrepreneur_badge.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
+import 'package:motolink_pro_app/features/admin/admin_mobile_users_widgets.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_chrome.dart';
 import 'package:motolink_pro_app/features/admin/owner_account_rules.dart';
 import 'package:motolink_pro_app/features/kyc/account_access_status.dart';
@@ -19,7 +22,14 @@ enum UsersTableSortColumn { user, role, status, joined }
 enum UsersRoleFilter { all, aliado, importador, admin }
 
 /// Filtro de acceso / atención en Cuentas.
-enum UsersAccessFilter { all, pendingReview, active, inactive }
+enum UsersAccessFilter {
+  all,
+  pendingReview,
+  active,
+  inactive,
+  pendingKyc,
+  suspended
+}
 
 /// Tabla moderna de usuarios / talleres con búsqueda, orden, selección y
 /// paginación (vista Usuarios › Cuentas).
@@ -47,6 +57,8 @@ class UsersDataTable extends StatefulWidget {
     this.entrepreneurStatusFilter,
     this.seedAccessFilter,
     this.onSeedAccessFilterConsumed,
+    this.mobileChrome,
+    this.onIncomplete,
   });
 
   final List<ProfileModel> profiles;
@@ -67,6 +79,8 @@ class UsersDataTable extends StatefulWidget {
   /// Purga total (Super Admin / propietario).
   final ValueChanged<ProfileModel>? onHardDelete;
   final Future<void> Function(List<ProfileModel> selected)? onBulkDeactivate;
+  final AdminMobileHeaderBuilder? mobileChrome;
+  final VoidCallback? onIncomplete;
 
   /// Chip «Solo Emprendedores» (control externo o interno).
   final bool entrepreneursOnly;
@@ -139,8 +153,6 @@ class UsersDataTable extends StatefulWidget {
 typedef AccountsDataTable = UsersDataTable;
 
 class _UsersDataTableState extends State<UsersDataTable> {
-  static Color get _muted => AdminUsersChrome.muted;
-
   static const _months = [
     'Ene',
     'Feb',
@@ -160,6 +172,7 @@ class _UsersDataTableState extends State<UsersDataTable> {
   final Set<String> _selected = {};
   UsersTableSortColumn _sort = UsersTableSortColumn.joined;
   bool _sortAsc = false;
+  bool _selecting = false;
   int _pageIndex = 0;
   late int _pageSize;
   late bool _entrepreneursOnly;
@@ -222,16 +235,16 @@ class _UsersDataTableState extends State<UsersDataTable> {
 
   List<ProfileModel> get _source {
     if (widget.profiles.isNotEmpty) return widget.profiles;
-    if (widget.loading || widget.errorMessage != null) {
+    if (widget.loading ||
+        widget.errorMessage != null ||
+        widget.mobileChrome != null) {
       return const <ProfileModel>[];
     }
     return UsersDataTable.sampleRows();
   }
 
   bool get _usingSamples =>
-      widget.profiles.isEmpty &&
-      !widget.loading &&
-      widget.errorMessage == null;
+      widget.profiles.isEmpty && !widget.loading && widget.errorMessage == null;
 
   bool _matchesRole(ProfileModel p) {
     return switch (_roleFilter) {
@@ -250,6 +263,11 @@ class _UsersDataTableState extends State<UsersDataTable> {
       UsersAccessFilter.active => _isActive(p),
       UsersAccessFilter.inactive => !_isActive(p) &&
           p.accountAccessStatus != AccountAccessStatus.pendingReview,
+      UsersAccessFilter.pendingKyc => mobileAccountHasPendingKyc(p) &&
+          !p.isDeactivated &&
+          p.accountAccessStatus != AccountAccessStatus.rejected,
+      UsersAccessFilter.suspended => !p.isDeactivated &&
+          p.accountAccessStatus == AccountAccessStatus.rejected,
     };
   }
 
@@ -289,7 +307,10 @@ class _UsersDataTableState extends State<UsersDataTable> {
       if (q.isEmpty) return true;
       final name = (p.businessName ?? '').toLowerCase();
       final email = (p.email ?? '').toLowerCase();
-      return name.contains(q) || email.contains(q);
+      return name.contains(q) ||
+          email.contains(q) ||
+          (widget.mobileChrome != null &&
+              (p.rif ?? '').toLowerCase().contains(q));
     }).toList();
 
     int cmpName(ProfileModel a, ProfileModel b) {
@@ -371,7 +392,9 @@ class _UsersDataTableState extends State<UsersDataTable> {
         name.split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
     if (parts.isEmpty) return '?';
     if (parts.length == 1) {
-      return parts.first.substring(0, parts.first.length < 2 ? 1 : 2).toUpperCase();
+      return parts.first
+          .substring(0, parts.first.length < 2 ? 1 : 2)
+          .toUpperCase();
     }
     return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
   }
@@ -436,6 +459,242 @@ class _UsersDataTableState extends State<UsersDataTable> {
     if (mounted) setState(() => _selected.clear());
   }
 
+  static const _mobileAccessLabels = {
+    UsersAccessFilter.all: 'Todas',
+    UsersAccessFilter.pendingKyc: 'KYC pendiente',
+    UsersAccessFilter.suspended: 'Suspendidas',
+    UsersAccessFilter.pendingReview: 'Por revisar',
+    UsersAccessFilter.active: 'Activas',
+    UsersAccessFilter.inactive: 'Inactivas',
+  };
+
+  void _changeMobileAccess(UsersAccessFilter value) => setState(() {
+        _accessFilter = value;
+        _pageIndex = 0;
+      });
+
+  Future<void> _openMobileFilters() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await showAdaptiveAdminSheet<void>(
+      context: context,
+      draggable: true,
+      builder: (sheet, scroll) => StatefulBuilder(builder: (context, refresh) {
+        return ListView(
+          controller: scroll,
+          padding: EdgeInsets.fromLTRB(
+              16, 4, 16, 16 + MediaQuery.paddingOf(context).bottom),
+          children: [
+            const AdminMobileTitle('Filtros de cuentas'),
+            const SizedBox(height: 8),
+            AdminMobileChips(
+                options: _mobileAccessLabels,
+                value: _accessFilter,
+                onChanged: (value) {
+                  _changeMobileAccess(value);
+                  refresh(() {});
+                }),
+            const SizedBox(height: 12),
+            const Text('Tipo de cuenta'),
+            AdminMobileChips(
+              options: const {
+                UsersRoleFilter.all: 'Todos',
+                UsersRoleFilter.aliado: 'Minoristas',
+                UsersRoleFilter.importador: 'Mayoristas',
+                UsersRoleFilter.admin: 'Administración',
+              },
+              value: _roleFilter,
+              onChanged: (value) {
+                setState(() {
+                  _roleFilter = value;
+                  _pageIndex = 0;
+                });
+                refresh(() {});
+              },
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Solo emprendedores'),
+              value: _entrepreneursOnly,
+              onChanged: (value) {
+                setState(() {
+                  _entrepreneursOnly = value;
+                  _pageIndex = 0;
+                });
+                widget.onEntrepreneursOnlyChanged?.call(value);
+                refresh(() {});
+              },
+            ),
+            if (widget.onBulkDeactivate != null)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Seleccionar varias cuentas'),
+                value: _selecting,
+                onChanged: (value) {
+                  setState(() {
+                    _selecting = value;
+                    if (!value) _selected.clear();
+                  });
+                  refresh(() {});
+                },
+              ),
+            if (widget.onIncomplete != null)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Ver registros incompletos'),
+                trailing: const LucideIcon(LucideGlyph.chevronRight, size: 18),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  widget.onIncomplete!();
+                },
+              ),
+            const SizedBox(height: 8),
+            FilledButton(
+                onPressed: () => Navigator.pop(sheet),
+                child: const Text('Ver cuentas')),
+          ],
+        );
+      }),
+    );
+  }
+
+  Widget _mobileAccounts(List<ProfileModel> filtered, List<ProfileModel> page) {
+    final filterCount = [
+      _accessFilter != UsersAccessFilter.all,
+      _roleFilter != UsersRoleFilter.all,
+      _entrepreneursOnly,
+    ].where((active) => active).length;
+    return AdminMobileSearchLayout(
+      headerBuilder: widget.mobileChrome!,
+      controller: _searchCtrl,
+      hint: 'Buscar nombre, RIF o correo…',
+      searchLabel: 'Buscar cuentas',
+      filterLabel: 'Filtros de cuentas',
+      filterCount: filterCount,
+      onFilters: _openMobileFilters,
+      child: RefreshIndicator(
+        onRefresh: widget.onRefresh ?? () async {},
+        child: CustomScrollView(
+          key: const PageStorageKey('mobile-admin-accounts'),
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(12, 5, 12, 5),
+              sliver: SliverList.list(children: [
+                Row(children: [
+                  const Expanded(child: AdminMobileTitle('Cuentas', fontSize: 22)),
+                  if (widget.onCreate != null)
+                    FilledButton.icon(
+                        onPressed: widget.onCreate,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 40),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
+                        ),
+                        icon: const LucideIcon(LucideGlyph.plus, size: 18),
+                        label: const Text('Invitar')),
+                ]),
+                const SizedBox(height: 4),
+                AdminMobileChips(
+                  options: {
+                    for (final key in [
+                      UsersAccessFilter.all,
+                      UsersAccessFilter.pendingKyc,
+                      UsersAccessFilter.suspended
+                    ])
+                      key: _mobileAccessLabels[key]!,
+                    if (!_mobileAccessLabels.keys
+                        .take(3)
+                        .contains(_accessFilter))
+                      _accessFilter: _mobileAccessLabels[_accessFilter]!,
+                  },
+                  value: _accessFilter,
+                  onChanged: _changeMobileAccess,
+                ),
+                if (_selecting && _selected.isNotEmpty)
+                  TextButton(
+                      onPressed: _bulkDeactivate,
+                      child: Text(
+                          'Desactivar seleccionadas (${_selected.length})')),
+                if (widget.errorMessage != null)
+                  _AccountsErrorBanner(
+                      message: 'No se pudieron cargar las cuentas.',
+                      onRetry: widget.onRetry ?? widget.onRefresh)
+                else if (widget.loading)
+                  const AccountsTableSkeleton(compact: true)
+                else if (page.isEmpty)
+                  _AccountsEmptyState(
+                    showClear: filterCount > 0 || _searchCtrl.text.isNotEmpty,
+                    onClear: () {
+                      _searchCtrl.clear();
+                      setState(() {
+                        _accessFilter = UsersAccessFilter.all;
+                        _roleFilter = UsersRoleFilter.all;
+                        _entrepreneursOnly = false;
+                        _pageIndex = 0;
+                      });
+                      widget.onEntrepreneursOnlyChanged?.call(false);
+                    },
+                  ),
+              ]),
+            ),
+            if (!widget.loading)
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                sliver: SliverList.builder(
+                    itemCount: page.length,
+                    itemBuilder: (_, index) {
+                      final profile = page[index];
+                      final row = AdminMobileRow(
+                        appearance: AdminMobileRowAppearance.storefront,
+                        icon: profile.isAdministrador
+                            ? LucideGlyph.shieldCheck
+                            : LucideGlyph.store,
+                        title: _displayName(profile),
+                        subtitle: mobileAccountSubtitle(profile),
+                        badges: [AdminMobileAccountStatus(profile)],
+                        onTap: _selecting
+                            ? null
+                            : () => widget.onView?.call(profile),
+                      );
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: _selecting
+                            ? Row(children: [
+                                Checkbox(
+                                    value: _selected.contains(profile.id),
+                                    onChanged: (selected) => setState(() {
+                                          if (selected == true) {
+                                            _selected.add(profile.id);
+                                          } else {
+                                            _selected.remove(profile.id);
+                                          }
+                                        })),
+                                Expanded(child: row),
+                              ])
+                            : row,
+                      );
+                    }),
+              ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                  12, 0, 12, 12 + MediaQuery.paddingOf(context).bottom),
+              sliver: SliverToBoxAdapter(
+                  child: ListPageBar(
+                total: filtered.length,
+                pageIndex: _pageIndex,
+                pageSize: _pageSize,
+                alwaysShow: filtered.isNotEmpty,
+                compact: true,
+                onPageIndex: (index) => setState(() => _pageIndex = index),
+              )),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final filtered = _filtered;
@@ -448,6 +707,7 @@ class _UsersDataTableState extends State<UsersDataTable> {
     final allPageSelected =
         pageIds.isNotEmpty && pageIds.every(_selected.contains);
     final theme = B2BThemeExtension.of(context);
+    if (widget.mobileChrome != null) return _mobileAccounts(filtered, page);
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -591,7 +851,8 @@ class _UsersDataTableState extends State<UsersDataTable> {
                           onView: () => widget.onView?.call(page[i]),
                           onEdit: () => widget.onEdit?.call(page[i]),
                           onApprove: () => widget.onApprove?.call(page[i]),
-                          onDeactivate: () => widget.onDeactivate?.call(page[i]),
+                          onDeactivate: () =>
+                              widget.onDeactivate?.call(page[i]),
                           onBlock: widget.onBlock == null
                               ? null
                               : () => widget.onBlock!(page[i]),
@@ -693,8 +954,7 @@ class _Toolbar extends StatelessWidget {
           EntrepreneurStatus.reactivationRequested => 'Reactivación',
           _ => null,
         };
-        final pendingSelected =
-            accessFilter == UsersAccessFilter.pendingReview;
+        final pendingSelected = accessFilter == UsersAccessFilter.pendingReview;
 
         Widget filterChip({
           required String label,
@@ -704,9 +964,8 @@ class _Toolbar extends StatelessWidget {
           Color? selectedFg,
           Widget? avatar,
         }) {
-          final fg = selected
-              ? (selectedFg ?? theme.brand)
-              : theme.textSecondary;
+          final fg =
+              selected ? (selectedFg ?? theme.brand) : theme.textSecondary;
           final bg = selected
               ? (selectedBg ?? theme.brandContainer)
               : theme.surfaceSubtle;
@@ -779,8 +1038,7 @@ class _Toolbar extends StatelessWidget {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide:
-                  BorderSide(color: AdminUsersChrome.brand, width: 1.4),
+              borderSide: BorderSide(color: AdminUsersChrome.brand, width: 1.4),
             ),
           ),
         );
@@ -1146,8 +1404,7 @@ class _UserRowState extends State<_UserRow> {
   @override
   void didUpdateWidget(covariant _UserRow oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.profile.logoStoragePath !=
-        widget.profile.logoStoragePath) {
+    if (oldWidget.profile.logoStoragePath != widget.profile.logoStoragePath) {
       _resolveLogo();
     }
   }
@@ -1307,7 +1564,7 @@ class _UserRowState extends State<_UserRow> {
         }
       },
       itemBuilder: (context) => [
-        PopupMenuItem(
+        const PopupMenuItem(
           value: _RowAction.view,
           child: _ActionMenuTile(
             glyph: LucideGlyph.fileText,
@@ -1315,7 +1572,7 @@ class _UserRowState extends State<_UserRow> {
             subtitle: 'Datos fiscales y KYC en el panel lateral',
           ),
         ),
-        PopupMenuItem(
+        const PopupMenuItem(
           value: _RowAction.edit,
           child: _ActionMenuTile(
             glyph: LucideGlyph.pencil,
@@ -1324,7 +1581,7 @@ class _UserRowState extends State<_UserRow> {
           ),
         ),
         if (widget.pendingReview)
-          PopupMenuItem(
+          const PopupMenuItem(
             value: _RowAction.approve,
             child: _ActionMenuTile(
               glyph: LucideGlyph.clipboardCheck,
@@ -1343,38 +1600,38 @@ class _UserRowState extends State<_UserRow> {
             ),
           ),
         if (widget.canBlock && widget.onBlock != null)
-          PopupMenuItem(
+          const PopupMenuItem(
             value: _RowAction.block,
             child: _ActionMenuTile(
               glyph: LucideGlyph.circlePause,
               title: 'Suspender acceso temporalmente',
               subtitle: 'Pausa el inicio de sesión sin dar de baja',
-              color: const Color(0xFFD97706),
+              color: Color(0xFFD97706),
             ),
           ),
         if (widget.active)
-          PopupMenuItem(
+          const PopupMenuItem(
             value: _RowAction.deactivate,
             child: _ActionMenuTile(
               glyph: LucideGlyph.userMinus,
               title: 'Desactivar cuenta (conservar historial)',
               subtitle: 'Congela acceso y reserva el correo',
-              color: const Color(0xFFD97706),
+              color: Color(0xFFD97706),
             ),
           ),
         if (widget.canHardDelete && widget.onHardDelete != null)
-          PopupMenuItem(
+          const PopupMenuItem(
             value: _RowAction.hardDelete,
             child: _ActionMenuTile(
               glyph: LucideGlyph.trash2,
               title: 'Eliminar y liberar correo',
               subtitle: 'Borrado permanente de la cuenta',
-              color: const Color(0xFFDC2626),
+              color: Color(0xFFDC2626),
             ),
           ),
       ],
       child: Padding(
-        padding: EdgeInsets.all(8),
+        padding: const EdgeInsets.all(8),
         child: LucideIcon(
           LucideGlyph.slidersHorizontal,
           size: 18,

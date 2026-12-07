@@ -2,6 +2,7 @@ import 'order_item_model.dart';
 import 'package:motolink_pro_app/features/kyc/account_access_status.dart';
 import 'package:motolink_pro_app/features/inventory/product_images.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
+import 'package:motolink_pro_app/features/catalog/catalog_seller_identity.dart';
 import 'qty_adjustment_status.dart';
 import 'package:motolink_pro_app/features/payments/pago_metodo.dart';
 import 'package:motolink_pro_app/features/payments/pago_metodo_instrucciones.dart';
@@ -80,6 +81,7 @@ class TransactionRequestModel {
     this.productName,
     this.productSku,
     this.productImageUrls = const <String>[],
+    this.sourceSupplierName,
     this.aliadoBusinessName,
     this.aliadoRif,
     this.aliadoPhone,
@@ -106,6 +108,8 @@ class TransactionRequestModel {
     this.ownerLogoStoragePath,
     this.ownerKycStatus,
     this.ownerCatalogVerifiedAt,
+    this.ownerCatalogPublishAsPlatform = false,
+    this.ownerSourceSupplierSegmentation = false,
     this.proveedorFacturaStoragePath,
     this.proveedorFacturaFileName,
     this.proveedorFacturaSubmittedAt,
@@ -255,6 +259,9 @@ class TransactionRequestModel {
   /// Portadas desde `products.image_urls` (join del listado; puede estar vacío en pedidos históricos).
   final List<String> productImageUrls;
 
+  /// Origen interno (`products.source_supplier_name`); no se muestra al minorista.
+  final String? sourceSupplierName;
+
   final String? aliadoBusinessName;
   final String? aliadoRif;
   final String? aliadoPhone;
@@ -291,8 +298,28 @@ class TransactionRequestModel {
   /// Sello Verificado (admin) del mayorista; independiente de KYC.
   final DateTime? ownerCatalogVerifiedAt;
 
+  /// Catálogo público bajo marca B2B Conecta.
+  final bool ownerCatalogPublishAsPlatform;
+
+  /// Segmentación interna por proveedor tercero.
+  final bool ownerSourceSupplierSegmentation;
+
   bool get aliadoCatalogVerified => aliadoCatalogVerifiedAt != null;
   bool get ownerCatalogVerified => ownerCatalogVerifiedAt != null;
+
+  /// Nombre público al minorista (`displaySupplier`).
+  String get displaySupplierName => CatalogSellerIdentity.displaySupplier(
+        ownerBusinessName: ownerBusinessName,
+        publishAsPlatform: ownerCatalogPublishAsPlatform,
+        fallback: 'Importador',
+      );
+
+  /// Origen interno visible en Admin / ajustes / inventario operativo.
+  String? get sourceSupplier => CatalogSellerIdentity.sourceSupplier(
+        sourceSupplierName: sourceSupplierName,
+        segmentationEnabled: ownerSourceSupplierSegmentation ||
+            (sourceSupplierName?.trim().isNotEmpty ?? false),
+      );
 
   /// Métodos de pago que acepta el importador de este pedido.
   final List<String>? ownerAcceptedPagoMetodos;
@@ -1016,8 +1043,13 @@ class TransactionRequestModel {
   }
 
   /// Identificación en el flujo del pedido (importador): **ítem(s)** primero, almacén después.
+  /// Si hay origen interno, lo anexa sin duplicar el resumen general del pedido.
   String etiquetaGestionLineaImportador(String? importadorUserId) {
     final prod = etiquetaProductoImportador(importadorUserId);
+    final source = sourceSupplier;
+    if (source != null && source.isNotEmpty && !prod.contains(source)) {
+      return '$prod · ${CatalogSellerIdentity.sourceSupplierLabel(source)}';
+    }
     final imp = ownerBusinessName?.trim();
     if (imp != null && imp.isNotEmpty && imp != prod && !prod.contains(imp)) {
       return '$prod · $imp';
@@ -1026,10 +1058,11 @@ class TransactionRequestModel {
   }
 
   /// Identificación en el flujo (aliado): **ítem(s) solicitados** primero, importador después.
+  /// Usa [displaySupplierName] (puede ser B2B Conecta) sin exponer origen interno.
   String etiquetaGestionLineaAliado() {
     final prod = etiquetaProductoAliado;
-    final imp = ownerBusinessName?.trim();
-    if (imp != null && imp.isNotEmpty && !prod.contains(imp)) {
+    final imp = displaySupplierName;
+    if (imp.isNotEmpty && !prod.contains(imp)) {
       return '$prod · $imp';
     }
     return prod;
@@ -1278,6 +1311,7 @@ class TransactionRequestModel {
       productName: productName,
       productSku: productSku,
       productImageUrls: productImageUrls,
+      sourceSupplierName: _nullableText(productMap?['source_supplier_name']),
       aliadoBusinessName: _nullableText(aliadoMap?['business_name']),
       aliadoRif: _nullableText(aliadoMap?['rif']),
       aliadoPhone: _nullableText(aliadoMap?['phone']),
@@ -1306,6 +1340,18 @@ class TransactionRequestModel {
       ownerLogoStoragePath: _nullableText(ownerMap?['logo_storage_path']),
       ownerKycStatus: _nullableText(ownerMap?['kyc_status']),
       ownerCatalogVerifiedAt: _parseDate(ownerMap?['catalog_verified_at']),
+      ownerCatalogPublishAsPlatform:
+          ownerMap?['catalog_publish_as_platform'] == true ||
+              ownerMap?['catalog_publish_as_platform']
+                      ?.toString()
+                      .toLowerCase() ==
+                  'true',
+      ownerSourceSupplierSegmentation:
+          ownerMap?['source_supplier_segmentation'] == true ||
+              ownerMap?['source_supplier_segmentation']
+                      ?.toString()
+                      .toLowerCase() ==
+                  'true',
       ownerAcceptedPagoMetodos:
           ProfileModel.parseStringList(ownerMap?['accepted_pago_metodos']),
       ownerPagoMetodoInstrucciones: PagoMetodoInstrucciones.parseMap(

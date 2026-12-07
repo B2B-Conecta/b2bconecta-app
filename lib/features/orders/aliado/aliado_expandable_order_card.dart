@@ -101,7 +101,7 @@ class AliadoExpandableOrderCard extends StatelessWidget {
         ? groupCheckoutLinesByImportador(lines)
         : const <List<TransactionRequestModel>>[];
     void openChat(List<TransactionRequestModel> chatLines) {
-      final counterpart = chatLines.first.ownerBusinessName?.trim();
+      final counterpart = chatLines.first.displaySupplierName;
       showOrderChatSheet(
         context: context,
         transactionRequestId: chatLines.first.id,
@@ -112,7 +112,7 @@ class AliadoExpandableOrderCard extends StatelessWidget {
         allowReplyAsAliado: orderLinesAllowChatReply(chatLines),
         allowReplyAsAdmin: false,
         deliveryGrace: orderLinesChatDeliveryGrace(chatLines),
-        title: (counterpart != null && counterpart.isNotEmpty)
+        title: (counterpart.isNotEmpty)
             ? 'Chat · $counterpart'
             : 'Chat del pedido',
         onThreadChanged: onChatChanged,
@@ -165,7 +165,7 @@ class AliadoExpandableOrderCard extends StatelessWidget {
                       : null,
               cancelLabel:
                   cancelSupplier != null && distinctImporterIds.length > 1
-                      ? 'Cancelar a ${selected.first.ownerBusinessName ?? 'este proveedor'}'
+                      ? 'Cancelar a ${selected.first.displaySupplierName}'
                       : 'Cancelar pedido',
             );
           },
@@ -249,7 +249,7 @@ class AliadoExpandableOrderCard extends StatelessWidget {
                                         title: 'Importador',
                                         subtitle: orderCardPartySubtitle(
                                           businessName:
-                                              lines.first.ownerBusinessName,
+                                              lines.first.displaySupplierName,
                                           ciudad: lines.first.ownerCiudad,
                                           estado: lines.first.ownerEstado,
                                         ),
@@ -334,7 +334,7 @@ class AliadoExpandableOrderCard extends StatelessWidget {
                                   OrderCardCollapsibleSection(
                                     title: 'Importador',
                                     subtitle: orderCardPartySubtitle(
-                                      businessName: r.ownerBusinessName,
+                                      businessName: r.displaySupplierName,
                                       ciudad: r.ownerCiudad,
                                       estado: r.ownerEstado,
                                     ),
@@ -598,7 +598,7 @@ List<Widget> _checkoutGroupEtaChips(List<TransactionRequestModel> lines) {
     if (chunk.isEmpty) continue;
     final ref = chunk.first;
     if (!AliadoTransitEtaBanner.shouldShow(ref)) continue;
-    final name = ref.ownerBusinessName?.trim();
+    final name = ref.displaySupplierName;
     chips.add(
       AliadoTransitEtaChip(
         request: ref,
@@ -628,7 +628,7 @@ List<Widget> _checkoutGroupEtaBanners(List<TransactionRequestModel> lines) {
     out.add(
       AliadoTransitEtaBanner(
         request: ref,
-        importerName: ref.ownerBusinessName,
+        importerName: ref.displaySupplierName,
       ),
     );
   }

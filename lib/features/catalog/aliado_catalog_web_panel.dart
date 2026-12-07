@@ -974,7 +974,7 @@ class _SupplierListState extends State<_SupplierList> {
     final filtered = [
       for (final importer in widget.importers)
         if (q.isEmpty ||
-            importer.businessName.toLowerCase().contains(q) ||
+            importer.displayName.toLowerCase().contains(q) ||
             (importer.estado ?? '').toLowerCase().contains(q) ||
             (importer.ciudad ?? '').toLowerCase().contains(q))
           importer,
@@ -1056,7 +1056,7 @@ class _SupplierListState extends State<_SupplierList> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       child: Text(
-                        importer.businessName,
+                        importer.displayName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12.5, color: theme.textPrimary),

@@ -16,6 +16,7 @@ void main() {
       Icons.favorite_border: LucideGlyph.heart,
       Icons.lock_outlined: LucideGlyph.lockKeyhole,
       Icons.email_outlined: LucideGlyph.mail,
+      Icons.chat_bubble_outline: LucideGlyph.messageCircle,
     };
     await tester.pumpWidget(MaterialApp(
       theme: buildAppTheme(),

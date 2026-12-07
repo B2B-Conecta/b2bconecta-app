@@ -587,7 +587,7 @@ extension _PromoCampaignEditorDesktop on _PromoCampaignEditorSheetState {
                                         theme,
                                         'Cantidad fija en el combo',
                                         helper:
-                                            'Mín. ${p.minOrderQtyEffective} · Stock ${p.stockForSale}',
+                                            'Stock disponible: ${p.stockForSale} uds',
                                       ),
                                     )
                                   : TextField(

@@ -6,6 +6,7 @@ import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/utils/bcv_base_price.dart';
 import 'package:motolink_pro_app/features/admin/admin_product_sales_ranking.dart';
 import 'package:motolink_pro_app/features/commissions/commission_collected_income_period.dart';
+import 'package:motolink_pro_app/features/inventory/product_images.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
 
@@ -22,12 +23,14 @@ class TopProductWeekRow {
     required this.spark,
     this.sku,
     this.category,
+    this.imageUrl,
   });
 
   final String productKey;
   final String name;
   final String? sku;
   final String? category;
+  final String? imageUrl;
   final int unitsSold;
   final double revenueUsd;
 
@@ -132,9 +135,12 @@ class AdminTopProductsWeekSnapshot {
 
 /// Ranking top 5 productos por ingresos (última semana).
 class AdminTopProductsWeek extends ChangeNotifier {
-  AdminTopProductsWeek({AdminTopProductsWeekSnapshot? seed})
-      : _snapshot = seed ?? AdminTopProductsWeekSnapshot.empty;
+  AdminTopProductsWeek({
+    AdminTopProductsWeekSnapshot? seed,
+    this.rankByUnits = false,
+  }) : _snapshot = seed ?? AdminTopProductsWeekSnapshot.empty;
 
+  final bool rankByUnits;
   AdminTopProductsWeekSnapshot _snapshot;
   bool _loading = false;
   bool _started = false;
@@ -213,7 +219,9 @@ class AdminTopProductsWeek extends ChangeNotifier {
       final monthRows = results[2] as List<TransactionRequestModel>;
       final bcv = results[3] as double?;
 
-      final weekAgg = _aggregateByRevenue(weekRows);
+      final weekAgg = rankByUnits
+          ? aggregateProductSales(weekRows)
+          : _aggregateByRevenue(weekRows);
       if (weekAgg.isEmpty) {
         _snapshot = AdminTopProductsWeekSnapshot.structuredFallback(
           bcvRate: bcv,
@@ -228,6 +236,14 @@ class AdminTopProductsWeek extends ChangeNotifier {
             s.productKey: s.totalRefUsd,
         };
         final sparks = _dailySparks(weekRows, weekFrom, today);
+        final covers = <String, String>{};
+        if (rankByUnits) {
+          for (final row in weekRows) {
+            if (productCoverImageUrl(row.productImageUrls) case final cover?) {
+              covers.putIfAbsent(adminProductSalesKey(row), () => cover);
+            }
+          }
+        }
 
         final top = weekAgg.take(5).map((s) {
           final prev = prevMap[s.productKey] ?? 0;
@@ -235,14 +251,14 @@ class AdminTopProductsWeek extends ChangeNotifier {
           final trend = prev <= 0
               ? (s.totalRefUsd > 0 ? 100.0 : 0.0)
               : ((s.totalRefUsd - prev) / prev) * 100;
-          final progress = month <= 0
-              ? 0.0
-              : (s.totalRefUsd / month).clamp(0.0, 1.0);
+          final progress =
+              month <= 0 ? 0.0 : (s.totalRefUsd / month).clamp(0.0, 1.0);
           return TopProductWeekRow(
             productKey: s.productKey,
             name: s.productName,
             sku: s.productSku,
             category: s.importerName,
+            imageUrl: covers[s.productKey],
             unitsSold: s.unitsSold,
             revenueUsd: s.totalRefUsd,
             monthProgress: progress.toDouble(),

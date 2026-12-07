@@ -177,17 +177,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('currency change keeps bolivares disabled without a BCV rate',
+  testWidgets('review explains why currency cannot change without a BCV rate',
       (tester) async {
     await open(tester, payUsd: true, rate: null);
     await press(tester, 'Continuar con la entrega →');
     await press(tester, 'Revisar pedido →');
-    await press(tester, 'Cambiar');
-    final bs = tester.widget<RadioListTile<bool>>(find.ancestor(
-        of: find.text('Bolívares · REF al BCV'),
-        matching: find.byType(RadioListTile<bool>)));
-    expect(bs.onChanged, isNull);
-    expect(find.text('No hay una tasa BCV disponible.'), findsOneWidget);
+    expect(find.text('Cambiar'), findsNothing);
+    expect(find.text('No hay una tasa BCV disponible para pagar en bolívares.'),
+        findsWidgets);
     expect(tester.takeException(), isNull);
   });
   test('known shipping yields an explicit estimate; zero differs from null',
@@ -268,16 +265,12 @@ void main() {
     });
     await press(tester, 'Continuar con la entrega →');
     await press(tester, 'Revisar pedido →');
-    final firstCurrency = find.byKey(const ValueKey('currency-one'));
-    await tester.ensureVisible(firstCurrency);
-    await tester.tap(firstCurrency);
-    await tester.pumpAndSettle();
-    final bs = tester.widget<RadioListTile<bool>>(find.ancestor(
-        of: find.text('Bolívares · REF al BCV'),
-        matching: find.byType(RadioListTile<bool>)));
-    expect(bs.onChanged, isNull);
-    await tester.tap(find.byType(CloseButton));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('currency-one')), findsNothing);
+    expect(find.text('Este proveedor solo acepta divisas.'), findsOneWidget);
+    final secondCurrency = find.byKey(const ValueKey('currency-two'));
+    await tester.scrollUntilVisible(secondCurrency, 180,
+        scrollable: find.byType(Scrollable).first);
+    expect(tester.widget<TextButton>(secondCurrency).onPressed, isNotNull);
     expect(find.textContaining('USD + Bs'), findsWidgets);
     await press(tester, 'Confirmar pedido');
     expect(sent!.currenciesBySupplier, {'one': 'DIVISAS', 'two': 'BOLIVARES'});

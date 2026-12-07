@@ -6,6 +6,7 @@ import 'package:motolink_pro_app/features/admin/unified_action_dialog.dart';
 import 'package:motolink_pro_app/features/admin/admin_entrepreneur_badge.dart';
 import 'package:motolink_pro_app/features/admin/admin_published_catalogs_section.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_chrome.dart';
+import 'package:motolink_pro_app/features/admin/admin_platform_catalog_permissions_section.dart';
 import 'package:motolink_pro_app/features/admin/owner_account_dossier.dart';
 import 'package:motolink_pro_app/features/admin/owner_account_kyc_dossier_section.dart';
 import 'package:motolink_pro_app/features/admin/owner_entrepreneur_control_panel.dart';
@@ -312,6 +313,10 @@ class AdminAccountDossierRailWeb extends StatelessWidget {
                   entrepreneurRequirements: true,
                 ),
                 if (profile.isImportador) ...[
+                  AdminPlatformCatalogPermissionsSection(
+                    profile: profile,
+                    onChanged: onChanged,
+                  ),
                   const SizedBox(height: 16),
                   _CatalogLink(onPressed: () => _openCatalog(context)),
                 ],

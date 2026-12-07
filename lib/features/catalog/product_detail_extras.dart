@@ -23,7 +23,7 @@ class SupplierRatingBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = (part.ownerBusinessName ?? '').trim();
+    final name = part.displaySupplierName;
     final avg = part.ownerRatingAvg;
     final count = part.ownerRatingCount ?? 0;
     final hasScore = avg != null && count > 0;

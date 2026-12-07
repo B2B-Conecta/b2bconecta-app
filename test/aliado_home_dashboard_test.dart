@@ -70,7 +70,8 @@ void main() {
       ratingAsPayerAvgRolling100: 4.5,
       ratingAsPayerCountRolling100: 8);
 
-  testWidgets('desktop fallback waits for the billboard request', (tester) async {
+  testWidgets('desktop fallback waits for the billboard request',
+      (tester) async {
     final data = Completer<AliadoHomeData>();
     await tester.pumpWidget(MaterialApp(
       home: AliadoHomeDashboard(
@@ -179,8 +180,8 @@ void main() {
           closeTo(tester.getCenter(suppliersHeading).dy, 1));
       await tester.tap(storeLink);
       await tester.pumpAndSettle();
-        expect(find.text('Proveedores'), findsOneWidget);
-        await tester.tap(find.byType(BackButton));
+      expect(find.text('Proveedores'), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Bolsa'), findsOneWidget);
       expect(tester.getCenter(bcv).dx - tester.getCenter(cart).dx, 44);
@@ -229,7 +230,12 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('Para tu negocio'), findsOneWidget);
+      final heading = find.text('Para tu negocio');
+      final guide = find.byTooltip('Guía de compra');
+      expect(heading, findsOneWidget);
+      expect(guide, findsOneWidget);
+      expect(
+          tester.getCenter(guide).dy, closeTo(tester.getCenter(heading).dy, 1));
       expect(find.text('Abastece tu negocio'), findsNothing);
       expect(find.text('Ver seguimiento'), findsNothing);
       expect(find.byType(PageView), count == 1 ? findsNothing : findsOneWidget);

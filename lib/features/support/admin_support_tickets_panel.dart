@@ -4,6 +4,7 @@ import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/widgets/admin_list_skeleton.dart';
@@ -31,7 +32,9 @@ const double _kMasterListFlex = 35;
 
 /// Admin: bandeja de reclamos / Centro de Resolución B2B.
 class AdminSupportTicketsPanel extends StatefulWidget {
-  const AdminSupportTicketsPanel({super.key});
+  const AdminSupportTicketsPanel({super.key, this.onMobileBack});
+
+  final VoidCallback? onMobileBack;
 
   @override
   State<AdminSupportTicketsPanel> createState() =>
@@ -50,6 +53,7 @@ class _AdminSupportTicketsPanelState extends State<AdminSupportTicketsPanel> {
   @override
   void initState() {
     super.initState();
+    if (widget.onMobileBack != null) _filter = _AdminSupportFilter.todos;
     MainShellTabController.registerAdminSupportNotificationDeepLink(
       _onSupportNotificationDeepLink,
     );
@@ -66,18 +70,25 @@ class _AdminSupportTicketsPanelState extends State<AdminSupportTicketsPanel> {
     super.dispose();
   }
 
-  void _onSupportNotificationDeepLink() {
+  void _onSupportNotificationDeepLink({bool allowReload = true}) {
     if (MainShellTabController.consumePendingSupportAttentionOnly()) {
       setState(() => _filter = _AdminSupportFilter.atencion);
     }
     final pending = MainShellTabController.peekPendingSupportTicketId() ??
         MainShellTabController.peekPendingNotificationRelatedId();
     if (pending == null) return;
-    if (_rows.any((t) => t.id == pending)) {
+    final ticket = _rows.where((t) => t.id == pending).firstOrNull;
+    if (ticket != null) {
       MainShellTabController.consumePendingSupportTicketId();
       MainShellTabController.consumePendingNotificationRelatedId();
-      setState(() => _selectedTicketId = pending);
-    } else if (!_loading) {
+      if (widget.onMobileBack != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _openDetail(ticket);
+        });
+      } else {
+        setState(() => _selectedTicketId = pending);
+      }
+    } else if (allowReload && !_loading) {
       _load();
     }
   }
@@ -103,7 +114,7 @@ class _AdminSupportTicketsPanelState extends State<AdminSupportTicketsPanel> {
           _selectedTicketId = null;
         }
       });
-      _onSupportNotificationDeepLink();
+      _onSupportNotificationDeepLink(allowReload: false);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -174,7 +185,7 @@ class _AdminSupportTicketsPanelState extends State<AdminSupportTicketsPanel> {
   }
 
   Future<void> _openDetail(SupportTicketModel ticket) async {
-    if (_masterDetail) {
+    if (_masterDetail && widget.onMobileBack == null) {
       setState(() => _selectedTicketId = ticket.id);
       return;
     }
@@ -186,7 +197,7 @@ class _AdminSupportTicketsPanelState extends State<AdminSupportTicketsPanel> {
         ),
       ),
     );
-    await _load();
+    if (mounted) await _load();
   }
 
   Future<void> _openManualTicketDialog() async {
@@ -199,8 +210,118 @@ class _AdminSupportTicketsPanelState extends State<AdminSupportTicketsPanel> {
     if (created == true && mounted) await _load();
   }
 
+  Widget _buildMobile(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    final rows = _filteredRows;
+    return AdminMobileSearchLayout(
+      controller: _searchCtrl,
+      hint: 'Buscar reclamo…',
+      searchLabel: 'Buscar reclamos',
+      onChanged: (_) => setState(() {}),
+      headerBuilder: (search, openSearch, progress) => AdminMobileSectionHeader(
+        title: 'Soporte',
+        onBack: widget.onMobileBack!,
+        search: search,
+        collapseProgress: progress,
+        onSearch: openSearch,
+        searchLabel: 'Abrir búsqueda de reclamos',
+      ),
+      child: RefreshIndicator(
+          onRefresh: _load,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(12, 7, 12, 5),
+                  sliver: SliverList.list(children: [
+                    AdminMobileChips(
+                        options: {
+                          _AdminSupportFilter.todos: 'Todos',
+                          _AdminSupportFilter.abiertos: 'Abiertos',
+                          _AdminSupportFilter.enRevision: 'En revisión',
+                          if (_filter == _AdminSupportFilter.atencion)
+                            _AdminSupportFilter.atencion: 'Por atender',
+                          if (_filter == _AdminSupportFilter.cerrados)
+                            _AdminSupportFilter.cerrados: 'Resueltos',
+                        },
+                        value: _filter,
+                        onChanged: (filter) =>
+                            setState(() => _filter = filter)),
+                    Row(children: [
+                      const Expanded(child: AdminMobileTitle('Reclamos')),
+                      PopupMenuButton<_AdminSupportFilter?>(
+                        tooltip: 'Más opciones de soporte',
+                        icon: const LucideIcon(LucideGlyph.ellipsis, size: 22),
+                        onSelected: (value) {
+                          if (value == null) return;
+                          setState(() => _filter = value);
+                        },
+                        itemBuilder: (_) => [
+                          const PopupMenuItem(
+                              value: _AdminSupportFilter.atencion,
+                              child: Text('Por atender')),
+                          const PopupMenuItem(
+                              value: _AdminSupportFilter.cerrados,
+                              child: Text('Resueltos')),
+                        ],
+                      ),
+                      IconButton(
+                          tooltip: 'Nuevo reclamo',
+                          onPressed: _openManualTicketDialog,
+                          icon: LucideIcon(LucideGlyph.plus,
+                              size: 21, color: theme.brand)),
+                    ]),
+                    if (_loading && rows.isEmpty)
+                      const AdminListSkeleton(
+                          padding: EdgeInsets.zero,
+                          itemCount: 3,
+                          shrinkWrap: true)
+                    else if (_error != null)
+                      _ErrorState(
+                          message: 'No se pudieron cargar los reclamos.',
+                          onRetry: _load)
+                    else if (rows.isEmpty)
+                      const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 18),
+                          child:
+                              Text('Ningún reclamo coincide con los filtros.')),
+                  ])),
+              SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                      12, 0, 12, 16 + MediaQuery.paddingOf(context).bottom),
+                  sliver: SliverList.builder(
+                    itemCount: rows.length,
+                    itemBuilder: (_, index) {
+                      final ticket = rows[index];
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: AdminMobileRow(
+                          icon: LucideGlyph.headset,
+                          title: ticket.subject,
+                          subtitle: ticket.creatorDisplayName,
+                          badges: [
+                            AdminMobilePill(
+                              ticket.isClosed
+                                  ? 'Resuelto'
+                                  : SupportTicketStatus.labelEs(ticket.status),
+                              tone: ticket.isClosed
+                                  ? AdminMobilePillTone.success
+                                  : AdminMobilePillTone.warning,
+                            )
+                          ],
+                          onTap: () => _openDetail(ticket),
+                        ),
+                      );
+                    },
+                  )),
+            ],
+          )),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.onMobileBack != null) return _buildMobile(context);
     final theme = B2BThemeExtension.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -218,8 +339,7 @@ class _AdminSupportTicketsPanelState extends State<AdminSupportTicketsPanel> {
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                _masterDetail =
-                    constraints.maxWidth >= _kMasterDetailMinWidth;
+                _masterDetail = constraints.maxWidth >= _kMasterDetailMinWidth;
                 final listW = _masterDetail
                     ? (constraints.maxWidth * (_kMasterListFlex / 100))
                         .clamp(_kMasterListMinWidth, 420.0)
@@ -272,8 +392,7 @@ class _AdminSupportTicketsPanelState extends State<AdminSupportTicketsPanel> {
   }
 
   Widget _buildDetailPane(B2BThemeExtension theme) {
-    final selected =
-        _rows.where((t) => t.id == _selectedTicketId).firstOrNull;
+    final selected = _rows.where((t) => t.id == _selectedTicketId).firstOrNull;
     if (selected == null) {
       return const _ResolutionEmptyState();
     }
@@ -400,15 +519,14 @@ class _AdminSupportTicketsPanelState extends State<AdminSupportTicketsPanel> {
                         : PagedItems<SupportTicketModel>(
                             items: visible,
                             itemKey: (t) => t.id,
-                            resetKey:
-                                '${_filter.name}|${_searchCtrl.text}',
+                            resetKey: '${_filter.name}|${_searchCtrl.text}',
                             padding: const EdgeInsets.fromLTRB(10, 4, 10, 16),
                             separator: 6,
                             onRefresh: _load,
                             itemBuilder: (t) => _SupportTicketTile(
                               ticket: t,
-                              selected: _selectedTicketId == t.id &&
-                                  _masterDetail,
+                              selected:
+                                  _selectedTicketId == t.id && _masterDetail,
                               showOpenHint: !_masterDetail,
                               onTap: () => _openDetail(t),
                             ),
@@ -663,7 +781,8 @@ class _SupportTicketTile extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: selected ? theme.brand.withOpacity(0.55) : theme.borderSubtle,
+              color:
+                  selected ? theme.brand.withOpacity(0.55) : theme.borderSubtle,
               width: selected ? 1.4 : 1,
             ),
           ),
@@ -769,8 +888,7 @@ class _SupportTicketTile extends StatelessWidget {
                         if (_urgent)
                           _StatusChip(
                             label: 'Urgente',
-                            foreground:
-                                Theme.of(context).colorScheme.error,
+                            foreground: Theme.of(context).colorScheme.error,
                             background: Theme.of(context)
                                 .colorScheme
                                 .error

@@ -1,3 +1,4 @@
+import 'catalog_seller_identity.dart';
 import 'catalog_sort_mode.dart';
 
 /// Filtros del catálogo de repuestos (consultas a `products`).
@@ -213,14 +214,26 @@ class ImporterOption {
     this.ciudad,
     this.catalogFeaturedUntil,
     this.logoStoragePath,
+    this.catalogPublishAsPlatform = false,
   });
 
   final String id;
+
+  /// Nombre legal / comercial del mayorista (ops / Admin).
   final String businessName;
   final String? estado;
   final String? ciudad;
   final DateTime? catalogFeaturedUntil;
   final String? logoStoragePath;
+
+  /// Admin: el minorista ve [displayName] = B2B Conecta.
+  final bool catalogPublishAsPlatform;
+
+  /// Nombre público al minorista.
+  String get displayName => CatalogSellerIdentity.displaySupplier(
+        ownerBusinessName: businessName,
+        publishAsPlatform: catalogPublishAsPlatform,
+      );
 
   bool get isCatalogFeatured {
     final until = catalogFeaturedUntil;

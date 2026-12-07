@@ -54,8 +54,8 @@ List<ImporterMinOrderProgress> importerMinOrderProgressFor(
       importerId: lines.isEmpty ? null : lines.first.part.ownerId,
       importerName: lines.isEmpty
           ? entry.key
-          : (lines.first.part.ownerBusinessName?.trim().isNotEmpty == true
-              ? lines.first.part.ownerBusinessName!.trim()
+          : (lines.first.part.displaySupplierName.isNotEmpty
+              ? lines.first.part.displaySupplierName
               : 'Importador'),
       currentRef: cartLinesSubtotalRef(lines),
       minRef: minRef,

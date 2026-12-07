@@ -94,6 +94,32 @@ class PromoCampaignModel {
   final String comboCurrencyMode;
   /// Monto promocional fijo del combo en divisas (USD).
   final double? comboPriceUsd;
+
+  int? get fixedComboPriceCents {
+    final price = comboPriceUsd;
+    return price != null && price.isFinite && price >= 0.01
+        ? (price * 100).round()
+        : null;
+  }
+
+  /// Allocates the fixed total in cents using the same SKU order as checkout.
+  int fixedComboLineCents(String productId) {
+    final cents = BigInt.from(fixedComboPriceCents!);
+    final units = productQuantities.values.fold(0, (sum, qty) => sum + qty);
+    final ids = productQuantities.keys.toList()..sort();
+    var preceding = 0;
+    for (final id in ids) {
+      final quantity = productQuantities[id]!;
+      if (id == productId) {
+        final totalUnits = BigInt.from(units);
+        return ((cents * BigInt.from(preceding + quantity) ~/ totalUnits) -
+                (cents * BigInt.from(preceding) ~/ totalUnits))
+            .toInt();
+      }
+      preceding += quantity;
+    }
+    throw ArgumentError.value(productId, 'productId');
+  }
   final String actionType;
   final DateTime startsAt;
   final DateTime endsAt;

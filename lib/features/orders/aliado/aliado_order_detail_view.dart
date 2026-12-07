@@ -505,8 +505,7 @@ class _ProviderSelector extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                 Text(
-                                    provider.first.ownerBusinessName ??
-                                        'Proveedor',
+                                    provider.first.displaySupplierName,
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
@@ -583,7 +582,7 @@ class _SupplierContact extends StatelessWidget {
   }
 
   Widget _contactActions(String address, Uri? map) => OrderContactActions(
-        businessName: request.ownerBusinessName,
+        businessName: request.displaySupplierName,
         rif: request.ownerRif,
         phone: request.ownerPhone,
         fiscalAddress: address,
@@ -592,7 +591,7 @@ class _SupplierContact extends StatelessWidget {
 
   Widget _compactContact(BuildContext context, String address, Uri? map) {
     final colors = OrderListColors.of(context);
-    final name = request.ownerBusinessName?.trim();
+    final name = request.displaySupplierName;
     final rif = request.ownerRif?.trim() ?? '';
     final phone = request.ownerPhone?.trim() ?? '';
     final profile = viewerProfile;
@@ -618,13 +617,12 @@ class _SupplierContact extends StatelessWidget {
               child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(name == null || name.isEmpty ? 'Proveedor' : name,
+              Text(name.isEmpty ? 'Proveedor' : name,
                   style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
                       color: colors.ink)),
-              if (name != null && name.isNotEmpty)
-                Text('Proveedor', style: meta),
+              if (name.isNotEmpty) Text('Proveedor', style: meta),
             ],
           )),
         ]),
@@ -697,8 +695,8 @@ class _SupplierContact extends StatelessWidget {
     if (compact) return _compactContact(context, address, map);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(
-          request.ownerBusinessName?.trim().isNotEmpty == true
-              ? request.ownerBusinessName!.trim()
+          request.displaySupplierName.isNotEmpty == true
+              ? request.displaySupplierName.trim()
               : 'Proveedor',
           style: TextStyle(
               fontSize: 14,

@@ -807,7 +807,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           setState(() => _adminReportsSection = section);
         },
       ),
-      AdminOrderRatingsPanel(mobile: mobileHomeHeader != null),
+      AdminOrderRatingsPanel(mobile: mobileHomeHeader != null, onMobileBack: _leaveAdminMoreDestination),
       AdminCommissionSettlementsPanel(viewerRole: _profile.role, mobile: mobileHomeHeader != null),
       AdminUsersHubPanel(
         viewer: _profile,
@@ -1083,6 +1083,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 children: [
                   for (var i = 0; i < panels.length; i++)
                     if (_adminPrimaryIndices.contains(i) ||
+                        panels[i] is AdminOrderRatingsPanel ||
                         i == MainShellTabController.adminSupportTabIndex)
                       panels[i]
                     else

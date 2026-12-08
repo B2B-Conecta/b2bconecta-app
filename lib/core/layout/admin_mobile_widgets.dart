@@ -249,6 +249,35 @@ class AdminMobileTitle extends StatelessWidget {
       );
 }
 
+class AdminMobileSheetTitle extends StatelessWidget {
+  const AdminMobileSheetTitle(
+    this.title, {
+    super.key,
+    required this.onClose,
+    this.horizontalPadding = 16,
+  });
+
+  final String title;
+  final VoidCallback? onClose;
+  final double horizontalPadding;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.only(
+            left: horizontalPadding, right: horizontalPadding / 2),
+        child: Row(
+          children: [
+            Expanded(child: AdminMobileTitle(title)),
+            IconButton(
+              tooltip: 'Cerrar',
+              onPressed: onClose,
+              icon: const LucideIcon(LucideGlyph.close, size: 20),
+            ),
+          ],
+        ),
+      );
+}
+
 class AdminMobileChips<T> extends StatelessWidget {
   const AdminMobileChips(
       {super.key,

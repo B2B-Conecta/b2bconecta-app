@@ -366,22 +366,18 @@ class _AdminReturnsReportPanelState extends State<AdminReturnsReportPanel> {
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
             sliver: SliverList.list(children: [
               AdminReportToolbar(
-                period: PopupMenuButton<int>(
-                  tooltip: 'Período de solicitudes recientes',
-                  initialValue: _recentDays,
-                  onSelected: (days) => setState(() => _recentDays = days),
-                  itemBuilder: (_) => [
-                    for (final days in [7, 30, 90, 0])
-                      PopupMenuItem(
-                        value: days,
-                        child: Text(days == 0
-                            ? 'Todas las recientes'
-                            : 'Últimos $days días'),
-                      ),
-                  ],
-                  child: AdminReportPeriodLabel(_recentDays == 0
+                period: AdminMobilePeriodMenu<int>(
+                  label: _recentDays == 0
                       ? 'Todas las recientes'
-                      : 'Últimos $_recentDays días'),
+                      : 'Últimos $_recentDays días',
+                  options: const {
+                    7: 'Últimos 7 días',
+                    30: 'Últimos 30 días',
+                    90: 'Últimos 90 días',
+                    0: 'Todas las recientes',
+                  },
+                  selected: _recentDays,
+                  onSelected: (days) => setState(() => _recentDays = days),
                 ),
                 filters: AdminReportFilterButton(
                   onPressed: _openMobileFilters,

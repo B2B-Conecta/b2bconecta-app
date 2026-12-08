@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
+import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
@@ -80,20 +82,35 @@ class _OrderDetailViewState extends State<OrderDetailView> {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
+    final mobile = AppBreakpoints.usesMobileShell(context);
     return Scaffold(
       backgroundColor: theme.background,
-      appBar: AppBar(
-        backgroundColor: theme.surfaceCard,
-        foregroundColor: theme.textPrimary,
-        elevation: 0,
-        title: Text(
-          'Detalle del pedido',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            color: theme.textPrimary,
-          ),
-        ),
-      ),
+      appBar: mobile
+          ? adminMobilePageAppBar(context, 'Detalle de encomienda', actions: [
+              FutureBuilder<_DetailLoad?>(
+                future: _future,
+                builder: (context, snapshot) {
+                  final id = snapshot.data?.primary.id;
+                  return IconButton(
+                    tooltip: 'Copiar ID del pedido',
+                    onPressed: id == null ? null : () => _copyId(id),
+                    icon: const LucideIcon(LucideGlyph.copy, size: 19),
+                  );
+                },
+              ),
+            ])
+          : AppBar(
+              backgroundColor: theme.surfaceCard,
+              foregroundColor: theme.textPrimary,
+              elevation: 0,
+              title: Text(
+                'Detalle del pedido',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: theme.textPrimary,
+                ),
+              ),
+            ),
       body: FutureBuilder<_DetailLoad?>(
         future: _future,
         builder: (context, snapshot) {
@@ -120,19 +137,19 @@ class _OrderDetailViewState extends State<OrderDetailView> {
             primary: data.primary,
             lines: data.lines,
             importerRated: _importerRated,
-            onCopyId: () async {
-              await Clipboard.setData(ClipboardData(text: data.primary.id));
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('ID copiado.'),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            },
+            onCopyId: () => _copyId(data.primary.id),
           );
         },
       ),
+    );
+  }
+
+  Future<void> _copyId(String id) async {
+    await Clipboard.setData(ClipboardData(text: id));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+          content: Text('ID copiado.'), behavior: SnackBarBehavior.floating),
     );
   }
 
@@ -165,8 +182,7 @@ class _OrderDetailBody extends StatelessWidget {
   final bool? importerRated;
   final VoidCallback onCopyId;
 
-  double get _totalRef =>
-      lines.fold<double>(0, (s, r) => s + r.precioTotal);
+  double get _totalRef => lines.fold<double>(0, (s, r) => s + r.precioTotal);
 
   double? get _totalBs {
     var any = false;
@@ -199,8 +215,7 @@ class _OrderDetailBody extends StatelessWidget {
     return TransactionRequestStatus.labelEs(primary.status);
   }
 
-  bool get _statusSuccess =>
-      lines.every((l) => l.pedidoEntregadoYPagado);
+  bool get _statusSuccess => lines.every((l) => l.pedidoEntregadoYPagado);
 
   TransactionRequestModel? get _ratedLine {
     for (final x in lines) {
@@ -276,8 +291,7 @@ class _OrderDetailBody extends StatelessWidget {
                 _MetaPill(
                   theme: theme,
                   icon: LucideGlyph.star,
-                  label:
-                      'Minorista ★ ${rated!.aliadoExperienceStars}/5',
+                  label: 'Minorista ★ ${rated!.aliadoExperienceStars}/5',
                 ),
               if (importerRated == true)
                 _MetaPill(
@@ -371,7 +385,8 @@ class _SummaryCard extends StatelessWidget {
                 onTap: onCopyId,
                 borderRadius: BorderRadius.circular(8),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [

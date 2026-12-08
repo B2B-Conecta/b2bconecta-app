@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/admin_glass_menu.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -227,7 +228,7 @@ class EncomiendasFiltersBar extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      DropdownButtonFormField<String?>(
+                      AdminGlassSelect<String?>(
                         value: filteredImporters.any((o) => o.id == draftOwner)
                             ? draftOwner
                             : null,
@@ -270,7 +271,7 @@ class EncomiendasFiltersBar extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      DropdownButtonFormField<String>(
+                      AdminGlassSelect<String>(
                         value: draftDoc,
                         isExpanded: true,
                         decoration: InputDecoration(
@@ -318,7 +319,7 @@ class EncomiendasFiltersBar extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      DropdownButtonFormField<int?>(
+                      AdminGlassSelect<int?>(
                         value: draftTop,
                         isExpanded: true,
                         decoration: InputDecoration(
@@ -745,6 +746,27 @@ class _PeriodMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (mobile) {
+      return AdminMobilePeriodMenu<EncomiendasPeriodPreset>(
+        label: label,
+        enabled: enabled,
+        selected: preset,
+        options: const {
+          EncomiendasPeriodPreset.d7: 'Últimos 7 días',
+          EncomiendasPeriodPreset.d30: 'Últimos 30 días',
+          EncomiendasPeriodPreset.d90: 'Últimos 90 días',
+          EncomiendasPeriodPreset.custom: 'Rango personalizado',
+        },
+        dividerBefore: EncomiendasPeriodPreset.custom,
+        onSelected: (value) {
+          if (value == EncomiendasPeriodPreset.custom) {
+            onCustom();
+          } else {
+            onPreset(value);
+          }
+        },
+      );
+    }
     return PopupMenuButton<EncomiendasPeriodPreset>(
       enabled: enabled,
       tooltip: 'Periodo',
@@ -786,50 +808,47 @@ class _PeriodMenu extends StatelessWidget {
           child: const Text('Rango personalizado'),
         ),
       ],
-      child: mobile
-          ? AdminReportPeriodLabel(label)
-          : ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: theme.surfaceCard,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: theme.borderStrong),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    LucideIcon(
-                      LucideGlyph.activity,
-                      size: 16,
-                      color: theme.brand,
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: theme.textPrimary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    LucideIcon(
-                      LucideGlyph.chevronDown,
-                      size: 16,
-                      color: theme.textSecondary,
-                    ),
-                  ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: theme.surfaceCard,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: theme.borderStrong),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              LucideIcon(
+                LucideGlyph.activity,
+                size: 16,
+                color: theme.brand,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: theme.textPrimary,
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(width: 4),
+              LucideIcon(
+                LucideGlyph.chevronDown,
+                size: 16,
+                color: theme.textSecondary,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

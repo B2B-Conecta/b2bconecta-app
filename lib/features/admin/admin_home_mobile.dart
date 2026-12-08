@@ -30,6 +30,7 @@ class AdminHomeMobileHeader extends StatelessWidget {
     this.sectionTitle,
     this.sectionMark = LucideGlyph.shieldCheck,
     this.separateSectionMark = false,
+    this.onBack,
   });
 
   final VoidCallback onSearch;
@@ -43,6 +44,7 @@ class AdminHomeMobileHeader extends StatelessWidget {
   final String? sectionTitle;
   final LucideGlyph sectionMark;
   final bool separateSectionMark;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -57,16 +59,25 @@ class AdminHomeMobileHeader extends StatelessWidget {
     return AliadoHomeHeader(
       collapseProgress: collapseProgress ?? (sectionTitle == null ? null : 0),
       identity: (_) => Row(children: [
-        LucideIcon(sectionMark, size: 31, color: Colors.white),
-        if (separateSectionMark) ...[
-          const SizedBox(width: 11),
-          const SizedBox(
-            width: 1,
-            height: 30,
-            child: ColoredBox(color: Color(0xAAFFFFFF)),
-          ),
+        if (onBack != null)
+          IconButton(
+            onPressed: onBack,
+            tooltip: 'Volver',
+            icon: const LucideIcon(LucideGlyph.arrowLeft,
+                size: 21, color: Colors.white),
+          )
+        else ...[
+          LucideIcon(sectionMark, size: 31, color: Colors.white),
+          if (separateSectionMark) ...[
+            const SizedBox(width: 11),
+            const SizedBox(
+              width: 1,
+              height: 30,
+              child: ColoredBox(color: Color(0xAAFFFFFF)),
+            ),
+          ],
+          const SizedBox(width: 12),
         ],
-        const SizedBox(width: 12),
         if (sectionTitle case final title?)
           Expanded(
             child: B2bHeaderTitle(
@@ -75,7 +86,7 @@ class AdminHomeMobileHeader extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                       color: Colors.white,
-                      fontSize: separateSectionMark ? 17 : 19,
+                      fontSize: separateSectionMark || onBack != null ? 17 : 19,
                       height: 1.18,
                       fontWeight: FontWeight.w800)),
             ),

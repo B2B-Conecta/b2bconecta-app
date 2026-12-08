@@ -140,8 +140,7 @@ class _SupportTicketThreadSectionState
   @override
   Widget build(BuildContext context) {
     final uid = SupabaseService.currentUserId;
-    final mobile = !widget.canReplyAsAdmin &&
-        MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
+    final mobile = AppBreakpoints.usesMobileShell(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

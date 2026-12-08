@@ -807,12 +807,25 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           setState(() => _adminReportsSection = section);
         },
       ),
-      AdminOrderRatingsPanel(mobile: mobileHomeHeader != null),
+      AdminOrderRatingsPanel(mobile: mobileHomeHeader != null, onMobileBack: _leaveAdminMoreDestination),
       AdminCommissionSettlementsPanel(viewerRole: _profile.role, mobile: mobileHomeHeader != null),
       AdminUsersHubPanel(
         viewer: _profile,
         section: _adminUsersSection,
         mobileVisible: usersVisible,
+        mobileCatalogHeader: mobileHomeHeader == null
+            ? null
+            : (search, onBack) => AdminHomeMobileHeader(
+                  sectionTitle: 'Catálogos publicados',
+                  search: search,
+                  onBack: onBack,
+                  onSearch: () =>
+                      FocusManager.instance.primaryFocus?.unfocus(),
+                  onMessages: _openMessagesInbox,
+                  onNotifications: _openNotificationCenter,
+                  unreadMessages: _notifications.unreadChatCount,
+                  unreadNotifications: _notifications.unreadCount,
+                ),
         mobileHeaderBuilder: mobileHomeHeader == null
             ? null
             : (search, openSearch, progress) => AdminHomeMobileHeader(
@@ -1083,6 +1096,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 children: [
                   for (var i = 0; i < panels.length; i++)
                     if (_adminPrimaryIndices.contains(i) ||
+                        panels[i] is AdminOrderRatingsPanel ||
                         i == MainShellTabController.adminSupportTabIndex)
                       panels[i]
                     else

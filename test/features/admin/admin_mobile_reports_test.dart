@@ -204,9 +204,21 @@ void main() {
       final shipment = find.text('#SHIP0001').hitTestable();
       await tester.scrollUntilVisible(shipment, 120, scrollable: reportScroll);
       expect(shipment, findsOneWidget);
+      await tester.tap(shipment);
+      await tester.pumpAndSettle();
+      expect(find.text('Detalle de encomienda').hitTestable(), findsOneWidget);
+      expect(
+          tester.widget<Text>(find.text('Detalle de encomienda')).style?.color,
+          Colors.white);
+      expect(find.byTooltip('Copiar ID del pedido'), findsOneWidget);
+      await tester.tap(find.byTooltip('Volver').hitTestable());
+      await tester.pumpAndSettle();
       tester.state<ScrollableState>(reportScroll).position.jumpTo(0);
       await tester.pumpAndSettle();
-      final range = shippingRequests.last.queryParametersAll['created_at']!;
+      final range = shippingRequests
+          .lastWhere(
+              (request) => request.queryParametersAll.containsKey('created_at'))
+          .queryParametersAll['created_at']!;
       final from = DateTime.parse(range
               .singleWhere((value) => value.startsWith('gte.'))
               .substring(4))
@@ -341,14 +353,15 @@ void main() {
           lessThan(55));
       Navigator.of(tester.element(sheet)).pop();
       await tester.pumpAndSettle();
-      final period = find.byTooltip('Período de solicitudes recientes');
+      final period = find.text('Últimos 30 días');
       await tester.scrollUntilVisible(period, -150,
           scrollable: find.byType(Scrollable).first);
       await Scrollable.ensureVisible(tester.element(period), alignment: 0.5);
       await tester.pumpAndSettle();
       await tester.tap(period.hitTestable());
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Últimos 90 días'));
+      expect(find.byType(BottomSheet), findsNothing);
+      await tester.tap(find.widgetWithText(MenuItemButton, 'Últimos 90 días'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
           find.textContaining('Repuesto antiguo'), 100,

@@ -1,10 +1,11 @@
-import 'package:motolink_pro_app/features/direct_admin/direct_admin_chat.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:motolink_pro_app/features/direct_admin/direct_admin_chat.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
+import 'package:motolink_pro_app/core/widgets/admin_copy_notice.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/kyc/kyc_status.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/profile/profile_role_labels.dart';
@@ -31,8 +32,7 @@ class OwnerAccountDossier extends StatelessWidget {
 
   final bool isSelf;
 
-  bool get _isImportador =>
-      profile.role?.trim().toLowerCase() == 'importador';
+  bool get _isImportador => profile.role?.trim().toLowerCase() == 'importador';
 
   bool get _isAliado => profile.role?.trim().toLowerCase() == 'aliado';
 
@@ -72,7 +72,10 @@ class OwnerAccountDossier extends StatelessWidget {
           ].join(' · '),
         ),
         if (!isSelf && (_isAliado || _isImportador))
-          DirectContactButton(merchant: profile.id, label: 'Enviar mensaje privado'),
+          DirectContactButton(
+            merchant: profile.id,
+            label: 'Enviar mensaje privado',
+          ),
         if (showAuthEmail)
           _CopyRow(
             label: 'Correo',
@@ -85,8 +88,7 @@ class OwnerAccountDossier extends StatelessWidget {
           emptyLabel: 'Sin teléfono',
         ),
         if (rif != null && rif.isNotEmpty) _PlainRow(label: 'RIF', value: rif),
-        if (location.isNotEmpty)
-          _PlainRow(label: 'Ubicación', value: location),
+        if (location.isNotEmpty) _PlainRow(label: 'Ubicación', value: location),
         if (address != null && address.isNotEmpty)
           _PlainRow(label: 'Dirección', value: address),
         if (maps != null && maps.isNotEmpty) ...[
@@ -272,18 +274,12 @@ class _CopyRow extends StatelessWidget {
           IconButton(
             tooltip: 'Copiar $label',
             visualDensity: VisualDensity.compact,
-            iconSize: 18,
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: v));
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('$label copiado'),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            },
-            icon: const Icon(Icons.copy_outlined),
+            onPressed: () => copyWithAdminNotice(
+              context,
+              value: v,
+              confirmation: '$label copiado',
+            ),
+            icon: const LucideIcon(LucideGlyph.copy, size: 17),
           ),
         ],
       ),

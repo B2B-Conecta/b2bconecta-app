@@ -15,6 +15,7 @@ import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'product_detail_commerce.dart';
 import 'product_detail_purchase_controls.dart';
 import 'product_detail_information.dart';
@@ -36,6 +37,7 @@ class ProductDetailScreen extends StatefulWidget {
     super.key,
     required this.part,
     this.guestPreview = false,
+    this.adminMobilePreview = false,
     this.onRegisterToOrder,
     this.onLoginToOrder,
     this.onOpenStore,
@@ -45,6 +47,7 @@ class ProductDetailScreen extends StatefulWidget {
 
   /// Enlace abierto sin sesión: se ve la ficha y la vitrina, sin pedido.
   final bool guestPreview;
+  final bool adminMobilePreview;
 
   final VoidCallback? onRegisterToOrder;
   final VoidCallback? onLoginToOrder;
@@ -248,20 +251,23 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   Widget _buildMobileLayout(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.white,
-      appBar: AppBar(
-        backgroundColor: AppColors.white,
-        foregroundColor: AppColors.textPrimary,
-        surfaceTintColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        elevation: 0,
-        leading: IconButton(
-            tooltip: 'Atrás',
-            onPressed: () => Navigator.of(context).maybePop(),
-            icon: const MaterialLucideIcon(Icons.arrow_back_rounded)),
-        title: const Text('Detalle del repuesto',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-        actions: _detailAppBarActions(),
-      ),
+      appBar: widget.adminMobilePreview
+          ? adminMobilePageAppBar(context, 'Detalle del repuesto',
+              actions: _detailAppBarActions(showFavorite: false))
+          : AppBar(
+              backgroundColor: AppColors.white,
+              foregroundColor: AppColors.textPrimary,
+              surfaceTintColor: Colors.transparent,
+              scrolledUnderElevation: 0,
+              elevation: 0,
+              leading: IconButton(
+                  tooltip: 'Atrás',
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: const MaterialLucideIcon(Icons.arrow_back_rounded)),
+              title: const Text('Detalle del repuesto',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              actions: _detailAppBarActions(),
+            ),
       body: Column(
         children: [
           Expanded(
@@ -280,7 +286,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               ],
             ),
           ),
-          if (_showsOrderBar) _buildBottomActionBar(context),
+          if (!widget.adminMobilePreview && _showsOrderBar)
+            _buildBottomActionBar(context),
         ],
       ),
     );

@@ -18,11 +18,14 @@ class AdminUsersHubPanel extends StatefulWidget {
     this.section,
     this.onSectionChanged,
     this.mobileHeaderBuilder,
+    this.mobileCatalogHeader,
     this.mobileVisible = true,
   });
 
   final ProfileModel viewer;
   final AdminMobileHeaderBuilder? mobileHeaderBuilder;
+  final Widget Function(Widget search, VoidCallback onBack)?
+      mobileCatalogHeader;
   final bool mobileVisible;
 
   /// Sección controlada (p. ej. desde el rail anidado de escritorio).
@@ -181,6 +184,8 @@ class _AdminUsersHubPanelState extends State<AdminUsersHubPanel> {
                         presenceRequest: _presenceTick,
                         mobileChrome:
                             mobile ? mobileChrome(null, null, 0) : null,
+                        mobileCatalogHeader: widget.mobileCatalogHeader,
+                        mobileVisible: widget.mobileVisible && section == s,
                       ),
                     AdminUsersHubSection.sellosYVitrina =>
                       AdminCatalogSealsPanel(

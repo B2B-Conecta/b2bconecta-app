@@ -18,12 +18,21 @@ AppBar desktopWorkflowAppBar(BuildContext context, String title,
 }
 
 class DesktopWorkflow extends StatelessWidget {
-  const DesktopWorkflow(
-      {super.key, this.header, required this.body, required this.actions});
+  const DesktopWorkflow({
+    super.key,
+    this.header,
+    required this.body,
+    required this.actions,
+    this.useSidePanel = true,
+  });
 
   final Widget? header;
   final Widget body;
   final Widget actions;
+
+  /// Cuando es false, el flujo queda en una sola columna (body + actions abajo).
+  /// Útil si la acción primaria debe vivir dentro del contenido.
+  final bool useSidePanel;
 
   @override
   Widget build(BuildContext context) {
@@ -43,8 +52,15 @@ class DesktopWorkflow extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1200),
           child: LayoutBuilder(builder: (context, constraints) {
-            if (constraints.maxWidth < 1000 ||
+            if (!useSidePanel ||
+                constraints.maxWidth < 1000 ||
                 MediaQuery.textScalerOf(context).scale(14) > 21) {
+              if (!useSidePanel) {
+                return Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: stacked,
+                );
+              }
               return stacked;
             }
             return Padding(

@@ -5,6 +5,7 @@ import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/layout/admin_glass_detail_dialog.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/layout/b2b_data_table_shell.dart';
 import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
@@ -31,9 +32,11 @@ typedef RatingsModule = AdminOrderRatingsPanel;
 
 /// C4: expediente admin — resumen + listado estándar de valoraciones.
 class AdminOrderRatingsPanel extends StatefulWidget {
-  const AdminOrderRatingsPanel({super.key, this.mobile = false});
+  const AdminOrderRatingsPanel(
+      {super.key, this.mobile = false, this.onMobileBack});
 
   final bool mobile;
+  final VoidCallback? onMobileBack;
 
   @override
   State<AdminOrderRatingsPanel> createState() => _AdminOrderRatingsPanelState();
@@ -345,36 +348,49 @@ class _AdminOrderRatingsPanelState extends State<AdminOrderRatingsPanel> {
     final q = _questionnaireFor(row);
     final moderate = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: theme.dialogSurface,
-        title: Text(
-          'Detalle de valoración',
-          style: TextStyle(
-            color: theme.textPrimary,
-            fontWeight: FontWeight.w700,
-            fontSize: 16,
-          ),
-        ),
-        content: SizedBox(
-          width: 420,
-          child: SingleChildScrollView(
-            child: _RatingDetailBody(row: row, questionnaire: q),
-          ),
-        ),
-        actions: [
+      barrierColor: widget.mobile ? Colors.black38 : null,
+      builder: (ctx) {
+        final content = _RatingDetailBody(row: row, questionnaire: q);
+        final actions = [
           if (widget.mobile &&
               (row.commentHidden || row.comment.trim().isNotEmpty))
             TextButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text(row.commentHidden
-                    ? 'Restaurar comentario'
-                    : 'Ocultar comentario')),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(row.commentHidden
+                  ? 'Restaurar comentario'
+                  : 'Ocultar comentario'),
+            ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Cerrar'),
           ),
-        ],
-      ),
+        ];
+        if (widget.mobile) {
+          return AdminGlassDetailDialog(
+            title: 'Detalle de valoración',
+            child: content,
+            actions: actions,
+          );
+        }
+        return AlertDialog(
+          backgroundColor: theme.dialogSurface,
+          title: Text(
+            'Detalle de valoración',
+            style: TextStyle(
+              color: theme.textPrimary,
+              fontWeight: FontWeight.w700,
+              fontSize: 16,
+            ),
+          ),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: content,
+            ),
+          ),
+          actions: actions,
+        );
+      },
     );
     if (mounted && moderate == true) _onRowAction(row, 'moderate');
   }
@@ -408,6 +424,8 @@ class _AdminOrderRatingsPanelState extends State<AdminOrderRatingsPanel> {
       context: context,
       backgroundColor: theme.dialogSurface,
       isScrollControlled: true,
+      useRootNavigator: true,
+      showDragHandle: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -426,44 +444,29 @@ class _AdminOrderRatingsPanelState extends State<AdminOrderRatingsPanel> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: theme.borderSubtle,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
+                    AdminMobileSheetTitle(
                       'Filtrar valoraciones',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: theme.textPrimary,
-                      ),
+                      onClose: () => Navigator.of(ctx).pop(),
+                      horizontalPadding: 0,
                     ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final f in _AdminRatingFilter.values)
-                          B2bDataTableFilterPill(
-                            label: _filterLabel(f),
-                            selected: _filter == f,
-                            onTap: () {
-                              setState(() {
-                                _filter = f;
-                                _pageIndex = 0;
-                              });
-                              setModal(() {});
-                            },
-                          ),
-                      ],
+                    const SizedBox(height: 6),
+                    const AdminMobileTitle('Tipo de valoración', fontSize: 13),
+                    AdminMobileChips<_AdminRatingFilter>(
+                      options: {
+                        for (final value in _AdminRatingFilter.values)
+                          value: _filterLabel(value)
+                      },
+                      value: _filter,
+                      onChanged: (value) {
+                        setState(() {
+                          _filter = value;
+                          _pageIndex = 0;
+                        });
+                        setModal(() {});
+                      },
                     ),
+                    const SizedBox(height: 8),
+                    const AdminMobileTitle('Puntuación', fontSize: 13),
                     if (widget.mobile)
                       AdminMobileChips<int?>(
                         options: const {
@@ -484,15 +487,11 @@ class _AdminOrderRatingsPanelState extends State<AdminOrderRatingsPanel> {
                         },
                       ),
                     const SizedBox(height: 12),
-                    TextButton(
+                    FilledButton(
                       onPressed: () => Navigator.of(ctx).pop(),
-                      child: Text(
-                        'Listo',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: theme.brand,
-                        ),
-                      ),
+                      style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(44)),
+                      child: const Text('Listo'),
                     ),
                   ],
                 ),
@@ -520,7 +519,23 @@ class _AdminOrderRatingsPanelState extends State<AdminOrderRatingsPanel> {
             total: filtered.length,
             pageSize: _pageSize) <=
         _pageIndex;
-    return RefreshIndicator(
+    return AdminMobileSearchLayout(
+      headerBuilder: (search, openSearch, progress) => AdminMobileSectionHeader(
+        title: 'Valoraciones',
+        onBack: widget.onMobileBack ?? () => Navigator.maybePop(context),
+        search: search,
+        onSearch: openSearch,
+        searchLabel: 'Abrir búsqueda de valoraciones',
+        collapseProgress: progress,
+      ),
+      controller: _searchCtrl,
+      hint: 'Buscar pedido o negocio…',
+      searchLabel: 'Buscar valoraciones',
+      filterLabel: 'Filtrar valoraciones',
+      filterCount: (_filter == _AdminRatingFilter.all ? 0 : 1) +
+          (_mobileStars == null ? 0 : 1),
+      onFilters: () => _openMobileFilters(theme),
+      child: RefreshIndicator(
         onRefresh: _load,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -536,30 +551,6 @@ class _AdminOrderRatingsPanelState extends State<AdminOrderRatingsPanel> {
                         onPressed: _writeRating,
                         icon: LucideIcon(LucideGlyph.messageSquarePlus,
                             size: 19, color: theme.brand)),
-                  ]),
-                  Row(children: [
-                    Expanded(
-                        child: TextField(
-                            controller: _searchCtrl,
-                            decoration: InputDecoration(
-                              hintText: 'Buscar pedido o negocio…',
-                              prefixIcon: const LucideIcon(LucideGlyph.search,
-                                  size: 18),
-                              isDense: true,
-                              filled: true,
-                              fillColor: theme.surfaceCard,
-                              border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12)),
-                            ))),
-                    IconButton(
-                        tooltip: 'Filtrar valoraciones',
-                        onPressed: () => _openMobileFilters(theme),
-                        icon: Badge(
-                          isLabelVisible: _filter != _AdminRatingFilter.all ||
-                              (_mobileStars != null && _mobileStars! <= 3),
-                          child: LucideIcon(LucideGlyph.slidersHorizontal,
-                              size: 19, color: theme.brand),
-                        )),
                   ]),
                   const SizedBox(height: 5),
                   AdminMobileChips<int?>(
@@ -660,7 +651,9 @@ class _AdminOrderRatingsPanelState extends State<AdminOrderRatingsPanel> {
                         children: [_RatingsSummaryHeader(summary: _summary)]),
                 ]))),
           ],
-        ));
+        ),
+      ),
+    );
   }
 
   @override

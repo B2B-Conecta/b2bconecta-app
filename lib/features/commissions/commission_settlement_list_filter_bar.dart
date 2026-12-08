@@ -1,9 +1,10 @@
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/admin_glass_menu.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 
 import 'commission_settlement_document_type.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
-import 'package:motolink_pro_app/core/widgets/segmented_filter_bar.dart';
 import 'commission_settlement_filter_utils.dart';
 
 /// Búsqueda y chips para filtrar cortes de comisión en el panel admin.
@@ -51,19 +52,9 @@ class _CommissionSettlementListFilterBarState
 
   void _onText() => setState(() {});
 
-  void _patch(CommissionSettlementFilters Function(CommissionSettlementFilters f) fn) {
+  void _patch(
+      CommissionSettlementFilters Function(CommissionSettlementFilters f) fn) {
     widget.onFiltersChanged(fn(widget.filters));
-  }
-
-  int get _activeFilterCount {
-    final f = widget.filters;
-    var count = 0;
-    if (f.searchQuery.trim().isNotEmpty) count++;
-    if (f.status != null) count++;
-    if (f.weekScope != null) count++;
-    if (f.documentType != null) count++;
-    if (f.importadorId != null) count++;
-    return count;
   }
 
   @override
@@ -81,8 +72,8 @@ class _CommissionSettlementListFilterBarState
           decoration: InputDecoration(
             hintText: 'Buscar importador, RIF o referencia (ML- o B2B-)',
             hintStyle: AppColors.hintStyle,
-            prefixIcon:
-                MaterialLucideIcon(Icons.search, color: AppColors.textSecondary),
+            prefixIcon: MaterialLucideIcon(Icons.search,
+                color: AppColors.textSecondary),
             suffixIcon: widget.searchController.text.isNotEmpty
                 ? IconButton(
                     icon: const MaterialLucideIcon(Icons.clear, size: 20),
@@ -116,9 +107,9 @@ class _CommissionSettlementListFilterBarState
           ),
         ),
         const SizedBox(height: 10),
-        DropdownButtonFormField<String?>(
+        AdminGlassSelect<String?>(
           value: f.importadorId,
-          isExpanded: true,
+          maxMenuHeight: 245,
           decoration: InputDecoration(
             labelText: 'Importador',
             prefixIcon:
@@ -155,91 +146,40 @@ class _CommissionSettlementListFilterBarState
           ],
           onChanged: (v) => _patch((x) => x.copyWithImportadorId(v)),
         ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Text(
-              'Filtros rápidos',
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 12,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const Spacer(),
-            if (hasFilters)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.brandBlue.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  '$_activeFilterCount activos',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.brandBlue,
-                  ),
-                ),
-              ),
-          ],
+        const SizedBox(height: 14),
+        const AdminMobileTitle('Estado del corte', fontSize: 13),
+        AdminMobileChips<String?>(
+          options: const {
+            null: 'Todos',
+            'borrador': 'Por facturar',
+            'emitido': 'Pendiente de pago',
+            'pago_revision': 'Pago en revisión',
+            'pagado': 'Pagados',
+          },
+          value: f.status,
+          onChanged: (value) => _patch((x) => x.copyWithStatus(value)),
         ),
         const SizedBox(height: 8),
-        SegmentedFilterBar(
-          labels: const [
-            'Todos',
-            'Borrador',
-            'Emitido',
-            'En revisión',
-            'Pagado',
-          ],
-          selectedIndex: switch (f.status) {
-            'borrador' => 1,
-            'emitido' => 2,
-            'pago_revision' => 3,
-            'pagado' => 4,
-            _ => 0,
+        const AdminMobileTitle('Semana', fontSize: 13),
+        AdminMobileChips<CommissionSettlementWeekScope?>(
+          options: const {
+            null: 'Todas',
+            CommissionSettlementWeekScope.current: 'Actual',
+            CommissionSettlementWeekScope.previous: 'Anterior',
           },
-          onSelected: (index) => _patch(
-            (x) => x.copyWithStatus(
-              const [null, 'borrador', 'emitido', 'pago_revision', 'pagado'][index],
-            ),
-          ),
+          value: f.weekScope,
+          onChanged: (value) => _patch((x) => x.copyWithWeekScope(value)),
         ),
-        SegmentedFilterBar(
-          labels: const ['Todas las semanas', 'Sem. actual', 'Sem. anterior'],
-          selectedIndex: switch (f.weekScope) {
-            CommissionSettlementWeekScope.current => 1,
-            CommissionSettlementWeekScope.previous => 2,
-            _ => 0,
+        const SizedBox(height: 8),
+        const AdminMobileTitle('Documento', fontSize: 13),
+        AdminMobileChips<CommissionSettlementDocumentType?>(
+          options: const {
+            null: 'Todos',
+            CommissionSettlementDocumentType.fiscalInvoice: 'Factura fiscal',
+            CommissionSettlementDocumentType.deliveryNote: 'Nota (NOT)',
           },
-          onSelected: (index) => _patch(
-            (x) => x.copyWithWeekScope(
-              const [
-                null,
-                CommissionSettlementWeekScope.current,
-                CommissionSettlementWeekScope.previous,
-              ][index],
-            ),
-          ),
-        ),
-        SegmentedFilterBar(
-          labels: const ['Todo documento', 'Factura fiscal', 'Nota (NOT)'],
-          selectedIndex: switch (f.documentType) {
-            CommissionSettlementDocumentType.fiscalInvoice => 1,
-            CommissionSettlementDocumentType.deliveryNote => 2,
-            _ => 0,
-          },
-          onSelected: (index) => _patch(
-            (x) => x.copyWithDocumentType(
-              const [
-                null,
-                CommissionSettlementDocumentType.fiscalInvoice,
-                CommissionSettlementDocumentType.deliveryNote,
-              ][index],
-            ),
-          ),
+          value: f.documentType,
+          onChanged: (value) => _patch((x) => x.copyWithDocumentType(value)),
         ),
         if (hasFilters) ...[
           const SizedBox(height: 8),

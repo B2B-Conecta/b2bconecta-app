@@ -666,7 +666,7 @@ class _MobileSupplierPaymentScreenState
         ]));
   }
 
-  List<Widget> _invoice() {
+  List<Widget> _invoice({Widget? primaryBeforeSummary}) {
     final invoices = <String, TransactionRequestModel>{
       for (final l in _lines)
         if (l.hasProveedorFactura) l.proveedorFacturaStoragePath!: l
@@ -710,6 +710,11 @@ class _MobileSupplierPaymentScreenState
                 label: const Text('Descargar')),
           ]),
         ])),
+      if (primaryBeforeSummary != null) ...[
+        const SizedBox(height: 8),
+        primaryBeforeSummary,
+        const SizedBox(height: 16),
+      ],
       _heading('Resumen del pedido'),
       _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (var i = 0; i < _lines.length; i++) ...[
@@ -1237,6 +1242,61 @@ class _MobileSupplierPaymentScreenState
     if (mounted) Navigator.pop(context);
   }
 
+  Widget _primaryCta({
+    required VoidCallback? onPressed,
+    required bool waitingForInvoice,
+    required bool desktop,
+    required bool centered,
+  }) {
+    final button = FilledButton(
+      style: FilledButton.styleFrom(
+          disabledBackgroundColor: desktop && waitingForInvoice
+              ? _theme.warningBg
+              : _theme.surfaceSubtle,
+          disabledForegroundColor: desktop && waitingForInvoice
+              ? _theme.textPrimary
+              : _theme.textSecondary,
+          side: desktop && waitingForInvoice
+              ? BorderSide(color: _theme.warningFg)
+              : null,
+          minimumSize: Size(48, desktop ? 56 : 48),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          padding: EdgeInsets.symmetric(
+              horizontal: 16, vertical: desktop ? 12 : 13)),
+      onPressed: onPressed,
+      child: Text(
+          desktop
+              ? _primaryLabel.replaceFirst(' · ', '\n')
+              : _primaryLabel,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+              fontWeight: FontWeight.w700, fontSize: 15, height: 1.25)),
+    );
+    final column = Column(
+        crossAxisAlignment:
+            centered ? CrossAxisAlignment.center : CrossAxisAlignment.stretch,
+        children: [
+          if (centered)
+            ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 360),
+                child: SizedBox(width: double.infinity, child: button))
+          else
+            SizedBox(width: double.infinity, child: button),
+          if (_primaryHint case final hint?)
+            Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(hint,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        color: _theme.textSecondary,
+                        fontSize: 12,
+                        height: 1.35))),
+        ]);
+    if (!centered) return column;
+    return Align(alignment: Alignment.center, child: column);
+  }
+
   @override
   Widget build(BuildContext context) {
     final desktop =
@@ -1247,12 +1307,6 @@ class _MobileSupplierPaymentScreenState
       'Comprobante de pago',
       'Estado del pago'
     ][_step];
-    final body = switch (_step) {
-      0 => _invoice(),
-      1 => _methods(),
-      2 => _receipt(),
-      _ => _state()
-    };
     final busy = _sending || _refreshing || _picking || (_loadFailed && _step < 3);
     final waitingForInvoice = _step == 0 && !_hasSubmission && !_canEdit;
     final VoidCallback? primaryAction = busy
@@ -1270,6 +1324,18 @@ class _MobileSupplierPaymentScreenState
             3 => () => Navigator.pop(context),
             _ => null,
           };
+    final primaryCta = _primaryCta(
+      onPressed: primaryAction,
+      waitingForInvoice: waitingForInvoice,
+      desktop: desktop,
+      centered: desktop,
+    );
+    final body = switch (_step) {
+      0 => _invoice(primaryBeforeSummary: desktop ? primaryCta : null),
+      1 => _methods(),
+      2 => _receipt(),
+      _ => _state()
+    };
     return PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
@@ -1301,6 +1367,7 @@ class _MobileSupplierPaymentScreenState
           body: SafeArea(
               top: false,
               child: DesktopWorkflow(
+                useSidePanel: false,
                 body: RefreshIndicator(
                     onRefresh: _refresh,
                     child: SingleChildScrollView(
@@ -1326,6 +1393,10 @@ class _MobileSupplierPaymentScreenState
                                                 'Reintentar actualización')),
                                       _supplier(),
                                       ...body,
+                                      if (desktop && _step != 0) ...[
+                                        const SizedBox(height: 16),
+                                        primaryCta,
+                                      ],
                                       if (widget.onMessage != null) ...[
                                         TextButton.icon(
                                             onPressed: widget.onMessage,
@@ -1337,62 +1408,20 @@ class _MobileSupplierPaymentScreenState
                                         const SizedBox(height: 20),
                                       ],
                                     ]))))),
-                actions: Container(
-                    padding: EdgeInsets.fromLTRB(16, desktop ? 16 : 12, 16, 16),
-                    decoration: desktop
-                        ? null
-                        : BoxDecoration(
+                actions: desktop
+                    ? const SizedBox.shrink()
+                    : Container(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                        decoration: BoxDecoration(
                             color: _theme.surfaceCard,
                             border: Border(
                                 top: BorderSide(color: _theme.borderSubtle))),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SizedBox(
-                              width: double.infinity,
-                              child: FilledButton(
-                                style: FilledButton.styleFrom(
-                                    disabledBackgroundColor: desktop &&
-                                            waitingForInvoice
-                                        ? _theme.warningBg
-                                        : _theme.surfaceSubtle,
-                                    disabledForegroundColor: desktop &&
-                                            waitingForInvoice
-                                        ? _theme.textPrimary
-                                        : _theme.textSecondary,
-                                    side: desktop && waitingForInvoice
-                                        ? BorderSide(color: _theme.warningFg)
-                                        : null,
-                                    minimumSize:
-                                        Size(48, desktop ? 56 : 48),
-                                    shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(14)),
-                                    padding: EdgeInsets.symmetric(
-                                        horizontal: 16,
-                                        vertical: desktop ? 12 : 13)),
-                                onPressed: primaryAction,
-                                child: Text(
-                                    desktop
-                                        ? _primaryLabel.replaceFirst(
-                                            ' · ', '\n')
-                                        : _primaryLabel,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 15,
-                                        height: 1.25)),
-                              )),
-                          if (_primaryHint case final hint?)
-                            Padding(
-                                padding: const EdgeInsets.only(top: 8),
-                                child: Text(hint,
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                        color: _theme.textSecondary,
-                                        fontSize: 12,
-                                        height: 1.35))),
-                        ])),
+                        child: _primaryCta(
+                          onPressed: primaryAction,
+                          waitingForInvoice: waitingForInvoice,
+                          desktop: false,
+                          centered: false,
+                        )),
               )),
         ));
   }

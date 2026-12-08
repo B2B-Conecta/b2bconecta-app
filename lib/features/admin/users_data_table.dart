@@ -477,81 +477,84 @@ class _UsersDataTableState extends State<UsersDataTable> {
     FocusManager.instance.primaryFocus?.unfocus();
     await showAdaptiveAdminSheet<void>(
       context: context,
-      draggable: true,
-      builder: (sheet, scroll) => StatefulBuilder(builder: (context, refresh) {
-        return ListView(
-          controller: scroll,
+      builder: (sheet, _) => StatefulBuilder(builder: (context, refresh) {
+        return SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
               16, 4, 16, 16 + MediaQuery.paddingOf(context).bottom),
-          children: [
-            const AdminMobileTitle('Filtros de cuentas'),
-            const SizedBox(height: 8),
-            AdminMobileChips(
-                options: _mobileAccessLabels,
-                value: _accessFilter,
-                onChanged: (value) {
-                  _changeMobileAccess(value);
-                  refresh(() {});
-                }),
-            const SizedBox(height: 12),
-            const Text('Tipo de cuenta'),
-            AdminMobileChips(
-              options: const {
-                UsersRoleFilter.all: 'Todos',
-                UsersRoleFilter.aliado: 'Minoristas',
-                UsersRoleFilter.importador: 'Mayoristas',
-                UsersRoleFilter.admin: 'Administración',
-              },
-              value: _roleFilter,
-              onChanged: (value) {
-                setState(() {
-                  _roleFilter = value;
-                  _pageIndex = 0;
-                });
-                refresh(() {});
-              },
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Solo emprendedores'),
-              value: _entrepreneursOnly,
-              onChanged: (value) {
-                setState(() {
-                  _entrepreneursOnly = value;
-                  _pageIndex = 0;
-                });
-                widget.onEntrepreneursOnlyChanged?.call(value);
-                refresh(() {});
-              },
-            ),
-            if (widget.onBulkDeactivate != null)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Seleccionar varias cuentas'),
-                value: _selecting,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const AdminMobileTitle('Filtros de cuentas'),
+              const SizedBox(height: 8),
+              AdminMobileChips(
+                  options: _mobileAccessLabels,
+                  value: _accessFilter,
+                  onChanged: (value) {
+                    _changeMobileAccess(value);
+                    refresh(() {});
+                  }),
+              const SizedBox(height: 12),
+              const Text('Tipo de cuenta'),
+              AdminMobileChips(
+                options: const {
+                  UsersRoleFilter.all: 'Todos',
+                  UsersRoleFilter.aliado: 'Minoristas',
+                  UsersRoleFilter.importador: 'Mayoristas',
+                  UsersRoleFilter.admin: 'Administración',
+                },
+                value: _roleFilter,
                 onChanged: (value) {
                   setState(() {
-                    _selecting = value;
-                    if (!value) _selected.clear();
+                    _roleFilter = value;
+                    _pageIndex = 0;
                   });
                   refresh(() {});
                 },
               ),
-            if (widget.onIncomplete != null)
-              ListTile(
+              SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Ver registros incompletos'),
-                trailing: const LucideIcon(LucideGlyph.chevronRight, size: 18),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  widget.onIncomplete!();
+                title: const Text('Solo emprendedores'),
+                value: _entrepreneursOnly,
+                onChanged: (value) {
+                  setState(() {
+                    _entrepreneursOnly = value;
+                    _pageIndex = 0;
+                  });
+                  widget.onEntrepreneursOnlyChanged?.call(value);
+                  refresh(() {});
                 },
               ),
-            const SizedBox(height: 8),
-            FilledButton(
-                onPressed: () => Navigator.pop(sheet),
-                child: const Text('Ver cuentas')),
-          ],
+              if (widget.onBulkDeactivate != null)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Seleccionar varias cuentas'),
+                  value: _selecting,
+                  onChanged: (value) {
+                    setState(() {
+                      _selecting = value;
+                      if (!value) _selected.clear();
+                    });
+                    refresh(() {});
+                  },
+                ),
+              if (widget.onIncomplete != null)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Ver registros incompletos'),
+                  trailing:
+                      const LucideIcon(LucideGlyph.chevronRight, size: 18),
+                  onTap: () {
+                    Navigator.pop(sheet);
+                    widget.onIncomplete!();
+                  },
+                ),
+              const SizedBox(height: 8),
+              FilledButton(
+                  onPressed: () => Navigator.pop(sheet),
+                  child: const Text('Ver cuentas')),
+            ],
+          ),
         );
       }),
     );
@@ -581,7 +584,8 @@ class _UsersDataTableState extends State<UsersDataTable> {
               padding: const EdgeInsets.fromLTRB(12, 5, 12, 5),
               sliver: SliverList.list(children: [
                 Row(children: [
-                  const Expanded(child: AdminMobileTitle('Cuentas', fontSize: 22)),
+                  const Expanded(
+                      child: AdminMobileTitle('Cuentas', fontSize: 22)),
                   if (widget.onCreate != null)
                     FilledButton.icon(
                         onPressed: widget.onCreate,

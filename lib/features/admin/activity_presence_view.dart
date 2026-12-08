@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/admin_glass_detail_dialog.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -22,12 +23,17 @@ class ActivityPresenceView extends StatefulWidget {
     super.key,
     this.presenceRequest = 0,
     this.mobileChrome,
+    this.mobileCatalogHeader,
+    this.mobileVisible = true,
     this.profileId,
     this.fitContent = false,
   });
 
   final int presenceRequest;
   final Widget? mobileChrome;
+  final Widget Function(Widget search, VoidCallback onBack)?
+      mobileCatalogHeader;
+  final bool mobileVisible;
   final String? profileId;
   final bool fitContent;
 
@@ -43,6 +49,7 @@ class _ActivityPresenceViewState extends State<ActivityPresenceView> {
   bool _loading = true;
   bool _usingSamples = false;
   bool _showPresence = false;
+  int _mobilePresenceRequest = 0;
   bool _mobileFiltersOpen = false;
   int _mobileDays = 7;
   AdminAuditAction? _mobileAction;
@@ -89,7 +96,10 @@ class _ActivityPresenceViewState extends State<ActivityPresenceView> {
   void initState() {
     super.initState();
     _searchCtrl.addListener(() => setState(() => _pageIndex = 0));
-    if (widget.presenceRequest > 0) _showPresence = true;
+    if (widget.presenceRequest > 0) {
+      _showPresence = true;
+      _mobilePresenceRequest = widget.presenceRequest;
+    }
     _activity.addListener(_onActivity);
     unawaited(_load());
   }
@@ -99,7 +109,10 @@ class _ActivityPresenceViewState extends State<ActivityPresenceView> {
     super.didUpdateWidget(oldWidget);
     if (widget.presenceRequest > 0 &&
         widget.presenceRequest != oldWidget.presenceRequest) {
-      setState(() => _showPresence = true);
+      setState(() {
+        _showPresence = true;
+        _mobilePresenceRequest = widget.presenceRequest;
+      });
     }
   }
 
@@ -286,6 +299,19 @@ class _ActivityPresenceViewState extends State<ActivityPresenceView> {
   @override
   Widget build(BuildContext context) {
     if (widget.mobileChrome case final chrome?) {
+      if (_showPresence) {
+        return AdminUserMonitoringPanel(
+          key: const ValueKey('mobile-presence'),
+          presenceRequest: _mobilePresenceRequest,
+          mobileChrome: chrome,
+          mobileCatalogHeader: widget.mobileCatalogHeader,
+          mobileVisible: widget.mobileVisible,
+          onBackToAudit: () => setState(() {
+            _showPresence = false;
+            _mobilePresenceRequest = 0;
+          }),
+        );
+      }
       return Column(
           mainAxisSize: widget.fitContent ? MainAxisSize.min : MainAxisSize.max,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -293,12 +319,7 @@ class _ActivityPresenceViewState extends State<ActivityPresenceView> {
             chrome,
             Flexible(
                 fit: widget.fitContent ? FlexFit.loose : FlexFit.tight,
-                child: _showPresence
-                    ? Padding(
-                        padding: EdgeInsets.only(
-                            bottom: MediaQuery.paddingOf(context).bottom),
-                        child: _presencePane())
-                    : _mobileAuditPane()),
+                child: _mobileAuditPane()),
           ]);
     }
     return AnimatedSwitcher(
@@ -322,54 +343,33 @@ class _ActivityPresenceViewState extends State<ActivityPresenceView> {
 
   void _showMobileEvent(AdminAuditEvent event) {
     showDialog<void>(
-        context: context,
-        builder: (dialog) => AlertDialog(
-              title: Text(event.action.labelEs),
-              content: SingleChildScrollView(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                    Text(event.targetName,
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
-                    Text(_formatAt(event.at)),
-                    if (event.detail case final detail?) ...[
-                      const SizedBox(height: 10),
-                      Text(detail)
-                    ],
-                  ])),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(dialog),
-                    child: const Text('Cerrar'))
-              ],
-            ));
-  }
-
-  Future<void> _pickMobileDays() async {
-    final value = await showModalBottomSheet<int>(
       context: context,
-      useRootNavigator: true,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
+      barrierColor: Colors.black38,
+      builder: (dialog) => AdminGlassDetailDialog(
+        title: event.action.labelEs,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            for (final (days, label) in const [
-              (7, 'Últimos 7 días'),
-              (30, 'Últimos 30 días'),
-              (0, 'Todo el período'),
-              (-1, 'Rango personalizado'),
-            ])
-              ListTile(
-                title: Text(label),
-                onTap: () => Navigator.pop(sheet, days),
-              ),
+            Text(event.targetName,
+                style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text(_formatAt(event.at)),
+            if (event.detail case final detail?) ...[
+              const SizedBox(height: 10),
+              Text(detail),
+            ],
           ],
         ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('Cerrar')),
+        ],
       ),
     );
-    if (!mounted || value == null) return;
+  }
+
+  Future<void> _pickMobileDays(int value) async {
     if (value == -1) {
       await _pickCustomRange();
       return;
@@ -403,13 +403,17 @@ class _ActivityPresenceViewState extends State<ActivityPresenceView> {
             12, 8, 12, 20 + MediaQuery.paddingOf(context).bottom),
         children: [
           AdminReportToolbar(
-            period: Semantics(
-              button: true,
-              child: InkWell(
-                onTap: _pickMobileDays,
-                borderRadius: BorderRadius.circular(10),
-                child: AdminReportPeriodLabel(period),
-              ),
+            period: AdminMobilePeriodMenu<int>(
+              label: period,
+              options: const {
+                7: 'Últimos 7 días',
+                30: 'Últimos 30 días',
+                0: 'Todo el período',
+                -1: 'Rango personalizado',
+              },
+              selected: _customRange == null ? _mobileDays : -1,
+              onSelected: _pickMobileDays,
+              dividerBefore: -1,
             ),
             filters: AdminReportFilterButton(
               onPressed: () =>
@@ -433,15 +437,22 @@ class _ActivityPresenceViewState extends State<ActivityPresenceView> {
                 _pageIndex = 0;
               }),
             ),
-            if (widget.profileId == null)
-              TextButton.icon(
-                  onPressed: () => setState(() => _showPresence = true),
-                  icon: const LucideIcon(LucideGlyph.activity, size: 17),
-                  label: const Text('Ver presencia')),
           ],
           const SizedBox(height: 12),
           if (widget.profileId == null)
-            const AdminMobileTitle('Registro de actividad', fontSize: 22),
+            Row(
+              children: [
+                const Expanded(
+                  child:
+                      AdminMobileTitle('Registro de actividad', fontSize: 22),
+                ),
+                TextButton.icon(
+                  onPressed: () => setState(() => _showPresence = true),
+                  icon: const LucideIcon(LucideGlyph.activity, size: 17),
+                  label: const Text('Presencia'),
+                ),
+              ],
+            ),
           const SizedBox(height: 8),
           if (_loading && _events.isEmpty)
             const Center(

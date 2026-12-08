@@ -1,7 +1,9 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:motolink_pro_app/core/widgets/admin_copy_notice.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 
@@ -15,17 +17,22 @@ import 'admin_users_chrome.dart';
 import 'package:motolink_pro_app/features/catalog/catalog_filters.dart';
 import 'package:motolink_pro_app/features/profile/profile_role_labels.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
+import 'package:motolink_pro_app/core/layout/adaptive_admin_sheet.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/layout/b2b_data_table_shell.dart';
 import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
+import 'package:motolink_pro_app/core/widgets/aliado_header_search.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
+import 'admin_mobile_reports_widgets.dart';
+
+part 'admin_user_monitoring_mobile.dart';
 
 enum _ActivityPeriod { day, week }
 
 enum _ActivityRoleFilter { all, aliado, importador }
 
 enum _CatalogListFilter { todos, publicados, sinCatalogo }
-
 
 /// Admin: monitoreo de ingresos y pedidos por aliado/importador.
 class AdminUserMonitoringPanel extends StatefulWidget {
@@ -36,6 +43,10 @@ class AdminUserMonitoringPanel extends StatefulWidget {
     this.loadPresence,
     this.presenceRequest = 0,
     this.showCatalogCoverage = true,
+    this.mobileChrome,
+    this.mobileCatalogHeader,
+    this.mobileVisible = true,
+    this.onBackToAudit,
   });
 
   /// Al cambiar (y ser > 0) abre la presencia con el período «hoy».
@@ -43,6 +54,11 @@ class AdminUserMonitoringPanel extends StatefulWidget {
 
   /// Incluye métrica y modo Catálogos (Presencia / Reportes).
   final bool showCatalogCoverage;
+  final Widget? mobileChrome;
+  final Widget Function(Widget search, VoidCallback onBack)?
+      mobileCatalogHeader;
+  final bool mobileVisible;
+  final VoidCallback? onBackToAudit;
 
   final Future<List<AdminUserActivityRowModel>> Function({
     String? role,
@@ -75,6 +91,14 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
   final _catalogSearchCtrl = TextEditingController();
   int _catalogPageIndex = 0;
   int _catalogPageSize = listPageSizeOptions.first;
+  int _activityLoadId = 0;
+  final _livePresence = ValueNotifier<List<AdminUserPresenceRow>?>(null);
+  Timer? _presenceTimer;
+  bool _presenceLoading = false;
+  bool _todaySheetOpen = false;
+  int _handledPresenceRequest = 0;
+
+  bool get _isMobile => widget.mobileChrome != null;
 
   @override
   void initState() {
@@ -83,29 +107,46 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
     _catalogSearchCtrl.addListener(() {
       setState(() => _catalogPageIndex = 0);
     });
-    if (widget.presenceRequest > 0) {
-      _presenceOpen = true;
+    if (_isMobile || widget.presenceRequest > 0) {
+      _presenceOpen = !_isMobile;
       _period = _ActivityPeriod.day;
     }
     _load();
     if (widget.showCatalogCoverage) _loadCoverage();
+    _syncPresenceTimer();
   }
 
   @override
   void didUpdateWidget(covariant AdminUserMonitoringPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.mobileVisible != oldWidget.mobileVisible ||
+        _isMobile != (oldWidget.mobileChrome != null)) {
+      _syncPresenceTimer();
+    }
     if (widget.presenceRequest == oldWidget.presenceRequest ||
         widget.presenceRequest <= 0) {
+      _maybeOpenRequestedToday();
       return;
     }
-    final reload = _period != _ActivityPeriod.day;
+    final reload = _period != _ActivityPeriod.day ||
+        (_isMobile && _roleFilter != _ActivityRoleFilter.all);
     setState(() {
-      _presenceOpen = true;
+      _presenceOpen = !_isMobile;
       _showingCatalogs = false;
       _period = _ActivityPeriod.day;
       _pageIndex = 0;
+      if (_isMobile) {
+        _roleFilter = _ActivityRoleFilter.all;
+        _metricFocus = ActivityMetricFocus.none;
+      }
     });
-    if (reload) _load();
+    if (_isMobile) _searchCtrl.clear();
+    _syncPresenceTimer();
+    if (reload || (_isMobile && _error != null)) {
+      _load();
+    } else {
+      _maybeOpenRequestedToday();
+    }
   }
 
   @override
@@ -113,10 +154,13 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
     _searchCtrl.dispose();
     _catalogSearchCtrl.dispose();
     _listScroll.dispose();
+    _presenceTimer?.cancel();
+    _livePresence.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
+    final loadId = ++_activityLoadId;
     setState(() {
       _loading = true;
       _error = null;
@@ -135,13 +179,19 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
               role: role,
               period: period,
             );
-      if (!mounted) return;
+      if (!mounted || loadId != _activityLoadId) return;
       setState(() {
         _rows = rows;
+        _pageIndex = clampListPageIndex(
+          pageIndex: _pageIndex,
+          total: _filtered.length,
+          pageSize: _pageSize,
+        );
         _loading = false;
       });
+      _maybeOpenRequestedToday();
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || loadId != _activityLoadId) return;
       setState(() {
         _error = e.toString();
         _loading = false;
@@ -150,6 +200,14 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
   }
 
   Future<void> _refreshAll() async {
+    if (_isMobile) {
+      await Future.wait<void>([
+        _load(),
+        if (widget.showCatalogCoverage) _loadCoverage(),
+        _loadMobilePresence(),
+      ]);
+      return;
+    }
     await _load();
     if (widget.showCatalogCoverage) await _loadCoverage();
   }
@@ -191,12 +249,15 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
       }
       setState(() {
         _showingCatalogs = true;
-        _catalogFilter = _CatalogListFilter.todos;
+        _catalogFilter = _isMobile
+            ? _CatalogListFilter.publicados
+            : _CatalogListFilter.todos;
         _catalogSearchCtrl.clear();
         _catalogPageIndex = 0;
         _presenceOpen = false;
-        _metricFocus = ActivityMetricFocus.catalogs;
+        if (!_isMobile) _metricFocus = ActivityMetricFocus.catalogs;
       });
+      _syncPresenceTimer();
       return;
     }
     setState(() {
@@ -214,12 +275,16 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
     setState(() => _coverageLoading = true);
     try {
       final custom = widget.loadCatalogCoverage;
-      final coverage = custom != null
-          ? await custom()
-          : await _fetchCatalogCoverage();
+      final coverage =
+          custom != null ? await custom() : await _fetchCatalogCoverage();
       if (!mounted) return;
       setState(() {
         _coverage = coverage;
+        _catalogPageIndex = clampListPageIndex(
+          pageIndex: _catalogPageIndex,
+          total: _catalogRows.length,
+          pageSize: _catalogPageSize,
+        );
         _coverageLoading = false;
       });
     } catch (_) {
@@ -258,6 +323,21 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
   }
 
   void _openImporterCatalog(ImporterOption importer) {
+    if (_isMobile) {
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (route) => Scaffold(
+            backgroundColor: B2BThemeExtension.of(route).background,
+            body: AdminPublishedCatalogsSection(
+              focusImporter: importer,
+              onCloseFocus: () => Navigator.pop(route),
+              mobilePage: true,
+            ),
+          ),
+        ),
+      );
+      return;
+    }
     showDialog<void>(
       context: context,
       builder: (ctx) {
@@ -266,7 +346,8 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
         final width = size.width >= 1008 ? 960.0 : size.width - 48;
         return Dialog(
           backgroundColor: theme.dialogSurface,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(color: theme.border),
@@ -287,8 +368,378 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
     );
   }
 
+  void _syncPresenceTimer() {
+    final visible = _isMobile && widget.mobileVisible && !_showingCatalogs;
+    if (!visible) {
+      _presenceTimer?.cancel();
+      _presenceTimer = null;
+      return;
+    }
+    if (_presenceTimer != null) return;
+    unawaited(_loadMobilePresence());
+    _presenceTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      unawaited(_loadMobilePresence());
+    });
+  }
+
+  Future<void> _loadMobilePresence() async {
+    if (_presenceLoading) return;
+    _presenceLoading = true;
+    try {
+      final rows = await (widget.loadPresence ??
+          SupabaseService.listAdminUserPresence)();
+      if (mounted) _livePresence.value = List.of(rows);
+    } catch (_) {
+      if (mounted) _livePresence.value = null;
+    } finally {
+      _presenceLoading = false;
+    }
+  }
+
+  void _maybeOpenRequestedToday() {
+    final request = widget.presenceRequest;
+    if (!_isMobile ||
+        !widget.mobileVisible ||
+        _loading ||
+        _error != null ||
+        request <= _handledPresenceRequest ||
+        _todaySheetOpen) {
+      return;
+    }
+    _handledPresenceRequest = request;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.mobileVisible && !_showingCatalogs) {
+        unawaited(_openMobileToday());
+      }
+    });
+  }
+
+  Future<void> _openMobileToday() async {
+    if (_todaySheetOpen) return;
+    _todaySheetOpen = true;
+    try {
+      await showAdaptiveAdminSheet<void>(
+        context: context,
+        builder: (_, __) => _TodayPresenceSheet(
+          accounts: _rows.where((row) => row.loginCountToday > 0).toList(),
+          presence: _livePresence,
+        ),
+      );
+    } finally {
+      _todaySheetOpen = false;
+    }
+  }
+
+  Future<void> _pickMobileFilters() async {
+    final filters = await showAdaptiveAdminSheet<
+        ({_ActivityRoleFilter role, String search})>(
+      context: context,
+      builder: (_, __) => _PresenceFiltersSheet(
+        role: _roleFilter,
+        search: _searchCtrl.text,
+      ),
+    );
+    if (!mounted || filters == null) return;
+    _searchCtrl.text = filters.search;
+    _setRole(filters.role);
+  }
+
+  Widget _mobilePresence() {
+    final theme = B2BThemeExtension.of(context);
+    final filtered = _filtered.toList()
+      ..sort((a, b) => (b.lastLoginAt?.millisecondsSinceEpoch ?? 0)
+          .compareTo(a.lastLoginAt?.millisecondsSinceEpoch ?? 0));
+    final page = sliceListPage(
+      items: filtered,
+      pageIndex: _pageIndex,
+      pageSize: _pageSize,
+    );
+    final today = _rows.where((row) => row.loginCountToday > 0).length;
+    final logins = _rows.fold<int>(0, (sum, row) => sum + row.loginCountPeriod);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        widget.mobileChrome!,
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _refreshAll,
+            child: ListView(
+              controller: _listScroll,
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                  12, 0, 12, MediaQuery.paddingOf(context).bottom + 14),
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: widget.onBackToAudit,
+                    icon: const LucideIcon(LucideGlyph.chevronLeft, size: 17),
+                    label: const Text('Auditoría'),
+                  ),
+                ),
+                Row(children: [
+                  const Expanded(
+                    child: AdminMobileTitle('Presencia', fontSize: 22),
+                  ),
+                  IconButton(
+                    tooltip: 'Actualizar presencia',
+                    onPressed: _loading ? null : _refreshAll,
+                    icon: LucideIcon(LucideGlyph.refreshCw,
+                        size: 19, color: theme.brand),
+                  ),
+                ]),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AdminMobilePeriodMenu<_ActivityPeriod>(
+                        label: _period == _ActivityPeriod.day
+                            ? 'Hoy'
+                            : 'Últimos 7 días',
+                        options: const {
+                          _ActivityPeriod.day: 'Hoy',
+                          _ActivityPeriod.week: 'Últimos 7 días',
+                        },
+                        selected: _period,
+                        onSelected: _setPeriod,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: AdminReportFilterButton(
+                        onPressed: _pickMobileFilters,
+                        activeCount:
+                            (_roleFilter == _ActivityRoleFilter.all ? 0 : 1) +
+                                (_searchCtrl.text.trim().isEmpty ? 0 : 1),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ValueListenableBuilder(
+                  valueListenable: _livePresence,
+                  builder: (_, presence, __) {
+                    final now = DateTime.now();
+                    final online = presence?.where((row) {
+                      final role = row.role?.trim().toLowerCase();
+                      return row.isOnlineAt(now) &&
+                          switch (_roleFilter) {
+                            _ActivityRoleFilter.all =>
+                              role == 'aliado' || role == 'importador',
+                            _ActivityRoleFilter.aliado => role == 'aliado',
+                            _ActivityRoleFilter.importador =>
+                              role == 'importador',
+                          };
+                    }).length;
+                    return AdminReportMetrics(
+                      [
+                        (
+                          label: 'En línea',
+                          value: '${online ?? '—'}',
+                          color: null
+                        ),
+                        (
+                          label: 'Ingresaron hoy',
+                          value: _loading || _error != null ? '—' : '$today',
+                          color: null
+                        ),
+                        (
+                          label: _period == _ActivityPeriod.day
+                              ? 'Ingresos'
+                              : 'Ingresos en 7 días',
+                          value: _loading || _error != null ? '—' : '$logins',
+                          color: null
+                        ),
+                      ],
+                      action: TextButton.icon(
+                        onPressed: _loading || _error != null
+                            ? null
+                            : _openMobileToday,
+                        label: const Text('Ver ingresos de hoy'),
+                        icon: const LucideIcon(LucideGlyph.chevronRight,
+                            size: 17),
+                        iconAlignment: IconAlignment.end,
+                      ),
+                    );
+                  },
+                ),
+                if (widget.showCatalogCoverage) ...[
+                  const SizedBox(height: 10),
+                  AdminMobileRow(
+                    icon: LucideGlyph.store,
+                    title: 'Catálogos publicados',
+                    trailing: _coverageLoading
+                        ? '…'
+                        : '${_coverage?.published.length ?? '—'}',
+                    onTap: () => _onMetricFocus(ActivityMetricFocus.catalogs),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                const AdminMobileTitle('Actividad por cuenta'),
+                if (_searchCtrl.text.trim().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('Búsqueda: ${_searchCtrl.text.trim()}'),
+                  ),
+                const SizedBox(height: 8),
+                if (_loading)
+                  const _PresenceLoading()
+                else if (_error != null)
+                  _PresenceError(
+                    message: 'No se pudo cargar la actividad.',
+                    onRetry: _load,
+                  )
+                else if (page.isEmpty)
+                  const _PresenceMessage(
+                      'Ninguna cuenta coincide con los filtros.')
+                else ...[
+                  for (final row in page)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: _MobileActivityAccount(row: row),
+                    ),
+                  ListPageBar(
+                    total: filtered.length,
+                    pageIndex: _pageIndex,
+                    pageSize: _pageSize,
+                    compact: true,
+                    onPageIndex: (index) => setState(() => _pageIndex = index),
+                  ),
+                ],
+                if (!_loading && _error == null)
+                  ExpansionTile(
+                    title: const Text('Indicadores del período'),
+                    tilePadding: EdgeInsets.zero,
+                    children: [
+                      _summaryRow(
+                        users: _rows.length,
+                        logins: logins,
+                        orders: _rows.fold(
+                            0, (sum, row) => sum + row.ordersCountPeriod),
+                        delivered: _rows.fold(
+                            0, (sum, row) => sum + row.ordersDeliveredPeriod),
+                        volumeUsd: _rows.fold(
+                            0.0, (sum, row) => sum + row.ordersVolumeUsdPeriod),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _closeMobileCatalogs() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _showingCatalogs = false);
+    _syncPresenceTimer();
+  }
+
+  Widget _mobileCatalogs() {
+    final coverage = _coverage ?? AdminCatalogCoverage.empty;
+    final rows = _catalogRows;
+    final page = sliceListPage(
+      items: rows,
+      pageIndex: _catalogPageIndex,
+      pageSize: _catalogPageSize,
+    );
+    final search = AliadoHeaderSearch(
+      controller: _catalogSearchCtrl,
+      hint: 'Buscar proveedor o ubicación…',
+      searchLabel: 'Buscar proveedor o ubicación',
+      onSearch: () => FocusManager.instance.primaryFocus?.unfocus(),
+      onClear: _catalogSearchCtrl.clear,
+    );
+    final header =
+        widget.mobileCatalogHeader?.call(search, _closeMobileCatalogs) ??
+            AdminMobileSectionHeader(
+              title: 'Catálogos publicados',
+              onBack: _closeMobileCatalogs,
+              search: search,
+            );
+    return PopScope(
+      canPop: !widget.mobileVisible,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && widget.mobileVisible) _closeMobileCatalogs();
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header,
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _loadCoverage,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                    12, 10, 12, MediaQuery.paddingOf(context).bottom + 14),
+                children: [
+                  AdminMobileChips(
+                    options: {
+                      _CatalogListFilter.todos: 'Todos',
+                      _CatalogListFilter.publicados: _coverage == null
+                          ? 'Publicados'
+                          : 'Publicados · ${coverage.published.length}',
+                      _CatalogListFilter.sinCatalogo: _coverage == null
+                          ? 'Sin catálogo'
+                          : 'Sin catálogo · ${coverage.withoutCatalog.length}',
+                    },
+                    value: _catalogFilter,
+                    onChanged: (value) => setState(() {
+                      _catalogFilter = value;
+                      _catalogPageIndex = 0;
+                    }),
+                  ),
+                  const SizedBox(height: 10),
+                  if (_coverageLoading && _coverage == null)
+                    const _PresenceLoading()
+                  else if (_coverage == null)
+                    _PresenceError(
+                      message: 'No se pudieron cargar los catálogos.',
+                      onRetry: _loadCoverage,
+                    )
+                  else if (page.isEmpty)
+                    const _PresenceMessage(
+                        'Ningún proveedor coincide con los filtros.')
+                  else ...[
+                    for (final item in page)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: _MobileCatalogAccount(
+                          importer: item.importer,
+                          published: item.published,
+                          onTap: item.published
+                              ? () => _openImporterCatalog(item.importer)
+                              : null,
+                        ),
+                      ),
+                    ListPageBar(
+                      total: rows.length,
+                      pageIndex: _catalogPageIndex,
+                      pageSize: _catalogPageSize,
+                      compact: true,
+                      onPageIndex: (index) =>
+                          setState(() => _catalogPageIndex = index),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_isMobile) {
+      if (widget.showCatalogCoverage && _showingCatalogs) {
+        return _mobileCatalogs();
+      }
+      return _mobilePresence();
+    }
     if (widget.showCatalogCoverage && _showingCatalogs) {
       return _catalogLists();
     }
@@ -367,8 +818,8 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
                             const SizedBox(width: 6),
                             B2bDataTableFilterPill(
                               label: 'Mayorista',
-                              selected: _roleFilter ==
-                                  _ActivityRoleFilter.importador,
+                              selected:
+                                  _roleFilter == _ActivityRoleFilter.importador,
                               glyph: LucideGlyph.store,
                               onTap: () =>
                                   _setRole(_ActivityRoleFilter.importador),
@@ -525,7 +976,7 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
           periodLabel: _periodLabel,
           focus: _metricFocus,
           onFocusChanged: _onMetricFocus,
-          showCatalogs: widget.showCatalogCoverage,
+          showCatalogs: widget.showCatalogCoverage && !_isMobile,
           catalogsLoading: _coverageLoading,
           catalogsCount: _coverage?.published.length,
         ),
@@ -679,8 +1130,7 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
                       children: [
                         B2bDataTableFilterPill(
                           label: 'Todos',
-                          selected:
-                              _catalogFilter == _CatalogListFilter.todos,
+                          selected: _catalogFilter == _CatalogListFilter.todos,
                           glyph: LucideGlyph.users,
                           onTap: () => setState(() {
                             _catalogFilter = _CatalogListFilter.todos;
@@ -689,10 +1139,9 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
                         ),
                         const SizedBox(width: 6),
                         B2bDataTableFilterPill(
-                          label:
-                              'Publicados · ${coverage.published.length}',
-                          selected: _catalogFilter ==
-                              _CatalogListFilter.publicados,
+                          label: 'Publicados · ${coverage.published.length}',
+                          selected:
+                              _catalogFilter == _CatalogListFilter.publicados,
                           glyph: LucideGlyph.store,
                           onTap: () => setState(() {
                             _catalogFilter = _CatalogListFilter.publicados;
@@ -703,8 +1152,8 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
                         B2bDataTableFilterPill(
                           label:
                               'Sin catálogo · ${coverage.withoutCatalog.length}',
-                          selected: _catalogFilter ==
-                              _CatalogListFilter.sinCatalogo,
+                          selected:
+                              _catalogFilter == _CatalogListFilter.sinCatalogo,
                           glyph: LucideGlyph.package,
                           onTap: () => setState(() {
                             _catalogFilter = _CatalogListFilter.sinCatalogo;
@@ -818,8 +1267,7 @@ class _ImporterCatalogRowState extends State<_ImporterCatalogRow> {
   @override
   void didUpdateWidget(covariant _ImporterCatalogRow oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.importer.logoStoragePath !=
-        widget.importer.logoStoragePath) {
+    if (oldWidget.importer.logoStoragePath != widget.importer.logoStoragePath) {
       _resolveLogo();
     }
   }
@@ -1168,22 +1616,12 @@ class _ActivityKpiLine extends StatelessWidget {
   }
 }
 
-void _copyValue(BuildContext context, String value, String message) {
+Future<void> _copyValue(BuildContext context, String value, String message) async {
   final trimmed = value.trim();
   if (trimmed.isEmpty) return;
-  Clipboard.setData(ClipboardData(text: trimmed));
-  final theme = B2BThemeExtension.of(context);
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      behavior: SnackBarBehavior.floating,
-      backgroundColor: theme.dialogSurface,
-      content: Text(
-        message,
-        style: TextStyle(
-          color: theme.textPrimary,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    ),
+  await copyWithAdminNotice(
+    context,
+    value: trimmed,
+    confirmation: message,
   );
 }

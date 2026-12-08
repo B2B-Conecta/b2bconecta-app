@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/core/layout/adaptive_admin_sheet.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 
 import 'commission_settlement_filter_utils.dart';
 import 'commission_settlement_list_filter_bar.dart';
@@ -19,15 +20,9 @@ class CommissionSettlementFiltersSheet extends StatefulWidget {
     required CommissionSettlementFilters initial,
     required List<CommissionSettlementImporterOption> importadorOptions,
   }) async {
-    return showModalBottomSheet<CommissionSettlementFilters?>(
+    return showAdaptiveAdminSheet<CommissionSettlementFilters>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      useSafeArea: true,
-      builder: (ctx) => Padding(
+      builder: (ctx, _) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
         child: SafeArea(
           top: false,
@@ -67,43 +62,15 @@ class _CommissionSettlementFiltersSheetState
 
   @override
   Widget build(BuildContext context) {
-    final hasFilters = _draft.hasActiveFilters;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 60,
-            height: 5,
-            decoration: BoxDecoration(
-              color: AppColors.borderSubtle,
-              borderRadius: BorderRadius.circular(999),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Filtros de cortes',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                ),
-              ),
-              if (hasFilters)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.blue.shade50,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: const Text(
-                    'Activos',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                  ),
-                ),
-            ],
+          AdminMobileSheetTitle(
+            'Filtros de cortes',
+            horizontalPadding: 0,
+            onClose: () => Navigator.pop(context),
           ),
           const SizedBox(height: 12),
           CommissionSettlementListFilterBar(
@@ -115,15 +82,18 @@ class _CommissionSettlementFiltersSheetState
           const SizedBox(height: 10),
           Row(
             children: [
-              OutlinedButton(
-                onPressed: () => Navigator.pop(context, null),
-                child: const Text('Cancelar'),
+              Flexible(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context, null),
+                  child: const Text('Cancelar', textAlign: TextAlign.center),
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton(
                   onPressed: () => Navigator.pop(context, _draft),
-                  child: const Text('Aplicar filtros'),
+                  child: const Text('Aplicar filtros',
+                      textAlign: TextAlign.center),
                 ),
               ),
             ],

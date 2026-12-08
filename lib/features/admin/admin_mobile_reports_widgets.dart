@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/admin_glass_menu.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 
@@ -43,11 +44,12 @@ typedef AdminReportMetric = ({String label, String value, Color? color});
 
 class AdminReportMetrics extends StatelessWidget {
   const AdminReportMetrics(this.metrics,
-      {super.key, this.footer, this.separate = false});
+      {super.key, this.footer, this.separate = false, this.action});
 
   final List<AdminReportMetric> metrics;
   final AdminReportMetric? footer;
   final bool separate;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -103,6 +105,10 @@ class AdminReportMetrics extends StatelessWidget {
               color: theme.successBg,
               child: metric(total, emphasized: true),
             ),
+          if (action case final control?) ...[
+            Divider(height: 1, color: theme.borderSubtle),
+            Center(child: control),
+          ],
         ],
       ),
     );
@@ -134,6 +140,60 @@ class AdminReportToolbar extends StatelessWidget {
           );
         },
       );
+}
+
+class AdminMobilePeriodMenu<T> extends StatelessWidget {
+  const AdminMobilePeriodMenu({
+    super.key,
+    required this.label,
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+    this.dividerBefore,
+    this.enabled = true,
+  });
+
+  final String label;
+  final Map<T, String> options;
+  final T selected;
+  final ValueChanged<T> onSelected;
+  final T? dividerBefore;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    return AdminGlassMenu(
+      menuChildren: [
+        for (final option in options.entries) ...[
+          if (option.key == dividerBefore)
+            Divider(height: 9, color: theme.borderSubtle),
+          Semantics(
+            selected: option.key == selected,
+            child: MenuItemButton(
+              leadingIcon: SizedBox(
+                width: 17,
+                child: option.key == selected
+                    ? LucideIcon(LucideGlyph.check,
+                        size: 17, color: theme.brand)
+                    : null,
+              ),
+              onPressed: () => onSelected(option.key),
+              child: Text(option.value),
+            ),
+          ),
+        ],
+      ],
+      builder: (_, controller, __) => Semantics(
+        button: true,
+        child: InkWell(
+          onTap: enabled ? controller.open : null,
+          borderRadius: BorderRadius.circular(10),
+          child: AdminReportPeriodLabel(label),
+        ),
+      ),
+    );
+  }
 }
 
 class AdminReportPeriodLabel extends StatelessWidget {

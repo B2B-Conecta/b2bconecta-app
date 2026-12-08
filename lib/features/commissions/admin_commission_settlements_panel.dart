@@ -1,6 +1,7 @@
+import 'package:motolink_pro_app/core/layout/admin_glass_menu.dart';
+import 'package:motolink_pro_app/features/admin/admin_mobile_reports_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 
 import 'package:motolink_pro_app/core/utils/stored_file_page.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
@@ -21,6 +22,7 @@ import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
+import 'package:motolink_pro_app/core/widgets/admin_copy_notice.dart';
 import 'commission_settlement_fiscal.dart';
 import 'admin_tasa_bcv_card.dart';
 import 'commission_volume_tier_banner.dart';
@@ -33,6 +35,8 @@ import 'package:motolink_pro_app/features/admin/unified_action_dialog.dart';
 
 /// Alias de módulo para rutas admin (`/admin/commissions`).
 typedef CommissionsModule = AdminCommissionSettlementsPanel;
+
+enum _CommissionSection { cuts, income, settings }
 
 /// Admin: cortes semanales, facturación y cobro de comisiones B2B Conecta.
 class AdminCommissionSettlementsPanel extends StatefulWidget {
@@ -66,6 +70,7 @@ class _AdminCommissionSettlementsPanelState
   DateTime? _mobileWeek;
   bool _mobileAllWeeks = false;
   int _mobilePage = 0;
+  _CommissionSection _mobileSection = _CommissionSection.cuts;
   final _mobileScroll = ScrollController();
   final _mobileCutKeys = <String, GlobalKey>{};
 
@@ -131,6 +136,7 @@ class _AdminCommissionSettlementsPanelState
     setState(() {
       _filters = result;
       _searchController.text = result.searchQuery;
+      _tableResetKey++;
       if (widget.mobile) {
         _mobilePage = 0;
         if (result.weekScope != null) _mobileAllWeeks = true;
@@ -216,15 +222,24 @@ class _AdminCommissionSettlementsPanelState
   void _filterImportadorFromReport(String importadorId) {
     setState(() {
       _filters = _filters.copyWithImportadorId(importadorId);
-      _mobilePage = 0;
+      _showFilteredCutsFromReport();
     });
   }
 
   void _filterDocumentTypeFromReport(CommissionSettlementDocumentType type) {
     setState(() {
       _filters = _filters.copyWithDocumentType(type);
-      _mobilePage = 0;
+      _showFilteredCutsFromReport();
     });
+  }
+
+  void _showFilteredCutsFromReport() {
+    if (!widget.mobile) return;
+    _mobileSection = _CommissionSection.cuts;
+    _mobileAllWeeks = true;
+    _filters = _filters.copyWithWeekScope(null);
+    _mobilePage = 0;
+    if (_mobileScroll.hasClients) _mobileScroll.jumpTo(0);
   }
 
   Future<void> _load() async {
@@ -271,6 +286,7 @@ class _AdminCommissionSettlementsPanelState
     final row = _rows.where((cut) => cut.id == id).firstOrNull;
     if (row == null) return;
     setState(() {
+      _mobileSection = _CommissionSection.cuts;
       _mobileWeek = commissionSettlementDateOnly(row.periodStart);
       _mobileAllWeeks = false;
       _filters = const CommissionSettlementFilters();
@@ -940,12 +956,11 @@ class _AdminCommissionSettlementsPanelState
           '${l.precioTotalUsd},${l.comisionDevengadaUsd}',
         );
       }
-      await Clipboard.setData(ClipboardData(text: buf.toString()));
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Detalle del corte copiado al portapapeles (CSV).'),
-        ),
+      await copyWithAdminNotice(
+        context,
+        value: buf.toString(),
+        confirmation: 'Detalle del corte copiado en CSV',
       );
     } catch (e) {
       if (!mounted) return;
@@ -967,41 +982,17 @@ class _AdminCommissionSettlementsPanelState
     };
   }
 
-  Future<void> _pickMobileWeek() async {
-    final weeks = _mobileWeeks;
-    final selected = await showModalBottomSheet<int>(
-      context: context,
-      useRootNavigator: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-          top: false,
-          child: ListView(shrinkWrap: true, children: [
-            const Padding(
-                padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: AdminMobileTitle('Semana del corte')),
-            ListTile(
-                title: const Text('Todas las semanas'),
-                onTap: () => Navigator.pop(sheet, -1)),
-            for (var index = 0; index < weeks.length; index++)
-              ListTile(
-                selected: weeks[index] == _selectedMobileWeek,
-                title: Text(
-                    '${formatEsWeekRange(weeks[index])} · ${weeks[index].year}'),
-                onTap: () => Navigator.pop(sheet, index),
-              ),
-          ])),
-    );
-    if (!mounted || selected == null) return;
+  void _selectMobileWeek(DateTime? week) {
     setState(() {
-      _mobileAllWeeks = selected == -1;
-      _mobileWeek = _mobileAllWeeks ? null : weeks[selected];
+      _mobileAllWeeks = week == null;
+      _mobileWeek = week;
       _filters = _filters.copyWithWeekScope(null);
       _mobilePage = 0;
     });
   }
 
   Widget _buildMobile(B2BThemeExtension theme) {
+    final showCuts = _mobileSection == _CommissionSection.cuts;
     final rows = _mobileWeekRows;
     const pageSize = 10;
     final page =
@@ -1015,18 +1006,16 @@ class _AdminCommissionSettlementsPanelState
             .where((row) => commissionSettlementSameDate(row.periodStart, week))
             .toList();
     final pending = CommissionsKpiCards.compute(summaryRows).pendiente;
-    final dateButton = OutlinedButton(
-      onPressed: _loading || _busy ? null : _pickMobileWeek,
-      style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 46),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-      child: Row(children: [
-        const LucideIcon(LucideGlyph.calendar, size: 19),
-        const SizedBox(width: 9),
-        Expanded(child: Text(_mobilePeriodLabel)),
-        const LucideIcon(LucideGlyph.chevronDown, size: 17),
-      ]),
+    final dateButton = AdminMobilePeriodMenu<DateTime?>(
+      label: _mobilePeriodLabel,
+      selected: week,
+      enabled: !_loading && !_busy,
+      options: {
+        null: 'Todas las semanas',
+        for (final period in _mobileWeeks)
+          period: '${formatEsWeekRange(period)} · ${period.year}',
+      },
+      onSelected: _selectMobileWeek,
     );
 
     return Stack(children: [
@@ -1040,8 +1029,19 @@ class _AdminCommissionSettlementsPanelState
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  dateButton,
-                  const SizedBox(height: 10),
+                  AdminMobileChips<_CommissionSection>(
+                    options: const {
+                      _CommissionSection.cuts: 'Cortes',
+                      _CommissionSection.income: 'Ingresos',
+                      _CommissionSection.settings: 'Configuración',
+                    },
+                    value: _mobileSection,
+                    onChanged: (section) {
+                      setState(() => _mobileSection = section);
+                      if (_mobileScroll.hasClients) _mobileScroll.jumpTo(0);
+                    },
+                  ),
+                  const SizedBox(height: 12),
                   if (_loading && _rows.isEmpty)
                     const Padding(
                         padding: EdgeInsets.all(24),
@@ -1055,158 +1055,152 @@ class _AdminCommissionSettlementsPanelState
                               onPressed: _load,
                               child: const Text('Reintentar')),
                         ]),
-                  if (!_loading && _error == null || _rows.isNotEmpty)
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                          color: theme.brandContainer,
-                          borderRadius: BorderRadius.circular(13)),
-                      child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('Pendiente de cobro',
-                                    style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w800)),
-                                const SizedBox(height: 4),
-                                Text('REF ${formatRefAmount(pending)}',
-                                    style: const TextStyle(
-                                        fontSize: 25,
-                                        fontWeight: FontWeight.w800)),
-                              ])),
-                    ),
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    const Expanded(child: AdminMobileTitle('Cortes semanales')),
-                    IconButton(
-                        tooltip: 'Filtros de cortes',
-                        onPressed: _loading
-                            ? null
-                            : _openCommissionSettlementFiltersSheet,
-                        icon: Badge(
-                          isLabelVisible: _filters.hasActiveFilters,
-                          child: LucideIcon(LucideGlyph.slidersHorizontal,
-                              size: 19, color: theme.brand),
-                        )),
-                  ]),
-                  if (_filters.hasActiveFilters)
-                    Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton(
-                            onPressed: () => setState(() {
-                                  _filters =
-                                      const CommissionSettlementFilters();
-                                  _searchController.clear();
-                                  _mobilePage = 0;
-                                }),
-                            child: const Text('Quitar filtros'))),
-                  if (!_loading && _error == null && page.isEmpty)
-                    const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 14),
-                        child:
-                            Text('No hay cortes para este período y filtros.')),
-                  for (final row in page) ...[
-                    AdminMobileRow(
-                      key: _mobileCutKeys.putIfAbsent(row.id, GlobalKey.new),
-                      icon: LucideGlyph.store,
-                      title:
-                          row.importadorBusinessName?.trim().isNotEmpty == true
-                              ? row.importadorBusinessName!.trim()
-                              : 'Mayorista',
-                      subtitle: 'REF ${formatRefAmount(row.totalCobroUsd)}',
-                      badges: [
-                        AdminMobilePill(
-                          row.isBorrador
-                              ? 'Por facturar'
-                              : row.isEmitido && row.pagoEnRevision
-                                  ? 'Pago en revisión'
-                                  : row.isEmitido
-                                      ? 'Pendiente de pago'
-                                      : CommissionSettlementModel.statusLabelEs(
-                                          row.status),
-                          tone: row.isPagado
-                              ? AdminMobilePillTone.success
-                              : row.isAnulado
-                                  ? AdminMobilePillTone.neutral
-                                  : AdminMobilePillTone.warning,
-                        )
-                      ],
-                      onTap: () => _toggleSettlementExpand(row.id),
-                    ),
-                    if (_expandedSettlementIds.contains(row.id))
-                      Card(
-                          child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Text(row.periodLabelEs,
-                                        style: const TextStyle(
-                                            fontWeight: FontWeight.w700)),
-                                    if (row.invoiceReference
-                                            ?.trim()
-                                            .isNotEmpty ==
-                                        true)
-                                      Text(row.invoiceReference!),
-                                    const SizedBox(height: 8),
-                                    _settlementDetail(row),
-                                  ]))),
-                    const SizedBox(height: 6),
+                  if (showCuts) ...[
+                    Row(children: [
+                      Expanded(child: dateButton),
+                      const SizedBox(width: 8),
+                      Tooltip(
+                        message: 'Filtros de cortes',
+                        child: AdminReportFilterButton(
+                          activeCount: _activeFilterCount +
+                              (_filters.status != null ? 1 : 0) +
+                              (_filters.searchQuery.trim().isNotEmpty ? 1 : 0),
+                          onPressed: _loading || _busy
+                              ? null
+                              : _openCommissionSettlementFiltersSheet,
+                        ),
+                      ),
+                    ]),
+                    const SizedBox(height: 12),
+                    if ((!_loading && _error == null) || _rows.isNotEmpty) ...[
+                      AdminReportMetrics([
+                        (
+                          label: 'Pendiente de cobro',
+                          value: 'REF ${formatRefAmount(pending)}',
+                          color: theme.brand
+                        ),
+                      ], separate: true),
+                      const SizedBox(height: 14),
+                    ],
+                    const AdminReportTitle('Cortes semanales'),
+                    const SizedBox(height: 8),
+                    if (_filters.hasActiveFilters)
+                      Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                              onPressed: () => setState(() {
+                                    _filters =
+                                        const CommissionSettlementFilters();
+                                    _searchController.clear();
+                                    _mobilePage = 0;
+                                  }),
+                              child: const Text('Quitar filtros'))),
+                    if (!_loading && _error == null && page.isEmpty)
+                      const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 14),
+                          child: Text(
+                              'No hay cortes para este período y filtros.')),
+                    for (final row in page) ...[
+                      AdminMobileRow(
+                        key: _mobileCutKeys.putIfAbsent(row.id, GlobalKey.new),
+                        icon: LucideGlyph.store,
+                        title: row.importadorBusinessName?.trim().isNotEmpty ==
+                                true
+                            ? row.importadorBusinessName!.trim()
+                            : 'Mayorista',
+                        subtitle: 'REF ${formatRefAmount(row.totalCobroUsd)}',
+                        badges: [
+                          AdminMobilePill(
+                            row.isBorrador
+                                ? 'Por facturar'
+                                : row.isEmitido && row.pagoEnRevision
+                                    ? 'Pago en revisión'
+                                    : row.isEmitido
+                                        ? 'Pendiente de pago'
+                                        : CommissionSettlementModel
+                                            .statusLabelEs(row.status),
+                            tone: row.isPagado
+                                ? AdminMobilePillTone.success
+                                : row.isAnulado
+                                    ? AdminMobilePillTone.neutral
+                                    : AdminMobilePillTone.warning,
+                          )
+                        ],
+                        onTap: () => _toggleSettlementExpand(row.id),
+                      ),
+                      if (_expandedSettlementIds.contains(row.id))
+                        AdminReportSurface(
+                            child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Text(row.periodLabelEs,
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.w700)),
+                                      if (row.invoiceReference
+                                              ?.trim()
+                                              .isNotEmpty ==
+                                          true)
+                                        Text(row.invoiceReference!),
+                                      const SizedBox(height: 8),
+                                      _settlementDetail(row),
+                                    ]))),
+                      const SizedBox(height: 6),
+                    ],
+                    ListPageBar(
+                        total: rows.length,
+                        pageIndex: _mobilePage,
+                        pageSize: pageSize,
+                        compact: true,
+                        onPageIndex: (index) =>
+                            setState(() => _mobilePage = index)),
                   ],
-                  ListPageBar(
-                      total: rows.length,
-                      pageIndex: _mobilePage,
-                      pageSize: pageSize,
-                      compact: true,
-                      onPageIndex: (index) =>
-                          setState(() => _mobilePage = index)),
-                  if (!_loading && _error == null) ...[
-                    ExpansionTile(
-                        title: const Text('Indicadores e ingresos cobrados'),
-                        children: [
-                          CommissionsKpiCards(rows: _rows, tasaBcv: _tasaBcv),
-                          const SizedBox(height: 10),
-                          CommissionCollectedIncomeCard(
-                              key: ValueKey(
-                                  'admin-mobile-income-$_incomeCardEpoch'),
-                              isAdmin: true,
-                              tasaBcv: _tasaBcv,
-                              onOpenSettlement: _openSettlementFromReport,
-                              onFilterImportador: _filterImportadorFromReport,
-                              onFilterDocumentType:
-                                  _filterDocumentTypeFromReport),
-                        ]),
-                    ExpansionTile(
-                        title: const Text('Herramientas de comisiones'),
-                        children: [
-                          AdminTasaBcvCard(
-                              canEdit: AdminActionRules.canEditPlatformConfig(
-                                  viewerRole: widget.viewerRole),
-                              onRateChanged: (rate) {
-                                if (mounted) setState(() => _tasaBcv = rate);
-                              }),
-                          const SizedBox(height: 10),
-                          _RulesCard(
-                              defaultRatePct: _defaultRate * 100,
-                              volumeTiersSummary:
-                                  commissionVolumeTiersSummaryEs(_volumeTiers),
-                              canEditRates: _canEditRates,
-                              onEditRate: _busy ? null : _editDefaultRate,
-                              onEditImportadorRate:
-                                  _busy ? null : _editImportadorRate,
-                              onEditVolumeTiers:
-                                  _busy ? null : _editVolumeTiers),
-                          const SizedBox(height: 10),
-                          _GenerateCutsCta(
-                              busy: _busy,
-                              mobile: true,
-                              onGeneratePreviousWeek:
-                                  _busy ? null : _generatePreviousWeek,
-                              onGenerateCurrentWeek:
-                                  _busy ? null : _generateCurrentWeek),
-                        ]),
+                  if (!_loading &&
+                      _error == null &&
+                      _mobileSection == _CommissionSection.income) ...[
+                    const AdminReportTitle('Indicadores e ingresos'),
+                    const SizedBox(height: 10),
+                    CommissionsKpiCards(rows: _rows, tasaBcv: _tasaBcv),
+                    const SizedBox(height: 10),
+                    CommissionCollectedIncomeCard(
+                        key: ValueKey('admin-mobile-income-$_incomeCardEpoch'),
+                        isAdmin: true,
+                        tasaBcv: _tasaBcv,
+                        onOpenSettlement: _openSettlementFromReport,
+                        onFilterImportador: _filterImportadorFromReport,
+                        onFilterDocumentType: _filterDocumentTypeFromReport),
+                  ],
+                  if (!_loading &&
+                      _error == null &&
+                      _mobileSection == _CommissionSection.settings) ...[
+                    const AdminReportTitle('Configuración de comisiones'),
+                    const SizedBox(height: 10),
+                    AdminTasaBcvCard(
+                        canEdit: AdminActionRules.canEditPlatformConfig(
+                            viewerRole: widget.viewerRole),
+                        onRateChanged: (rate) {
+                          if (mounted) setState(() => _tasaBcv = rate);
+                        }),
+                    const SizedBox(height: 10),
+                    _RulesCard(
+                        defaultRatePct: _defaultRate * 100,
+                        volumeTiersSummary:
+                            commissionVolumeTiersSummaryEs(_volumeTiers),
+                        canEditRates: _canEditRates,
+                        onEditRate: _busy ? null : _editDefaultRate,
+                        onEditImportadorRate:
+                            _busy ? null : _editImportadorRate,
+                        onEditVolumeTiers: _busy ? null : _editVolumeTiers),
+                    const SizedBox(height: 10),
+                    _GenerateCutsCta(
+                        busy: _busy,
+                        mobile: true,
+                        onGeneratePreviousWeek:
+                            _busy ? null : _generatePreviousWeek,
+                        onGenerateCurrentWeek:
+                            _busy ? null : _generateCurrentWeek),
                   ],
                 ]),
           )),
@@ -1684,6 +1678,57 @@ class _RulesCard extends StatelessWidget {
     bool showAction = false,
   }) {
     final theme = B2BThemeExtension.of(context);
+    final description = Row(
+      children: [
+        LucideIcon(glyph, size: 16, color: theme.brand),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                  color: theme.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.3,
+                  color: theme.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    final action = showAction
+        ? OutlinedButton(
+            onPressed: onAction,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: theme.brand,
+              side: BorderSide(color: theme.borderStrong),
+              minimumSize: const Size(0, 38),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: Text(
+              actionLabel,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          )
+        : null;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
@@ -1691,57 +1736,23 @@ class _RulesCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: theme.borderSubtle),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          LucideIcon(glyph, size: 16, color: theme.brand),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
-                    color: theme.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontSize: 11,
-                    height: 1.3,
-                    color: theme.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (showAction)
-            OutlinedButton(
-              onPressed: onAction,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: theme.brand,
-                side: BorderSide(color: theme.borderStrong),
-                minimumSize: const Size(0, 38),
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              child: Text(
-                actionLabel,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-        ],
-      ),
+      child: action == null
+          ? description
+          : LayoutBuilder(builder: (context, constraints) {
+              final stack = constraints.maxWidth <
+                  MediaQuery.textScalerOf(context).scale(240);
+              if (stack) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [description, const SizedBox(height: 6), action],
+                );
+              }
+              return Row(children: [
+                Expanded(child: description),
+                const SizedBox(width: 8),
+                action,
+              ]);
+            }),
     );
   }
 }
@@ -1990,7 +2001,7 @@ class _ImportadorRateDialogState extends State<_ImportadorRateDialog> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DropdownButtonFormField<String>(
+          AdminGlassSelect<String>(
             value: _selectedId,
             isExpanded: true,
             decoration: InputDecoration(

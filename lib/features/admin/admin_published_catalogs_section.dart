@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/utils/bcv_base_price.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
+import 'package:motolink_pro_app/core/widgets/aliado_header_search.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_chrome.dart';
 import 'package:motolink_pro_app/features/catalog/catalog_filters.dart';
 import 'package:motolink_pro_app/features/catalog/part_model.dart';
@@ -22,6 +24,7 @@ class AdminPublishedCatalogsSection extends StatefulWidget {
     this.setProductActive,
     this.focusImporter,
     this.onCloseFocus,
+    this.mobilePage = false,
   });
 
   final Future<List<ImporterOption>> Function()? loadImporters;
@@ -41,6 +44,7 @@ class AdminPublishedCatalogsSection extends StatefulWidget {
   /// Abre directo el catálogo de un mayorista, sin el buscador de todos.
   final ImporterOption? focusImporter;
   final VoidCallback? onCloseFocus;
+  final bool mobilePage;
 
   static const pageSize = 40;
 
@@ -273,8 +277,7 @@ class _AdminPublishedCatalogsSectionState
         batch = rows.where((part) => !part.isActive).toList();
         matching = batch.length;
       } else {
-        final countFuture =
-            reset ? _fetchPublishedCount(selected.id) : null;
+        final countFuture = reset ? _fetchPublishedCount(selected.id) : null;
         batch = await _fetchProducts(
           importerId: selected.id,
           limit: AdminPublishedCatalogsSection.pageSize,
@@ -369,68 +372,105 @@ class _AdminPublishedCatalogsSectionState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 10, 14, 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (selected != null)
-                IconButton(
-                  tooltip: widget.onCloseFocus != null ? 'Volver' : 'Cambiar',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: _goBack,
-                  icon: LucideIcon(
-                    LucideGlyph.arrowLeft,
-                    size: 18,
-                    color: AdminUsersChrome.titleColor,
+        if (widget.mobilePage)
+          AdminMobileSectionHeader(
+            title: 'Catálogo del mayorista',
+            onBack: _goBack,
+            search: selected == null
+                ? null
+                : AliadoHeaderSearch(
+                    controller: _productSearchCtrl,
+                    hint: 'Buscar producto o SKU…',
+                    searchLabel: 'Buscar producto',
+                    onSearch: () =>
+                        FocusManager.instance.primaryFocus?.unfocus(),
+                    onClear: _productSearchCtrl.clear,
                   ),
-                )
-              else
-                const SizedBox(width: 6),
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(top: selected != null ? 8 : 4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: AdminUsersChrome.titleColor,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AdminUsersChrome.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+            actions: [
+              IconButton(
+                tooltip: 'Actualizar',
+                onPressed: selected == null || _loadingProducts
+                    ? null
+                    : () => _loadProducts(reset: true),
+                icon: const LucideIcon(LucideGlyph.refreshCw,
+                    size: 20, color: Colors.white),
               ),
-              if (selected != null)
-                IconButton(
-                  tooltip: 'Actualizar',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: _loadingProducts
-                      ? null
-                      : () => _loadProducts(reset: true),
-                  icon: LucideIcon(
-                    LucideGlyph.refreshCw,
-                    size: 16,
-                    color: AdminUsersChrome.muted,
-                  ),
-                ),
             ],
           ),
-        ),
+        if (widget.mobilePage)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AdminMobileTitle(title, fontSize: 17),
+                Text(subtitle),
+              ],
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 10, 14, 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (selected != null)
+                  IconButton(
+                    tooltip: widget.onCloseFocus != null ? 'Volver' : 'Cambiar',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _goBack,
+                    icon: LucideIcon(
+                      LucideGlyph.arrowLeft,
+                      size: 18,
+                      color: AdminUsersChrome.titleColor,
+                    ),
+                  )
+                else
+                  const SizedBox(width: 6),
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(top: selected != null ? 8 : 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: AdminUsersChrome.titleColor,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: AdminUsersChrome.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (selected != null)
+                  IconButton(
+                    tooltip: 'Actualizar',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _loadingProducts
+                        ? null
+                        : () => _loadProducts(reset: true),
+                    icon: LucideIcon(
+                      LucideGlyph.refreshCw,
+                      size: 16,
+                      color: AdminUsersChrome.muted,
+                    ),
+                  ),
+              ],
+            ),
+          ),
         Expanded(child: _body()),
       ],
     );
@@ -573,33 +613,34 @@ class _AdminPublishedCatalogsSectionState
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-          child: TextField(
-            controller: _productSearchCtrl,
-            style: const TextStyle(fontSize: 13),
-            decoration: AdminUsersChrome.field(
-              label: 'Buscar producto',
-              hint: 'Nombre, SKU o categoría…',
-            ).copyWith(
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 10,
-              ),
-              prefixIcon: Padding(
-                padding: EdgeInsets.only(left: 10, right: 6),
-                child: LucideIcon(
-                  LucideGlyph.search,
-                  size: 16,
-                  color: AdminUsersChrome.muted,
+        if (!widget.mobilePage)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            child: TextField(
+              controller: _productSearchCtrl,
+              style: const TextStyle(fontSize: 13),
+              decoration: AdminUsersChrome.field(
+                label: 'Buscar producto',
+                hint: 'Nombre, SKU o categoría…',
+              ).copyWith(
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
                 ),
+                prefixIcon: Padding(
+                  padding: EdgeInsets.only(left: 10, right: 6),
+                  child: LucideIcon(
+                    LucideGlyph.search,
+                    size: 16,
+                    color: AdminUsersChrome.muted,
+                  ),
+                ),
+                prefixIconConstraints:
+                    const BoxConstraints(minWidth: 36, minHeight: 36),
               ),
-              prefixIconConstraints:
-                  const BoxConstraints(minWidth: 36, minHeight: 36),
             ),
           ),
-        ),
         Expanded(child: _productBody()),
       ],
     );
@@ -665,6 +706,7 @@ class _AdminPublishedCatalogsSectionState
           : () => _loadProducts(reset: false),
       itemBuilder: (part) => _PublishedProductRow(
         part: part,
+        adminMobilePreview: widget.mobilePage,
         importerName: _selected?.businessName ?? '',
         zebra: part.id.hashCode.isOdd,
         busy: _busyProductId == part.id,
@@ -764,6 +806,7 @@ class _PublishedProductRow extends StatelessWidget {
     required this.busy,
     required this.enabled,
     required this.onToggleVisibility,
+    required this.adminMobilePreview,
   });
 
   final PartModel part;
@@ -772,12 +815,13 @@ class _PublishedProductRow extends StatelessWidget {
   final bool busy;
   final bool enabled;
   final VoidCallback onToggleVisibility;
+  final bool adminMobilePreview;
 
   @override
   Widget build(BuildContext context) {
     final sku = part.sku?.trim();
     final category = part.category?.trim();
-    final wide = MediaQuery.sizeOf(context).width >= 720;
+    final wide = !adminMobilePreview && MediaQuery.sizeOf(context).width >= 720;
 
     return Material(
       color: zebra ? AdminUsersChrome.zebra : AdminUsersChrome.rowEven,
@@ -788,7 +832,8 @@ class _PublishedProductRow extends StatelessWidget {
               : part.copyWith(ownerBusinessName: importerName);
           Navigator.of(context).push(
             MaterialPageRoute<void>(
-              builder: (_) => ProductDetailScreen(part: named),
+              builder: (_) => ProductDetailScreen(
+                  part: named, adminMobilePreview: adminMobilePreview),
             ),
           );
         },
@@ -944,18 +989,15 @@ class _CompactPriceState extends State<_CompactPrice> {
   Widget build(BuildContext context) {
     final currency = widget.ownerPagoSoloDivisas ? 'USD' : 'REF';
     final sale = widget.salePriceUsd;
-    final hasSale =
-        sale != null && sale > 0 && sale < widget.listPriceUsd;
+    final hasSale = sale != null && sale > 0 && sale < widget.listPriceUsd;
     final main = hasSale ? sale : widget.listPriceUsd;
     final bs = BcvBasePrice.bsForRef(main, _rate);
 
     return Align(
-      alignment:
-          widget.alignEnd ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: widget.alignEnd ? Alignment.centerRight : Alignment.centerLeft,
       child: Column(
-        crossAxisAlignment: widget.alignEnd
-            ? CrossAxisAlignment.end
-            : CrossAxisAlignment.start,
+        crossAxisAlignment:
+            widget.alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
@@ -1031,9 +1073,7 @@ class _ActionPill extends StatelessWidget {
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: enabled
-                  ? AdminUsersChrome.brand
-                  : AdminUsersChrome.muted,
+              color: enabled ? AdminUsersChrome.brand : AdminUsersChrome.muted,
             ),
           ),
         ),

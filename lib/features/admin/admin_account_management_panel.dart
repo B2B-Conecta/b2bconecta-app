@@ -554,12 +554,14 @@ class _AdminAccountManagementPanelState
                     color: AdminUsersChrome.brand,
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    'Rol de la cuenta',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AdminUsersChrome.muted,
+                  Flexible(
+                    child: Text(
+                      'Rol de la cuenta',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AdminUsersChrome.muted,
+                      ),
                     ),
                   ),
                 ],

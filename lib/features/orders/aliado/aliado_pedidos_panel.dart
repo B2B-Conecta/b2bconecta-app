@@ -110,18 +110,14 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
     super.dispose();
   }
 
-  String? _expandKeyForTransactionId(String id) =>
-      orderExpandKeyForNotification(_rows, id);
-
   void _onNotificationPedidosDeepLink() {
     _prepareAliadoFiltersForNotificationDeepLink();
     final expanded = _tryApplyExpandFromPendingNotification();
-    if (!expanded && !_loading) {
-      _load(silent: true);
-    } else if (!_loading) {
-      _load(silent: true);
+    if (expanded ||
+        MainShellTabController.peekPendingNotificationRelatedId() == null) {
+      MainShellTabController.consumePendingNotificationType();
     }
-    MainShellTabController.consumePendingNotificationType();
+    if (!_loading) _load(silent: true);
   }
 
   void _prepareAliadoFiltersForNotificationDeepLink() {
@@ -157,11 +153,17 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
   bool _tryApplyExpandFromPendingNotification() {
     final pending = MainShellTabController.peekPendingNotificationRelatedId();
     if (pending == null) return false;
-    final key = _expandKeyForTransactionId(pending);
-    if (key == null) return false;
+    final candidates =
+        MainShellTabController.peekPendingNotificationType() == 'morosidad'
+            ? _rows.where((row) => row.esPedidoMoroso).toList()
+            : _rows;
+    final match =
+        candidates.where((row) => row.id == pending.trim()).firstOrNull ??
+            findTransactionForNotificationRelatedId(candidates, pending);
+    if (match == null) return false;
     final openChat = MainShellTabController.consumePendingOpenOrderChat();
     MainShellTabController.consumePendingNotificationRelatedId();
-    setState(() => _expandedRequestId = key);
+    setState(() => _expandedRequestId = match.id);
     if (openChat) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -403,6 +405,9 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
       _expandedRequestId = _expandedRequestId == id ? null : id;
     });
   }
+
+  bool _isSelectedGroup(List<TransactionRequestModel> group) =>
+      group.any((line) => line.id == _expandedRequestId);
 
   Future<void> _abrirValoracionTrasCancelacionAliado(
     BuildContext context,
@@ -1162,8 +1167,9 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
     List<TransactionRequestModel> g, {
     bool workspaceDetail = false,
   }) {
-    final expandKey = checkoutGroupExpandKey(g);
     final primary = g.first;
+    final expanded = _isSelectedGroup(g);
+    final selectionId = expanded ? _expandedRequestId! : primary.id;
     final isMulti = g.length > 1;
     final checkoutGroupId = g.first.checkoutGroupId?.trim();
     final cgForBundle = (checkoutGroupId != null && checkoutGroupId.isNotEmpty)
@@ -1180,19 +1186,19 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
           : null,
       request: primary,
       checkoutGroupLines: isMulti ? g : null,
-      expanded: _expandedRequestId == expandKey,
-      onToggle: () => _toggleExpand(expandKey),
+      expanded: expanded,
+      onToggle: () => _toggleExpand(selectionId),
       statusLabel: isMulti ? _labelGrupo(g) : _label(primary),
       ratingBar: _aliadoRatingBarVisibleEnFicha(
         g,
-        expanded: _expandedRequestId == expandKey,
+        expanded: expanded,
       )
           ? _buildAliadoRatingBar(
               context,
               g,
               bundleCheckoutGroupId: cgForBundle,
               onExpandCard: isMulti && cgForBundle != null
-                  ? () => _toggleExpand(expandKey)
+                  ? () => _toggleExpand(selectionId)
                   : null,
             )
           : null,
@@ -1201,7 +1207,8 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
           ? () => _cancelarGrupoPendiente(context, g)
           : null,
       onCancelarProveedor: (chunk) => _cancelarGrupoPendiente(context, chunk),
-      cancelarSolicitudPendienteBusy: _cancelarBusyId == expandKey,
+      cancelarSolicitudPendienteBusy:
+          _cancelarBusyId == checkoutGroupExpandKey(g),
       expandedFooter: isMulti ? null : _orderCardFooter(context, g),
       multiImporterPanelBuilder: isMulti
           ? (ctx, chunk, idx, total) => _multiImporterPanelContent(
@@ -1366,7 +1373,9 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
                 detailOpen ? 0 : progress,
               ),
       groups: visibleGroups,
-      selectedKey: _expandedRequestId,
+      // Un checkout puede tener una tarjeta en curso y otra con líneas cerradas.
+      groupKey: (group) => group.first.id,
+      selectedKey: visibleGroups.where(_isSelectedGroup).firstOrNull?.first.id,
       onSelect: (key) {
         FocusScope.of(context).unfocus();
         setState(() => _expandedRequestId = key);

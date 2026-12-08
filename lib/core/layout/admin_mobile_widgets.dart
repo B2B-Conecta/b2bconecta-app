@@ -4,6 +4,7 @@ import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/scroll_compact_layout.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_home_header.dart';
+import 'package:motolink_pro_app/core/widgets/aliado_header_metrics.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_header_search.dart';
 import 'package:motolink_pro_app/core/widgets/b2b_header_title.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
@@ -174,6 +175,40 @@ class AdminMobileSectionHeader extends StatelessWidget {
       );
 }
 
+AppBar adminMobilePageAppBar(
+  BuildContext context,
+  String title, {
+  List<Widget> actions = const [],
+}) =>
+    AppBar(
+      backgroundColor: AliadoHomeHeader.surfaceColor(context),
+      foregroundColor: Colors.white,
+      titleTextStyle: const TextStyle(
+        color: Colors.white,
+        fontSize: 17,
+        fontWeight: FontWeight.w800,
+      ),
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      toolbarHeight: AliadoHeaderMetrics.toolbarHeight(context),
+      shape:
+          const RoundedRectangleBorder(borderRadius: AliadoHomeHeader.radius),
+      leading: IconButton(
+        tooltip: 'Volver',
+        onPressed: () => Navigator.maybePop(context),
+        icon: const LucideIcon(LucideGlyph.arrowLeft, size: 21),
+      ),
+      titleSpacing: 6,
+      title: B2bHeaderTitle(
+        title: Text(title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white)),
+      ),
+      actions: actions,
+    );
+
 class AdminMobileGroup extends StatelessWidget {
   const AdminMobileGroup({super.key, required this.children});
 
@@ -296,41 +331,60 @@ class AdminMobileChips<T> extends StatelessWidget {
   final double horizontalPadding;
 
   @override
+  Widget build(BuildContext context) => Wrap(
+        alignment: alignment,
+        spacing: 6,
+        runSpacing: 2,
+        children: [
+          for (final option in options.entries)
+            AdminMobileFilterChip(
+              label: option.value,
+              selected: option.key == value,
+              onPressed: enabled ? () => onChanged(option.key) : null,
+              horizontalPadding: horizontalPadding,
+            ),
+        ],
+      );
+}
+
+class AdminMobileFilterChip extends StatelessWidget {
+  const AdminMobileFilterChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onPressed,
+    this.horizontalPadding = 11,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback? onPressed;
+  final double horizontalPadding;
+
+  @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    return Wrap(
-      alignment: alignment,
-      spacing: 6,
-      runSpacing: 2,
-      children: [
-        for (final option in options.entries)
-          Semantics(
-            selected: option.key == value,
-            child: OutlinedButton(
-              onPressed: enabled ? () => onChanged(option.key) : null,
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 36),
-                padding: EdgeInsets.symmetric(
-                    horizontal: horizontalPadding, vertical: 5),
-                backgroundColor: option.key == value
-                    ? AppColors.primaryAction
-                    : theme.surfaceCard,
-                foregroundColor:
-                    option.key == value ? Colors.white : theme.textPrimary,
-                side: BorderSide(
-                    color: option.key == value
-                        ? AppColors.primaryAction
-                        : theme.borderStrong),
-                shape: const StadiumBorder(),
-                textStyle: Theme.of(context)
-                    .textTheme
-                    .labelLarge
-                    ?.copyWith(fontSize: 13, fontWeight: FontWeight.w700),
+    return Semantics(
+      selected: selected,
+      child: OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 36),
+          padding:
+              EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 5),
+          backgroundColor:
+              selected ? AppColors.primaryAction : theme.surfaceCard,
+          foregroundColor: selected ? Colors.white : theme.textPrimary,
+          side: BorderSide(
+              color: selected ? AppColors.primaryAction : theme.borderStrong),
+          shape: const StadiumBorder(),
+          textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
               ),
-              child: Text(option.value),
-            ),
-          ),
-      ],
+        ),
+        child: Text(label),
+      ),
     );
   }
 }

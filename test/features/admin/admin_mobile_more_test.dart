@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:motolink_pro_app/core/layout/admin_glass_menu.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -9,6 +8,9 @@ import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_nav.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
+import 'package:motolink_pro_app/core/layout/admin_glass_detail_dialog.dart';
+import 'package:motolink_pro_app/core/layout/admin_glass_menu.dart';
+import 'package:motolink_pro_app/core/widgets/chat_conversation_widgets.dart';
 import 'package:motolink_pro_app/core/layout/shell/shell_destination.dart';
 import 'package:motolink_pro_app/core/layout/shell/shell_nav_badge.dart';
 import 'package:motolink_pro_app/features/admin/admin_settings_hub.dart';
@@ -90,6 +92,41 @@ void main() {
 
       await open('Soporte');
       expect(find.text('Consulta de factura'), findsOneWidget);
+      await tester.tap(find.byTooltip('Más opciones de soporte').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(MenuItemButton, 'Por atender').hitTestable(),
+          findsOneWidget);
+      await tester.tap(find.widgetWithText(MenuItemButton, 'Por atender'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Nuevo reclamo').hitTestable());
+      await tester.pumpAndSettle();
+      final category = find.byType(AdminGlassSelect<String>).hitTestable();
+      await tester.tap(category);
+      await tester.pumpAndSettle();
+      await tester
+          .tap(find.widgetWithText(MenuItemButton, 'Pago').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Pago').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Cancelar').hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Consulta de factura').hitTestable());
+      await tester.pumpAndSettle();
+      expect(
+          tester.widget<Text>(find.text('Reclamo')).style?.color, Colors.white);
+      expect(tester.widget<ChatComposer>(find.byType(ChatComposer)).mobileStyle,
+          isTrue);
+      await tester.tap(find.byTooltip('Opciones del reclamo'));
+      await tester.pumpAndSettle();
+      await tester
+          .tap(find.widgetWithText(MenuItemButton, 'Datos del reclamo'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AdminGlassDetailDialog), findsOneWidget);
+      await tester.tap(find.text('Entendido').hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Volver').hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Todos').hitTestable());
+      await tester.pumpAndSettle();
       final search = find.widgetWithText(TextField, 'Buscar reclamo…');
       final tickets = find.byType(CustomScrollView).hitTestable();
       await tester.drag(tickets, const Offset(0, -230));
@@ -200,6 +237,7 @@ void main() {
       await tester.tap(find.text('#FA6B6E4C').hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('Detalle de valoración'), findsOneWidget);
+      expect(find.byType(AdminGlassDetailDialog), findsOneWidget);
       expect(find.text('Ocultar comentario'), findsOneWidget);
       await tester.tap(find.text('Cerrar'));
       await tester.pumpAndSettle();

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/admin_glass_menu.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
@@ -249,20 +250,20 @@ class _AdminSupportTicketsPanelState extends State<AdminSupportTicketsPanel> {
                             setState(() => _filter = filter)),
                     Row(children: [
                       const Expanded(child: AdminMobileTitle('Reclamos')),
-                      PopupMenuButton<_AdminSupportFilter?>(
+                      AdminGlassMenu.icon(
                         tooltip: 'Más opciones de soporte',
                         icon: const LucideIcon(LucideGlyph.ellipsis, size: 22),
-                        onSelected: (value) {
-                          if (value == null) return;
-                          setState(() => _filter = value);
-                        },
-                        itemBuilder: (_) => [
-                          const PopupMenuItem(
-                              value: _AdminSupportFilter.atencion,
-                              child: Text('Por atender')),
-                          const PopupMenuItem(
-                              value: _AdminSupportFilter.cerrados,
-                              child: Text('Resueltos')),
+                        menuChildren: [
+                          MenuItemButton(
+                            onPressed: () => setState(
+                                () => _filter = _AdminSupportFilter.atencion),
+                            child: const Text('Por atender'),
+                          ),
+                          MenuItemButton(
+                            onPressed: () => setState(
+                                () => _filter = _AdminSupportFilter.cerrados),
+                            child: const Text('Resueltos'),
+                          ),
                         ],
                       ),
                       IconButton(
@@ -1207,7 +1208,7 @@ class _AdminManualTicketDialogState extends State<_AdminManualTicketDialog> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DropdownButtonFormField<String>(
+          AdminGlassSelect<String>(
             value: _category,
             decoration: InputDecoration(
               labelText: 'Categoría',

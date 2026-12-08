@@ -44,11 +44,12 @@ typedef AdminReportMetric = ({String label, String value, Color? color});
 
 class AdminReportMetrics extends StatelessWidget {
   const AdminReportMetrics(this.metrics,
-      {super.key, this.footer, this.separate = false});
+      {super.key, this.footer, this.separate = false, this.action});
 
   final List<AdminReportMetric> metrics;
   final AdminReportMetric? footer;
   final bool separate;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +105,10 @@ class AdminReportMetrics extends StatelessWidget {
               color: theme.successBg,
               child: metric(total, emphasized: true),
             ),
+          if (action case final control?) ...[
+            Divider(height: 1, color: theme.borderSubtle),
+            Center(child: control),
+          ],
         ],
       ),
     );

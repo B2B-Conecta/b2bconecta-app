@@ -813,6 +813,19 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         viewer: _profile,
         section: _adminUsersSection,
         mobileVisible: usersVisible,
+        mobileCatalogHeader: mobileHomeHeader == null
+            ? null
+            : (search, onBack) => AdminHomeMobileHeader(
+                  sectionTitle: 'Catálogos publicados',
+                  search: search,
+                  onBack: onBack,
+                  onSearch: () =>
+                      FocusManager.instance.primaryFocus?.unfocus(),
+                  onMessages: _openMessagesInbox,
+                  onNotifications: _openNotificationCenter,
+                  unreadMessages: _notifications.unreadChatCount,
+                  unreadNotifications: _notifications.unreadCount,
+                ),
         mobileHeaderBuilder: mobileHomeHeader == null
             ? null
             : (search, openSearch, progress) => AdminHomeMobileHeader(

@@ -1,3 +1,6 @@
+import 'package:motolink_pro_app/core/layout/admin_glass_detail_dialog.dart';
+import 'package:motolink_pro_app/core/layout/admin_glass_menu.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
@@ -117,12 +120,12 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
   }
 
   Future<void> _showDetails() {
+    final glass = !_desktop && widget.isAdminView;
     return showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Datos del reclamo'),
-        scrollable: true,
-        content: Column(
+      barrierColor: glass ? Colors.black38 : null,
+      builder: (context) {
+        final content = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(_ticket.subject,
@@ -147,14 +150,23 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
               SelectableText(_ticket.relatedTransactionRequestId!),
             ],
           ],
-        ),
-        actions: [
+        );
+        final actions = [
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('Entendido'),
           ),
-        ],
-      ),
+        ];
+        return glass
+            ? AdminGlassDetailDialog(
+                title: 'Datos del reclamo', child: content, actions: actions)
+            : AlertDialog(
+                title: const Text('Datos del reclamo'),
+                scrollable: true,
+                content: content,
+                actions: actions,
+              );
+      },
     );
   }
 
@@ -195,8 +207,8 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_desktop && !widget.isAdminView && !widget.embedded) {
-      return _mobileCustomerDetail();
+    if (!_desktop && !widget.embedded) {
+      return _mobileDetail();
     }
     final theme = B2BThemeExtension.of(context);
     final uid = SupabaseService.currentUserId;
@@ -213,6 +225,37 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
             : theme.brandContainer);
     final desktop = _desktop;
     final webAdmin = desktop && widget.isAdminView;
+    final ticketMenu = PopupMenuButton<_SupportAction>(
+      tooltip: 'Opciones del reclamo',
+      enabled: !_closing,
+      onSelected: _onAction,
+      icon: LucideIcon(
+        LucideGlyph.slidersHorizontal,
+        size: 18,
+        color: theme.textSecondary,
+      ),
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          value: _SupportAction.refresh,
+          enabled: !_refreshing,
+          child: const Text('Actualizar conversación'),
+        ),
+        const PopupMenuItem(
+          value: _SupportAction.details,
+          child: Text('Datos del reclamo'),
+        ),
+        if (webAdmin)
+          const PopupMenuItem(
+            value: _SupportAction.dossier,
+            child: Text('Ir al expediente del usuario'),
+          ),
+        if (!_isClosed && (isOwner || widget.isAdminView))
+          const PopupMenuItem(
+            value: _SupportAction.close,
+            child: Text('Cerrar reclamo'),
+          ),
+      ],
+    );
     final roleLabel =
         _ticket.authorRole == 'importador' ? 'Mayorista' : 'Minorista';
 
@@ -372,37 +415,7 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
                 ),
               ),
             ),
-          PopupMenuButton<_SupportAction>(
-            tooltip: 'Opciones del reclamo',
-            enabled: !_closing,
-            onSelected: _onAction,
-            icon: LucideIcon(
-              LucideGlyph.slidersHorizontal,
-              size: 18,
-              color: theme.textSecondary,
-            ),
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: _SupportAction.refresh,
-                enabled: !_refreshing,
-                child: const Text('Actualizar conversación'),
-              ),
-              const PopupMenuItem(
-                value: _SupportAction.details,
-                child: Text('Datos del reclamo'),
-              ),
-              if (webAdmin)
-                const PopupMenuItem(
-                  value: _SupportAction.dossier,
-                  child: Text('Ir al expediente del usuario'),
-                ),
-              if (!_isClosed && (isOwner || widget.isAdminView))
-                const PopupMenuItem(
-                  value: _SupportAction.close,
-                  child: Text('Cerrar reclamo'),
-                ),
-            ],
-          ),
+          ticketMenu,
         ],
       ),
     );
@@ -470,31 +483,59 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
     );
   }
 
-  Widget _mobileCustomerDetail() {
+  Widget _mobileDetail() {
+    final admin = widget.isAdminView;
     final theme = B2BThemeExtension.of(context);
     final owner = SupabaseService.currentUserId == _ticket.createdBy;
     final status = _isClosed ? SupportTicketStatus.cerrado : _ticket.status;
     return Scaffold(
       backgroundColor: theme.background,
-      appBar: mobileSupportAppBar(context, 'Soporte B2B Conecta',
-          avatar: true,
-          actions: [
-            PopupMenuButton<_SupportAction>(
+      appBar: admin
+          ? adminMobilePageAppBar(context, 'Reclamo', actions: [
+              AdminGlassMenu.icon(
                 tooltip: 'Opciones del reclamo',
                 enabled: !_closing,
-                onSelected: _onAction,
-                icon: const MaterialLucideIcon(Icons.more_vert, color: Colors.white),
-                itemBuilder: (_) => [
-                      PopupMenuItem(
-                          value: _SupportAction.refresh,
-                          enabled: !_refreshing,
-                          child: const Text('Actualizar conversación')),
-                      if (owner && !_isClosed)
-                        const PopupMenuItem(
-                            value: _SupportAction.close,
-                            child: Text('Cerrar reclamo')),
-                    ]),
-          ]),
+                icon: const LucideIcon(LucideGlyph.ellipsis,
+                    size: 20, color: Colors.white),
+                menuChildren: [
+                  MenuItemButton(
+                    onPressed: _refreshing
+                        ? null
+                        : () => _onAction(_SupportAction.refresh),
+                    child: const Text('Actualizar conversación'),
+                  ),
+                  MenuItemButton(
+                    onPressed: () => _onAction(_SupportAction.details),
+                    child: const Text('Datos del reclamo'),
+                  ),
+                  if (!_isClosed)
+                    MenuItemButton(
+                      onPressed: () => _onAction(_SupportAction.close),
+                      child: const Text('Cerrar reclamo'),
+                    ),
+                ],
+              )
+            ])
+          : mobileSupportAppBar(context, 'Soporte B2B Conecta',
+              avatar: true,
+              actions: [
+                  PopupMenuButton<_SupportAction>(
+                      tooltip: 'Opciones del reclamo',
+                      enabled: !_closing,
+                      onSelected: _onAction,
+                      icon: const MaterialLucideIcon(Icons.more_vert,
+                          color: Colors.white),
+                      itemBuilder: (_) => [
+                            PopupMenuItem(
+                                value: _SupportAction.refresh,
+                                enabled: !_refreshing,
+                                child: const Text('Actualizar conversación')),
+                            if (owner && !_isClosed)
+                              const PopupMenuItem(
+                                  value: _SupportAction.close,
+                                  child: Text('Cerrar reclamo')),
+                          ]),
+                ]),
       body: SafeArea(
           top: false,
           child: LayoutBuilder(
@@ -524,6 +565,16 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
                                   style: const TextStyle(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w700)),
+                              if (admin) ...[
+                                const SizedBox(height: 3),
+                                Text(
+                                  _ticket.creatorDisplayName,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color: theme.textSecondary, fontSize: 13),
+                                ),
+                              ],
                               const SizedBox(height: 8),
                               Wrap(
                                   spacing: 8,
@@ -591,8 +642,10 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
                         child: SupportTicketThreadSection(
                       key: ValueKey('stm-${_ticket.id}'),
                       ticketId: _ticket.id,
-                      canReplyAsOwner: owner,
-                      canReplyAsAdmin: false,
+                      canReplyAsOwner: owner && !admin,
+                      canReplyAsAdmin: admin,
+                      counterpartName:
+                          admin ? _ticket.creatorDisplayName : null,
                       isTicketClosed: _isClosed,
                       refreshVersion: _refreshVersion,
                       onThreadChanged: () => _reloadTicket(),

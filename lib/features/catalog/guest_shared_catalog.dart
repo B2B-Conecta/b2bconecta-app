@@ -513,7 +513,7 @@ class _GuestStoreProductCard extends StatelessWidget {
                 ],
                 const SizedBox(height: 6),
                 CatalogProductPriceDisplay(
-                  listPriceUsd: part.precio,
+                  listPriceUsd: part.publishedListPriceUsd,
                   salePriceUsd: part.salePriceUsd,
                   quantity: part.minOrderQtyEffective,
                   ownerPagoSoloDivisas: part.ownerPagoSoloDivisas,

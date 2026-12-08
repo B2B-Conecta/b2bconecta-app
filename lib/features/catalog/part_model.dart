@@ -45,6 +45,7 @@ class PartModel {
     this.ownerCatalogVerifiedAt,
     this.ownerCatalogPublishAsPlatform = false,
     this.ownerSourceSupplierSegmentation = false,
+    this.ownerPlatformCatalogMarkupPct = 0,
     this.sourceSupplierName,
     this.priceBs,
     this.salePriceUsd,
@@ -172,8 +173,18 @@ class PartModel {
   /// Admin: segmentación interna por proveedor tercero.
   final bool ownerSourceSupplierSegmentation;
 
+  /// % global de publicación bajo catálogo plataforma (`profiles.platform_catalog_markup_pct`).
+  final double ownerPlatformCatalogMarkupPct;
+
   /// Origen interno (`products.source_supplier_name`).
   final String? sourceSupplierName;
+
+  /// Precio de lista efectivo para tiendas (base + % plataforma si aplica).
+  double get publishedListPriceUsd {
+    final pct = ownerPlatformCatalogMarkupPct;
+    if (!ownerCatalogPublishAsPlatform || pct <= 0) return precio;
+    return ((precio * (1 + pct / 100)) * 10000).round() / 10000;
+  }
 
   bool get isCatalogFeatured {
     final until = ownerCatalogFeaturedUntil;
@@ -304,12 +315,13 @@ class PartModel {
   }
 
   /// Precio unitario para aliado sin markup broker (legacy; preferir [precioUnitarioParaAliado]).
-  double get precioFinalUnitario => BrokerPricing.finalUnitPrice(precio);
+  double get precioFinalUnitario =>
+      BrokerPricing.finalUnitPrice(publishedListPriceUsd);
 
   /// Precio de venta al aliado (cascada E4 + valla; sin tramo volumen si [quantity] = 1 en grid).
   double precioUnitarioParaAliado({int quantity = 1}) =>
       ProductCatalogPricing.aliadoUnitRef(
-        listPriceUsd: precio,
+        listPriceUsd: publishedListPriceUsd,
         discountRules: discountRules,
         quantity: quantity,
         campaignDiscountPercent: activeCampaignDiscountPercent,
@@ -348,6 +360,12 @@ class PartModel {
     final sourceSegmentation = _parseBool(
       ownerProfile?['source_supplier_segmentation'],
     );
+    final markupRaw = ownerProfile?['platform_catalog_markup_pct'];
+    final markupPct = (markupRaw is num
+            ? markupRaw.toDouble()
+            : double.tryParse(markupRaw?.toString() ?? '') ?? 0)
+        .clamp(0, 500)
+        .toDouble();
     final sourceFromColumn = _nullableText(json['source_supplier_name']);
     final customFields = parseProductCustomFieldsJson(json['custom_fields']);
     final sourceFromCustom = _nullableText(
@@ -382,6 +400,7 @@ class PartModel {
       ownerCatalogFeaturedUntil: featuredUntil,
       ownerCatalogVerifiedAt: verifiedAt,
       ownerCatalogPublishAsPlatform: publishAsPlatform,
+      ownerPlatformCatalogMarkupPct: markupPct,
       ownerSourceSupplierSegmentation: sourceSegmentation,
       sourceSupplierName: sourceFromColumn ?? sourceFromCustom,
       ownerPagoSoloDivisas: soloDivisas,
@@ -457,6 +476,7 @@ class PartModel {
     DateTime? ownerCatalogVerifiedAt,
     bool? ownerCatalogPublishAsPlatform,
     bool? ownerSourceSupplierSegmentation,
+    double? ownerPlatformCatalogMarkupPct,
     String? sourceSupplierName,
     double? salePriceUsd,
     Map<String, dynamic>? discountRules,
@@ -518,6 +538,8 @@ class PartModel {
           this.ownerCatalogPublishAsPlatform,
       ownerSourceSupplierSegmentation: ownerSourceSupplierSegmentation ??
           this.ownerSourceSupplierSegmentation,
+      ownerPlatformCatalogMarkupPct: ownerPlatformCatalogMarkupPct ??
+          this.ownerPlatformCatalogMarkupPct,
       sourceSupplierName: sourceSupplierName ?? this.sourceSupplierName,
       salePriceUsd: salePriceUsd ?? this.salePriceUsd,
       discountRules: discountRules ?? this.discountRules,

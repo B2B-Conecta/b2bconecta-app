@@ -62,6 +62,7 @@ class ProfileModel {
     this.catalogVerifiedAt,
     this.catalogPublishAsPlatform = false,
     this.sourceSupplierSegmentation = false,
+    this.platformCatalogMarkupPct = 0,
     this.referralCode,
     this.referredByProfileId,
     this.referredByExternalId,
@@ -232,6 +233,12 @@ class ProfileModel {
 
   /// Admin: segmentar por proveedor tercero en carga masiva / inventario / ajustes.
   final bool sourceSupplierSegmentation;
+
+  /// % sobre precio base al publicar bajo permisos de catálogo plataforma.
+  final double platformCatalogMarkupPct;
+
+  bool get hasPlatformCatalogPermissions =>
+      catalogPublishAsPlatform || sourceSupplierSegmentation;
 
   bool get hasMinOrderAmount => minOrderAmountRef > 0;
 
@@ -638,6 +645,10 @@ class ProfileModel {
       catalogPublishAsPlatform: _parseBool(json['catalog_publish_as_platform']),
       sourceSupplierSegmentation:
           _parseBool(json['source_supplier_segmentation']),
+      platformCatalogMarkupPct:
+          (_asDoubleNullable(json['platform_catalog_markup_pct']) ?? 0)
+              .clamp(0, 500)
+              .toDouble(),
       referralCode: _text(json['referral_code']),
       referredByProfileId: _text(json['referred_by_profile_id']),
       referredByExternalId: _text(json['referred_by_external_id']),

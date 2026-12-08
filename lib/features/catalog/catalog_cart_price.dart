@@ -36,7 +36,7 @@ class CatalogCartPrice extends StatelessWidget {
           final line = CartProductActions.lineFor(part, service);
           final product = line?.part ?? part;
           return CatalogProductPriceDisplay(
-              listPriceUsd: product.precio,
+              listPriceUsd: product.publishedListPriceUsd,
               salePriceUsd: product.salePriceUsd,
               discountRules: product.discountRules,
               campaignDiscountPercent: product.activeCampaignDiscountPercent,

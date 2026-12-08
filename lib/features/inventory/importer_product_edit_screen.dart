@@ -57,6 +57,8 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
   bool _exportingLabel = false;
   bool _pagoSoloDivisas = false;
   bool _sourceSegmentation = false;
+  bool _publishAsPlatform = false;
+  double _platformMarkupPct = 0;
   late final TextEditingController _sourceSupplierController;
   Map<String, dynamic> _customFields = const {};
 
@@ -143,6 +145,9 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
       setState(() {
         _pagoSoloDivisas = profile?.pagoSoloDivisas ?? false;
         _sourceSegmentation = profile?.sourceSupplierSegmentation ?? false;
+        _publishAsPlatform = profile?.catalogPublishAsPlatform ?? false;
+        _platformMarkupPct =
+            (profile?.platformCatalogMarkupPct ?? 0).clamp(0, 500);
       });
     } catch (_) {
       // Conserva el valor por defecto (modo REF + Bs).
@@ -605,6 +610,14 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
         return null;
       },
     );
+    final basePreview = parsePreviewMoney(_priceController.text);
+    final publishedPreview = basePreview == null
+        ? null
+        : (!_publishAsPlatform || _platformMarkupPct <= 0)
+            ? basePreview
+            : ((basePreview * (1 + _platformMarkupPct / 100)) * 10000)
+                    .round() /
+                10000;
     final priceDetails = <Widget>[
       if (!_pagoSoloDivisas) ...[
         TextFormField(
@@ -632,7 +645,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
         gap,
       ],
       ImporterProductPricePreview(
-        listPriceUsd: parsePreviewMoney(_priceController.text),
+        listPriceUsd: publishedPreview,
         salePriceUsd: _pagoSoloDivisas
             ? null
             : parsePreviewMoney(_salePriceController.text),

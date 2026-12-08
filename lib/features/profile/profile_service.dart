@@ -35,6 +35,23 @@ class ProfileService {
     }).eq('id', uid).select('id').single();
   }
 
+  /// % de publicación global (permisos de catálogo plataforma).
+  /// El envío incluido/aparte se gestiona solo en Política de envío.
+  static Future<void> updateMyPlatformCatalogCommercial({
+    required double markupPct,
+  }) async {
+    if (!markupPct.isFinite || markupPct < 0 || markupPct > 500) {
+      throw ArgumentError('Indique un porcentaje entre 0 y 500.');
+    }
+    await SupabaseAccess.client.rpc(
+      'importador_set_platform_catalog_commercial',
+      params: <String, dynamic>{
+        'p_markup_pct': markupPct,
+        'p_envio_tipo': null,
+      },
+    );
+  }
+
   static RealtimeChannel subscribeToMyProfileAccess({
     required void Function() onAccessActive,
   }) {

@@ -1574,7 +1574,7 @@ class _PromoProductPickTile extends StatelessWidget {
                       const SizedBox(height: 4),
                     ],
                     CatalogProductPriceDisplay(
-                      listPriceUsd: part.precio,
+                      listPriceUsd: part.publishedListPriceUsd,
                       salePriceUsd: part.salePriceUsd,
                       quantity: fixedQuantity ?? part.minOrderQtyEffective,
                       ownerPagoSoloDivisas: part.ownerPagoSoloDivisas,

@@ -278,7 +278,7 @@ class CatalogService {
 
   static String _catalogProfileSelect(CatalogFilters filters) {
     const rep =
-        'rating_avg_received_rolling100, rating_count_received_rolling100, catalog_paid_orders_30d, min_order_amount_ref, min_order_currency, min_order_units, catalog_featured_until, catalog_verified_at, catalog_publish_as_platform, source_supplier_segmentation';
+        'rating_avg_received_rolling100, rating_count_received_rolling100, catalog_paid_orders_30d, min_order_amount_ref, min_order_currency, min_order_units, catalog_featured_until, catalog_verified_at, catalog_publish_as_platform, source_supplier_segmentation, platform_catalog_markup_pct';
     final embed = _catalogNeedsProfileInner(filters)
         ? '$_ownerProfileEmbed!inner'
         : _ownerProfileEmbed;

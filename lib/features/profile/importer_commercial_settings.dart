@@ -7,6 +7,7 @@ import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/cart/min_order_currency.dart';
 import 'package:motolink_pro_app/features/payments/importer_accepted_pago_metodos_section.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
+import 'importer_platform_catalog_commercial_card.dart';
 import 'profile_model.dart';
 import 'profile_service.dart';
 
@@ -248,6 +249,14 @@ class _ImporterCommercialSettingsState
             onChanged: widget.onChanged,
           ),
         ),
+      if (widget.profile.hasPlatformCatalogPermissions) ...[
+        SizedBox(height: desktop ? 16 : 12),
+        ImporterPlatformCatalogCommercialCard(
+          profile: widget.profile,
+          onChanged: widget.onChanged,
+          wrapInMobileCard: !desktop,
+        ),
+      ],
       SizedBox(height: desktop ? 16 : 12),
       ImporterAcceptedPagoMetodosSection(
         profile: widget.profile,

@@ -848,7 +848,7 @@ class _PublishedProductRow extends StatelessWidget {
                     if (!wide) ...[
                       const SizedBox(height: 4),
                       _CompactPrice(
-                        listPriceUsd: part.precio,
+                        listPriceUsd: part.publishedListPriceUsd,
                         salePriceUsd: part.salePriceUsd,
                         ownerPagoSoloDivisas: part.ownerPagoSoloDivisas,
                       ),
@@ -861,7 +861,7 @@ class _PublishedProductRow extends StatelessWidget {
                 SizedBox(
                   width: 110,
                   child: _CompactPrice(
-                    listPriceUsd: part.precio,
+                    listPriceUsd: part.publishedListPriceUsd,
                     salePriceUsd: part.salePriceUsd,
                     ownerPagoSoloDivisas: part.ownerPagoSoloDivisas,
                     alignEnd: true,

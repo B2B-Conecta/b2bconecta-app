@@ -26,7 +26,7 @@ class ProductDetailPurchaseSummary extends StatelessWidget {
         const SizedBox(height: 12),
         ProductStockSummary(part: part, inline: true),
         CatalogProductOfferChips(
-          listPriceUsd: part.precio,
+          listPriceUsd: part.publishedListPriceUsd,
           salePriceUsd: part.salePriceUsd,
           discountRules: part.discountRules,
           campaignDiscountPercent: part.activeCampaignDiscountPercent,

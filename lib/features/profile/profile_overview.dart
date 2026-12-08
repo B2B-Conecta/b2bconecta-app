@@ -508,7 +508,9 @@ class ProfileOverview extends StatelessWidget {
       context,
       Icons.storefront_outlined,
       'Configuración comercial',
-      'Pedido mínimo y pagos',
+      profile.hasPlatformCatalogPermissions
+          ? 'Mínimo, publicación y pagos'
+          : 'Pedido mínimo y pagos',
       () => _open(
         context,
         'Configuración comercial',

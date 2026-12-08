@@ -1338,7 +1338,7 @@ extension on _AliadoHomeDashboardState {
         usdColor: Theme.of(context).brightness == Brightness.dark
             ? AppColors.successGreen
             : const Color(0xFF00A859),
-        listPriceUsd: part.precio,
+        listPriceUsd: part.publishedListPriceUsd,
         salePriceUsd: part.salePriceUsd,
         discountRules: part.discountRules,
         campaignDiscountPercent: part.activeCampaignDiscountPercent,

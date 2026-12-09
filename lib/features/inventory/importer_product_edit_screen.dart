@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
@@ -1000,7 +1001,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
         maxLines: 3,
       ),
       const SizedBox(height: 12),
-      DropdownButtonFormField<String>(
+      GlassDropdownFormField<String>(
         value: _categoryFamily,
         isExpanded: true,
         decoration: _dec('Categoría'),
@@ -1021,7 +1022,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
       ),
       if (_categoryFamily != null) ...[
         const SizedBox(height: 12),
-        DropdownButtonFormField<String>(
+        GlassDropdownFormField<String>(
           key: ValueKey(_categoryFamily),
           value: _subcategory ?? '',
           isExpanded: true,

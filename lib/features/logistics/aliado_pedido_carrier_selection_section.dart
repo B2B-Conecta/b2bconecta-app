@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
@@ -639,7 +640,7 @@ class _CarrierOptionCard extends StatelessWidget {
                 ),
                 if (carrier.drivers.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  DropdownButtonFormField<String?>(
+                  GlassDropdownFormField<String?>(
                     value: selectedDriverId,
                     decoration: const InputDecoration(
                       labelText: 'Conductor (opcional)',

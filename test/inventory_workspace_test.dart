@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -293,9 +294,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Filtrar productos'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.tap(find.byType(GlassDropdownFormField<String>));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Coronas especiales').last);
+    await tester.tap(find.widgetWithText(
+      CheckedPopupMenuItem<DropdownMenuItem<String>>,
+      'Coronas especiales',
+    ));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Aplicar filtros'));
     await tester.pumpAndSettle();

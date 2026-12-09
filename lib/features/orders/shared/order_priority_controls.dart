@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_quick_filter.dart';
@@ -136,7 +137,7 @@ class OrderPriorityControls extends StatelessWidget {
             child: Row(children: chips),
           );
     final sortLabel = pendingFirst ? 'Pendientes primero' : 'Orden habitual';
-    final sort = PopupMenuButton<bool>(
+    final sort = GlassPopupMenuButton<bool>(
       tooltip: 'Ordenar pedidos',
       initialValue: pendingFirst,
       onSelected: onSort,

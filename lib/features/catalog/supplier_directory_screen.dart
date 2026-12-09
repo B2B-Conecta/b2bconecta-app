@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -119,7 +120,7 @@ class _SupplierDirectoryScreenState extends State<SupplierDirectoryScreen> {
                           Text('Filtrar proveedores',
                               style: Theme.of(context).textTheme.titleLarge),
                           const SizedBox(height: 20),
-                          DropdownButtonFormField<String>(
+                          GlassDropdownFormField<String>(
                               value: state,
                               isExpanded: true,
                               decoration:
@@ -133,7 +134,7 @@ class _SupplierDirectoryScreenState extends State<SupplierDirectoryScreen> {
                               ],
                               onChanged: (v) => update(() => state = v)),
                           const SizedBox(height: 16),
-                          DropdownButtonFormField<String>(
+                          GlassDropdownFormField<String>(
                               value: category,
                               isExpanded: true,
                               decoration:

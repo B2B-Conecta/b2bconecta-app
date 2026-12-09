@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -899,7 +900,7 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
                           })),
                   if (_chosen[id]?.id == carrier.id &&
                       carrier.drivers.isNotEmpty)
-                    DropdownButtonFormField<String>(
+                    GlassDropdownFormField<String>(
                         key: ValueKey('driver-$id-${carrier.id}'),
                         value: _drivers[id],
                         isExpanded: true,

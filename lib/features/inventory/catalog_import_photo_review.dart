@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
@@ -690,11 +691,10 @@ class _RolePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    return PopupMenuButton<int>(
+    return GlassPopupMenuButton<int>(
       tooltip: 'Rol de la foto',
       enabled: enabled,
       padding: EdgeInsets.zero,
-      offset: const Offset(0, 36),
       onSelected: onSelected,
       itemBuilder: (context) => [
         for (var value = 1; value <= kMaxProductImages; value++)

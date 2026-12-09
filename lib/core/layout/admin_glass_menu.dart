@@ -47,7 +47,7 @@ class AdminGlassMenu extends StatelessWidget {
         padding: const WidgetStatePropertyAll(EdgeInsets.zero),
       ),
       menuChildren: [
-        _GlassMenuSurface(
+        GlassMenuSurface(
           alignment: alignment,
           child: maxContentHeight == null
               ? _menuContent()
@@ -71,8 +71,13 @@ class AdminGlassMenu extends StatelessWidget {
       );
 }
 
-class _GlassMenuSurface extends StatelessWidget {
-  const _GlassMenuSurface({required this.child, required this.alignment});
+/// Shared appearance and entrance for anchored menus across the app.
+class GlassMenuSurface extends StatelessWidget {
+  const GlassMenuSurface({
+    super.key,
+    required this.child,
+    required this.alignment,
+  });
 
   final Widget child;
   final AlignmentGeometry alignment;

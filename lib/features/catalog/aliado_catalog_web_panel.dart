@@ -1,3 +1,5 @@
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import '../onboarding/retailer_induction.dart';
 import 'dart:async';
 
@@ -1193,7 +1195,7 @@ class _Picker extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
     final items = value != null && !options.contains(value) ? [value!, ...options] : options;
-    return DropdownButtonFormField<String?>(
+    return GlassDropdownFormField<String?>(
       value: value,
       isExpanded: true,
       hint: Text(hint, style: TextStyle(fontSize: 13, color: theme.textMuted)),
@@ -1240,7 +1242,7 @@ class _SortMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    return PopupMenuButton<CatalogSortMode>(
+    return GlassPopupMenuButton<CatalogSortMode>(
       tooltip: 'Ordenar por',
       onSelected: onSelected,
       itemBuilder: (context) => [

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -349,13 +350,19 @@ void main() {
     }
     await tester.tap(find.byTooltip('Filtros de proveedores'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.tap(find.byType(GlassDropdownFormField<String>).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Carabobo').last);
+    await tester.tap(find.widgetWithText(
+      CheckedPopupMenuItem<DropdownMenuItem<String>>,
+      'Carabobo',
+    ));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<String>).last);
+    await tester.tap(find.byType(GlassDropdownFormField<String>).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Frenos / Pastillas').last);
+    await tester.tap(find.widgetWithText(
+      CheckedPopupMenuItem<DropdownMenuItem<String>>,
+      'Frenos / Pastillas',
+    ));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Aplicar filtros'));
     await tester.pumpAndSettle();

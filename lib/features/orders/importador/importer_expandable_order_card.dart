@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
@@ -774,7 +775,7 @@ class ImporterExpandableOrderCard extends StatelessWidget {
             ),
           ),
           if (canCancelByImporter && onCancelByImporter != null)
-            PopupMenuButton<String>(
+            GlassPopupMenuButton<String>(
               tooltip: 'Más opciones del pedido',
               enabled: !cancelBusy,
               onSelected: (_) => onCancelByImporter!(),

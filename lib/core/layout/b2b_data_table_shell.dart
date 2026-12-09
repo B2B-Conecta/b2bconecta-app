@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -457,14 +458,8 @@ class B2bDataRowActionsMenu extends StatelessWidget {
         ),
       );
     }
-    return PopupMenuButton<String>(
+    return GlassPopupMenuButton<String>(
       tooltip: tooltip,
-      offset: const Offset(0, 8),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: theme.borderStrong),
-      ),
-      color: theme.dialogSurface,
       onSelected: onSelected,
       itemBuilder: (context) => [
         for (final a in actions)

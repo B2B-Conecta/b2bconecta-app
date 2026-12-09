@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 
@@ -527,7 +528,7 @@ class _OrderMotolinkThreadSectionState
 
   Widget _attachmentMenu() {
     final theme = B2BThemeExtension.of(context);
-    return PopupMenuButton<_ChatAttachment>(
+    return GlassPopupMenuButton<_ChatAttachment>(
       tooltip: 'Adjuntar foto o video',
       enabled: !_sending && !_pickingAttachment,
       icon: MaterialLucideIcon(Icons.attach_file_rounded, color: theme.textSecondary),
@@ -551,7 +552,7 @@ class _OrderMotolinkThreadSectionState
     );
   }
 
-  Widget _chatMenu() => PopupMenuButton<_ChatAction>(
+  Widget _chatMenu() => GlassPopupMenuButton<_ChatAction>(
       tooltip: 'Opciones del chat',
       onSelected: _handleChatAction,
       itemBuilder: (context) => [

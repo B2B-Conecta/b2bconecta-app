@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -442,7 +443,7 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
           child: Padding(
               padding: const EdgeInsets.all(10),
               child: Row(children: [
-                PopupMenuButton<String>(
+                GlassPopupMenuButton<String>(
                   tooltip: 'Adjuntar foto o video',
                   icon: const LucideIcon(LucideGlyph.paperclip, size: 20),
                   enabled: contact != null && !sending && !picking,

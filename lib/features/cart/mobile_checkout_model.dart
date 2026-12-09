@@ -1,4 +1,5 @@
 import '../catalog/product_catalog_pricing.dart';
+import '../../core/utils/ves_amount_format.dart';
 import '../logistics/importer_carrier_model.dart';
 import '../orders/shared/order_return_rules.dart';
 import 'cart_service.dart';
@@ -14,6 +15,19 @@ double checkoutUnitPrice(CartLine line, {required bool payUsd}) {
           discountRules: line.part.discountRules,
           ownerPagoSoloDivisas: line.part.ownerPagoSoloDivisas)
       : line.precioUnitarioAliadoRef;
+}
+
+String? checkoutBolivaresUnavailable(List<CartLine> lines, double? rate) {
+  if (lines.any((line) => line.isCombo)) {
+    return 'Este combo se paga solo en divisas (USD).';
+  }
+  if (lines.any((line) => line.part.ownerPagoSoloDivisas)) {
+    return 'Este proveedor solo acepta USD.';
+  }
+  if ((rate ?? 0) <= 0) {
+    return 'El pago en bolívares está deshabilitado porque falta la tasa BCV.';
+  }
+  return null;
 }
 
 class MobileCheckoutSubmission {
@@ -66,6 +80,14 @@ class MobileSupplierTotals {
   late final double refProducts, products, usdOffer, credit;
   double get net => (products - credit).clamp(0.0, double.infinity);
   double get usdSavings => (refProducts - usdOffer).clamp(0.0, double.infinity);
+
+  String? get usdSavingsMessage {
+    if (usdSavings <= 0.009) return null;
+    final amount = formatRefAmount(usdSavings);
+    return payUsd
+        ? 'Ahorro aplicado: $amount USD.'
+        : 'Ahorra $amount USD si pagas en divisas.';
+  }
 }
 
 /// Shipping quotes are USD and remain estimates, independently of product REF.

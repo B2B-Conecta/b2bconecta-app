@@ -778,6 +778,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         mobileHeaderBuilder: mobileHomeHeader == null
             ? null
             : (search, openSearch, progress) => AdminHomeMobileHeader(
+                  sectionTitle: 'Pedidos',
                   search: search,
                   onSearch: openSearch,
                   searchLabel: 'Abrir búsqueda de pedidos',
@@ -807,7 +808,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           setState(() => _adminReportsSection = section);
         },
       ),
-      AdminOrderRatingsPanel(mobile: mobileHomeHeader != null, onMobileBack: _leaveAdminMoreDestination),
+      AdminOrderRatingsPanel(
+        mobile: mobileHomeHeader != null,
+        onMobileBack: _leaveAdminMoreDestination,
+      ),
       AdminCommissionSettlementsPanel(viewerRole: _profile.role, mobile: mobileHomeHeader != null),
       AdminUsersHubPanel(
         viewer: _profile,
@@ -1123,6 +1127,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           primaryIndices: _adminPrimaryIndices,
           onSelect: _onAdminDestinationSelected,
           onOpenAccountMenu: () => _openAccountSettings(showOverview: true),
+          onSignOut: AuthService.signOut,
           navBadges: _adminShellBadges,
           resolveNavBadge: _adminShellBadges?.badgeFor,
         ),

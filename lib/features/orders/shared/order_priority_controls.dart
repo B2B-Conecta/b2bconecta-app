@@ -1,6 +1,8 @@
 import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/admin_glass_menu.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_quick_filter.dart';
 import 'order_list_colors.dart';
 import 'order_list_entry.dart';
@@ -26,6 +28,7 @@ class OrderPriorityControls extends StatelessWidget {
       required this.pendingFirst,
       required this.onSort,
       this.compact = false,
+      this.glassSort = false,
       this.pendingLabel = 'Por gestionar'});
   final PedidosListScope scope;
   final ValueChanged<PedidosListScope> onScope;
@@ -35,6 +38,7 @@ class OrderPriorityControls extends StatelessWidget {
   final bool pendingFirst;
   final ValueChanged<bool> onSort;
   final bool compact;
+  final bool glassSort;
   final String pendingLabel;
 
   @override
@@ -75,8 +79,8 @@ class OrderPriorityControls extends StatelessWidget {
             selected: selected,
             onSelected: (_) => tap(),
             showCheckmark: false,
-            avatar:
-                MaterialLucideIcon(icon, size: 17, color: selected ? tone : colors.secondary),
+            avatar: MaterialLucideIcon(icon,
+                size: 17, color: selected ? tone : colors.secondary),
             selectedColor: tone.withOpacity(.12),
             backgroundColor: colors.surface,
             side: BorderSide(
@@ -137,36 +141,71 @@ class OrderPriorityControls extends StatelessWidget {
             child: Row(children: chips),
           );
     final sortLabel = pendingFirst ? 'Pendientes primero' : 'Orden habitual';
-    final sort = GlassPopupMenuButton<bool>(
-      tooltip: 'Ordenar pedidos',
-      initialValue: pendingFirst,
-      onSelected: onSort,
-      itemBuilder: (_) => [
-        CheckedPopupMenuItem(
-            value: true,
-            checked: pendingFirst,
-            child: const Text('Pendientes primero')),
-        CheckedPopupMenuItem(
-            value: false,
-            checked: !pendingFirst,
-            child: const Text('Orden habitual')),
-      ],
-      child: compact
-          ? Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: AliadoSortLabel(label: sortLabel),
-            )
-          : Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                MaterialLucideIcon(Icons.swap_vert, size: 18, color: colors.secondary),
-                const SizedBox(width: 5),
-                Text(sortLabel,
-                    style: TextStyle(fontSize: 12, color: colors.secondary)),
-                const SizedBox(width: 4),
-                MaterialLucideIcon(Icons.expand_more, size: 18, color: colors.secondary),
-              ])),
-    );
+    final sort = glassSort
+        ? AdminGlassMenu(
+            menuChildren: [
+              for (final value in [true, false])
+                Semantics(
+                  selected: value == pendingFirst,
+                  child: MenuItemButton(
+                    leadingIcon: SizedBox(
+                      width: 17,
+                      child: value == pendingFirst
+                          ? const LucideIcon(LucideGlyph.check, size: 17)
+                          : null,
+                    ),
+                    onPressed: () => onSort(value),
+                    child:
+                        Text(value ? 'Pendientes primero' : 'Orden habitual'),
+                  ),
+                ),
+            ],
+            builder: (_, controller, __) => Semantics(
+              button: true,
+              label: 'Ordenar pedidos',
+              child: InkWell(
+                onTap: controller.open,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: AliadoSortLabel(label: sortLabel),
+                ),
+              ),
+            ),
+          )
+        : GlassPopupMenuButton<bool>(
+            tooltip: 'Ordenar pedidos',
+            initialValue: pendingFirst,
+            onSelected: onSort,
+            itemBuilder: (_) => [
+              CheckedPopupMenuItem(
+                  value: true,
+                  checked: pendingFirst,
+                  child: const Text('Pendientes primero')),
+              CheckedPopupMenuItem(
+                  value: false,
+                  checked: !pendingFirst,
+                  child: const Text('Orden habitual')),
+            ],
+            child: compact
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: AliadoSortLabel(label: sortLabel),
+                  )
+                : Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      MaterialLucideIcon(Icons.swap_vert,
+                          size: 18, color: colors.secondary),
+                      const SizedBox(width: 5),
+                      Text(sortLabel,
+                          style:
+                              TextStyle(fontSize: 12, color: colors.secondary)),
+                      const SizedBox(width: 4),
+                      MaterialLucideIcon(Icons.expand_more,
+                          size: 18, color: colors.secondary),
+                    ])),
+          );
     return LayoutBuilder(builder: (context, constraints) {
       if (constraints.maxWidth < 1000 ||
           MediaQuery.textScalerOf(context).scale(12) > 17) {

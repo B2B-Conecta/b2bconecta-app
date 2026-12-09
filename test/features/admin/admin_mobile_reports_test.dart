@@ -286,6 +286,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Campaña vigente'), findsOneWidget);
       expect(find.text('Campaña futura'), findsOneWidget);
+      await tester.tap(find.text('Nueva campaña').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Guardar campaña').hitTestable(), findsOneWidget);
+      await tester.tap(find.byTooltip('Cerrar').hitTestable());
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Activas'));
       await tester.pumpAndSettle();
       expect(find.text('Campaña futura'), findsNothing);

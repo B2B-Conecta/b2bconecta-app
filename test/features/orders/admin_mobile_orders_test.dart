@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/features/orders/shared/orders_list_heading.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -217,6 +218,7 @@ void main() {
           body: AdminOrdersPanel(
             mobileHeaderBuilder: (search, open, progress) =>
                 AdminHomeMobileHeader(
+              sectionTitle: 'Pedidos',
               onSearch: open,
               onMessages: () {},
               onNotifications: () {},
@@ -229,8 +231,29 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
+      expect(
+          find.descendant(
+              of: find.byType(AdminHomeMobileHeader),
+              matching: find.text('Pedidos')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(OrdersListHeading),
+              matching: find.text('Pedidos')),
+          findsNothing);
       expect(find.text('Por gestionar'), findsOneWidget);
       expect(find.byType(AdminMobileOrderSummary), findsNWidgets(2));
+      await tester.tap(find.byTooltip('Filtros de pedidos'));
+      await tester.pumpAndSettle();
+      final filters = find.byType(BottomSheet);
+      expect(find.text('Filtrar pedidos'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Pago Móvil'), findsOneWidget);
+      final done = find.descendant(
+          of: filters, matching: find.widgetWithText(FilledButton, 'Listo'));
+      await tester.ensureVisible(done);
+      await tester.tap(done);
+      await tester.pumpAndSettle();
+      expect(filters, findsNothing);
       await tester.enterText(find.byType(TextField), 'ACEITE-003');
       await tester.pumpAndSettle();
 

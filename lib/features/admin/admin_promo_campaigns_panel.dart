@@ -1,3 +1,5 @@
+import 'package:motolink_pro_app/core/layout/admin_glass_menu.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_quick_filter.dart';
@@ -100,7 +102,7 @@ class _AdminPromoCampaignsPanelState extends State<AdminPromoCampaignsPanel> {
   Future<void> _openEditor({PromoCampaignModel? existing}) async {
     final saved = await showAdaptiveAdminSheet<bool>(
       context: context,
-      showDragHandle: false,
+      showDragHandle: !isAdminDesktopLayout(context),
       desktopMaxWidth: 920,
       builder: (ctx, _) => _PromoCampaignEditorSheet(
         existing: existing,
@@ -305,8 +307,7 @@ class _AdminPromoCampaignsPanelState extends State<AdminPromoCampaignsPanel> {
                             ),
                             const SizedBox(height: 16),
                             FilledButton.icon(
-                              onPressed:
-                                  _saving ? null : () => _openEditor(),
+                              onPressed: _saving ? null : () => _openEditor(),
                               icon: LucideIcon(
                                 LucideGlyph.megaphone,
                                 size: 18,
@@ -421,10 +422,10 @@ class _AdminPromoCampaignsPanelState extends State<AdminPromoCampaignsPanel> {
     final theme = B2BThemeExtension.of(context);
     final rows = switch (_mobileFilter) {
       _MobileCampaignFilter.all => _rows,
-      _MobileCampaignFilter.active => _rows
-          .where((c) => c.isActive && c.isScheduleLive).toList(),
-      _MobileCampaignFilter.scheduled => _rows
-          .where((c) => c.adminScheduleSealLabel == 'Programada').toList(),
+      _MobileCampaignFilter.active =>
+        _rows.where((c) => c.isActive && c.isScheduleLive).toList(),
+      _MobileCampaignFilter.scheduled =>
+        _rows.where((c) => c.adminScheduleSealLabel == 'Programada').toList(),
     };
     final bottom = MediaQuery.paddingOf(context).bottom;
     return Column(
@@ -439,10 +440,13 @@ class _AdminPromoCampaignsPanelState extends State<AdminPromoCampaignsPanel> {
               child: FilledButton.icon(
                 onPressed: _saving ? null : () => _openEditor(),
                 style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10)),
                 ),
-                icon: const LucideIcon(LucideGlyph.plus, size: 17, color: Colors.white),
+                icon: const LucideIcon(LucideGlyph.plus,
+                    size: 17, color: Colors.white),
                 label: const Text('Nueva campaña', textAlign: TextAlign.center),
               ),
             ),
@@ -475,9 +479,10 @@ class _AdminPromoCampaignsPanelState extends State<AdminPromoCampaignsPanel> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: EdgeInsets.fromLTRB(12, 16, 12, bottom + 16),
                     children: [
-                      Text(_rows.isEmpty
-                          ? 'Aún no hay campañas.'
-                          : 'No hay campañas con este estado.',
+                      Text(
+                          _rows.isEmpty
+                              ? 'Aún no hay campañas.'
+                              : 'No hay campañas con este estado.',
                           style: TextStyle(color: theme.textSecondary)),
                     ],
                   ),
@@ -503,11 +508,13 @@ class _AdminPromoCampaignsPanelState extends State<AdminPromoCampaignsPanel> {
     final theme = B2BThemeExtension.of(context);
     final sponsor = campaign.isThirdParty
         ? campaign.advertiserName
-        : _importers.where((o) => o.id == campaign.importadorId)
-            .map((o) => o.businessName).firstOrNull;
+        : _importers
+            .where((o) => o.id == campaign.importadorId)
+            .map((o) => o.businessName)
+            .firstOrNull;
     final schedule = campaign.adminScheduleSealLabel;
-    final status = schedule == 'En vitrina'
-        ? 'Activa' : schedule ?? 'Desactivada';
+    final status =
+        schedule == 'En vitrina' ? 'Activa' : schedule ?? 'Desactivada';
     final live = status == 'Activa';
     final image = campaign.imageUrlForWidth(390);
     final imageSize = MediaQuery.sizeOf(context).width >= 360 ? 96.0 : 76.0;
@@ -528,8 +535,10 @@ class _AdminPromoCampaignsPanelState extends State<AdminPromoCampaignsPanel> {
                   borderRadius: BorderRadius.circular(8),
                   child: SizedBox.square(
                     dimension: imageSize,
-                    child: image.isEmpty ? placeholder
-                        : Image.network(image, fit: BoxFit.cover,
+                    child: image.isEmpty
+                        ? placeholder
+                        : Image.network(image,
+                            fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => placeholder),
                   ),
                 ),
@@ -539,33 +548,45 @@ class _AdminPromoCampaignsPanelState extends State<AdminPromoCampaignsPanel> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(campaign.internalTitle,
-                          style: TextStyle(color: theme.textPrimary,
-                              fontSize: 15, fontWeight: FontWeight.w800)),
-                      Text([
-                        campaign.isBanner ? 'Banner' : 'Pop-up',
-                        if (sponsor != null && sponsor.isNotEmpty) sponsor,
-                      ].join(' · '), style: TextStyle(color: theme.textSecondary, fontSize: 12)),
+                          style: TextStyle(
+                              color: theme.textPrimary,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800)),
+                      Text(
+                          [
+                            campaign.isBanner ? 'Banner' : 'Pop-up',
+                            if (sponsor != null && sponsor.isNotEmpty) sponsor,
+                          ].join(' · '),
+                          style: TextStyle(
+                              color: theme.textSecondary, fontSize: 12)),
                       const SizedBox(height: 4),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
                           color: live ? theme.successBg : theme.brandContainer,
                           borderRadius: BorderRadius.circular(9),
                         ),
-                        child: Text(status, style: TextStyle(
-                          fontSize: 11, fontWeight: FontWeight.w700,
-                          color: live ? theme.successFg : theme.brand,
-                        )),
+                        child: Text(status,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: live ? theme.successFg : theme.brand,
+                            )),
                       ),
                       const SizedBox(height: 3),
-                      Text([
-                        if (campaign.opensCombo) 'Combo',
-                        if (status == 'Programada')
-                          _formatPromoDate(campaign.startsAt)
-                        else
-                          '${_formatPromoDate(campaign.startsAt)} – ${_formatPromoDate(campaign.endsAt)}',
-                      ].join(' · '),
-                          style: TextStyle(fontSize: 12, color: theme.textSecondary)),
+                      Text(
+                          [
+                            if (campaign.opensCombo) 'Combo',
+                            if (campaign.comboPriceUsd case final price?)
+                              '${price.toStringAsFixed(2)} USD',
+                            if (status == 'Programada')
+                              _formatPromoDate(campaign.startsAt)
+                            else
+                              '${_formatPromoDate(campaign.startsAt)} – ${_formatPromoDate(campaign.endsAt)}',
+                          ].join(' · '),
+                          style: TextStyle(
+                              fontSize: 12, color: theme.textSecondary)),
                     ],
                   ),
                 ),
@@ -573,24 +594,20 @@ class _AdminPromoCampaignsPanelState extends State<AdminPromoCampaignsPanel> {
             ),
           ),
         ),
-        PopupMenuButton<String>(
+        AdminGlassMenu.icon(
           tooltip: 'Gestionar campaña',
           enabled: !_saving,
           icon: const LucideIcon(LucideGlyph.ellipsisVertical, size: 18),
-          onSelected: (value) async {
-            switch (value) {
-              case 'edit':
-                await _openEditor(existing: campaign);
-              case 'toggle':
-                await _toggleActive(campaign);
-              case 'delete':
-                await _delete(campaign);
-            }
-          },
-          itemBuilder: (_) => [
-            const PopupMenuItem(value: 'edit', child: Text('Editar')),
-            PopupMenuItem(value: 'toggle', child: Text(campaign.isActive ? 'Desactivar' : 'Activar')),
-            const PopupMenuItem(value: 'delete', child: Text('Eliminar')),
+          menuChildren: [
+            MenuItemButton(
+                onPressed: () => _openEditor(existing: campaign),
+                child: const Text('Editar')),
+            MenuItemButton(
+                onPressed: () => _toggleActive(campaign),
+                child: Text(campaign.isActive ? 'Desactivar' : 'Activar')),
+            MenuItemButton(
+                onPressed: () => _delete(campaign),
+                child: const Text('Eliminar')),
           ],
         ),
       ]),
@@ -729,8 +746,8 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
     _startsAt = e?.startsAt ?? DateTime(now.year, now.month, now.day);
     // Fin inclusivo del día (23:59:59 local) para que el RPC por calendario Caracas
     // y el filtro `ends_at` no caduquen a medianoche del último día.
-    final defaultEnd = DateTime(now.year, now.month, now.day)
-        .add(const Duration(days: 30));
+    final defaultEnd =
+        DateTime(now.year, now.month, now.day).add(const Duration(days: 30));
     _endsAt = e?.endsAt ??
         DateTime(defaultEnd.year, defaultEnd.month, defaultEnd.day, 23, 59, 59);
     if (e?.endsAt != null &&
@@ -876,18 +893,14 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
         context: context,
         imageBytes: checked.bytes,
         mobile: mobile,
-        aspectRatio: isPopup
-            ? PromoPopupCreativeSpec.aspect(mobile: mobile)
-            : null,
-        minWidth: isPopup
-            ? PromoPopupCreativeSpec.minWidth(mobile: mobile)
-            : null,
-        minHeight: isPopup
-            ? PromoPopupCreativeSpec.minHeight(mobile: mobile)
-            : null,
-        recommended: isPopup
-            ? PromoPopupCreativeSpec.recommended(mobile: mobile)
-            : null,
+        aspectRatio:
+            isPopup ? PromoPopupCreativeSpec.aspect(mobile: mobile) : null,
+        minWidth:
+            isPopup ? PromoPopupCreativeSpec.minWidth(mobile: mobile) : null,
+        minHeight:
+            isPopup ? PromoPopupCreativeSpec.minHeight(mobile: mobile) : null,
+        recommended:
+            isPopup ? PromoPopupCreativeSpec.recommended(mobile: mobile) : null,
         ratioLabel: isPopup ? (mobile ? '4:5' : '3:2') : null,
       );
       if (cropped == null || !mounted) return;
@@ -1071,7 +1084,8 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
       final badPct = !isCombo &&
           selected.where((id) {
             final raw = _productPctCtrls[id]?.text ?? '';
-            return !PromoCampaignModel.isBlankOrValidProductDiscountOverride(raw);
+            return !PromoCampaignModel.isBlankOrValidProductDiscountOverride(
+                raw);
           }).isNotEmpty;
       final badQty = isCombo &&
           selected.any((id) {
@@ -1081,7 +1095,8 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
               if (p.id == id) product = p;
             }
             return qty == null ||
-                qty < 1 || qty > 999999 ||
+                qty < 1 ||
+                qty > 999999 ||
                 qty > (product?.stockForSale ?? 0);
           });
       if (badPct) {
@@ -1177,582 +1192,586 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
       return buildDesktopPromoEditor(context);
     }
     final bottom = MediaQuery.of(context).viewInsets.bottom;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 8, 20, bottom + 20),
-      child: SingleChildScrollView(
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottom),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!isAdminDesktopLayout(context))
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 8),
-                  decoration: BoxDecoration(
-                    color: AppColors.borderSubtle,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.existing == null
-                        ? 'Nueva campaña'
-                        : 'Editar campaña',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 18,
+            AdminMobileSheetTitle(
+              widget.existing == null ? 'Nueva campaña' : 'Editar campaña',
+              onClose: _saving ? null : _close,
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: _internalTitleCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Título interno (admin)',
+                        border: OutlineInputBorder(),
+                      ),
                     ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Cerrar',
-                  onPressed: _saving ? null : _close,
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            TextField(
-              controller: _internalTitleCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Título interno (admin)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _displayTitleCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Texto visible (opcional)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              value: _sponsorType,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Patrocinador',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                DropdownMenuItem(
-                  value: PromoCampaignModel.sponsorImportador,
-                  child: _promoDropdownLabel(
-                      'Proveedor (catálogo tienda minorista)'),
-                ),
-                DropdownMenuItem(
-                  value: PromoCampaignModel.sponsorTercero,
-                  child: _promoDropdownLabel('Tercero (valla publicitaria)'),
-                ),
-              ],
-              onChanged: _onSponsorTypeChanged,
-            ),
-            if (_isThirdParty) ...[
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String>(
-                value: _audience,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Audiencia',
-                  border: OutlineInputBorder(),
-                ),
-                items: [
-                  DropdownMenuItem(
-                    value: PromoCampaignModel.audienceAliado,
-                    child: _promoDropdownLabel('Solo tiendas minoristas'),
-                  ),
-                  DropdownMenuItem(
-                    value: PromoCampaignModel.audienceImportador,
-                    child: _promoDropdownLabel('Solo importadores'),
-                  ),
-                  DropdownMenuItem(
-                    value: PromoCampaignModel.audienceAmbos,
-                    child: _promoDropdownLabel(
-                        'Tiendas tiendas minoristas e importadores'),
-                  ),
-                ],
-                onChanged: (v) => setState(() => _audience = v ?? _audience),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _advertiserNameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Nombre del anunciante',
-                  hintText: 'Ej. Agencia Rápido Express',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              value: _type,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Tipo',
-                border: OutlineInputBorder(),
-              ),
-              items: [
-                DropdownMenuItem(
-                  value: PromoCampaignModel.typeBanner,
-                  child: _promoDropdownLabel('Banner'),
-                ),
-                DropdownMenuItem(
-                  value: PromoCampaignModel.typePopup,
-                  child: _promoDropdownLabel('Pop-up'),
-                ),
-              ],
-              onChanged: (v) => setState(() => _type = v ?? _type),
-            ),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              value: _actionType,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                labelText: 'Acción al tocar',
-                border: OutlineInputBorder(),
-              ),
-              items: _isThirdParty
-                  ? [
-                      DropdownMenuItem(
-                        value: PromoCampaignModel.actionExternalUrl,
-                        child: _promoDropdownLabel('Abrir enlace externo'),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _displayTitleCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Texto visible (opcional)',
+                        border: OutlineInputBorder(),
                       ),
-                      DropdownMenuItem(
-                        value: PromoCampaignModel.actionNone,
-                        child: _promoDropdownLabel('Solo informativa'),
+                    ),
+                    const SizedBox(height: 10),
+                    AdminGlassSelect<String>(
+                      value: _sponsorType,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Patrocinador',
+                        border: OutlineInputBorder(),
                       ),
-                    ]
-                  : [
-                      DropdownMenuItem(
-                        value: PromoCampaignModel.actionFilterImporter,
-                        child: _promoDropdownLabel('Filtrar proveedor'),
+                      items: [
+                        DropdownMenuItem(
+                          value: PromoCampaignModel.sponsorImportador,
+                          child: _promoDropdownLabel(
+                              'Proveedor (catálogo tienda minorista)'),
+                        ),
+                        DropdownMenuItem(
+                          value: PromoCampaignModel.sponsorTercero,
+                          child: _promoDropdownLabel(
+                              'Tercero (valla publicitaria)'),
+                        ),
+                      ],
+                      onChanged: _onSponsorTypeChanged,
+                    ),
+                    if (_isThirdParty) ...[
+                      const SizedBox(height: 10),
+                      AdminGlassSelect<String>(
+                        value: _audience,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Audiencia',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: [
+                          DropdownMenuItem(
+                            value: PromoCampaignModel.audienceAliado,
+                            child:
+                                _promoDropdownLabel('Solo tiendas minoristas'),
+                          ),
+                          DropdownMenuItem(
+                            value: PromoCampaignModel.audienceImportador,
+                            child: _promoDropdownLabel('Solo importadores'),
+                          ),
+                          DropdownMenuItem(
+                            value: PromoCampaignModel.audienceAmbos,
+                            child: _promoDropdownLabel(
+                                'Tiendas tiendas minoristas e importadores'),
+                          ),
+                        ],
+                        onChanged: (v) =>
+                            setState(() => _audience = v ?? _audience),
                       ),
-                      DropdownMenuItem(
-                        value: PromoCampaignModel.actionOpenStore,
-                        child: _promoDropdownLabel('Vitrina del proveedor'),
-                      ),
-                      DropdownMenuItem(
-                        value: PromoCampaignModel.actionOpenProduct,
-                        child: _promoDropdownLabel('Producto(s) específico(s)'),
-                      ),
-                      DropdownMenuItem(
-                        value: PromoCampaignModel.actionOpenCombo,
-                        child: _promoDropdownLabel('Combo (cantidades y monto en divisa)'),
-                      ),
-                      DropdownMenuItem(
-                        value: PromoCampaignModel.actionNone,
-                        child: _promoDropdownLabel('Solo informativa'),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _advertiserNameCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Nombre del anunciante',
+                          hintText: 'Ej. Agencia Rápido Express',
+                          border: OutlineInputBorder(),
+                        ),
                       ),
                     ],
-              onChanged: (v) {
-                setState(() {
-                  _actionType = v ?? _actionType;
-                  if (!_usesProducts) {
-                    _selectedProductIds.clear();
-                    _products = const [];
-                  }
-                });
-                if (_usesProducts) {
-                  _loadPublishedProducts();
-                }
-              },
-            ),
-            if (_needsImporter) ...[
-              const SizedBox(height: 10),
-              DropdownButtonFormField<String?>(
-                value: _importadorId,
-                isExpanded: true,
-                decoration: const InputDecoration(
-                  labelText: 'Proveedor',
-                  border: OutlineInputBorder(),
-                ),
-                items: [
-                  const DropdownMenuItem<String?>(
-                    value: null,
-                    child: Text('Seleccione…'),
-                  ),
-                  if (_importadorId != null &&
-                      _importadorId!.isNotEmpty &&
-                      !widget.importers.any((o) => o.id == _importadorId))
-                    DropdownMenuItem<String?>(
-                      value: _importadorId,
-                      child: _promoDropdownLabel('Proveedor asignado'),
+                    const SizedBox(height: 10),
+                    AdminGlassSelect<String>(
+                      value: _type,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Tipo',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: [
+                        DropdownMenuItem(
+                          value: PromoCampaignModel.typeBanner,
+                          child: _promoDropdownLabel('Banner'),
+                        ),
+                        DropdownMenuItem(
+                          value: PromoCampaignModel.typePopup,
+                          child: _promoDropdownLabel('Pop-up'),
+                        ),
+                      ],
+                      onChanged: (v) => setState(() => _type = v ?? _type),
                     ),
-                  ...widget.importers.map(
-                    (o) => DropdownMenuItem<String?>(
-                      value: o.id,
-                      child: _promoDropdownLabel(o.businessName),
+                    const SizedBox(height: 10),
+                    AdminGlassSelect<String>(
+                      value: _actionType,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Acción al tocar',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: _isThirdParty
+                          ? [
+                              DropdownMenuItem(
+                                value: PromoCampaignModel.actionExternalUrl,
+                                child:
+                                    _promoDropdownLabel('Abrir enlace externo'),
+                              ),
+                              DropdownMenuItem(
+                                value: PromoCampaignModel.actionNone,
+                                child: _promoDropdownLabel('Solo informativa'),
+                              ),
+                            ]
+                          : [
+                              DropdownMenuItem(
+                                value: PromoCampaignModel.actionFilterImporter,
+                                child: _promoDropdownLabel('Filtrar proveedor'),
+                              ),
+                              DropdownMenuItem(
+                                value: PromoCampaignModel.actionOpenStore,
+                                child: _promoDropdownLabel(
+                                    'Vitrina del proveedor'),
+                              ),
+                              DropdownMenuItem(
+                                value: PromoCampaignModel.actionOpenProduct,
+                                child: _promoDropdownLabel(
+                                    'Producto(s) específico(s)'),
+                              ),
+                              DropdownMenuItem(
+                                value: PromoCampaignModel.actionOpenCombo,
+                                child: _promoDropdownLabel(
+                                    'Combo (cantidades y monto en divisa)'),
+                              ),
+                              DropdownMenuItem(
+                                value: PromoCampaignModel.actionNone,
+                                child: _promoDropdownLabel('Solo informativa'),
+                              ),
+                            ],
+                      onChanged: (v) {
+                        setState(() {
+                          _actionType = v ?? _actionType;
+                          if (!_usesProducts) {
+                            _selectedProductIds.clear();
+                            _products = const [];
+                          }
+                        });
+                        if (_usesProducts) {
+                          _loadPublishedProducts();
+                        }
+                      },
                     ),
-                  ),
-                ],
-                onChanged: (v) {
-                  final changed = v != _importadorId;
-                  setState(() {
-                    _importadorId = v;
-                    if (changed) _selectedProductIds.clear();
-                  });
-                  if (_usesProducts) {
-                    _loadPublishedProducts();
-                  }
-                },
-              ),
-            ],
-            if (!_isThirdParty && _usesProducts) ...[
-              const SizedBox(height: 10),
-              if (_productsLoading)
-                const LinearProgressIndicator()
-              else ...[
-                InputDecorator(
-                  decoration: InputDecoration(
-                    labelText: _selectedProductIds.isEmpty
-                        ? 'Productos publicados'
-                        : 'Productos publicados (${_selectedProductIds.length})',
-                    border: const OutlineInputBorder(),
-                    helperText: _importadorId == null
-                        ? 'Seleccione un proveedor'
-                        : _actionType == PromoCampaignModel.actionOpenCombo
-                            ? 'Marque cada SKU del combo y defina solo sus unidades fijas.'
-                            : 'Puede marcar uno o varios (ej. 2 cauchos).',
-                  ),
-                  child: _importadorId == null || _products.isEmpty
-                      ? Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Text(
-                            _importadorId == null
-                                ? 'Seleccione un proveedor…'
-                                : 'No hay productos publicados para este proveedor.',
-                            style: TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 13,
+                    if (_needsImporter) ...[
+                      const SizedBox(height: 10),
+                      AdminGlassSelect<String?>(
+                        value: _importadorId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Proveedor',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('Seleccione…'),
+                          ),
+                          if (_importadorId != null &&
+                              _importadorId!.isNotEmpty &&
+                              !widget.importers
+                                  .any((o) => o.id == _importadorId))
+                            DropdownMenuItem<String?>(
+                              value: _importadorId,
+                              child: _promoDropdownLabel('Proveedor asignado'),
+                            ),
+                          ...widget.importers.map(
+                            (o) => DropdownMenuItem<String?>(
+                              value: o.id,
+                              child: _promoDropdownLabel(o.businessName),
                             ),
                           ),
-                        )
-                      : SizedBox(
-                          height: 280,
-                          child: PagedItems(
-                            items: _products,
-                            itemBuilder: (p) {
-                              final selected =
-                                  _selectedProductIds.contains(p.id);
-                              final isCombo = _actionType ==
-                                  PromoCampaignModel.actionOpenCombo;
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  CheckboxListTile(
-                                    dense: true,
-                                    contentPadding: EdgeInsets.zero,
-                                    value: selected,
-                                    controlAffinity:
-                                        ListTileControlAffinity.leading,
-                                    title: Text(
-                                      _productOptionLabel(p),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 13),
+                        ],
+                        onChanged: (v) {
+                          final changed = v != _importadorId;
+                          setState(() {
+                            _importadorId = v;
+                            if (changed) _selectedProductIds.clear();
+                          });
+                          if (_usesProducts) {
+                            _loadPublishedProducts();
+                          }
+                        },
+                      ),
+                    ],
+                    if (!_isThirdParty && _usesProducts) ...[
+                      const SizedBox(height: 10),
+                      if (_productsLoading)
+                        const LinearProgressIndicator()
+                      else ...[
+                        InputDecorator(
+                          decoration: InputDecoration(
+                            labelText: _selectedProductIds.isEmpty
+                                ? 'Productos publicados'
+                                : 'Productos publicados (${_selectedProductIds.length})',
+                            border: const OutlineInputBorder(),
+                            helperText: _importadorId == null
+                                ? 'Seleccione un proveedor'
+                                : _actionType ==
+                                        PromoCampaignModel.actionOpenCombo
+                                    ? 'Marque cada SKU del combo y defina solo sus unidades fijas.'
+                                    : 'Puede marcar uno o varios (ej. 2 cauchos).',
+                          ),
+                          child: _importadorId == null || _products.isEmpty
+                              ? Padding(
+                                  padding:
+                                      const EdgeInsets.symmetric(vertical: 8),
+                                  child: Text(
+                                    _importadorId == null
+                                        ? 'Seleccione un proveedor…'
+                                        : 'No hay productos publicados para este proveedor.',
+                                    style: TextStyle(
+                                      color: AppColors.textSecondary,
+                                      fontSize: 13,
                                     ),
-                                    onChanged: (v) {
-                                      setState(() {
-                                        if (v == true) {
-                                          _selectedProductIds.add(p.id);
-                                          if (isCombo) {
-                                            _qtyCtrlFor(p.id);
-                                          } else {
-                                            _pctCtrlFor(p.id);
-                                          }
-                                        } else {
-                                          _selectedProductIds.remove(p.id);
-                                        }
-                                      });
+                                  ),
+                                )
+                              : SizedBox(
+                                  height: 280,
+                                  child: PagedItems(
+                                    items: _products,
+                                    itemBuilder: (p) {
+                                      final selected =
+                                          _selectedProductIds.contains(p.id);
+                                      final isCombo = _actionType ==
+                                          PromoCampaignModel.actionOpenCombo;
+                                      return Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          CheckboxListTile(
+                                            dense: true,
+                                            contentPadding: EdgeInsets.zero,
+                                            value: selected,
+                                            controlAffinity:
+                                                ListTileControlAffinity.leading,
+                                            title: Text(
+                                              _productOptionLabel(p),
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style:
+                                                  const TextStyle(fontSize: 13),
+                                            ),
+                                            onChanged: (v) {
+                                              setState(() {
+                                                if (v == true) {
+                                                  _selectedProductIds.add(p.id);
+                                                  if (isCombo) {
+                                                    _qtyCtrlFor(p.id);
+                                                  } else {
+                                                    _pctCtrlFor(p.id);
+                                                  }
+                                                } else {
+                                                  _selectedProductIds
+                                                      .remove(p.id);
+                                                }
+                                              });
+                                            },
+                                          ),
+                                          if (selected)
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                left: 40,
+                                                bottom: 8,
+                                              ),
+                                              child: isCombo
+                                                  ? TextField(
+                                                      controller:
+                                                          _qtyCtrlFor(p.id),
+                                                      keyboardType:
+                                                          TextInputType.number,
+                                                      decoration:
+                                                          InputDecoration(
+                                                        isDense: true,
+                                                        labelText:
+                                                            'Cantidad fija en el combo',
+                                                        helperText:
+                                                            'Stock disponible: ${p.stockForSale} uds',
+                                                        border:
+                                                            const OutlineInputBorder(),
+                                                      ),
+                                                    )
+                                                  : TextField(
+                                                      controller:
+                                                          _pctCtrlFor(p.id),
+                                                      keyboardType:
+                                                          const TextInputType
+                                                              .numberWithOptions(
+                                                        decimal: true,
+                                                      ),
+                                                      decoration:
+                                                          const InputDecoration(
+                                                        isDense: true,
+                                                        labelText:
+                                                            '% de este producto',
+                                                        hintText:
+                                                            'Vacío usa el general',
+                                                        helperText:
+                                                            '0 lo deja sin descuento de esta valla.',
+                                                        border:
+                                                            OutlineInputBorder(),
+                                                      ),
+                                                    ),
+                                            ),
+                                        ],
+                                      );
                                     },
                                   ),
-                                  if (selected)
-                                    Padding(
-                                      padding: const EdgeInsets.only(
-                                        left: 40,
-                                        bottom: 8,
-                                      ),
-                                      child: isCombo
-                                          ? TextField(
-                                              controller: _qtyCtrlFor(p.id),
-                                              keyboardType:
-                                                  TextInputType.number,
-                                              decoration: InputDecoration(
-                                                isDense: true,
-                                                labelText:
-                                                    'Cantidad fija en el combo',
-                                                helperText:
-                                                    'Stock disponible: ${p.stockForSale} uds',
-                                                border:
-                                                    const OutlineInputBorder(),
-                                              ),
-                                            )
-                                          : TextField(
-                                              controller: _pctCtrlFor(p.id),
-                                              keyboardType:
-                                                  const TextInputType
-                                                      .numberWithOptions(
-                                                decimal: true,
-                                              ),
-                                              decoration: const InputDecoration(
-                                                isDense: true,
-                                                labelText:
-                                                    '% de este producto',
-                                                hintText: 'Vacío usa el general',
-                                                helperText:
-                                                    '0 lo deja sin descuento de esta valla.',
-                                                border: OutlineInputBorder(),
-                                              ),
-                                            ),
-                                    ),
-                                ],
-                              );
-                            },
+                                ),
+                        ),
+                      ],
+                      const SizedBox(height: 10),
+                      if (_actionType == PromoCampaignModel.actionOpenCombo)
+                        TextField(
+                          controller: _comboPriceUsdCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'Monto final del combo (USD)',
+                            hintText: 'Ej. 49.90',
+                            helperText:
+                                'Precio promocional fijo en divisas para todo el combo.',
+                            border: OutlineInputBorder(),
+                            suffixText: 'USD',
+                          ),
+                        )
+                      else
+                        TextField(
+                          controller: _discountPctCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'Descuento % en productos (opcional)',
+                            hintText: 'Ej. 5',
+                            helperText:
+                                'Si un producto no tiene el suyo, usa este. 0 en un producto lo deja sin descuento.',
+                            border: OutlineInputBorder(),
                           ),
                         ),
-                ),
-              ],
-              const SizedBox(height: 10),
-              if (_actionType == PromoCampaignModel.actionOpenCombo)
-                TextField(
-                  controller: _comboPriceUsdCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Monto final del combo (USD)',
-                    hintText: 'Ej. 49.90',
-                    helperText:
-                        'Precio promocional fijo en divisas para todo el combo.',
-                    border: OutlineInputBorder(),
-                    suffixText: 'USD',
-                  ),
-                )
-              else
-                TextField(
-                  controller: _discountPctCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'Descuento % en productos (opcional)',
-                    hintText: 'Ej. 5',
-                    helperText:
-                        'Si un producto no tiene el suyo, usa este. 0 en un producto lo deja sin descuento.',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-            ],
-            if (_isThirdParty &&
-                _actionType == PromoCampaignModel.actionExternalUrl) ...[
-              const SizedBox(height: 10),
-              TextField(
-                controller: _externalUrlCtrl,
-                keyboardType: TextInputType.url,
-                decoration: const InputDecoration(
-                  labelText: 'URL externa',
-                  hintText: 'https://…',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
-            const SizedBox(height: 10),
-            TextField(
-              controller: _priorityCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Prioridad (mayor = primero)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _pickDate(isStart: true),
-                    child: Text('Desde ${_formatPromoDate(_startsAt)}'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _pickDate(isStart: false),
-                    child: Text('Hasta ${_formatPromoDate(_endsAt)}'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _isActive,
-              onChanged: (v) => setState(() => _isActive = v),
-              title: const Text('Activa'),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${_type == PromoCampaignModel.typePopup ? PromoPopupCreativeSpec.guidanceLabel(mobile: false) : PromoBannerSpec.guidanceLabel(mobile: false)}. '
-              '${_type == PromoCampaignModel.typePopup ? PromoPopupCreativeSpec.guidanceLabel(mobile: true) : PromoBannerSpec.guidanceLabel(mobile: true)}. '
-              'Al subir se abre un recorte obligatorio con esa proporción. '
-              'Sin imagen móvil se usa la de escritorio.',
-              style: const TextStyle(fontSize: 12, height: 1.4),
-            ),
-            if (_imageUrl != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _imageWidth != null && _imageHeight != null
-                    ? 'Escritorio · ${_imageWidth}×$_imageHeight px'
-                    : 'Escritorio · creativo',
-              ),
-              Center(
-                child: AspectRatio(
-                  aspectRatio: _type == PromoCampaignModel.typePopup
-                      ? PromoPopupCreativeSpec.desktopAspect
-                      : PromoBannerSpec.webFrameAspect,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.network(
-                      _imageUrl!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) =>
-                          const Center(child: Text('No se pudo cargar la vista previa.')),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _uploading || _saving ? null : _pickImage,
-              icon: _uploading
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.crop),
-              label: Text(_imageUrl == null
-                  ? 'Subir y recortar escritorio'
-                  : 'Cambiar y recortar escritorio'),
-            ),
-            if (_imageUrl != null) ...[
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: _uploading || _saving || _downloadingCreative != null
-                    ? null
-                    : () => _downloadCreative(_imageUrl!, mobile: false),
-                icon: _downloadingCreative == 'desktop'
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.download_outlined),
-                label: const Text('Descargar'),
-              ),
-            ],
-            const SizedBox(height: 16),
-            Text(
-              _mobileImageWidth != null && _mobileImageHeight != null
-                  ? 'Móvil · ${_mobileImageWidth}×$_mobileImageHeight px (opcional)'
-                  : 'Móvil · imagen opcional',
-            ),
-            if (_mobileImageUrl != null) ...[
-              const SizedBox(height: 8),
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: AspectRatio(
-                    aspectRatio: _type == PromoCampaignModel.typePopup
-                        ? PromoPopupCreativeSpec.mobileAspect
-                        : PromoBannerSpec.mobileAspect,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.network(
-                        _mobileImageUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Center(
-                          child: Text('No se pudo cargar la vista previa móvil.'),
+                    ],
+                    if (_isThirdParty &&
+                        _actionType ==
+                            PromoCampaignModel.actionExternalUrl) ...[
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _externalUrlCtrl,
+                        keyboardType: TextInputType.url,
+                        decoration: const InputDecoration(
+                          labelText: 'URL externa',
+                          hintText: 'https://…',
+                          border: OutlineInputBorder(),
                         ),
                       ),
+                    ],
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _priorityCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Prioridad (mayor = primero)',
+                        border: OutlineInputBorder(),
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => _pickDate(isStart: true),
+                            child: Text('Desde ${_formatPromoDate(_startsAt)}'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => _pickDate(isStart: false),
+                            child: Text('Hasta ${_formatPromoDate(_endsAt)}'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _isActive,
+                      onChanged: (v) => setState(() => _isActive = v),
+                      title: const Text('Activa'),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${_type == PromoCampaignModel.typePopup ? PromoPopupCreativeSpec.guidanceLabel(mobile: false) : PromoBannerSpec.guidanceLabel(mobile: false)}. '
+                      '${_type == PromoCampaignModel.typePopup ? PromoPopupCreativeSpec.guidanceLabel(mobile: true) : PromoBannerSpec.guidanceLabel(mobile: true)}. '
+                      'Al subir se abre un recorte obligatorio con esa proporción. '
+                      'Sin imagen móvil se usa la de escritorio.',
+                      style: const TextStyle(fontSize: 12, height: 1.4),
+                    ),
+                    if (_imageUrl != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _imageWidth != null && _imageHeight != null
+                            ? 'Escritorio · ${_imageWidth}×$_imageHeight px'
+                            : 'Escritorio · creativo',
+                      ),
+                      Center(
+                        child: AspectRatio(
+                          aspectRatio: _type == PromoCampaignModel.typePopup
+                              ? PromoPopupCreativeSpec.desktopAspect
+                              : PromoBannerSpec.webFrameAspect,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.network(
+                              _imageUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Center(
+                                  child: Text(
+                                      'No se pudo cargar la vista previa.')),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: _uploading || _saving ? null : _pickImage,
+                      icon: _uploading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.crop),
+                      label: Text(_imageUrl == null
+                          ? 'Subir y recortar escritorio'
+                          : 'Cambiar y recortar escritorio'),
+                    ),
+                    if (_imageUrl != null) ...[
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: _uploading ||
+                                _saving ||
+                                _downloadingCreative != null
+                            ? null
+                            : () =>
+                                _downloadCreative(_imageUrl!, mobile: false),
+                        icon: _downloadingCreative == 'desktop'
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.download_outlined),
+                        label: const Text('Descargar'),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    Text(
+                      _mobileImageWidth != null && _mobileImageHeight != null
+                          ? 'Móvil · ${_mobileImageWidth}×$_mobileImageHeight px (opcional)'
+                          : 'Móvil · imagen opcional',
+                    ),
+                    if (_mobileImageUrl != null) ...[
+                      const SizedBox(height: 8),
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 420),
+                          child: AspectRatio(
+                            aspectRatio: _type == PromoCampaignModel.typePopup
+                                ? PromoPopupCreativeSpec.mobileAspect
+                                : PromoBannerSpec.mobileAspect,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.network(
+                                _mobileImageUrl!,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Center(
+                                  child: Text(
+                                      'No se pudo cargar la vista previa móvil.'),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    Wrap(spacing: 8, children: [
+                      OutlinedButton.icon(
+                        onPressed: _uploading || _saving
+                            ? null
+                            : () => _pickImage(mobile: true),
+                        icon: const Icon(Icons.phone_android),
+                        label: Text(_mobileImageUrl == null
+                            ? 'Subir y recortar móvil'
+                            : 'Cambiar y recortar móvil'),
+                      ),
+                      if (_mobileImageUrl != null)
+                        OutlinedButton.icon(
+                          onPressed: _uploading ||
+                                  _saving ||
+                                  _downloadingCreative != null
+                              ? null
+                              : () => _downloadCreative(_mobileImageUrl!,
+                                  mobile: true),
+                          icon: _downloadingCreative == 'mobile'
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.download_outlined),
+                          label: const Text('Descargar'),
+                        ),
+                      if (_mobileImageUrl != null)
+                        TextButton(
+                          onPressed: _uploading || _saving
+                              ? null
+                              : () => setState(() {
+                                    _mobileImagePath = null;
+                                    _mobileImageUrl = null;
+                                    _mobileImageWidth = null;
+                                    _mobileImageHeight = null;
+                                  }),
+                          child: const Text('Usar imagen de escritorio'),
+                        ),
+                    ]),
+                    if (_uploadError != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _uploadError!,
+                        style: TextStyle(
+                          color: Colors.red.shade700,
+                          fontSize: 12.5,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-            ],
-            Wrap(spacing: 8, children: [
-              OutlinedButton.icon(
-                onPressed: _uploading || _saving
-                    ? null
-                    : () => _pickImage(mobile: true),
-                icon: const Icon(Icons.phone_android),
-                label: Text(_mobileImageUrl == null
-                    ? 'Subir y recortar móvil'
-                    : 'Cambiar y recortar móvil'),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: FilledButton(
+                onPressed: _saving || _uploading ? null : _save,
+                child: Text(_saving
+                    ? 'Guardando…'
+                    : widget.existing == null
+                        ? 'Guardar campaña'
+                        : 'Guardar cambios'),
               ),
-              if (_mobileImageUrl != null)
-                OutlinedButton.icon(
-                  onPressed:
-                      _uploading || _saving || _downloadingCreative != null
-                          ? null
-                          : () => _downloadCreative(_mobileImageUrl!, mobile: true),
-                  icon: _downloadingCreative == 'mobile'
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.download_outlined),
-                  label: const Text('Descargar'),
-                ),
-              if (_mobileImageUrl != null)
-                TextButton(
-                  onPressed: _uploading || _saving
-                      ? null
-                      : () => setState(() {
-                            _mobileImagePath = null;
-                            _mobileImageUrl = null;
-                            _mobileImageWidth = null;
-                            _mobileImageHeight = null;
-                          }),
-                  child: const Text('Usar imagen de escritorio'),
-                ),
-            ]),
-            if (_uploadError != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _uploadError!,
-                style: TextStyle(
-                  color: Colors.red.shade700,
-                  fontSize: 12.5,
-                  height: 1.35,
-                ),
-              ),
-            ],
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: _saving ? null : _close,
-                    child: const Text('Cancelar'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: _saving || _uploading ? null : _save,
-                    child: Text(_saving ? 'Guardando…' : 'Guardar'),
-                  ),
-                ),
-              ],
             ),
           ],
         ),

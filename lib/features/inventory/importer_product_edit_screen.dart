@@ -1086,8 +1086,18 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
       required bool enabled,
       required VoidCallback onPressed,
       required bool leadingIcon,
+      required bool showLabel,
     }) {
       final onTap = busy || !enabled ? null : onPressed;
+      if (!showLabel) {
+        return IconButton(
+          tooltip: label,
+          onPressed: onTap,
+          color: theme.brand,
+          disabledColor: theme.textMuted,
+          icon: LucideIcon(glyph, size: 20),
+        );
+      }
       return TextButton(
         onPressed: onTap,
         style: TextButton.styleFrom(
@@ -1101,13 +1111,17 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (leadingIcon) ...[
-              LucideIcon(glyph, size: 18, color: onTap == null ? theme.textMuted : theme.brand),
+              LucideIcon(glyph,
+                  size: 18,
+                  color: onTap == null ? theme.textMuted : theme.brand),
               const SizedBox(width: 6),
             ],
             Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
             if (!leadingIcon) ...[
               const SizedBox(width: 6),
-              LucideIcon(glyph, size: 18, color: onTap == null ? theme.textMuted : theme.brand),
+              LucideIcon(glyph,
+                  size: 18,
+                  color: onTap == null ? theme.textMuted : theme.brand),
             ],
           ],
         ),
@@ -1127,35 +1141,41 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
             horizontal: compact ? 6 : 10,
             vertical: compact ? 4 : 6,
           ),
-          child: Row(
-            children: [
-              sideButton(
-                label: 'Anterior',
-                glyph: LucideGlyph.chevronLeft,
-                enabled: nav.hasPrevious,
-                onPressed: () => _navigateAdjacent(-1),
-                leadingIcon: true,
-              ),
-              Expanded(
-                child: Text(
-                  nav.positionLabel,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: theme.textSecondary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: compact ? 12.5 : 13,
+          child: LayoutBuilder(builder: (context, constraints) {
+            final labelScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+            final showLabels = constraints.maxWidth >= 280 * labelScale;
+            return Row(
+              children: [
+                sideButton(
+                  label: 'Anterior',
+                  glyph: LucideGlyph.chevronLeft,
+                  enabled: nav.hasPrevious,
+                  onPressed: () => _navigateAdjacent(-1),
+                  leadingIcon: true,
+                  showLabel: showLabels,
+                ),
+                Expanded(
+                  child: Text(
+                    nav.positionLabel,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: theme.textSecondary,
+                      fontWeight: FontWeight.w600,
+                      fontSize: compact ? 12.5 : 13,
+                    ),
                   ),
                 ),
-              ),
-              sideButton(
-                label: 'Siguiente',
-                glyph: LucideGlyph.chevronRight,
-                enabled: nav.hasNext,
-                onPressed: () => _navigateAdjacent(1),
-                leadingIcon: false,
-              ),
-            ],
-          ),
+                sideButton(
+                  label: 'Siguiente',
+                  glyph: LucideGlyph.chevronRight,
+                  enabled: nav.hasNext,
+                  onPressed: () => _navigateAdjacent(1),
+                  leadingIcon: false,
+                  showLabel: showLabels,
+                ),
+              ],
+            );
+          }),
         ),
       ),
     );

@@ -92,8 +92,8 @@ void main() {
         tester.getCenter(find.byKey(thumbnailKey)));
     expect(tester.getSize(svgIn(buttonKey)), const Size.square(16));
     expect(tester.getSize(find.byKey(buttonKey)), const Size.square(48));
-    await tester.tapAt(tester.getCenter(find.byKey(buttonKey)) +
-        const Offset(18, 0));
+    await tester
+        .tapAt(tester.getCenter(find.byKey(buttonKey)) + const Offset(18, 0));
     expect(taps, 1);
   });
 }

@@ -126,15 +126,18 @@ Future<void> showOrderChatSheet({
                   : AppHomeRole.importador);
   final thread =
       orderChatThreadsFromOrders(orderLines, role: viewerRole).firstOrNull;
+  final admin = viewerRole == AppHomeRole.administrador;
+  final contextLabel =
+      orderLines.any((line) => line.postventaDevolucionAt != null)
+          ? 'Posventa · ${mobileOrderReference(orderLines)}'
+          : 'Chat del pedido';
   return Navigator.of(context)
       .push<void>(MaterialPageRoute(
           builder: (routeContext) => OrderMotolinkThreadSection(
                 mobileAppBarBuilder: (actions) => MobileChatAppBar(
                     title: thread?.counterpartName ?? title,
-                    subtitle: orderLines
-                            .any((line) => line.postventaDevolucionAt != null)
-                        ? 'Posventa · ${mobileOrderReference(orderLines)}'
-                        : 'Chat del pedido',
+                    subtitle: admin && thread != null ? null : contextLabel,
+                    showSignatureWithSubtitle: admin,
                     showAvatar: thread != null,
                     logoPath: viewerRole == AppHomeRole.aliado
                         ? orderLines.firstOrNull?.ownerLogoStoragePath
@@ -154,6 +157,7 @@ Future<void> showOrderChatSheet({
                     ? null
                     : MobileOrderChatCard(
                         thread: thread,
+                        contextLabel: admin ? contextLabel : null,
                         onOpenOrder: () => Navigator.pop(routeContext)),
               )))
       .whenComplete(() {

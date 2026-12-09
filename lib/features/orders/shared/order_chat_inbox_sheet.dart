@@ -9,6 +9,8 @@ import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/core/data/supabase_access.dart';
+import 'package:motolink_pro_app/core/layout/adaptive_admin_sheet.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/notifications/notification_provider.dart';
 import 'package:motolink_pro_app/core/notifications/notifications_service.dart';
@@ -366,55 +368,95 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
   }
 
   Future<void> _editFilters() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     var status = _filter;
     var date = _datePreset;
-    final result = await showDialog<(OrderChatInboxFilter, _DatePreset)>(
+    final result =
+        await showAdaptiveAdminSheet<(OrderChatInboxFilter, _DatePreset)>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, update) => AlertDialog(
-          title: const Text('Filtrar chats'),
-          scrollable: true,
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_kind == _ChatKind.pedidos)
-                DropdownButtonFormField<OrderChatInboxFilter>(
-                  value: status,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Estado'),
-                  items: [
-                    for (final value in [
-                      OrderChatInboxFilter.all,
-                      OrderChatInboxFilter.active,
-                      OrderChatInboxFilter.closed
-                    ])
-                      DropdownMenuItem(
-                          value: value, child: Text(_statusLabel(value))),
-                  ],
-                  onChanged: (value) => update(() => status = value!),
+      desktopMaxWidth: 460,
+      builder: (sheet, _) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: StatefulBuilder(
+            builder: (context, update) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AdminMobileSheetTitle(
+                  'Filtrar chats',
+                  horizontalPadding: 0,
+                  onClose: () => Navigator.pop(sheet),
                 ),
-              DropdownButtonFormField<_DatePreset>(
-                value: date,
-                isExpanded: true,
-                decoration:
-                    const InputDecoration(labelText: 'Fecha de actividad'),
-                items: [
-                  for (final value in _DatePreset.values)
-                    DropdownMenuItem(
-                        value: value, child: Text(_dateLabel(value))),
-                ],
-                onChanged: (value) => update(() => date = value!),
-              ),
-            ],
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_kind == _ChatKind.pedidos) ...[
+                          const AdminMobileTitle('Estado', fontSize: 13),
+                          const SizedBox(height: 6),
+                          AdminMobileChips<OrderChatInboxFilter>(
+                            options: {
+                              for (final value in [
+                                OrderChatInboxFilter.all,
+                                OrderChatInboxFilter.active,
+                                OrderChatInboxFilter.closed,
+                              ])
+                                value: _statusLabel(value),
+                            },
+                            value: status,
+                            onChanged: (value) => update(() => status = value),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        const AdminMobileTitle('Fecha de actividad', fontSize: 13),
+                        const SizedBox(height: 6),
+                        AdminMobileChips<_DatePreset>(
+                          options: {
+                            for (final value in _DatePreset.values)
+                              value: _dateLabel(value),
+                          },
+                          value: date,
+                          onChanged: (value) => update(() => date = value),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(sheet),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 44),
+                        ),
+                        child: const Text('Cancelar'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 3,
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(sheet, (status, date)),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 44),
+                        ),
+                        child: const Text(
+                          'Aplicar filtros',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancelar')),
-            FilledButton(
-                onPressed: () => Navigator.pop(ctx, (status, date)),
-                child: const Text('Aplicar filtros')),
-          ],
         ),
       ),
     );
@@ -496,13 +538,15 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
         onThreadChanged: _scheduleRefresh,
         mobileAppBarBuilder: (actions) => MobileChatAppBar(
             title: thread.counterpartName,
-            subtitle: 'Chat del pedido',
+            subtitle: _isAdmin ? null : 'Chat del pedido',
             showAvatar: true,
             logoPath: _orderLogo(thread),
             actions: actions,
             automaticallyImplyLeading: !embedded),
         conversationContext: MobileOrderChatCard(
-            thread: thread, onOpenOrder: _isAdmin ? null : openOrder),
+            thread: thread,
+            contextLabel: _isAdmin ? 'Chat del pedido' : null,
+            onOpenOrder: _isAdmin ? null : openOrder),
       );
     }
 

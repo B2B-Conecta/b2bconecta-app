@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 
@@ -161,7 +162,8 @@ class PromoActivePeriodChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            MaterialLucideIcon(Icons.calendar_month_outlined, size: 14, color: fg),
+            MaterialLucideIcon(Icons.calendar_month_outlined,
+                size: 14, color: fg),
             const SizedBox(width: 6),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -250,11 +252,10 @@ class PromoCreativeImage extends StatelessWidget {
             ? constraints.maxWidth
             : MediaQuery.sizeOf(context).width;
         final cacheWidth = (logicalWidth * dpr).clamp(480.0, 1440.0).round();
-        final resolved =
-            constraints.maxWidth < PromoBannerSpec.breakpoint &&
-                    mobileUrl?.trim().isNotEmpty == true
-                ? mobileUrl!
-                : url;
+        final resolved = constraints.maxWidth < PromoBannerSpec.breakpoint &&
+                mobileUrl?.trim().isNotEmpty == true
+            ? mobileUrl!
+            : url;
         return Image.network(
           resolved,
           width: double.infinity,
@@ -268,7 +269,9 @@ class PromoCreativeImage extends StatelessWidget {
               ? null
               : (_, child, frame, __) {
                   final pixels = child is Semantics ? child.child : child;
-                  if (frame == 0 && pixels is RawImage && pixels.image != null) {
+                  if (frame == 0 &&
+                      pixels is RawImage &&
+                      pixels.image != null) {
                     final image = pixels.image!;
                     final ratio = image.width / image.height;
                     WidgetsBinding.instance
@@ -482,151 +485,155 @@ class _AliadoPromoBannerCarouselState extends State<AliadoPromoBannerCarousel> {
                               );
                             },
                           ),
-                        if (current.isThirdParty)
-                          Positioned(
-                            top: 8,
-                            left: 10,
-                            child: IgnorePointer(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withOpacity(.45),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: const Padding(
-                                  padding: EdgeInsets.symmetric(
-                                      horizontal: 7, vertical: 3),
-                                  child: Text('Publicidad',
-                                      style: TextStyle(
-                                          color: Colors.white, fontSize: 10)),
+                          if (current.isThirdParty)
+                            Positioned(
+                              top: 8,
+                              left: 10,
+                              child: IgnorePointer(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withOpacity(.45),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: const Padding(
+                                    padding: EdgeInsets.symmetric(
+                                        horizontal: 7, vertical: 3),
+                                    child: Text('Publicidad',
+                                        style: TextStyle(
+                                            color: Colors.white, fontSize: 10)),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        if (items.length > 1)
-                          Positioned(
-                            bottom: 6,
-                            left: indicatorInset,
-                            right: indicatorInset,
-                            child: Center(
-                              child: SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    Positioned(
-                                      left: 0,
-                                      right: 0,
-                                      top: 12,
-                                      bottom: 12,
-                                      child: DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          color: Colors.black.withOpacity(.22),
-                                          borderRadius:
-                                              BorderRadius.circular(24),
+                          if (items.length > 1)
+                            Positioned(
+                              bottom: 6,
+                              left: indicatorInset,
+                              right: indicatorInset,
+                              child: Center(
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      Positioned(
+                                        left: 0,
+                                        right: 0,
+                                        top: 12,
+                                        bottom: 12,
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            color:
+                                                Colors.black.withOpacity(.22),
+                                            borderRadius:
+                                                BorderRadius.circular(24),
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children:
-                                          List.generate(items.length, (i) {
-                                        final selected = i == _page;
-                                        return Semantics(
-                                          button: true,
-                                          selected: selected,
-                                          label:
-                                              'Promoción ${i + 1} de ${items.length}',
-                                          onTap: () =>
-                                              _goToPage(i, animate: false),
-                                          child: InkWell(
-                                            excludeFromSemantics: true,
-                                            borderRadius:
-                                                BorderRadius.circular(22),
-                                            onTap: () => _goToPage(i,
-                                                animate: FocusManager.instance
-                                                        .highlightMode !=
-                                                    FocusHighlightMode
-                                                        .traditional),
-                                            child: SizedBox(
-                                              width: 44,
-                                              height: 44,
-                                              child: Center(
-                                                child: AnimatedContainer(
-                                                  duration: MediaQuery
-                                                          .disableAnimationsOf(
-                                                              context)
-                                                      ? Duration.zero
-                                                      : const Duration(
-                                                          milliseconds: 180),
-                                                  curve: Curves.easeOutCubic,
-                                                  width: selected ? 24 : 7,
-                                                  height: 7,
-                                                  decoration: BoxDecoration(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            8),
-                                                    color: Colors.white
-                                                        .withOpacity(
-                                                            selected ? 1 : .55),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children:
+                                            List.generate(items.length, (i) {
+                                          final selected = i == _page;
+                                          return Semantics(
+                                            button: true,
+                                            selected: selected,
+                                            label:
+                                                'Promoción ${i + 1} de ${items.length}',
+                                            onTap: () =>
+                                                _goToPage(i, animate: false),
+                                            child: InkWell(
+                                              excludeFromSemantics: true,
+                                              borderRadius:
+                                                  BorderRadius.circular(22),
+                                              onTap: () => _goToPage(i,
+                                                  animate: FocusManager.instance
+                                                          .highlightMode !=
+                                                      FocusHighlightMode
+                                                          .traditional),
+                                              child: SizedBox(
+                                                width: 44,
+                                                height: 44,
+                                                child: Center(
+                                                  child: AnimatedContainer(
+                                                    duration: MediaQuery
+                                                            .disableAnimationsOf(
+                                                                context)
+                                                        ? Duration.zero
+                                                        : const Duration(
+                                                            milliseconds: 180),
+                                                    curve: Curves.easeOutCubic,
+                                                    width: selected ? 24 : 7,
+                                                    height: 7,
+                                                    decoration: BoxDecoration(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              8),
+                                                      color: Colors.white
+                                                          .withOpacity(selected
+                                                              ? 1
+                                                              : .55),
+                                                    ),
                                                   ),
                                                 ),
                                               ),
                                             ),
-                                          ),
-                                        );
-                                      }),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        if (hasViewAll)
-                          Positioned(
-                            bottom: 6,
-                            right: 8,
-                            child: Tooltip(
-                              message:
-                                  'Ver todas las promociones (${items.length})',
-                              child: Semantics(
-                                label:
-                                    'Ver todas las promociones (${items.length})',
-                                button: true,
-                                onTap: widget.onViewAll,
-                                excludeSemantics: true,
-                                child: TextButton(
-                                  onPressed: widget.onViewAll,
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: Colors.white,
-                                    backgroundColor:
-                                        Colors.black.withOpacity(.38),
-                                    minimumSize: const Size(44, 44),
-                                    padding: EdgeInsets.symmetric(
-                                        horizontal: compactAccess ? 10 : 12),
-                                    shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(22)),
+                                          );
+                                        }),
+                                      ),
+                                    ],
                                   ),
-                                  child: compactAccess
-                                      ? const MaterialLucideIcon(Icons.grid_view_rounded,
-                                          size: 18)
-                                      : const Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Text('Ver todas',
-                                                style: TextStyle(
-                                                    fontSize: 12,
-                                                    fontWeight:
-                                                        FontWeight.w600)),
-                                            SizedBox(width: 6),
-                                            MaterialLucideIcon(Icons.north_east_rounded,
-                                                size: 15),
-                                          ],
-                                        ),
                                 ),
                               ),
                             ),
-                          ),
+                          if (hasViewAll)
+                            Positioned(
+                              bottom: 6,
+                              right: 8,
+                              child: Tooltip(
+                                message:
+                                    'Ver todas las promociones (${items.length})',
+                                child: Semantics(
+                                  label:
+                                      'Ver todas las promociones (${items.length})',
+                                  button: true,
+                                  onTap: widget.onViewAll,
+                                  excludeSemantics: true,
+                                  child: TextButton(
+                                    onPressed: widget.onViewAll,
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: Colors.white,
+                                      backgroundColor:
+                                          Colors.black.withOpacity(.38),
+                                      minimumSize: const Size(44, 44),
+                                      padding: EdgeInsets.symmetric(
+                                          horizontal: compactAccess ? 10 : 12),
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(22)),
+                                    ),
+                                    child: compactAccess
+                                        ? const MaterialLucideIcon(
+                                            Icons.grid_view_rounded,
+                                            size: 18)
+                                        : const Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text('Ver todas',
+                                                  style: TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w600)),
+                                              SizedBox(width: 6),
+                                              MaterialLucideIcon(
+                                                  Icons.north_east_rounded,
+                                                  size: 15),
+                                            ],
+                                          ),
+                                  ),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                     ),
@@ -1174,26 +1181,27 @@ Future<void> showAliadoPromoPopupLibrary({
   }
 }
 
+typedef PromoProductsDestination = ({PartModel? part, bool openBag});
+
 /// Selector de productos de una valla en escritorio y móvil.
-Future<PartModel?> showAliadoPromoProductsSheet({
+Future<PromoProductsDestination?> showAliadoPromoProductsSheet({
   required BuildContext context,
   required PromoCampaignModel campaign,
   required List<PartModel> parts,
   required ProfileModel viewer,
-}) {
-  if (parts.isEmpty) return Future<PartModel?>.value(null);
+  CartService? cart,
+}) async {
+  if (parts.isEmpty) return null;
 
   final desktop = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
   Widget buildContent(BuildContext ctx) {
     final theme = B2BThemeExtension.of(ctx);
     final maxH = MediaQuery.sizeOf(ctx).height * 0.62;
+    final comboPrice = campaign.opensCombo ? campaign.comboPriceUsd : null;
     final discountLabel = campaign.productDiscountPercents.isEmpty
         ? ProductCatalogPricing.campaignDiscountChipEs(
             campaign.discountPercent,
           )
-        : null;
-    final comboTotals = campaign.opensCombo
-        ? _promoComboDisplayTotal(campaign)
         : null;
 
     return SafeArea(
@@ -1304,38 +1312,30 @@ Future<PartModel?> showAliadoPromoProductsSheet({
                     final p = parts[i];
                     return _PromoProductPickTile(
                       part: p,
-                      fixedQuantity: campaign.opensCombo
-                          ? campaign.productQuantities[p.id]
-                          : null,
-                      onTap: () => Navigator.pop(ctx, p),
-                      onAdd: campaign.opensCombo
-                          ? null
-                          : () => _addPromoProductToCart(
-                                ctx,
-                                campaign: campaign,
-                                part: p,
-                                viewer: viewer,
-                              ),
+                      unitsPerCombo: campaign.productQuantities[p.id],
+                      onTap: () => Navigator.pop<PromoProductsDestination>(
+                        ctx,
+                        (part: p, openBag: false),
+                      ),
                     );
                   },
                 ),
               ),
             ),
-            if (comboTotals != null) ...[
+            if (comboPrice != null) ...[
               const SizedBox(height: 12),
-              _PromoComboTotalCard(totalUsd: comboTotals),
+              _PromoComboTotalCard(totalUsd: comboPrice),
             ],
-            if (campaign.opensCombo) ...[
+            if (campaign.opensCombo ||
+                (campaign.isBanner &&
+                    campaign.opensProduct &&
+                    campaign.resolvedProductIds.toSet().length > 1)) ...[
               const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: () => _addPromoComboToCart(
-                  ctx,
-                  campaign: campaign,
-                  parts: parts,
-                  viewer: viewer,
-                ),
-                icon: const MaterialLucideIcon(Icons.shopping_bag_outlined, size: 18),
-                label: const Text('Agregar combo a la bolsa'),
+              _PromoBagAction(
+                campaign: campaign,
+                parts: parts,
+                viewer: viewer,
+                cart: cart ?? CartService.instance,
               ),
             ],
           ],
@@ -1346,7 +1346,7 @@ Future<PartModel?> showAliadoPromoProductsSheet({
 
   final theme = B2BThemeExtension.of(context);
   if (desktop) {
-    return showDialog<PartModel>(
+    return showDialog<PromoProductsDestination>(
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: theme.dialogSurface,
@@ -1359,7 +1359,7 @@ Future<PartModel?> showAliadoPromoProductsSheet({
     );
   }
 
-  return showModalBottomSheet<PartModel>(
+  return showModalBottomSheet<PromoProductsDestination>(
     context: context,
     isScrollControlled: true,
     backgroundColor: theme.dialogSurface,
@@ -1370,9 +1370,150 @@ Future<PartModel?> showAliadoPromoProductsSheet({
   );
 }
 
-/// Total promocional del combo: monto fijo en divisas, o suma de catálogo.
-double? _promoComboDisplayTotal(PromoCampaignModel campaign) =>
-    campaign.comboPriceUsd;
+class _PromoBagAction extends StatefulWidget {
+  const _PromoBagAction({
+    required this.campaign,
+    required this.parts,
+    required this.viewer,
+    required this.cart,
+  });
+
+  final PromoCampaignModel campaign;
+  final List<PartModel> parts;
+  final ProfileModel viewer;
+  final CartService cart;
+
+  @override
+  State<_PromoBagAction> createState() => _PromoBagActionState();
+}
+
+class _PromoBagActionState extends State<_PromoBagAction> {
+  bool _added = false;
+  late final int _accountRevision = widget.cart.accountRevision;
+  late int _comboCount =
+      widget.cart.promoComboCount(widget.campaign.id).clamp(1, 999999);
+
+  String? _blockReason() {
+    if (widget.cart.accountRevision != _accountRevision) {
+      return 'Vuelve a abrir la promoción para continuar con esta cuenta.';
+    }
+    final campaign = widget.campaign;
+    if (!campaign.isActive || !campaign.isScheduleLive) {
+      return 'Esta promoción ya no está vigente.';
+    }
+    final ids = widget.parts.map((part) => part.id).toSet();
+    if (!campaign.resolvedProductIds.every(ids.contains)) {
+      return 'Algunos productos de la promoción ya no están disponibles.';
+    }
+    for (final part in widget.parts) {
+      if (part.ownerId?.trim() != campaign.importadorId?.trim()) {
+        return 'No se pudo verificar el proveedor de ${part.nombre}.';
+      }
+      if (part.variantChoices.isNotEmpty) {
+        return 'Selecciona las opciones de ${part.nombre} desde su ficha.';
+      }
+      final reason = (campaign.opensCombo
+          ? CartProductActions.blockReasonForFamilyLine
+          : CartProductActions.blockReason)(
+        part: part,
+        profile: widget.viewer,
+        cart: widget.cart,
+      );
+      if (reason != null) return '${part.nombre} · $reason';
+      final current = CartProductActions.lineFor(part, widget.cart);
+      if (current != null && current.quantity > part.stockForSale) {
+        return 'Ajusta la cantidad de ${part.nombre} en tu bolsa para continuar.';
+      }
+    }
+    if (campaign.opensCombo &&
+        _comboCount > widget.cart.maxPromoCombos(campaign, widget.parts)) {
+      return 'El stock disponible no alcanza para esta cantidad de combos.';
+    }
+    return null;
+  }
+
+  void _add() {
+    if (_added || _blockReason() != null) return;
+    final campaign = widget.campaign;
+    final added = campaign.opensCombo
+        ? widget.cart.setPromoCombo(campaign, widget.parts, _comboCount)
+        : widget.cart.includePromoProducts(
+            importerId: widget.campaign.importadorId!.trim(),
+            campaignId: widget.campaign.id,
+            parts: widget.parts,
+          );
+    if (added) setState(() => _added = true);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: widget.cart,
+        builder: (context, _) {
+          final added =
+              _added && widget.cart.accountRevision == _accountRevision;
+          final blocked = added ? null : _blockReason();
+          final combo = widget.campaign.opensCombo;
+          final maxCombos = combo
+              ? widget.cart.maxPromoCombos(widget.campaign, widget.parts)
+              : 0;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (combo && !added)
+                Row(
+                  children: [
+                    const Expanded(child: Text('Cantidad de combos')),
+                    IconButton(
+                      tooltip: 'Reducir combos',
+                      onPressed: _comboCount > 1
+                          ? () => setState(() => _comboCount--)
+                          : null,
+                      icon: const LucideIcon(LucideGlyph.minus, size: 16),
+                    ),
+                    Text('$_comboCount'),
+                    IconButton(
+                      tooltip: 'Aumentar combos',
+                      onPressed: _comboCount < maxCombos
+                          ? () => setState(() => _comboCount++)
+                          : null,
+                      icon: const LucideIcon(LucideGlyph.plus, size: 16),
+                    ),
+                  ],
+                ),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  added
+                      ? 'Promoción añadida a tu bolsa.'
+                      : blocked ??
+                          (combo
+                              ? 'Cada combo incluye ${widget.campaign.productQuantities.values.fold<int>(0, (sum, units) => sum + units)} unidades.'
+                              : 'Se agrega el mínimo de cada producto. Si ya tienes más unidades, se conservan.'),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: added
+                    ? () => Navigator.pop<PromoProductsDestination>(
+                          context,
+                          (part: null, openBag: true),
+                        )
+                    : blocked == null
+                        ? _add
+                        : null,
+                icon: const LucideIcon(LucideGlyph.handbag, size: 18),
+                label: Text(added
+                    ? 'Ver bolsa'
+                    : combo || widget.campaign.hasProductDiscount
+                        ? 'Agregar combo a la bolsa'
+                        : 'Agregar todos a la bolsa'),
+              ),
+            ],
+          );
+        },
+      );
+}
 
 class _PromoComboTotalCard extends StatelessWidget {
   const _PromoComboTotalCard({required this.totalUsd});
@@ -1420,84 +1561,16 @@ class _PromoComboTotalCard extends StatelessWidget {
   }
 }
 
-void _addPromoProductToCart(
-  BuildContext context, {
-  required PromoCampaignModel campaign,
-  required PartModel part,
-  required ProfileModel viewer,
-}) {
-  final cart = CartService.instance;
-  final blocked = CartProductActions.blockReason(
-    part: part,
-    profile: viewer,
-    cart: cart,
-  );
-  if (blocked != null) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(blocked)));
-    return;
-  }
-  final existing = CartProductActions.lineFor(part, cart);
-  final current = existing?.quantity ?? 0;
-  final remaining = part.stockForSale - current;
-  if (remaining < part.minOrderQtyEffective) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('No hay stock adicional disponible para este producto.')),
-    );
-    return;
-  }
-  cart.setPromoAttribution(
-    importadorId: part.ownerId!,
-    campaignId: campaign.id,
-  );
-  cart.addPromotionalProduct(part, delta: part.minOrderQtyEffective);
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text('${part.nombre}: agregado al carrito')),
-  );
-}
-
-void _addPromoComboToCart(
-  BuildContext context, {
-  required PromoCampaignModel campaign,
-  required List<PartModel> parts,
-  required ProfileModel viewer,
-}) {
-  final cart = CartService.instance;
-  final messenger = ScaffoldMessenger.of(context);
-  if (!viewer.isAliado ||
-      !viewer.hasActiveAccountAccess ||
-      viewer.pedidosSuspendidosMorosidad) {
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Tu cuenta debe estar habilitada para comprar.')),
-    );
-    return;
-  }
-  final count = cart.promoComboCount(campaign.id) + 1;
-  if (!cart.setPromoCombo(campaign, parts, count)) {
-    messenger.showSnackBar(
-      const SnackBar(content: Text('El combo no está disponible completo. Revisa el stock y la vigencia.')),
-    );
-    return;
-  }
-  Navigator.pop(context);
-  messenger.showSnackBar(
-    SnackBar(content: Text(count == 1
-        ? 'Combo agregado a tu bolsa. El proveedor se paga en divisas.'
-        : 'Tienes $count combos en tu bolsa.')),
-  );
-}
-
 class _PromoProductPickTile extends StatelessWidget {
   const _PromoProductPickTile({
     required this.part,
     required this.onTap,
-    this.onAdd,
-    this.fixedQuantity,
+    this.unitsPerCombo,
   });
 
   final PartModel part;
   final VoidCallback onTap;
-  final VoidCallback? onAdd;
-  final int? fixedQuantity;
+  final int? unitsPerCombo;
 
   @override
   Widget build(BuildContext context) {
@@ -1562,29 +1635,28 @@ class _PromoProductPickTile extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(height: 6),
-                    if (fixedQuantity != null) ...[
-                      Text(
-                        'Cantidad del combo: $fixedQuantity',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.brand,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                    ],
                     CatalogProductPriceDisplay(
-                      listPriceUsd: part.publishedListPriceUsd,
+                      listPriceUsd: part.precio,
                       salePriceUsd: part.salePriceUsd,
-                      quantity: fixedQuantity ?? part.minOrderQtyEffective,
+                      quantity: unitsPerCombo ?? part.minOrderQtyEffective,
                       ownerPagoSoloDivisas: part.ownerPagoSoloDivisas,
-                      discountRules: part.discountRules,
+                      discountRules: unitsPerCombo == null
+                          ? part.discountRules
+                          : (Map<String, dynamic>.of(
+                              part.discountRules ?? const {})
+                            ..remove('volume_tiers')),
                       campaignDiscountPercent:
                           part.activeCampaignDiscountPercent,
                       catalogGrid: true,
                       compact: true,
                       showPromotionChips: true,
                     ),
+                    const SizedBox(height: 3),
+                    Text(
+                        unitsPerCombo == null
+                            ? part.minOrderQtyLabelEs
+                            : '$unitsPerCombo uds. por combo',
+                        style: Theme.of(context).textTheme.bodySmall),
                     if (EnvioPolitica.muestraBadge(part.ownerEnvioTipo)) ...[
                       const SizedBox(height: 6),
                       EnvioPoliticaBadge(
@@ -1596,32 +1668,10 @@ class _PromoProductPickTile extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              if (onAdd == null)
-                const MaterialLucideIcon(
-                  Icons.chevron_right_rounded,
-                  color: AppColors.brand,
-                )
-              else
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const MaterialLucideIcon(
-                      Icons.chevron_right_rounded,
-                      color: AppColors.brand,
-                    ),
-                    const SizedBox(height: 6),
-                    FilledButton.tonalIcon(
-                      onPressed: onAdd,
-                      icon: const Icon(Icons.add_shopping_cart, size: 16),
-                      label: const Text('Agregar'),
-                      style: FilledButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        textStyle: const TextStyle(fontSize: 11),
-                      ),
-                    ),
-                  ],
-                ),
+              const MaterialLucideIcon(
+                Icons.chevron_right_rounded,
+                color: AppColors.brand,
+              ),
             ],
           ),
         ),

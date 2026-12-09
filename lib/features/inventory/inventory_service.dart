@@ -420,7 +420,7 @@ class InventoryService {
         .select(
           '*, profiles!products_owner_id_fkey('
           'business_name, catalog_publish_as_platform, '
-          'source_supplier_segmentation, platform_catalog_markup_pct)',
+          'source_supplier_segmentation)',
         )
         .eq('owner_id', uid);
     query = _applyMyInventoryFilters(

@@ -80,20 +80,50 @@ class ProfileService {
   }
 
   /// Perfil del usuario autenticado (`id` = `auth.uid()`). `null` si no hay fila.
+  /// Usa RPC `get_my_profile` (incluye RIF/teléfono/dirección; no van en SELECT directo).
   static Future<ProfileModel?> fetchMyProfile() async {
     final uid = SupabaseAccess.currentUserId;
     if (uid == null) return null;
 
     return retryOnJwtIssuedAtFuture(() async {
-      final data = await SupabaseAccess.client
-          .from('profiles')
-          .select()
-          .eq('id', uid)
-          .maybeSingle();
-
+      final data = await SupabaseAccess.client.rpc('get_my_profile');
       if (data == null) return null;
+      if (data is! Map) return null;
       return ProfileModel.fromJson(Map<String, dynamic>.from(data));
     });
+  }
+
+  /// Contacto sensible (RIF, teléfono, dirección, coords, instrucciones) si hay
+  /// relación comercial, es propio o admin. Clave = profile id.
+  static Future<Map<String, Map<String, dynamic>>> fetchProfilesContact(
+    Iterable<String> profileIds,
+  ) async {
+    final ids = profileIds
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet()
+        .toList();
+    if (ids.isEmpty) return const {};
+    try {
+      final res = await SupabaseAccess.client.rpc(
+        'get_profiles_contact',
+        params: <String, dynamic>{'p_ids': ids},
+      );
+      final list = res is List
+          ? res
+          : (res is Map && res['data'] is List ? res['data'] as List : const []);
+      final out = <String, Map<String, dynamic>>{};
+      for (final row in list) {
+        if (row is! Map) continue;
+        final m = Map<String, dynamic>.from(row);
+        final id = m['id']?.toString().trim() ?? '';
+        if (id.isEmpty) continue;
+        out[id] = m;
+      }
+      return out;
+    } catch (_) {
+      return const {};
+    }
   }
 
   /// Nombre de negocio para mostrar en etiquetas de pedido.
@@ -112,16 +142,26 @@ class ProfileService {
   }
 
   /// Perfil B2B por id (rutas automáticas, etiquetas).
+  /// Columnas sensibles solo si `get_profiles_contact` autoriza la relación.
   static Future<ProfileModel?> fetchProfileById(String profileId) async {
     final id = profileId.trim();
     if (id.isEmpty) return null;
+    final uid = SupabaseAccess.currentUserId;
+    if (uid != null && uid == id) return fetchMyProfile();
+
     final row = await SupabaseAccess.client
         .from('profiles')
         .select()
         .eq('id', id)
         .maybeSingle();
     if (row == null) return null;
-    return ProfileModel.fromJson(Map<String, dynamic>.from(row));
+    final base = Map<String, dynamic>.from(row);
+    final contacts = await fetchProfilesContact([id]);
+    final contact = contacts[id];
+    if (contact != null) {
+      base.addAll(contact);
+    }
+    return ProfileModel.fromJson(base);
   }
 
   /// Persiste GPS o geocodificación del domicilio fiscal (`profiles.latitude/longitude`).

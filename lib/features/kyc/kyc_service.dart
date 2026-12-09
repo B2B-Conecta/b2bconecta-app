@@ -7,12 +7,14 @@ import 'package:motolink_pro_app/features/kyc/kyc_approved_aliado_model.dart';
 import 'package:motolink_pro_app/features/kyc/admin_aliado_morosidad_flag.dart';
 import 'package:motolink_pro_app/features/kyc/profile_document_model.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
+import 'package:motolink_pro_app/features/profile/profile_service.dart';
 import 'package:motolink_pro_app/features/ads/meta_pixel.dart';
 
 class KycService {
   KycService._();
 
   static Future<List<ProfileModel>> fetchB2BProfilesForAdminKycReview() async {
+    // SELECT sin columnas sensibles; RIF/tel/dirección vía get_profiles_contact.
     final response = await SupabaseAccess.client
         .from('profiles')
         .select(
@@ -23,11 +25,20 @@ class KycService {
         .inFilter('role', ['aliado', 'importador'])
         .order('created_at', ascending: false);
 
-    final list = response as List<dynamic>;
-    return list
-        .map((row) =>
-            ProfileModel.fromJson(Map<String, dynamic>.from(row as Map)))
+    final list = (response as List<dynamic>)
+        .map((row) => Map<String, dynamic>.from(row as Map))
         .toList();
+    final ids = list
+        .map((m) => m['id']?.toString().trim() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toList();
+    final contacts = await ProfileService.fetchProfilesContact(ids);
+    return list.map((row) {
+      final id = row['id']?.toString().trim() ?? '';
+      final contact = contacts[id];
+      if (contact != null) row.addAll(contact);
+      return ProfileModel.fromJson(row);
+    }).toList();
   }
 
   /// Broker: actualiza estado KYC global del perfil aliado.

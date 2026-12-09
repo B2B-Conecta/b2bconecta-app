@@ -1,4 +1,5 @@
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -24,12 +25,114 @@ import 'inventory_qr_label.dart';
 import 'inventory_combined_minimums_screen.dart';
 import 'inventory_service.dart';
 
+/// Posición del producto dentro del inventario filtrado/ordenado actual.
+class ImporterInventoryEditNav {
+  const ImporterInventoryEditNav({
+    required this.index,
+    required this.total,
+    required this.resolveAdjacent,
+  });
+
+  /// Índice 0-based en el conjunto filtrado.
+  final int index;
+  final int total;
+
+  /// `-1` = anterior, `+1` = siguiente.
+  final Future<PartModel?> Function(int delta) resolveAdjacent;
+
+  bool get hasPrevious => index > 0;
+  bool get hasNext => total > 0 && index < total - 1;
+  String get positionLabel => 'Producto ${index + 1} de $total';
+}
+
+/// Sesión de edición que permite Anterior/Siguiente sin romper el resultado del pop.
+class ImporterProductEditSession extends StatefulWidget {
+  const ImporterProductEditSession({
+    super.key,
+    required this.initial,
+    required this.listNavFor,
+    this.onProductFocused,
+  });
+
+  final PartModel? initial;
+  final ImporterInventoryEditNav? Function(PartModel part) listNavFor;
+
+  /// Notifica a la lista qué producto está activo (para sincronizar página).
+  final ValueChanged<PartModel>? onProductFocused;
+
+  @override
+  State<ImporterProductEditSession> createState() =>
+      _ImporterProductEditSessionState();
+}
+
+class _ImporterProductEditSessionState extends State<ImporterProductEditSession> {
+  late PartModel? _current = widget.initial;
+
+  @override
+  void initState() {
+    super.initState();
+    final current = _current;
+    if (current != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        widget.onProductFocused?.call(current);
+      });
+    }
+  }
+
+  Future<void> _goAdjacent(int delta) async {
+    final current = _current;
+    if (current == null) return;
+    final nav = widget.listNavFor(current);
+    if (nav == null) return;
+    if ((delta < 0 && !nav.hasPrevious) || (delta > 0 && !nav.hasNext)) {
+      return;
+    }
+    final neighbor = await nav.resolveAdjacent(delta);
+    if (!mounted || neighbor == null) return;
+    setState(() => _current = neighbor);
+    widget.onProductFocused?.call(neighbor);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = _current;
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeOutCubic,
+      child: ImporterProductEditScreen(
+        key: ValueKey(current?.id ?? 'new'),
+        initial: current,
+        listNav: current == null ? null : widget.listNavFor(current),
+        onNavigateAdjacent: current == null ? null : _goAdjacent,
+        saveResult: current,
+      ),
+    );
+  }
+}
+
 /// Crear o editar un producto del inventario (importador).
 class ImporterProductEditScreen extends StatefulWidget {
-  const ImporterProductEditScreen({super.key, this.initial});
+  const ImporterProductEditScreen({
+    super.key,
+    this.initial,
+    this.listNav,
+    this.onNavigateAdjacent,
+    this.saveResult,
+  });
 
   /// `null` = alta manual nueva.
   final PartModel? initial;
+
+  /// Navegación Anterior/Siguiente sobre la lista filtrada del inventario.
+  final ImporterInventoryEditNav? listNav;
+
+  /// Cambia al vecino dentro de la misma ruta (vía [ImporterProductEditSession]).
+  final Future<void> Function(int delta)? onNavigateAdjacent;
+
+  /// Valor de `pop` al guardar con éxito (p. ej. el producto activo de la sesión).
+  final Object? saveResult;
 
   @override
   State<ImporterProductEditScreen> createState() =>
@@ -63,6 +166,103 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
   Map<String, dynamic> _customFields = const {};
 
   bool get _isEdit => widget.initial != null && widget.initial!.id.isNotEmpty;
+  bool _navigating = false;
+
+  bool get _canBrowseList =>
+      _isEdit && widget.listNav != null && widget.listNav!.total > 0;
+
+  bool _formIsDirty() {
+    final p = widget.initial;
+    if (p == null) return true;
+    final priceText = p.precio.toStringAsFixed(2);
+    final saleText =
+        p.salePriceUsd != null ? p.salePriceUsd!.toStringAsFixed(2) : '';
+    final minText = ProductMinOrderQty.isSupplierDefined(p.minOrderQty)
+        ? '${p.minOrderQty}'
+        : '';
+    final path = canonicalCatalogCategory(p.category) ??
+        classifyCatalogProduct(p.category, p.nombre);
+    final family = path == null ? null : categoryFamily(path);
+    final leaf = path == null || path == family ? null : categoryLeaf(path);
+    final initialUrls = p.imageUrls;
+    final currentUrls = [
+      for (final slot in _imageSlots)
+        if (slot.url case final url? when url.isNotEmpty) url,
+    ];
+    return _skuController.text.trim() != p.sku ||
+        _nameController.text.trim() != p.nombre ||
+        _descController.text.trim() != (p.descripcion ?? '') ||
+        _priceController.text.trim() != priceText ||
+        _salePriceController.text.trim() != saleText ||
+        _stockController.text.trim() != '${p.stock}' ||
+        _minOrderQtyController.text.trim() != minText ||
+        _compatController.text.trim() != (p.compatibilidad ?? '') ||
+        _sourceSupplierController.text.trim() !=
+            (p.sourceSupplierName ?? '').trim() ||
+        _categoryFamily != family ||
+        _subcategory != leaf ||
+        _isActive != p.isActive ||
+        _hasWarranty != p.hasWarranty ||
+        !_mapEquals(_customFields, p.customFields) ||
+        !listEquals(currentUrls, initialUrls) ||
+        _imageSlots.any((slot) => slot.pendingBytes != null);
+  }
+
+  bool _mapEquals(Map<String, dynamic> a, Map<String, dynamic>? b) {
+    final other = b ?? const <String, dynamic>{};
+    if (a.length != other.length) return false;
+    for (final entry in a.entries) {
+      if (other[entry.key]?.toString() != entry.value?.toString()) return false;
+    }
+    return true;
+  }
+
+  Future<bool> _confirmDiscardChanges() async {
+    final theme = B2BThemeExtension.of(context);
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: theme.dialogSurface,
+        title: Text('Cambios sin guardar',
+            style: TextStyle(color: theme.textPrimary)),
+        content: Text(
+          'Si continúas, se descartarán los cambios de este producto.',
+          style: TextStyle(color: theme.textSecondary),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Seguir editando'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Descartar'),
+          ),
+        ],
+      ),
+    );
+    return discard == true;
+  }
+
+  Future<void> _navigateAdjacent(int delta) async {
+    final nav = widget.listNav;
+    final go = widget.onNavigateAdjacent;
+    if (!_canBrowseList || nav == null || go == null || _saving || _navigating) {
+      return;
+    }
+    if (delta < 0 && !nav.hasPrevious) return;
+    if (delta > 0 && !nav.hasNext) return;
+    if (_formIsDirty()) {
+      final discard = await _confirmDiscardChanges();
+      if (!discard || !mounted) return;
+    }
+    setState(() => _navigating = true);
+    try {
+      await go(delta);
+    } finally {
+      if (mounted) setState(() => _navigating = false);
+    }
+  }
 
   Future<void> _downloadQrLabel() async {
     setState(() => _exportingLabel = true);
@@ -331,7 +531,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
         await _suggestCombinedMinimum(productId, _selectedCategory);
       }
       if (!mounted) return;
-      Navigator.of(context).pop(true);
+      Navigator.of(context).pop(widget.saveResult ?? true);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -874,6 +1074,92 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
     ];
   }
 
+  Widget _buildListNavBar({required bool compact}) {
+    final nav = widget.listNav;
+    if (!_canBrowseList || nav == null) return const SizedBox.shrink();
+    final theme = B2BThemeExtension.of(context);
+    final busy = _saving || _navigating;
+    Widget sideButton({
+      required String label,
+      required LucideGlyph glyph,
+      required bool enabled,
+      required VoidCallback onPressed,
+      required bool leadingIcon,
+    }) {
+      final onTap = busy || !enabled ? null : onPressed;
+      return TextButton(
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+          foregroundColor: theme.brand,
+          disabledForegroundColor: theme.textMuted,
+          minimumSize: Size(compact ? 96 : 108, compact ? 44 : 40),
+          padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (leadingIcon) ...[
+              LucideIcon(glyph, size: 18, color: onTap == null ? theme.textMuted : theme.brand),
+              const SizedBox(width: 6),
+            ],
+            Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+            if (!leadingIcon) ...[
+              const SizedBox(width: 6),
+              LucideIcon(glyph, size: 18, color: onTap == null ? theme.textMuted : theme.brand),
+            ],
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: compact ? 10 : 16),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: theme.surfaceSubtle,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: theme.borderSubtle),
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 6 : 10,
+            vertical: compact ? 4 : 6,
+          ),
+          child: Row(
+            children: [
+              sideButton(
+                label: 'Anterior',
+                glyph: LucideGlyph.chevronLeft,
+                enabled: nav.hasPrevious,
+                onPressed: () => _navigateAdjacent(-1),
+                leadingIcon: true,
+              ),
+              Expanded(
+                child: Text(
+                  nav.positionLabel,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: theme.textSecondary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: compact ? 12.5 : 13,
+                  ),
+                ),
+              ),
+              sideButton(
+                label: 'Siguiente',
+                glyph: LucideGlyph.chevronRight,
+                enabled: nav.hasNext,
+                onPressed: () => _navigateAdjacent(1),
+                leadingIcon: false,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildFormActions({required bool desktop, bool showSave = true}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -988,28 +1274,34 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
                 ),
                 child: SingleChildScrollView(
                   padding: EdgeInsets.fromLTRB(28, 20, 28, 32 + bottomInset),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(flex: 4, child: _galleryCard()),
-                      const SizedBox(width: 20),
-                      Expanded(
-                        flex: 5,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _buildMainFields(technical: !three),
-                            _buildFormActions(desktop: true),
+                      _buildListNavBar(compact: false),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 4, child: _galleryCard()),
+                          const SizedBox(width: 20),
+                          Expanded(
+                            flex: 5,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _buildMainFields(technical: !three),
+                                _buildFormActions(desktop: true),
+                              ],
+                            ),
+                          ),
+                          if (three) ...[
+                            const SizedBox(width: 20),
+                            Expanded(
+                              flex: 4,
+                              child: _technicalBlock(inline: true),
+                            ),
                           ],
-                        ),
+                        ],
                       ),
-                      if (three) ...[
-                        const SizedBox(width: 20),
-                        Expanded(
-                          flex: 4,
-                          child: _technicalBlock(inline: true),
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -1027,6 +1319,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
             ? EdgeInsets.fromLTRB(14, 12, 14, 20 + bottomInset)
             : EdgeInsets.fromLTRB(20, 16, 20, 32 + bottomInset),
         children: [
+          _buildListNavBar(compact: compact),
           if (compact) ...[
             _buildImageSection(compact: true),
             const SizedBox(height: 12),

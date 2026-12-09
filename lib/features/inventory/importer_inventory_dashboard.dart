@@ -175,6 +175,7 @@ class _ImporterInventoryDashboardState
   Future<List<PartModel>> _fetchInventoryPage({
     required bool reset,
     bool preserveScroll = false,
+    bool restoreScroll = true,
   }) async {
     final requestId = reset ? ++_inventoryRequestId : _inventoryRequestId;
     if (reset && !preserveScroll) {
@@ -254,7 +255,7 @@ class _ImporterInventoryDashboardState
     } else {
       _loadedParts.addAll(batch);
     }
-    if (preserveScroll) _restoreInventoryOffset();
+    if (preserveScroll && restoreScroll) _restoreInventoryOffset();
     if (mounted && requestId == _inventoryRequestId) setState(() {});
     return List<PartModel>.unmodifiable(_loadedParts);
   }
@@ -1114,13 +1115,112 @@ class _ImporterInventoryDashboardState
     }
   }
 
+  ImporterInventoryEditNav? _listNavFor(PartModel part) {
+    final index = _loadedParts.indexWhere((item) => item.id == part.id);
+    if (index < 0) return null;
+    final total = _matchingTotal ?? _loadedParts.length;
+    if (total <= 0) return null;
+    return ImporterInventoryEditNav(
+      index: index,
+      total: total,
+      resolveAdjacent: (delta) => _adjacentInventoryPart(part.id, delta),
+    );
+  }
+
+  /// Alinea el paginador de la lista con el producto activo en el editor.
+  void _syncListPageToPart(PartModel part) {
+    final index = _loadedParts.indexWhere((item) => item.id == part.id);
+    if (index < 0 || _productPageSize <= 0) return;
+    _productPageIndex = clampListPageIndex(
+      pageIndex: index ~/ _productPageSize,
+      total: _pagerTotal > 0 ? _pagerTotal : _loadedParts.length,
+      pageSize: _productPageSize,
+    );
+  }
+
+  Future<PartModel?> _adjacentInventoryPart(String currentId, int delta) async {
+    var index = _loadedParts.indexWhere((part) => part.id == currentId);
+    if (index < 0) return null;
+    final target = index + delta;
+    if (target < 0) return null;
+    while (mounted && target >= _loadedParts.length && _hasMoreInventory) {
+      final before = _loadedParts.length;
+      await _loadMoreInventory();
+      if (_loadedParts.length == before) break;
+    }
+    final total = _matchingTotal ?? _loadedParts.length;
+    if (target < 0 || target >= _loadedParts.length || target >= total) {
+      return null;
+    }
+    return _loadedParts[target];
+  }
+
+  Future<void> _reloadPreservingListContext({PartModel? focusPart}) async {
+    if (focusPart != null) _syncListPageToPart(focusPart);
+    final pageIndex = _productPageIndex;
+    final pageSize = _productPageSize;
+    final kept = _inventoryScrollController.hasClients
+        ? _inventoryScrollController.offset
+        : null;
+    _keptInventoryOffset = kept;
+    late final Future<List<PartModel>> future;
+    setState(() {
+      _matchingTotal = null;
+      _hasMoreInventory = true;
+      _metricsFuture = SupabaseService.fetchMyInventoryMetrics();
+      future = _refetchKeepingPage(pageIndex: pageIndex, pageSize: pageSize);
+      _partsFuture = future;
+    });
+    await future;
+  }
+
+  Future<List<PartModel>> _refetchKeepingPage({
+    required int pageIndex,
+    required int pageSize,
+  }) async {
+    final keptOffset = _keptInventoryOffset;
+    await _fetchInventoryPage(
+      reset: true,
+      preserveScroll: true,
+      restoreScroll: false,
+    );
+    final needed = (pageIndex + 1) * pageSize;
+    while (mounted && _hasMoreInventory && _loadedParts.length < needed) {
+      final before = _loadedParts.length;
+      await _loadMoreInventory();
+      if (_loadedParts.length == before) break;
+    }
+    if (!mounted) {
+      return List<PartModel>.unmodifiable(_loadedParts);
+    }
+    setState(() {
+      _productPageIndex = clampListPageIndex(
+        pageIndex: pageIndex,
+        total: _pagerTotal,
+        pageSize: pageSize,
+      );
+    });
+    _keptInventoryOffset = keptOffset;
+    _restoreInventoryOffset();
+    return List<PartModel>.unmodifiable(_loadedParts);
+  }
+
   Future<void> _openEditor(PartModel? part) async {
-    final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) => ImporterProductEditScreen(initial: part),
+    if (part != null) _syncListPageToPart(part);
+    final saved = await Navigator.of(context).push<Object?>(
+      MaterialPageRoute<Object?>(
+        builder: (_) => part == null
+            ? const ImporterProductEditScreen()
+            : ImporterProductEditSession(
+                initial: part,
+                listNavFor: _listNavFor,
+                onProductFocused: _syncListPageToPart,
+              ),
       ),
     );
-    if (saved == true) _reload();
+    if (!mounted || saved == null || saved == false) return;
+    final focus = saved is PartModel ? saved : part;
+    await _reloadPreservingListContext(focusPart: focus);
   }
 
   void _setSelectionMode(_InventorySelectionMode mode) {

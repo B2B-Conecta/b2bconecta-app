@@ -282,7 +282,13 @@ where exists (select 1 from auth.users u where u.id = s.id)
 -- ---------------------------------------------------------------------------
 -- Perfiles
 -- ---------------------------------------------------------------------------
-insert into public.profiles (
+-- El guard de privilegios bloquea INSERT de administrador y auto-aprobación
+-- sin b2b.profile_privilege_ok (set_config local a la transacción del DO).
+do $seed_profiles$
+begin
+  perform public._allow_profile_privilege ();
+
+  insert into public.profiles (
   id,
   business_name,
   rif,
@@ -671,16 +677,23 @@ on conflict (id) do update set
   longitude = excluded.longitude,
   rating_avg_received = excluded.rating_avg_received,
   rating_count_received = excluded.rating_count_received;
+end;
+$seed_profiles$;
 
 -- Seed: cuentas demo con acceso activo (gate aliado Fase 1).
-update public.profiles
-set
-  account_access_status = 'active',
-  kyc_status = coalesce(kyc_status, 'aprobado'),
-  terms_accepted_at = coalesce(terms_accepted_at, now()),
-  -- Debe coincidir con TermsConfig.currentVersion para evitar re-onboarding en demos.
-  terms_version = '2026-06-13'
-where role in ('importador', 'administrador', 'aliado');
+do $seed_access$
+begin
+  perform public._allow_profile_privilege ();
+  update public.profiles
+  set
+    account_access_status = 'active',
+    kyc_status = coalesce(kyc_status, 'aprobado'),
+    terms_accepted_at = coalesce(terms_accepted_at, now()),
+    -- Debe coincidir con TermsConfig.currentVersion para evitar re-onboarding en demos.
+    terms_version = '2026-06-13'
+  where role in ('importador', 'administrador', 'aliado');
+end;
+$seed_access$;
 
 -- Owner local (pestaña Cuentas). No pisa a gimenopueyo si el seed corre en DEV.
 do $owner$
@@ -1741,12 +1754,17 @@ select public.refresh_all_importer_catalog_boost ();
 -- ---------------------------------------------------------------------------
 -- Aliado demo: KYC aprobado (directorio importadores / evaluación crédito B2B)
 -- ---------------------------------------------------------------------------
-update public.profiles
-set
-  kyc_status = 'aprobado',
-  rating_as_payer_avg_rolling100 = 4.20,
-  rating_as_payer_count_rolling100 = 5
-where id = 'c2000001-0000-4000-8000-000000000001'::uuid;
+do $seed_aliado_kyc$
+begin
+  perform public._allow_profile_privilege ();
+  update public.profiles
+  set
+    kyc_status = 'aprobado',
+    rating_as_payer_avg_rolling100 = 4.20,
+    rating_as_payer_count_rolling100 = 5
+  where id = 'c2000001-0000-4000-8000-000000000001'::uuid;
+end;
+$seed_aliado_kyc$;
 
 delete from public.profile_documents
 where profile_id = 'c2000001-0000-4000-8000-000000000001'::uuid;

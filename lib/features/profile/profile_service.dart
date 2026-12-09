@@ -191,7 +191,8 @@ class ProfileService {
     }
 
     final requestedRole = _normalizeB2bRole(role);
-    if (requestedRole == null) {
+    if (requestedRole == null ||
+        requestedRole == 'administrador') {
       throw ArgumentError(
         'Seleccione un rol válido (importador o tienda minorista) antes de guardar.',
       );
@@ -289,6 +290,11 @@ class ProfileService {
       }
       if (code == '23502' && msg.contains('role')) {
         return 'No se pudo guardar el perfil. Vuelva a seleccionar Importador o Tienda minorista e intente de nuevo.';
+      }
+      if (code == '42501' ||
+          msg.contains('no autorizado') ||
+          msg.contains('rol de perfil no permitido')) {
+        return 'No se pudo guardar el perfil con esos privilegios. Use Importador o Tienda minorista e intente de nuevo.';
       }
     }
     return 'No se pudo guardar el perfil. Revise los datos e intente de nuevo.';

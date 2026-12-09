@@ -25,7 +25,7 @@ String? checkoutBolivaresUnavailable(List<CartLine> lines, double? rate) {
     return 'Este proveedor solo acepta USD.';
   }
   if ((rate ?? 0) <= 0) {
-    return 'El pago en bolívares está deshabilitado porque falta la tasa BCV.';
+    return 'No hay tasa BCV vigente para cobrar en bolívares.';
   }
   return null;
 }

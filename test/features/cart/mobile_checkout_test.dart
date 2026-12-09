@@ -183,7 +183,10 @@ void main() {
     await press(tester, 'Continuar con la entrega →');
     await press(tester, 'Revisar pedido →');
     expect(find.text('Cambiar'), findsNothing);
-    expect(find.textContaining('falta la tasa BCV'), findsWidgets);
+    expect(
+      find.text('No hay tasa BCV vigente para cobrar en bolívares.'),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
   test('known shipping yields an explicit estimate; zero differs from null',

@@ -800,6 +800,7 @@ extension _PromoCampaignEditorDesktop on _PromoCampaignEditorSheetState {
         color: theme.surfaceCard,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: theme.borderSubtle),
+        boxShadow: B2BThemeExtension.cardShadowOf(context),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),

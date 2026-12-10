@@ -258,7 +258,12 @@ class _AdminReturnsReportPanelState extends State<AdminReturnsReportPanel> {
                     'ret-imp-${row['importador_id'] ?? i}',
                   ),
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: _ImporterCard(row: row, number: _num, count: _int),
+                  child: _ImporterCard(
+                    row: row,
+                    number: _num,
+                    count: _int,
+                    raised: true,
+                  ),
                 );
               },
             ),
@@ -278,7 +283,7 @@ class _AdminReturnsReportPanelState extends State<AdminReturnsReportPanel> {
                 return Padding(
                   key: ValueKey<String>('ret-caso-${row['id'] ?? i}'),
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: _CaseCard(row: row, number: _num),
+                  child: _CaseCard(row: row, number: _num, raised: true),
                 );
               },
             ),
@@ -504,6 +509,7 @@ class _Stat extends StatelessWidget {
         color: theme.surfaceCard,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: theme.borderSubtle),
+        boxShadow: B2BThemeExtension.cardShadowOf(context),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
@@ -535,11 +541,13 @@ class _ImporterCard extends StatelessWidget {
     required this.row,
     required this.number,
     required this.count,
+    this.raised = false,
   });
 
   final Map<String, dynamic> row;
   final double Function(dynamic) number;
   final int Function(dynamic) count;
+  final bool raised;
 
   @override
   Widget build(BuildContext context) {
@@ -550,6 +558,7 @@ class _ImporterCard extends StatelessWidget {
         color: theme.surfaceCard,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: theme.borderSubtle),
+        boxShadow: raised ? B2BThemeExtension.cardShadowOf(context) : null,
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -595,10 +604,11 @@ class _ImporterCard extends StatelessWidget {
 }
 
 class _CaseCard extends StatelessWidget {
-  const _CaseCard({required this.row, required this.number});
+  const _CaseCard({required this.row, required this.number, this.raised = false});
 
   final Map<String, dynamic> row;
   final double Function(dynamic) number;
+  final bool raised;
 
   @override
   Widget build(BuildContext context) {
@@ -619,6 +629,7 @@ class _CaseCard extends StatelessWidget {
         color: theme.surfaceCard,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: theme.borderSubtle),
+        boxShadow: raised ? B2BThemeExtension.cardShadowOf(context) : null,
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),

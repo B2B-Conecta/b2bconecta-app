@@ -71,6 +71,16 @@ class B2BThemeExtension extends ThemeExtension<B2BThemeExtension> {
   /// Alias: divisores y bordes ligeros.
   Color get borderSubtle => border;
 
+  static List<BoxShadow> cardShadowOf(BuildContext context) => [
+        BoxShadow(
+          color: of(context).textPrimary.withOpacity(
+                Theme.of(context).brightness == Brightness.dark ? 0.28 : 0.06,
+              ),
+          blurRadius: 10,
+          offset: const Offset(0, 3),
+        ),
+      ];
+
   static const light = B2BThemeExtension(
     background: Color(0xFFF8FAFC),
     surfaceCard: Color(0xFFFFFFFF),

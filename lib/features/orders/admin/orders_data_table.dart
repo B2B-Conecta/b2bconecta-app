@@ -117,7 +117,8 @@ class _OrdersDataTableState extends State<OrdersDataTable> {
         final mobileCards =
             constraints.maxWidth < AppBreakpoints.mobileMenu;
         return B2bDataTableShell(
-          padding: const EdgeInsets.all(12),
+          padding: mobileCards ? const EdgeInsets.all(12) : EdgeInsets.zero,
+          showFrame: mobileCards,
           header: mobileCards
               ? null
               : const B2bDataTableHeader(

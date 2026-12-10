@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/widgets/ios_chrome.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 
 const _monthNames = <String>[
@@ -46,7 +47,7 @@ Future<DateTime?> showAppDatePicker({
   if (initial.isBefore(first)) initial = first;
   if (initial.isAfter(last)) initial = last;
 
-  return showDialog<DateTime>(
+  return _showGlassDateDialog<DateTime>(
     context: context,
     builder: (ctx) => _AppDatePickerDialog(
       initialDate: initial,
@@ -74,7 +75,7 @@ Future<({DateTime from, DateTime to})?> showAppDateRangeDialog({
   DateTime? initialFrom,
   DateTime? initialTo,
 }) {
-  return showDialog<({DateTime from, DateTime to})>(
+  return _showGlassDateDialog<({DateTime from, DateTime to})>(
     context: context,
     builder: (ctx) => _AppDateRangeDialog(
       firstDate: _dateOnly(firstDate),
@@ -83,6 +84,64 @@ Future<({DateTime from, DateTime to})?> showAppDateRangeDialog({
       initialTo: initialTo == null ? null : _dateOnly(initialTo),
     ),
   );
+}
+
+Future<T?> _showGlassDateDialog<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+}) {
+  final reduceMotion = MediaQuery.disableAnimationsOf(context);
+  final themes = InheritedTheme.capture(
+    from: context,
+    to: Navigator.of(context, rootNavigator: true).context,
+  );
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: const Color(0x61000000),
+    pageBuilder: (context, _, __) =>
+        themes.wrap(SafeArea(child: builder(context))),
+    transitionDuration:
+        reduceMotion ? Duration.zero : const Duration(milliseconds: 200),
+    transitionBuilder: (context, animation, _, child) {
+      if (reduceMotion) return child;
+      final progress = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+      return FadeTransition(
+        opacity: progress,
+        child: SlideTransition(
+          position: progress.drive(
+            Tween(begin: const Offset(0, .04), end: Offset.zero),
+          ),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+class _GlassDateDialogSurface extends StatelessWidget {
+  const _GlassDateDialogSurface({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    final highContrast = MediaQuery.highContrastOf(context);
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: IosGlass(
+        tint: theme.dialogSurface.withOpacity(highContrast ? 1 : .82),
+        border: theme.borderStrong,
+        radius: BorderRadius.circular(22),
+        blur: !highContrast,
+        child: SingleChildScrollView(primary: false, child: child),
+      ),
+    );
+  }
 }
 
 class _AppDateRangeDialog extends StatefulWidget {
@@ -150,10 +209,7 @@ class _AppDateRangeDialogState extends State<_AppDateRangeDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: AppColors.card,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    return _GlassDateDialogSurface(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 400),
         child: Padding(
@@ -355,10 +411,7 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
     final leading = firstWeekday - 1;
     final cells = leading + daysInMonth;
 
-    return Dialog(
-      backgroundColor: AppColors.card,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    return _GlassDateDialogSurface(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 360),
         child: Padding(
@@ -481,15 +534,16 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
                 },
               ),
               const SizedBox(height: 4),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              OverflowBar(
+                alignment: MainAxisAlignment.end,
+                overflowAlignment: OverflowBarAlignment.end,
+                spacing: 4,
                 children: [
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
                     child: const Text('Cancelar'),
                   ),
-                  const SizedBox(width: 4),
-                  TextButton(
+                  FilledButton(
                     onPressed: () => Navigator.of(context).pop(_selected),
                     child: const Text(
                       'Aceptar',

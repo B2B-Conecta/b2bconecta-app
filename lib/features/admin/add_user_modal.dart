@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/widgets/app_notice_message.dart';
 import 'package:flutter/services.dart';
 
@@ -302,12 +303,21 @@ class _AddUserModalState extends State<AddUserModal> {
     );
   }
 
-  InputDecoration _field(String label, {String? errorText, Widget? suffix}) =>
-      AdminUsersChrome.field(
-        label: label,
-        errorText: _touched ? errorText : null,
-        suffixIcon: suffix,
-      );
+  InputDecoration _field(String label, {String? errorText, Widget? suffix}) {
+    final decoration = AdminUsersChrome.field(
+      label: label,
+      errorText: _touched ? errorText : null,
+      suffixIcon: suffix,
+    );
+    if (ModalRoute.of(context) is! ModalBottomSheetRoute) return decoration;
+    final theme = B2BThemeExtension.of(context);
+    return decoration.copyWith(
+      fillColor: theme.surfaceCard,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      labelStyle:
+          TextStyle(color: theme.textSecondary, fontWeight: FontWeight.w500),
+    );
+  }
 
   /// Desktop: 2 columnas. Móvil / sheet estrecho: stack vertical.
   Widget _row2(Widget left, Widget right, {required bool stack}) {
@@ -347,6 +357,16 @@ class _AddUserModalState extends State<AddUserModal> {
     );
   }
 
+  void _selectType(AddUserType type) {
+    setState(() {
+      _type = type;
+      if (!type.isMinorista) {
+        _loadKycNow = false;
+        _kycFiles.clear();
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
@@ -370,25 +390,27 @@ class _AddUserModalState extends State<AddUserModal> {
           ),
         ),
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final t in _types)
-              _RoleChip(
-                type: t,
-                selected: selectedType == t,
-                enabled: !_busy,
-                onTap: () => setState(() {
-                  _type = t;
-                  if (!t.isMinorista) {
-                    _loadKycNow = false;
-                    _kycFiles.clear();
-                  }
-                }),
-              ),
-          ],
-        ),
+        if (isSheet)
+          AdminMobileChips(
+            options: {for (final t in _types) t: t.labelEs},
+            value: selectedType,
+            enabled: !_busy,
+            onChanged: _selectType,
+          )
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final t in _types)
+                _RoleChip(
+                  type: t,
+                  selected: selectedType == t,
+                  enabled: !_busy,
+                  onTap: () => _selectType(t),
+                ),
+            ],
+          ),
         _sectionTitle('Credenciales de acceso'),
         TextField(
           controller: _emailCtrl,
@@ -658,6 +680,25 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
+    if (ModalRoute.of(context) is ModalBottomSheetRoute) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AdminMobileSheetTitle(
+            'Invitar usuario',
+            onClose: busy ? null : onClose,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Text(
+              'Crea la cuenta y completa su expediente. '
+              'Si la activas, podrá entrar de inmediato.',
+              style: TextStyle(fontSize: 12.5, color: theme.textSecondary),
+            ),
+          ),
+        ],
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 8, 12),
       child: Row(

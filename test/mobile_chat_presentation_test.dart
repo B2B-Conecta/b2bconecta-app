@@ -10,6 +10,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/widgets/chat_conversation_widgets.dart';
 import 'package:motolink_pro_app/features/orders/shared/mobile_chat_widgets.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_chat_inbox_sheet.dart';
@@ -41,12 +42,12 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(
         theme: buildAppTheme(),
-        home: MediaQuery(
-            data: MediaQueryData(
-                size: Size(width, 844),
+        builder: (context, page) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
                 textScaler: TextScaler.linear(scale),
                 viewInsets: EdgeInsets.only(bottom: keyboard)),
-            child: Scaffold(body: child))));
+            child: page!),
+        home: Scaffold(body: child)));
     await tester.pumpAndSettle();
   }
 
@@ -72,6 +73,54 @@ void main() {
           size.$1 < 768 ? findsOneWidget : findsNothing);
       expect(find.text('B2B CONECTA'),
           size.$1 < 768 ? findsOneWidget : findsNothing);
+      Future<void> openFilters() async {
+        await tester.tap(find.text('Filtros').hitTestable());
+        await tester.pumpAndSettle();
+        final title = find.text('Filtrar chats');
+        expect(title, findsOneWidget);
+        expect(MediaQuery.textScalerOf(tester.element(title)).scale(10),
+            closeTo(10 * size.$2, 0.01));
+        expect(find.byType(BottomSheet),
+            size.$1 < 768 ? findsOneWidget : findsNothing);
+        expect(find.byType(Dialog),
+            size.$1 < 768 ? findsNothing : findsOneWidget);
+      }
+
+      await openFilters();
+      await tester.tap(find.text('Solo lectura').hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Cancelar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Repuestos Delta Caracas C.A.'), findsOneWidget);
+
+      await openFilters();
+      await tester.tap(find.text('Solo lectura').hitTestable());
+      await tester.tap(find.text('Últimos 7 días').hitTestable());
+      await tester.pumpAndSettle();
+      final apply = find.widgetWithText(FilledButton, 'Aplicar filtros');
+      await tester.ensureVisible(apply);
+      await tester.pumpAndSettle();
+      await tester.tap(apply.hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Ningún chat coincide'), findsOneWidget);
+
+      await openFilters();
+      for (final label in ['Solo lectura', 'Últimos 7 días']) {
+        expect(
+          tester
+              .widget<AdminMobileFilterChip>(
+                  find.widgetWithText(AdminMobileFilterChip, label))
+              .selected,
+          isTrue,
+        );
+      }
+      await tester.tap(find.byTooltip('Cerrar').hitTestable());
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Limpiar filtros'));
+      await tester.tap(find.text('Limpiar filtros'));
+      await tester.pumpAndSettle();
+      expect(find.text('Repuestos Delta Caracas C.A.'), findsOneWidget);
+
       await tester.enterText(find.byType(TextField), 'no existe');
       await tester.pumpAndSettle();
       expect(find.text('Ningún chat coincide'), findsOneWidget);

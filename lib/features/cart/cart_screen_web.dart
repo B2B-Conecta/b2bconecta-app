@@ -398,6 +398,7 @@ class _DesktopSupplierGroup extends StatelessWidget {
     final amount = SupplierUsdMinOrder.of(lines);
     final ownerId = lines.first.part.ownerId?.trim() ?? '';
     final tasa = state._tasa;
+    final bolivaresUnavailable = checkoutBolivaresUnavailable(lines, tasa);
     final mode = state._modeFor(lines);
     final quote = MobileSupplierTotals(
       lines: lines,
@@ -600,8 +601,7 @@ class _DesktopSupplierGroup extends StatelessWidget {
                 _CartCurrencySelector(
                   labels: const ['Bolívares', 'USD'],
                   selected: mode.index,
-                  canPayBolivares:
-                      state._supplierCanPayBolivares(ownerId, lines),
+                  canPayBolivares: bolivaresUnavailable == null,
                   onSelected: state._submitting ||
                           state._choosingDelivery ||
                           !cart.canEdit
@@ -609,30 +609,16 @@ class _DesktopSupplierGroup extends StatelessWidget {
                       : (index) => cart.setSupplierCurrencies(
                           {ownerId: index == _PagoMoneda.usd.index}),
                 ),
-                if (cart.importadorRequiresUsdForPromo(ownerId))
+                if (bolivaresUnavailable != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      cart.comboPriceUsdForImportador(ownerId) == null
-                          ? 'Este combo se paga solo en divisas (USD).'
-                          : 'Combo promocional: ${formatRefAmount(cart.comboPriceUsdForImportador(ownerId)!)} USD. Solo pago en divisas.',
-                      style: TextStyle(color: theme.textSecondary),
-                    ),
-                  )
-                else if ((tasa ?? 0) <= 0 &&
-                    !lines.any((line) => line.part.ownerPagoSoloDivisas))
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                        'No hay tasa BCV vigente para cobrar en bolívares.',
+                    child: Text(bolivaresUnavailable,
                         style: TextStyle(color: theme.textSecondary)),
                   ),
-                if (quote.usdSavings > 0.009)
+                if (quote.usdSavingsMessage case final message?)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
-                    child: Text(quote.payUsd
-                        ? 'Ahorro aplicado: ${formatRefAmount(quote.usdSavings)} USD'
-                        : 'Ahorra ${formatRefAmount(quote.usdSavings)} USD si pagas en divisas'),
+                    child: Text(message),
                   ),
               ],
             ),
@@ -713,9 +699,11 @@ class _DesktopCartLine extends StatelessWidget {
       discountRules: part.discountRules,
       quantity: line.quantity,
     );
-    final stockHint = part.hasSupplierMinOrderQty
-        ? '${part.minOrderQtyLabelEs} • Disp. ${part.stockForSale}'
-        : 'Disp. ${part.stockForSale}';
+    final stockHint = line.isCombo
+        ? '${line.comboUnitsPerProduct} uds. por combo'
+        : part.hasSupplierMinOrderQty
+            ? '${part.minOrderQtyLabelEs} • Disp. ${part.stockForSale}'
+            : 'Disp. ${part.stockForSale}';
     final priceColor =
         usdDiscount != null ? theme.successFg : theme.textPrimary;
     return Padding(
@@ -861,8 +849,9 @@ class _DesktopCartLine extends StatelessWidget {
             ),
           ),
           _DesktopRemoveButton(
-              onPressed: onRemove,
-              tooltip: line.isCombo ? 'Eliminar combo' : 'Eliminar'),
+            onPressed: onRemove,
+            tooltip: line.isCombo ? 'Eliminar combo' : 'Eliminar',
+          ),
         ],
       ),
     );

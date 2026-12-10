@@ -47,7 +47,17 @@ void main() {
     expect(find.text('Catálogos publicados'), findsWidgets);
     expect(find.text('Repuestos Delta'), findsOneWidget);
     expect(find.text('Accesorios Punto Fijo'), findsOneWidget);
-    expect(find.text('Catálogo publicado'), findsOneWidget);
-    expect(find.text('Sin catálogo publicado'), findsOneWidget);
+    expect(find.text('Publicado'), findsOneWidget);
+    expect(find.text('Sin catálogo'), findsOneWidget);
+
+    await tester.tap(find.text('Publicados · 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Repuestos Delta'), findsOneWidget);
+    expect(find.text('Accesorios Punto Fijo'), findsNothing);
+
+    await tester.tap(find.text('Sin catálogo · 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Repuestos Delta'), findsNothing);
+    expect(find.text('Accesorios Punto Fijo'), findsOneWidget);
   });
 }

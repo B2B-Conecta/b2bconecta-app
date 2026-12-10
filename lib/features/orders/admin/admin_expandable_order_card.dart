@@ -378,6 +378,9 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
         paymentStatus:
             paymentStates.length == 1 ? paymentStates.single : 'Varios estados',
         extras: [if (commission != null) commission, ...ratings],
+        onAlert: alertLine == null
+            ? null
+            : () => showAdminOrderAlert(context: context, orderId: alertLine.id),
         onCancel: widget.onMobileCancel,
       );
     }

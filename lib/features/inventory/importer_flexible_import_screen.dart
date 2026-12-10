@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -1454,7 +1455,7 @@ class _ImporterFlexibleImportScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          DropdownButtonFormField<String?>(
+          GlassDropdownFormField<String?>(
             value: _columnSelections[field.key],
             isExpanded: true,
             decoration: InputDecoration(
@@ -2005,7 +2006,7 @@ class _ImporterFlexibleImportScreenState
                 const SizedBox(width: 8),
                 Expanded(
                   flex: desktop ? 5 : 6,
-                  child: DropdownButtonFormField<String?>(
+                  child: GlassDropdownFormField<String?>(
                     value: row.sourceColumn,
                     isExpanded: true,
                     decoration: InputDecoration(
@@ -2145,7 +2146,7 @@ class _ImporterFlexibleImportScreenState
   }
 
   Widget _upsertModeDropdown({required bool compact}) {
-    return DropdownButtonFormField<CatalogImportUpsertMode>(
+    return GlassDropdownFormField<CatalogImportUpsertMode>(
       value: _upsertMode,
       isExpanded: true,
       decoration: InputDecoration(

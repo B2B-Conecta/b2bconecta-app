@@ -66,7 +66,7 @@ void main() {
                 'coverage_estados': ['Miranda'],
               }
             ];
-          } else if (request.url.path.endsWith('/profiles')) {
+          } else if (request.url.path.endsWith('/rpc/get_my_profile')) {
             body = {
               'id': 'supplier',
               'role': 'importador',

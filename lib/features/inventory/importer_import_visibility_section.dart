@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
@@ -51,7 +52,7 @@ class ImporterNewProductsVisibilitySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (compact) {
-      return DropdownButtonFormField<ImporterNewProductsVisibility>(
+      return GlassDropdownFormField<ImporterNewProductsVisibility>(
         value: value,
         isExpanded: true,
         decoration: InputDecoration(

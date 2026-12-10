@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import '../onboarding/retailer_induction.dart';
 import '../cart/cart_product_actions.dart';
@@ -99,6 +101,7 @@ class _HomeScreenState extends State<HomeScreen>
   late final Future<List<ImporterOption>> _importersFuture;
   late final Future<List<PromoCampaignModel>> _promoFuture;
   bool _promoPopupCheckScheduled = false;
+  Timer? _promoPopupTimer;
   bool _promoPopupOpen = false;
   bool _leftApp = false;
   List<PromoCampaignModel> _popupPromos = const [];
@@ -151,6 +154,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
+    _promoPopupTimer?.cancel();
     if (widget.homeRole == AppHomeRole.aliado) {
       MainShellTabController.registerAliadoCatalog(null);
     }
@@ -1374,15 +1378,18 @@ class _HomeScreenState extends State<HomeScreen>
           }
           if (!_promoPopupCheckScheduled &&
               bootstrapSnapshot.hasData &&
+              popupPromos.isNotEmpty &&
               widget.isActiveTab) {
             _promoPopupCheckScheduled = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) async {
-              await Future<void>.delayed(const Duration(milliseconds: 450));
-              if (!mounted || !widget.isActiveTab) {
-                _promoPopupCheckScheduled = false;
-                return;
-              }
-              await _maybeShowPromoPopup(popupPromos);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              _promoPopupTimer = Timer(const Duration(milliseconds: 450), () {
+                if (!widget.isActiveTab) {
+                  _promoPopupCheckScheduled = false;
+                  return;
+                }
+                unawaited(_maybeShowPromoPopup(_popupPromos));
+              });
             });
           }
 

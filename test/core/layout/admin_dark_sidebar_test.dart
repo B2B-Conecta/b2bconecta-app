@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+
 import 'package:motolink_pro_app/core/layout/admin_desktop_shell.dart';
 import 'package:motolink_pro_app/core/layout/shell/desktop_nav_rail_preference.dart';
 import 'package:motolink_pro_app/core/layout/shell/shell_destination.dart';
@@ -27,6 +30,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: buildAppDarkTheme(),
         home: AdminDesktopShell(
           selectedIndex: 0,
           onDestinationSelected: (_) {},
@@ -74,7 +78,7 @@ void main() {
       ),
     );
     expect(
-      materials.any((m) => m.color == const Color(0xFF2563EB)),
+      materials.any((m) => m.color == B2BThemeExtension.dark.sidebarActiveFill),
       isTrue,
       reason: 'Selected rail tile should use corporate blue fill',
     );

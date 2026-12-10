@@ -3,10 +3,10 @@ import 'package:motolink_pro_app/core/widgets/app_notice_message.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:motolink_pro_app/app/app_scaffold_messenger.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/auth/auth_service.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/widgets/confirm_device_sign_out.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/admin/admin_security_prefs.dart';
 
@@ -262,38 +262,7 @@ class _SecuritySettingsTabState extends State<SecuritySettingsTab>
 
   Future<void> _revokeSession(AdminDeviceSession session) async {
     if (session.isCurrent) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) {
-          final theme = B2BThemeExtension.of(ctx);
-          return AlertDialog(
-            backgroundColor: theme.dialogSurface,
-            title: Text(
-              'Cerrar sesión',
-              style: TextStyle(color: theme.textPrimary),
-            ),
-            content: Text(
-              '¿Seguro que desea salir de este dispositivo?',
-              style: TextStyle(color: theme.textSecondary),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancelar'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Cerrar sesión'),
-              ),
-            ],
-          );
-        },
-      );
-      if (ok == true) {
-        await AuthService.signOut();
-        if (!mounted) return;
-        popNavigationToRoot();
-      }
+      await confirmDeviceSignOut(context, onSignOut: AuthService.signOut);
       return;
     }
 

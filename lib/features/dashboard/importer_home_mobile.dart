@@ -312,7 +312,7 @@ extension on _ImporterHomeDashboardState {
                           ),
                         ),
                       ),
-                      PopupMenuButton<int>(
+                      GlassPopupMenuButton<int>(
                         tooltip: 'Período de ventas',
                         initialValue: _days,
                         onSelected: _changeSalesPeriod,

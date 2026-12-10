@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:motolink_pro_app/app/theme/theme_controller.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/core/widgets/theme_mode_bubble.dart';
@@ -113,6 +114,7 @@ class _AdminSettingsHubState extends State<AdminSettingsHub> {
 
   Widget _buildMobile(BuildContext context) {
     final tab = _mobileTab;
+    final themeController = ThemeController.instance;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final name = widget.accountName?.trim() ?? '';
     const subtitles = {
@@ -130,7 +132,22 @@ class _AdminSettingsHubState extends State<AdminSettingsHub> {
         AdminMobileSectionHeader(
           title: tab?.label ?? 'Ajustes',
           onBack: _backMobile,
-          actions: const [ThemeModeBubble(compact: true)],
+          actions: [
+            ListenableBuilder(
+              listenable: themeController,
+              builder: (context, _) => IconButton(
+                tooltip: themeController.isDark
+                    ? 'Activar modo claro'
+                    : 'Activar modo oscuro',
+                color: Colors.white,
+                onPressed: themeController.toggle,
+                icon: LucideIcon(
+                  themeController.isDark ? LucideGlyph.moon : LucideGlyph.sun,
+                  size: 20,
+                ),
+              ),
+            ),
+          ],
         ),
         Expanded(
           child: tab != null

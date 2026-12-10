@@ -277,6 +277,9 @@ void main() {
       await fillPayment(tester);
       expect(find.text('Imagen adjunta · aún no enviada'), findsOneWidget);
       expect(calls, 0);
+      final sendButton =
+          find.widgetWithText(FilledButton, 'Enviar comprobante');
+      expect(sendButton.hitTestable(), findsOneWidget);
       await paymentNext(tester, 'Enviar comprobante');
       expect(calls, 1);
       expect(changed, 1);

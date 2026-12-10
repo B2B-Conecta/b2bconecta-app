@@ -6,11 +6,13 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/layout/aliado_bottom_nav.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/admin/admin_home_mobile.dart';
 import 'package:motolink_pro_app/features/admin/admin_reports_hub_panel.dart';
+import 'package:motolink_pro_app/features/admin/admin_reports_hub_section.dart';
 import 'package:motolink_pro_app/features/admin/encomiendas_filters_bar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -117,6 +119,46 @@ void main() {
     );
   });
   tearDownAll(() => Supabase.instance.dispose());
+
+  testWidgets('desktop reports raise independent cards', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 900);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(MainShellTabController.unregister);
+
+    for (final (section, title) in [
+      (AdminReportsHubSection.promos, 'Campaña vigente'),
+      (AdminReportsHubSection.referidos, 'Referente activo'),
+      (AdminReportsHubSection.devoluciones, 'Proveedor de prueba'),
+    ]) {
+      await tester.pumpWidget(MaterialApp(
+        theme: buildAppTheme(),
+        home: Scaffold(body: AdminReportsHubPanel(section: section)),
+      ));
+      await tester.pumpAndSettle();
+
+      final cardTitle = find.text(title);
+      expect(cardTitle.hitTestable(), findsOneWidget);
+      final sharedShadow =
+          B2BThemeExtension.cardShadowOf(tester.element(cardTitle)).single;
+      expect(
+        find.ancestor(
+          of: cardTitle,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is DecoratedBox &&
+                widget.decoration is BoxDecoration &&
+                ((widget.decoration as BoxDecoration).boxShadow
+                        ?.contains(sharedShadow) ??
+                    false),
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
 
   for (final (width, scale) in [(390.0, 1.0), (320.0, 1.45)]) {
     testWidgets('mobile reports keep tabs and real filters at $width',

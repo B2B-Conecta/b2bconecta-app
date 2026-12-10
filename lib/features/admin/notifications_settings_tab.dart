@@ -256,6 +256,9 @@ class _NotificationPreferencesTabState
                     color: theme.surfaceCard,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: theme.borderSubtle),
+                    boxShadow: mobile
+                        ? null
+                        : B2BThemeExtension.cardShadowOf(context),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,

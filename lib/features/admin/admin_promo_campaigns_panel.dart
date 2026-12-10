@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/b2b_card_shadow.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_quick_filter.dart';
 import 'admin_mobile_reports_widgets.dart';
 import 'package:http/http.dart' as http;
@@ -322,8 +323,8 @@ class _AdminPromoCampaignsPanelState extends State<AdminPromoCampaignsPanel> {
                 )
               : PagedItems(
                   items: _rows,
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                  separator: 8,
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  separator: 12,
                   onRefresh: _bootstrap,
                   itemBuilder: (c) {
                     final imp = _importers
@@ -334,7 +335,9 @@ class _AdminPromoCampaignsPanelState extends State<AdminPromoCampaignsPanel> {
                         c.isThirdParty ? 'Tercero' : 'Proveedor';
                     final audienceLabel =
                         PromoCampaignModel.audienceLabelEs(c.audience);
-                    return Card(
+                    final card = Card(
+                      margin: EdgeInsets.zero,
+                      elevation: 0,
                       child: ListTile(
                         leading: ClipRRect(
                           borderRadius: BorderRadius.circular(8),
@@ -410,6 +413,7 @@ class _AdminPromoCampaignsPanelState extends State<AdminPromoCampaignsPanel> {
                         ),
                       ),
                     );
+                    return B2bCardShadow(child: card);
                   },
                 ),
         ),

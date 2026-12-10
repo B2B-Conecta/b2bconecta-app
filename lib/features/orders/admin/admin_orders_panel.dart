@@ -1246,6 +1246,9 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
               OrdersListHeading(count: groups.length),
               OrderListFilterBar(
                 softStyle: true,
+                searchFillColor: Theme.of(context).brightness == Brightness.light
+                    ? B2BThemeExtension.of(context).surfaceCard
+                    : null,
                 searchController: _searchCtrl,
                 onSearchChanged: (_) => setState(() {
                   _expandedRequestId = null;

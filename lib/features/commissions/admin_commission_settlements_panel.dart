@@ -1,6 +1,7 @@
 import 'package:motolink_pro_app/core/layout/admin_glass_menu.dart';
 import 'package:motolink_pro_app/features/admin/admin_mobile_reports_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/b2b_card_shadow.dart';
 import 'package:flutter/scheduler.dart';
 
 import 'package:motolink_pro_app/core/utils/stored_file_page.dart';
@@ -1347,17 +1348,19 @@ class _AdminCommissionSettlementsPanelState
     final rightColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AdminTasaBcvCard(
-          canEdit: canEditTasa,
-          onRateChanged: (rate) {
-            if (!mounted) return;
-            setState(() => _tasaBcv = rate);
-          },
+        B2bCardShadow(
+          child: AdminTasaBcvCard(
+            canEdit: canEditTasa,
+            onRateChanged: (rate) {
+              if (!mounted) return;
+              setState(() => _tasaBcv = rate);
+            },
+          ),
         ),
         const SizedBox(height: 12),
-        rulesCard,
+        B2bCardShadow(child: rulesCard),
         const SizedBox(height: 12),
-        generateCta,
+        B2bCardShadow(child: generateCta),
       ],
     );
 
@@ -1370,7 +1373,7 @@ class _AdminCommissionSettlementsPanelState
             builder: (context, constraints) {
               final wide = constraints.maxWidth >= 1080;
               return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
                 children: [
                   if (wide)
                     Row(

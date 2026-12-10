@@ -5,6 +5,7 @@ import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/layout/b2b_card_shadow.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
@@ -240,24 +241,29 @@ class _OrderDetailBody extends StatelessWidget {
         ? primary.id.substring(0, 8).toUpperCase()
         : primary.id.toUpperCase();
     final rated = _ratedLine;
+    final desktop = !AppBreakpoints.usesMobileShell(context);
+
+    Widget surface(Widget card) => desktop ? B2bCardShadow(child: card) : card;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       children: [
-        _SummaryCard(
-          theme: theme,
-          statusLabel: _statusLabel,
-          success: _statusSuccess,
-          shortId: shortId,
-          fullId: primary.id,
-          createdAt: primary.createdAt,
-          totalRef: _totalRef,
-          totalBs: _totalBs,
-          bcvRate: _bcvRate,
-          onCopyId: onCopyId,
+        surface(
+          _SummaryCard(
+            theme: theme,
+            statusLabel: _statusLabel,
+            success: _statusSuccess,
+            shortId: shortId,
+            fullId: primary.id,
+            createdAt: primary.createdAt,
+            totalRef: _totalRef,
+            totalBs: _totalBs,
+            bcvRate: _bcvRate,
+            onCopyId: onCopyId,
+          ),
         ),
         const SizedBox(height: 12),
-        _PartiesCard(theme: theme, aliado: aliado, importer: importer),
+        surface(_PartiesCard(theme: theme, aliado: aliado, importer: importer)),
         const SizedBox(height: 12),
         Text(
           lines.length == 1 ? 'Producto' : 'Productos (${lines.length})',
@@ -269,7 +275,7 @@ class _OrderDetailBody extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         for (final line in lines) ...[
-          _ProductLineCard(theme: theme, line: line),
+          surface(_ProductLineCard(theme: theme, line: line)),
           const SizedBox(height: 8),
         ],
         if (eligible.isNotEmpty || rated != null) ...[
@@ -311,11 +317,13 @@ class _OrderDetailBody extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 14),
-        _MoreDetailsAccordion(
-          theme: theme,
-          primary: primary,
-          lines: lines,
-          rated: rated,
+        surface(
+          _MoreDetailsAccordion(
+            theme: theme,
+            primary: primary,
+            lines: lines,
+            rated: rated,
+          ),
         ),
       ],
     );

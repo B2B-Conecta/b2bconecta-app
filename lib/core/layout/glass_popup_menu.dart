@@ -2,7 +2,12 @@ import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 
-import 'admin_glass_menu.dart' show GlassMenuSurface;
+import 'admin_glass_menu.dart'
+    show GlassMenuSurface, anchoredMenuScreenInset;
+
+// Flutter's popup route already leaves 8 logical pixels at the screen edge.
+const _popupMenuPadding =
+    EdgeInsets.symmetric(horizontal: anchoredMenuScreenInset - 8);
 
 /// Keeps Flutter's anchored popup route, including dismissal and scroll, and
 /// paints the same menu surface used in the administrator.
@@ -67,7 +72,7 @@ class GlassPopupMenuButton<T> extends StatelessWidget {
         elevation: 0,
         color: Colors.transparent,
         surfaceTintColor: Colors.transparent,
-        menuPadding: EdgeInsets.zero,
+        menuPadding: _popupMenuPadding,
         popUpAnimationStyle: AnimationStyle.noAnimation,
         child: child,
       );
@@ -92,7 +97,7 @@ Future<T?> showGlassPopupMenu<T>({
       elevation: 0,
       color: Colors.transparent,
       surfaceTintColor: Colors.transparent,
-      menuPadding: EdgeInsets.zero,
+      menuPadding: _popupMenuPadding,
       popUpAnimationStyle: AnimationStyle.noAnimation,
     );
 

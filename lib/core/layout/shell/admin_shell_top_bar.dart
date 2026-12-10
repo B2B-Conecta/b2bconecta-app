@@ -206,7 +206,7 @@ class _AdminShellTopBarState extends State<AdminShellTopBar> {
                             ),
                       if (widget.showThemeToggle) ...[
                         const SizedBox(width: 4),
-                        const ThemeModeBubble(),
+                        const ThemeModeBubble(toggleOnPress: true),
                       ],
                       if (widget.showUserAvatar &&
                           widget.onUserMenuAction != null) ...[

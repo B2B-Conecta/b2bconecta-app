@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Shared geometry for the retailer's expanded, collapsed and static headers.
+/// Shared geometry for branded mobile headers.
 abstract final class AliadoHeaderMetrics {
   static const toolbarPadding = EdgeInsets.fromLTRB(14, 10, 10, 8);
   static const searchPadding = EdgeInsets.fromLTRB(14, 2, 14, 14);
@@ -14,5 +14,9 @@ abstract final class AliadoHeaderMetrics {
   static double toolbarHeight(BuildContext context) =>
       68 + _textExtra(context) * 2;
 
-  static double searchHeight(BuildContext context) => 70 + _textExtra(context);
+  static double searchFieldHeight(BuildContext context) =>
+      54 + _textExtra(context);
+
+  static double searchHeight(BuildContext context) =>
+      searchFieldHeight(context) + searchPadding.vertical;
 }

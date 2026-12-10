@@ -1448,6 +1448,7 @@ class _ImporterInventoryDashboardState
       title: (name == null || name.isEmpty) ? 'Mi vitrina' : name,
       url: ImporterStoreShareLink.urlFor(id),
       subtitle: 'Vitrina del proveedor',
+      showShareHelp: true,
     );
   }
 

@@ -33,6 +33,7 @@ class OrderFloatingChat {
     String? title,
     VoidCallback? onThreadChanged,
     bool startMinimized = false,
+    void Function(BuildContext context)? onOpenOrder,
   }) {
     close();
     final overlay = Overlay.of(context, rootOverlay: true);
@@ -58,6 +59,7 @@ class OrderFloatingChat {
             title: title,
             onThreadChanged: onThreadChanged,
             initiallyMinimized: startMinimized,
+            onOpenOrder: onOpenOrder,
             onDismiss: () {
               close();
               NotificationProvider.active?.reload();
@@ -110,6 +112,7 @@ class OrderChatWidget extends StatefulWidget {
     this.title,
     this.onThreadChanged,
     this.initiallyMinimized = false,
+    this.onOpenOrder,
   });
 
   final String transactionRequestId;
@@ -127,6 +130,7 @@ class OrderChatWidget extends StatefulWidget {
   final VoidCallback? onThreadChanged;
   final VoidCallback onDismiss;
   final bool initiallyMinimized;
+  final void Function(BuildContext context)? onOpenOrder;
 
   @override
   State<OrderChatWidget> createState() => _OrderChatWidgetState();
@@ -241,6 +245,9 @@ class _OrderChatWidgetState extends State<OrderChatWidget> {
                       relatedOrderIds: _relatedIds,
                       onMinimize: () => setState(() => _minimized = true),
                       onClose: widget.onDismiss,
+                      onOpenOrder: widget.onOpenOrder == null
+                          ? null
+                          : () => widget.onOpenOrder!(context),
                       child: OrderMotolinkThreadSection(
                         key: ValueKey<String>(
                           'float-${_mergedIds?.join('-') ?? _requestId}',
@@ -363,6 +370,7 @@ class _Panel extends StatelessWidget {
     required this.onMinimize,
     required this.onClose,
     required this.child,
+    this.onOpenOrder,
   });
 
   final B2BThemeExtension theme;
@@ -375,6 +383,7 @@ class _Panel extends StatelessWidget {
   final VoidCallback onMinimize;
   final VoidCallback onClose;
   final Widget child;
+  final VoidCallback? onOpenOrder;
 
   @override
   Widget build(BuildContext context) {
@@ -450,6 +459,21 @@ class _Panel extends StatelessWidget {
                             color: theme.textSecondary,
                           ),
                         ),
+                        if (onOpenOrder != null)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(
+                              onPressed: onOpenOrder,
+                              style: TextButton.styleFrom(
+                                foregroundColor: theme.brand,
+                                minimumSize: const Size(0, 36),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 0),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              child: const Text('Ver pedido'),
+                            ),
+                          ),
                         if (supplierNames.length > 1) ...[
                           const SizedBox(height: 8),
                           SingleChildScrollView(

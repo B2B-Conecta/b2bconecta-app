@@ -244,4 +244,132 @@ void main() {
     expect(find.text('Compartir enlace'), findsOneWidget);
     tester.takeException();
   });
+
+  testWidgets('store QR help stays off unless the importer flow enables it',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 800);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: const [B2BThemeExtension.light]),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showShareQrSheet(
+                context,
+                title: 'Repuestos Delta Caracas C.A.',
+                url: 'https://app.b2bconecta.com.ve/tienda/demo',
+                subtitle: 'Vitrina del proveedor',
+              ),
+              child: const Text('Abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Cómo funciona Compartir QR'), findsNothing);
+    expect(find.text('Vitrina del proveedor'), findsOneWidget);
+    expect(find.text('Copiar enlace'), findsOneWidget);
+  });
+
+  testWidgets('importer QR help opens by tap and keyboard', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1280, 800);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: const [B2BThemeExtension.light]),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showShareQrSheet(
+                context,
+                title: 'Repuestos Delta Caracas C.A.',
+                url: 'https://app.b2bconecta.com.ve/tienda/demo',
+                subtitle: 'Vitrina del proveedor',
+                showShareHelp: true,
+              ),
+              child: const Text('Abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Compartir QR'), findsOneWidget);
+    expect(find.text('Repuestos Delta Caracas C.A.'), findsOneWidget);
+    expect(find.text('Vitrina del proveedor'), findsOneWidget);
+    expect(find.text('Copiar enlace'), findsOneWidget);
+    expect(find.text('Compartir enlace'), findsOneWidget);
+    expect(find.byTooltip('Cómo funciona Compartir QR'), findsOneWidget);
+    expect(find.text(importerShareQrHelpText), findsNothing);
+
+    await tester.tap(find.byTooltip('Cómo funciona Compartir QR'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cómo funciona Compartir QR'), findsWidgets);
+    expect(find.text(importerShareQrHelpText), findsOneWidget);
+
+    await tester.tap(find.text('Entendido'));
+    await tester.pumpAndSettle();
+    expect(find.text(importerShareQrHelpText), findsNothing);
+
+    final help = find.byTooltip('Cómo funciona Compartir QR');
+    final focusable = find.descendant(
+      of: help,
+      matching: find.byType(Focus),
+    );
+    final focusTarget = focusable.evaluate().isEmpty ? help : focusable.first;
+    Focus.of(tester.element(focusTarget)).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text(importerShareQrHelpText), findsOneWidget);
+  });
+
+  testWidgets('importer QR help opens from the mobile sheet', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: const [B2BThemeExtension.dark]),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showShareQrSheet(
+                context,
+                title: 'Mi vitrina',
+                url: 'https://app.b2bconecta.com.ve/tienda/demo',
+                subtitle: 'Vitrina del proveedor',
+                showShareHelp: true,
+              ),
+              child: const Text('Abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Abrir'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.text('Mi vitrina'), findsOneWidget);
+    await tester.tap(find.byTooltip('Cómo funciona Compartir QR'));
+    await tester.pumpAndSettle();
+    expect(find.text(importerShareQrHelpText), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

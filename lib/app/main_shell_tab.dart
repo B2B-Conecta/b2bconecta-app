@@ -92,6 +92,8 @@ class MainShellTabController {
   static String? _pendingImporterCatalogSearch;
   static String? _pendingNotificationType;
   static bool _pendingOpenOrderChat = false;
+  static bool _pendingOpenOrderFromChat = false;
+  static VoidCallback? _adminChatOrderHandler;
   static bool _pendingUnreadInbox = false;
   static void Function(bool unreadOnly)? _openMessageInbox;
   static VoidCallback? _notificationsReload;
@@ -179,6 +181,8 @@ class MainShellTabController {
     _pendingImporterCatalogSearch = null;
     _pendingNotificationType = null;
     _pendingOpenOrderChat = false;
+    _pendingOpenOrderFromChat = false;
+    _adminChatOrderHandler = null;
     _pendingUnreadInbox = false;
     _openMessageInbox = null;
     _notificationsReload = null;
@@ -529,6 +533,41 @@ class MainShellTabController {
     SchedulerBinding.instance.addPostFrameCallback((_) {
       _pedidosNotificationDeepLink?.call();
     });
+  }
+
+  static void setPendingOpenOrderFromChat(bool value) {
+    _pendingOpenOrderFromChat = value;
+  }
+
+  static bool peekPendingOpenOrderFromChat() => _pendingOpenOrderFromChat;
+
+  static bool consumePendingOpenOrderFromChat() {
+    final value = _pendingOpenOrderFromChat;
+    _pendingOpenOrderFromChat = false;
+    return value;
+  }
+
+  static void registerAdminChatOrderHandler(VoidCallback? onNavigate) {
+    _adminChatOrderHandler = onNavigate;
+  }
+
+  /// Abre la ficha del pedido vinculado al chat en el panel del rol activo.
+  static void navigateToOrderFromChat({
+    required String relatedId,
+    required bool admin,
+  }) {
+    setPendingOpenOrderFromChat(true);
+    setPendingOpenOrderChat(false);
+    setPendingNotificationType(null);
+    setPendingNotificationRelatedId(relatedId);
+    if (admin) {
+      _goTo?.call(adminPedidosTabIndex);
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        _adminChatOrderHandler?.call();
+      });
+      return;
+    }
+    navigateToPedidosForNotification();
   }
 
   /// Lee y limpia el alcance de bandeja pendiente (notificación admin).

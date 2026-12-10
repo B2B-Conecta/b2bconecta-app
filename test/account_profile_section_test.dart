@@ -1,0 +1,198 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:motolink_pro_app/app/config/terms_config.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/features/profile/profile_model.dart';
+import 'package:motolink_pro_app/features/profile/profile_overview.dart';
+import 'package:motolink_pro_app/core/layout/shell/shell_user_menu.dart';
+
+void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await Supabase.initialize(
+      url: 'https://fixture.supabase.co',
+      anonKey: 'fixture',
+      debug: false,
+      authOptions: const FlutterAuthClientOptions(
+        detectSessionInUri: false,
+        autoRefreshToken: false,
+      ),
+      httpClient: MockClient((request) async {
+        return http.Response(
+          jsonEncode(<String, dynamic>{}),
+          200,
+          request: request,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+  });
+
+  tearDownAll(() => Supabase.instance.dispose());
+
+  ProfileModel profileFor(String role) {
+    return ProfileModel(
+      id: 'account-$role',
+      role: role,
+      businessName:
+          role == 'importador' ? 'Repuestos Delta Caracas C.A.' : 'Taller Demo',
+      rif: 'J-401234567',
+      phone: '+58 424-1000001',
+      estado: 'Distrito Capital',
+      ciudad: 'Caracas',
+      direccion: 'Av. Principal',
+      fiscalMapsUrl: 'https://www.google.com/maps?q=Caracas',
+      accountAccessStatus: 'active',
+      termsAcceptedAt: DateTime(2026),
+      termsVersion: TermsConfig.currentVersion,
+      kycStatus: role == 'aliado' ? 'aprobado' : null,
+      legalContactName: role == 'importador' ? 'Contacto legal' : null,
+      legalContactEmail: role == 'importador' ? 'legal@empresa.test' : null,
+      legalContactPhone: role == 'importador' ? '+58 424-1000099' : null,
+    );
+  }
+
+  Future<void> pumpOverview(
+    WidgetTester tester, {
+    required String role,
+    required Size size,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          extensions: const <ThemeExtension<dynamic>>[B2BThemeExtension.light],
+        ),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ProfileOverview(
+              profile: profileFor(role),
+              accountActionsInShell: size.width >= 900,
+              onEdit: () {},
+              onSignOut: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  for (final role in ['aliado', 'importador']) {
+    testWidgets('desktop account profile renders for $role', (tester) async {
+      await pumpOverview(tester, role: role, size: const Size(1200, 1400));
+
+      expect(find.text('Perfil de cuenta'), findsOneWidget);
+      expect(find.text('Cambiar foto'), findsOneWidget);
+      expect(find.text('Restaurar iniciales'), findsOneWidget);
+      expect(find.text('Nombre comercial'), findsOneWidget);
+      expect(find.text('Correo electrónico'), findsOneWidget);
+      expect(
+        find.text('El correo de la sesión no se puede cambiar desde aquí.'),
+        findsOneWidget,
+      );
+      expect(find.text('Teléfono de contacto'), findsOneWidget);
+      expect(find.text('Datos fiscales y dirección'), findsOneWidget);
+      expect(find.text('Guardar cambios'), findsOneWidget);
+      expect(find.text('Ajustes del sistema'), findsNothing);
+      expect(find.text('Opciones de cuenta'), findsNothing);
+      expect(
+        find.text('Referencia legal'),
+        role == 'importador' ? findsOneWidget : findsNothing,
+      );
+      expect(find.text('Editar datos'), findsNothing);
+
+      await tester.tap(find.text('Datos fiscales y dirección'));
+      await tester.pumpAndSettle();
+      expect(find.text('RIF'), findsOneWidget);
+      expect(find.text('Dirección fiscal'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('mobile account options render for $role', (tester) async {
+      await pumpOverview(tester, role: role, size: const Size(390, 1600));
+
+      expect(find.text('Opciones de cuenta'), findsOneWidget);
+      expect(find.text('Perfil de cuenta'), findsWidgets);
+      expect(find.text('Cuenta y seguridad'), findsOneWidget);
+      expect(find.text('Preferencias de notificaciones'), findsOneWidget);
+      expect(find.text('Cerrar sesión'), findsOneWidget);
+      expect(find.text('Cambiar foto'), findsOneWidget);
+      expect(find.text('Datos fiscales y dirección'), findsOneWidget);
+      expect(find.text('Guardar cambios'), findsOneWidget);
+      expect(find.text('Comisiones'),
+          role == 'importador' ? findsOneWidget : findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('dark theme keeps account profile readable', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          brightness: Brightness.dark,
+          extensions: const <ThemeExtension<dynamic>>[B2BThemeExtension.dark],
+        ),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ProfileOverview(
+              profile: profileFor('aliado'),
+              accountActionsInShell: true,
+              onEdit: () {},
+              onSignOut: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Perfil de cuenta'), findsOneWidget);
+    expect(find.text('Guardar cambios'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('business account menu uses role-safe labels', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          extensions: const <ThemeExtension<dynamic>>[B2BThemeExtension.light],
+        ),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () {
+                showShellUserAccountMenu(
+                  context: context,
+                  retailerAccountMenu: true,
+                );
+              },
+              child: const Text('Abrir menú'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Abrir menú'));
+    await tester.pumpAndSettle();
+    expect(find.text('Perfil de cuenta'), findsOneWidget);
+    expect(find.text('Cuenta y seguridad'), findsOneWidget);
+    expect(find.text('Preferencias de notificaciones'), findsOneWidget);
+    expect(find.text('Cerrar sesión'), findsOneWidget);
+    expect(find.text('Ajustes del sistema'), findsNothing);
+    expect(find.text('Comisiones'), findsNothing);
+  });
+}

@@ -3,7 +3,6 @@ import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:motolink_pro_app/core/widgets/b2b_header_title.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -15,6 +14,7 @@ import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/notifications/notification_provider.dart';
 import 'package:motolink_pro_app/core/notifications/notifications_service.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
+import 'package:motolink_pro_app/core/widgets/aliado_header_search.dart';
 import 'package:motolink_pro_app/core/widgets/app_date_picker.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/catalog/store_supplier_chat.dart';
@@ -1114,74 +1114,39 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
         ? _threads.where((t) => _orderUnread(t.requestIds) > 0).length
         : _consultas.where((t) => _directUnread(t.thread.id) > 0).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-          decoration: const BoxDecoration(
-              color: mobileChatBlue,
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(24))),
-          child: SafeArea(
-              bottom: false,
-              child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 14),
-                  child: Column(children: [
-                    Row(children: [
-                      BackButton(
-                          color: Colors.white,
-                          onPressed: () => Navigator.maybePop(context)),
-                      const Expanded(
-                        child: B2bHeaderTitle(
-                          title: Text('Chats',
-                              style: TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white)),
-                        ),
-                      ),
-                      IconButton(
-                          tooltip: 'Actualizar chats',
-                          onPressed: _showsDirectInbox
-                              ? () {
-                                  if (_kind == _ChatKind.todos)
-                                    unawaited(_load());
-                                  setState(() => _directRefresh++);
-                                }
-                              : _loading
-                                  ? null
-                                  : _load,
-                          color: Colors.white,
-                          disabledColor: Colors.white70,
-                          icon: const MaterialLucideIcon(Icons.refresh)),
-                    ]),
-                    if (!_signedOut)
-                      Padding(
-                          padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
-                          child: TextField(
-                            controller: _search,
-                            onChanged: (_) => setState(() {}),
-                            style: const TextStyle(
-                                color: Color(0xFF172240), fontSize: 14),
-                            decoration: InputDecoration(
-                                hintText: _showsDirectInbox
-                                    ? 'Buscar conversaciones…'
-                                    : isOrders
-                                        ? 'Pedido, negocio, producto o SKU…'
-                                        : 'Buscar negocio o producto…',
-                                hintStyle:
-                                    const TextStyle(color: Color(0xFF52617A)),
-                                prefixIcon: const MaterialLucideIcon(
-                                    Icons.search,
-                                    color: Color(0xFF52617A)),
-                                filled: true,
-                                fillColor: Colors.white,
-                                contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 12),
-                                border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(24),
-                                    borderSide: BorderSide.none),
-                                enabledBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(24),
-                                    borderSide: BorderSide.none)),
-                          )),
-                  ])))),
+      AdminMobileSectionHeader(
+        title: 'Chats',
+        onBack: () => Navigator.maybePop(context),
+        actions: [
+          IconButton(
+            tooltip: 'Actualizar chats',
+            onPressed: _showsDirectInbox
+                ? () {
+                    if (_kind == _ChatKind.todos) unawaited(_load());
+                    setState(() => _directRefresh++);
+                  }
+                : _loading
+                    ? null
+                    : _load,
+            color: Colors.white,
+            disabledColor: Colors.white70,
+            icon: const MaterialLucideIcon(Icons.refresh),
+          ),
+        ],
+        search: _signedOut
+            ? null
+            : AliadoHeaderSearch(
+                controller: _search,
+                hint: _showsDirectInbox
+                    ? 'Buscar conversaciones…'
+                    : isOrders
+                        ? 'Pedido, negocio, producto o SKU…'
+                        : 'Buscar negocio o producto…',
+                searchLabel: 'Buscar chats',
+                onSearch: () => FocusManager.instance.primaryFocus?.unfocus(),
+                onChanged: (_) => setState(() {}),
+              ),
+      ),
       if (!_signedOut)
         Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),

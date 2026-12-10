@@ -115,7 +115,6 @@ extension on _ImporterHomeDashboardState {
 
   Widget _mobileHeader() {
     final onSearch = widget.onSearch;
-    final theme = Theme.of(context);
     return ImporterMobileHeader(
       profile: widget.profile,
       onSearch: onSearch,
@@ -123,36 +122,13 @@ extension on _ImporterHomeDashboardState {
       onNotificationTap: widget.onNotificationTap,
       unreadMessages: widget.unreadMessages,
       unreadNotifications: widget.unreadNotifications,
-      search: Padding(
-        padding: AliadoHeaderMetrics.searchPadding,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: SizedBox(
-            width: double.infinity,
-            child: TextButton.icon(
-              onPressed: onSearch,
-              icon: const LucideIcon(LucideGlyph.search, size: 19),
-              label: const Text(
-                importerSearchHint,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              style: TextButton.styleFrom(
-                alignment: Alignment.centerLeft,
-                minimumSize: const Size(0, 48),
-                backgroundColor: theme.brightness == Brightness.dark
-                    ? theme.colorScheme.surface
-                    : Colors.white,
-                foregroundColor: theme.colorScheme.onSurfaceVariant,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
-              ),
+      search: onSearch == null
+          ? null
+          : AliadoHeaderSearch.launcher(
+              hint: importerSearchHint,
+              onSearch: onSearch,
+              searchLabel: 'Abrir búsqueda',
             ),
-          ),
-        ),
-      ),
     );
   }
 

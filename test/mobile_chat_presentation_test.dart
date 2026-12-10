@@ -160,6 +160,10 @@ void main() {
       final direct = find.text('Directos');
       expect(direct, findsOneWidget);
       if (width == 390) {
+        final search = tester.getRect(find.byType(TextField));
+        expect(search.left, 14);
+        expect(search.right, width - 14);
+        expect(search.height, 54);
         expect(tester.getCenter(direct).dy,
             greaterThan(tester.getCenter(find.text('Chats')).dy));
       } else {

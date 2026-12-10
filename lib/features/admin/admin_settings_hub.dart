@@ -228,7 +228,7 @@ class _AdminSettingsHubState extends State<AdminSettingsHub> {
         actions: const [
           Padding(
             padding: EdgeInsets.only(right: 12),
-            child: ThemeModeBubble(compact: true),
+            child: ThemeModeBubble(compact: true, toggleOnPress: true),
           ),
         ],
         bottom: PreferredSize(

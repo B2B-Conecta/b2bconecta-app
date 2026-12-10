@@ -2,11 +2,83 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:motolink_pro_app/core/layout/admin_glass_menu.dart';
+import 'package:motolink_pro_app/core/layout/filter_menu_button.dart';
 import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:motolink_pro_app/core/widgets/ios_chrome.dart';
 
 void main() {
+  for (final edge in [Alignment.topLeft, Alignment.topRight]) {
+    testWidgets('floating menus leave space at the screen edge $edge',
+        (tester) async {
+      const viewport = Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = viewport;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      var selected = 0;
+
+      for (final (trigger, surface) in [
+        (
+          AdminGlassMenu.icon(
+            tooltip: 'Acciones de cuenta',
+            icon: const Icon(Icons.more_horiz),
+            menuChildren: [
+              MenuItemButton(
+                onPressed: () => selected++,
+                child: const Text('Editar expediente'),
+              ),
+            ],
+          ),
+          find.byType(GlassMenuSurface),
+        ),
+        (
+          GlassPopupMenuButton<int>(
+            tooltip: 'Acciones de cuenta',
+            onSelected: (_) => selected++,
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 1, child: Text('Editar expediente')),
+            ],
+          ),
+          find.byType(GlassMenuSurface),
+        ),
+        (
+          FilterMenuButton(
+            label: 'Acciones de cuenta',
+            icon: Icons.filter_list,
+            menuChildren: [
+              MenuItemButton(
+                onPressed: () => selected++,
+                child: const Text('Editar expediente'),
+              ),
+            ],
+          ),
+          find.byWidgetPredicate(
+            (widget) => widget is Material && widget.elevation == 6,
+          ),
+        ),
+      ]) {
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(body: Align(alignment: edge, child: trigger)),
+        ));
+        final button = trigger is FilterMenuButton
+            ? find.text('Acciones de cuenta')
+            : find.byTooltip('Acciones de cuenta');
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+
+        final rect = tester.getRect(surface);
+        expect(rect.left, greaterThanOrEqualTo(anchoredMenuScreenInset));
+        expect(viewport.width - rect.right,
+            greaterThanOrEqualTo(anchoredMenuScreenInset));
+        await tester.tap(find.text('Editar expediente'));
+        await tester.pumpAndSettle();
+        expect(surface, findsNothing);
+      }
+      expect(selected, 3);
+    });
+  }
+
   testWidgets('long menus scroll within the glass card', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(320, 430);

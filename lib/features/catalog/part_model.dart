@@ -278,7 +278,7 @@ class PartModel {
       : ProductMinOrderQty.platformFloor;
 
   bool get stockCoversMinOrder => ProductMinOrderQty.stockCovers(
-        stock: stock,
+        stock: stockForSale,
         minOrderQty: minOrderQtyEffective,
       );
 

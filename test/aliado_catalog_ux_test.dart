@@ -30,12 +30,33 @@ void main() {
             ownerId: 'moto',
             category: 'Cauchos',
             active: false),
-        _part(id: 'same-short', ownerId: 'moto', category: 'Cauchos', stock: 1),
+        _part(
+          id: 'same-short',
+          ownerId: 'moto',
+          category: 'Cauchos',
+          stock: 1,
+        ).copyWith(minOrderQty: 2),
+        _part(
+          id: 'same-reserved',
+          ownerId: 'moto',
+          category: 'Cauchos',
+          stock: 5,
+        ).copyWith(minOrderQty: 2, stockReserved: 4),
+        _part(
+          id: 'same-one-available',
+          ownerId: 'moto',
+          category: 'Cauchos',
+          stock: 1,
+        ),
         _part(id: 'same-ok', ownerId: 'moto', category: 'Cauchos'),
       ],
     );
 
-    expect(related.map((p) => p.id).toList(), ['same-ok', 'other-owner']);
+    expect(related.map((p) => p.id), [
+      'same-one-available',
+      'same-ok',
+      'other-owner',
+    ]);
     expect(relatedProductsTitle(current), 'Más en cauchos');
     expect(
       relatedProductsTitle(_part(id: 'x', ownerId: 'moto')),

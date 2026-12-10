@@ -293,9 +293,18 @@ void main() {
     expect(find.text('Completa tu compra'), findsOneWidget);
     expect(find.byTooltip('Siguiente'), findsNothing);
     expect(find.text('Aceite 20W50 0'), findsAtLeastNWidgets(1));
-    final add = find.text('Agregar').hitTestable().first;
-    await tester.dragUntilVisible(
-        add, find.byType(ListView).first, const Offset(0, -250));
+    final card = find.ancestor(
+      of: find.text('Aceite 20W50 0'),
+      matching: find.byType(Material),
+    ).first;
+    final add = find.descendant(
+      of: card,
+      matching: find.text('Agregar'),
+    );
+    expect(add, findsOneWidget);
+    await tester.ensureVisible(add);
+    await tester.pumpAndSettle();
+    expect(add.hitTestable(), findsOneWidget);
     await tester.tap(add);
     await tester.pumpAndSettle();
     expect(cart.lines.map((line) => line.part.id), contains('oil-0'));

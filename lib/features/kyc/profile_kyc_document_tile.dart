@@ -136,7 +136,7 @@ class ProfileKycDocumentTile extends StatelessWidget {
             const SizedBox(width: 8),
             if (hasFile && onView != null)
               IconButton(
-                tooltip: 'Ver',
+                tooltip: 'Ver archivo',
                 visualDensity: VisualDensity.compact,
                 onPressed: busy ? null : onView,
                 icon: LucideIcon(

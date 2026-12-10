@@ -15,6 +15,7 @@ import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'aliado_profile_requirements_banner.dart';
+import 'kyc_document_preview_sheet.dart';
 import 'kyc_status_highlight_widgets.dart';
 import 'profile_kyc_document_tile.dart';
 import 'package:motolink_pro_app/features/profile/profile_section_helpers.dart';
@@ -350,6 +351,9 @@ class ProfileKycDocumentsSectionState
       compactActions: true,
       showPickActions: DocumentReviewStatus.ownerCanReplace(effectiveStatus),
       requiredError: _showDocValidationErrors && !has,
+      onView: doc == null || doc.storagePath.trim().isEmpty
+          ? null
+          : () => showKycDocumentPreviewSheet(context, doc: doc),
       onPickCamera: () =>
           _pickAndUpload(type, channel: DocumentPickChannel.camera),
       onPickGallery: () =>

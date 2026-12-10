@@ -6,7 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/aliado_bottom_nav.dart';
+import 'package:motolink_pro_app/core/layout/b2b_data_table_shell.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/admin/admin_home_mobile.dart';
 import 'package:motolink_pro_app/features/orders/admin/admin_checkout_group_expanded_section.dart';
@@ -21,6 +23,7 @@ import 'package:motolink_pro_app/features/orders/importador/importer_aliado_soli
 import 'package:motolink_pro_app/features/orders/shared/courier_timeline_widget.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_chat_launch.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_delivery_stepper.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_priority_controls.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -73,6 +76,75 @@ void main() {
     );
   });
   tearDownAll(() => Supabase.instance.dispose());
+
+  testWidgets('desktop orders align filters and table on a white surface',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1360, 900);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(MainShellTabController.unregister);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: AdminOrdersPanel())),
+    );
+    await tester.pumpAndSettle();
+
+    final search = find.byType(TextField);
+    final header = find.byType(B2bDataTableHeader);
+    final filters = find.ancestor(
+      of: find.text('Filtros'),
+      matching: find.byWidgetPredicate((widget) => widget is OutlinedButton),
+    );
+    final headerRect = tester.getRect(header);
+    expect(tester.getRect(search).left, headerRect.left);
+    expect(tester.getRect(filters).right, headerRect.right);
+    expect(tester.getRect(find.byType(OrderPriorityControls)).left,
+        headerRect.left);
+
+    final searchBackground = find.ancestor(
+      of: search,
+      matching: find.byType(ColoredBox),
+    ).first;
+    expect(tester.widget<ColoredBox>(searchBackground).color, Colors.white);
+    expect(tester.widget<TextField>(search).decoration?.fillColor, Colors.white);
+
+    final theme = B2BThemeExtension.of(tester.element(header));
+    final headerBackground = find.descendant(
+      of: header,
+      matching: find.byType(Container),
+    ).first;
+    final decoration =
+        tester.widget<Container>(headerBackground).decoration! as BoxDecoration;
+    expect(decoration.color, theme.tableHeaderBg);
+    final tableFrame = find.ancestor(
+      of: header,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is DecoratedBox &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration as BoxDecoration).boxShadow?.isNotEmpty == true,
+      ),
+    );
+    expect(tableFrame, findsOneWidget);
+    expect(tester.getRect(tableFrame).left, headerRect.left);
+    expect(tester.getRect(tableFrame).right, headerRect.right);
+    final scrollView = find.ancestor(
+      of: tableFrame,
+      matching: find.byType(SingleChildScrollView),
+    );
+    final viewport = tester.getRect(scrollView);
+    expect(headerRect.left - viewport.left, greaterThanOrEqualTo(10));
+    expect(viewport.right - headerRect.right, greaterThanOrEqualTo(10));
+    final rowBackgrounds = tester
+        .widgetList<AnimatedContainer>(find.descendant(
+          of: find.byType(B2bDataTableShell),
+          matching: find.byType(AnimatedContainer),
+        ))
+        .map((row) => (row.decoration as BoxDecoration?)?.color);
+    expect(rowBackgrounds, containsAll([theme.tableRowEven, theme.tableRowOdd]));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('desktop scopes the entire detail to the selected supplier',
       (tester) async {

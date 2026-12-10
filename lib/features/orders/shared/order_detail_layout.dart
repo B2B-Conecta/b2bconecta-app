@@ -65,6 +65,7 @@ class OrderDetailSection extends StatelessWidget {
     this.icon,
     this.tonal = false,
     this.flat = false,
+    this.raised = false,
     this.compact = true,
   });
 
@@ -73,6 +74,7 @@ class OrderDetailSection extends StatelessWidget {
   final IconData? icon;
   final bool tonal;
   final bool flat;
+  final bool raised;
 
   /// Padding y tipografía más densos (detalle admin compacto).
   final bool compact;
@@ -90,6 +92,7 @@ class OrderDetailSection extends StatelessWidget {
         color: tonal ? theme.surfaceSubtle : theme.surfaceCard,
         border: flat || tonal ? null : Border.all(color: theme.borderSubtle),
         borderRadius: BorderRadius.circular(12),
+        boxShadow: raised ? B2BThemeExtension.cardShadowOf(context) : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

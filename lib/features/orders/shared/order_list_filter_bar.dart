@@ -32,6 +32,7 @@ class OrderListFilterBar extends StatefulWidget {
     this.filterButtonLabel = 'Filtros',
     this.padding = const EdgeInsets.fromLTRB(16, 0, 16, 8),
     this.softStyle = false,
+    this.searchFillColor,
   });
 
   final TextEditingController searchController;
@@ -48,6 +49,7 @@ class OrderListFilterBar extends StatefulWidget {
   final String filterButtonLabel;
   final EdgeInsetsGeometry padding;
   final bool softStyle;
+  final Color? searchFillColor;
 
   @override
   State<OrderListFilterBar> createState() => _OrderListFilterBarState();
@@ -116,7 +118,8 @@ class _OrderListFilterBarState extends State<OrderListFilterBar> {
                       )
                     : null,
                 filled: true,
-                fillColor: widget.softStyle ? colors.soft : AppColors.fieldFill,
+                fillColor: widget.searchFillColor ??
+                    (widget.softStyle ? colors.soft : AppColors.fieldFill),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 10,

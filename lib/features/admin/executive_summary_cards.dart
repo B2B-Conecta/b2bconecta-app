@@ -152,6 +152,7 @@ class _StaticKpiCard extends StatelessWidget {
         color: theme.surfaceCard,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: theme.borderSubtle),
+        boxShadow: B2BThemeExtension.cardShadowOf(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

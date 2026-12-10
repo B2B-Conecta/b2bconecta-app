@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/b2b_card_shadow.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/features/catalog/catalog_filters.dart';
@@ -384,7 +385,7 @@ class _AdminEncomiendasReportPanelState
     final displayLimit = _topSoldLimit ?? 10;
     final shown = ranking.take(displayLimit).toList();
 
-    return Card(
+    final card = Card(
       margin: EdgeInsets.zero,
       elevation: 0,
       color: theme.surfaceCard,
@@ -459,6 +460,7 @@ class _AdminEncomiendasReportPanelState
         ),
       ),
     );
+    return B2bCardShadow(child: card);
   }
 
   Widget _summary() {

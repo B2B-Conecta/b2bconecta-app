@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/layout/b2b_card_shadow.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
@@ -122,7 +124,7 @@ class _KpiCard extends StatelessWidget {
     final rate = tasaBcv;
     final bs = rate != null && rate > 0 ? spec.usd * rate : null;
 
-    return Material(
+    final card = Material(
       color: theme.surfaceCard,
       borderRadius: BorderRadius.circular(12),
       child: Container(
@@ -185,5 +187,8 @@ class _KpiCard extends StatelessWidget {
         ),
       ),
     );
+    return AppBreakpoints.usesMobileShell(context)
+        ? card
+        : B2bCardShadow(child: card);
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
@@ -392,11 +393,13 @@ class _CatalogRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cover = part.coverImageUrl;
+    final desktop = !AppBreakpoints.usesMobileShell(context);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.borderSubtle),
+        boxShadow: desktop ? B2BThemeExtension.cardShadowOf(context) : null,
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),

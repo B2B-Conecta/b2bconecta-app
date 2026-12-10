@@ -225,6 +225,7 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
     final theme = B2BThemeExtension.of(context);
     final desktop =
         MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
+    final raised = desktop && !widget.mobileWorkspace;
     final alertLine = lines
         .where((line) =>
             TransactionRequestStatus.isAdminBandejaOperational(line.status))
@@ -233,11 +234,13 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
       title: 'Seguimiento',
       icon: Icons.local_shipping_outlined,
       tonal: true,
+      raised: raised,
       child: AdminOrderTracking(lines: lines, mobile: !desktop),
     );
     final payments = OrderDetailSection(
       title: 'Pagos y gestión',
       icon: Icons.payments_outlined,
+      raised: raised,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -263,6 +266,7 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
     final products = OrderDetailSection(
       title: 'Productos / partidas',
       icon: Icons.shopping_bag_outlined,
+      raised: raised,
       child: TransactionRequestProductosDesgloseSection(
         lines: lines,
         compact: false,
@@ -277,12 +281,14 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
       title: 'Datos de entrega',
       icon: Icons.location_on_outlined,
       flat: true,
+      raised: raised,
       child: _deliveryFor(lines),
     );
     final parties = OrderDetailSection(
       title: 'Partes del pedido',
       icon: Icons.groups_outlined,
       flat: true,
+      raised: raised,
       child: TransactionRequestPartiesContactSection(
         request: lines.first,
         embedded: true,
@@ -293,6 +299,7 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
         : OrderDetailSection(
             title: 'Comisión B2B',
             icon: Icons.receipt_long_outlined,
+            raised: raised,
             child: OrderCommissionSummary(
               lines: orderLinesEligibleForCommission(lines),
               suppressOuterTitle: true,
@@ -305,6 +312,7 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
         OrderDetailSection(
           title: 'Valoración tienda',
           icon: Icons.star_outline,
+          raised: raised,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -328,6 +336,7 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
         OrderDetailSection(
           title: 'Valoración mayorista',
           icon: Icons.rate_review_outlined,
+          raised: raised,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

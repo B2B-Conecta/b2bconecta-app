@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/b2b_card_shadow.dart';
 import 'package:motolink_pro_app/core/widgets/app_notice_message.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -487,12 +488,17 @@ class _AdminReferralsPanelState extends State<AdminReferralsPanel> {
                 )
               : PagedItems(
                   items: rows,
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                  separator: 8,
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  separator: 12,
                   itemBuilder: (r) {
-                    return Material(
+                    final card = Material(
                       color: AppColors.card,
-                      borderRadius: BorderRadius.circular(12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(
+                          color: B2BThemeExtension.of(context).borderSubtle,
+                        ),
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
                         child: Row(
@@ -562,6 +568,7 @@ class _AdminReferralsPanelState extends State<AdminReferralsPanel> {
                         ),
                       ),
                     );
+                    return B2bCardShadow(child: card);
                   },
                 ),
         ),

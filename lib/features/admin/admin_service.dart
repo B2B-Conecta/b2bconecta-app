@@ -175,11 +175,15 @@ class AdminService {
   }
 
   /// Administrador: ficha completa (perfiles + correo de Auth).
+  /// Contacto sensible vía RPC `admin_select_profiles` (no SELECT * directo).
   static Future<List<ProfileModel>> ownerListProfilesWithDossier() async {
     final listed = await ownerListProfiles();
-    final res = await SupabaseAccess.client.from('profiles').select();
+    final res = await SupabaseAccess.client.rpc('admin_select_profiles');
     final byId = <String, ProfileModel>{};
-    for (final e in res) {
+    final rows = res is List
+        ? res
+        : (SupabaseAccess.decodeRpcJsonArray(res));
+    for (final e in rows) {
       final p = ProfileModel.fromJson(Map<String, dynamic>.from(e as Map));
       if (p.id.isNotEmpty) byId[p.id] = p;
     }

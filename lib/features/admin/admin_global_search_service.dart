@@ -7,6 +7,7 @@ import 'package:motolink_pro_app/features/orders/shared/transaction_request_filt
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
+import 'package:motolink_pro_app/features/profile/profile_service.dart';
 
 /// Resultado unificado de la paleta ⌘K (usuarios / pedidos / productos).
 class AdminGlobalSearchResult {
@@ -194,14 +195,16 @@ abstract final class AdminGlobalSearchService {
         .select(
           '''
           id,
+          aliado_id,
+          importador_id,
           status,
           checkout_group_id,
           precio_total_usd,
           product_id,
           updated_at,
           products ( name, sku ),
-          aliado:profiles!transaction_requests_aliado_id_fkey ( business_name, rif ),
-          importador:profiles!transaction_requests_importador_id_fkey ( business_name, rif )
+          aliado:profiles!transaction_requests_aliado_id_fkey ( business_name ),
+          importador:profiles!transaction_requests_importador_id_fkey ( business_name )
           ''',
         )
         .inFilter(
@@ -211,11 +214,36 @@ abstract final class AdminGlobalSearchService {
         .order('updated_at', ascending: false)
         .limit(120);
 
+    final raw = (response as List<dynamic>)
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    final ids = <String>{};
+    for (final row in raw) {
+      final a = row['aliado_id']?.toString().trim();
+      final i = row['importador_id']?.toString().trim();
+      if (a != null && a.isNotEmpty) ids.add(a);
+      if (i != null && i.isNotEmpty) ids.add(i);
+    }
+    final contacts = await ProfileService.fetchProfilesContact(ids);
     final out = <TransactionRequestModel>[];
-    for (final row in (response as List<dynamic>)) {
-      final r = TransactionRequestModel.fromJson(
-        Map<String, dynamic>.from(row as Map),
-      );
+    for (final row in raw) {
+      final a = row['aliado_id']?.toString().trim();
+      final i = row['importador_id']?.toString().trim();
+      if (a != null && contacts[a] != null) {
+        final embed = row['aliado'] is Map
+            ? Map<String, dynamic>.from(row['aliado'] as Map)
+            : <String, dynamic>{};
+        embed.addAll(contacts[a]!);
+        row['aliado'] = embed;
+      }
+      if (i != null && contacts[i] != null) {
+        final embed = row['importador'] is Map
+            ? Map<String, dynamic>.from(row['importador'] as Map)
+            : <String, dynamic>{};
+        embed.addAll(contacts[i]!);
+        row['importador'] = embed;
+      }
+      final r = TransactionRequestModel.fromJson(row);
       if (!TransactionRequestFilterUtils.matchesSearch(r, q)) continue;
       out.add(r);
       if (out.length >= limit) break;

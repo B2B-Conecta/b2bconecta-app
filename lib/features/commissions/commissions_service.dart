@@ -11,6 +11,7 @@ import 'package:motolink_pro_app/features/commissions/motolink_commission_invoic
 import 'package:motolink_pro_app/features/commissions/commission_settlement_document_type.dart';
 import 'package:motolink_pro_app/features/commissions/importer_commission_volume_context.dart';
 import 'package:motolink_pro_app/features/commissions/commission_volume_tiers.dart';
+import 'package:motolink_pro_app/features/profile/profile_service.dart';
 
 class CommissionsService {
   CommissionsService._();
@@ -127,11 +128,8 @@ class CommissionsService {
     issued_by,
     importador:profiles!commission_settlements_importador_id_fkey (
       business_name,
-      rif,
-      direccion,
       estado,
-      ciudad,
-      phone
+      ciudad
     )
   ''';
 
@@ -225,6 +223,36 @@ class CommissionsService {
     );
   }
 
+  static Future<List<Map<String, dynamic>>> _enrichSettlementRows(
+    List<dynamic> raw,
+  ) async {
+    final rows = raw
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList(growable: false);
+    final ids = <String>{};
+    for (final row in rows) {
+      final id = row['importador_id']?.toString().trim();
+      if (id != null && id.isNotEmpty) ids.add(id);
+    }
+    if (ids.isEmpty) return rows;
+    final contacts = await ProfileService.fetchProfilesContact(ids);
+    for (final row in rows) {
+      final id = row['importador_id']?.toString().trim();
+      if (id == null) continue;
+      final contact = contacts[id];
+      if (contact == null) continue;
+      final existing = row['importador'];
+      final map = existing is Map
+          ? Map<String, dynamic>.from(existing)
+          : <String, dynamic>{};
+      for (final key in const ['rif', 'phone', 'direccion']) {
+        if (contact.containsKey(key)) map[key] = contact[key];
+      }
+      row['importador'] = map;
+    }
+    return rows;
+  }
+
   /// Cortes de comisión (admin: todos; importador: solo los propios vía RLS).
   static Future<List<CommissionSettlementModel>> fetchCommissionSettlements({
     int limit = 80,
@@ -234,11 +262,9 @@ class CommissionsService {
         .select(_commissionSettlementSelect)
         .order('period_start', ascending: false)
         .limit(limit);
-    final list = response as List<dynamic>;
-    return list
-        .map((e) => CommissionSettlementModel.fromJson(
-              Map<String, dynamic>.from(e as Map),
-            ))
+    final enriched = await _enrichSettlementRows(response as List<dynamic>);
+    return enriched
+        .map((e) => CommissionSettlementModel.fromJson(e))
         .toList();
   }
 
@@ -313,13 +339,24 @@ class CommissionsService {
     Map<String, dynamic>? impMap;
     final row =
         await SupabaseAccess.client.from('commission_settlements').select('''
+          importador_id,
           importador:profiles!commission_settlements_importador_id_fkey (
-            direccion, estado, ciudad, phone
+            estado, ciudad
           )
         ''').eq('id', settlement.id).maybeSingle();
     if (row != null) {
       final imp = row['importador'];
       if (imp is Map) impMap = Map<String, dynamic>.from(imp);
+      final importerId = row['importador_id']?.toString().trim() ??
+          settlement.importadorId.trim();
+      if (importerId.isNotEmpty) {
+        final contacts =
+            await ProfileService.fetchProfilesContact([importerId]);
+        final contact = contacts[importerId];
+        if (contact != null) {
+          impMap = {...?impMap, ...contact};
+        }
+      }
     }
 
     final tasa = await resolveTasaBcvEmision();

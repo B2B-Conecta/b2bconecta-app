@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -81,9 +82,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('USD 11.60'), findsNothing);
       expect(find.text('USD 23.20'), findsOneWidget);
-      await tester.tap(find.byType(DropdownButtonFormField<String>));
+      await tester.tap(find.byType(GlassDropdownFormField<String>));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('12/10/2026 — 18/10/2026').last);
+      await tester.tap(find.widgetWithText(
+        CheckedPopupMenuItem<DropdownMenuItem<String>>,
+        '12/10/2026 — 18/10/2026',
+      ));
       await tester.pumpAndSettle();
       expect(find.text('Ningún corte coincide con los filtros seleccionados.'),
           findsOneWidget);

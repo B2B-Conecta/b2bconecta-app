@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/data/supabase_service.dart';
+import '../cart/cart_screen.dart';
 import '../cart/cart_service.dart';
 import '../profile/profile_model.dart';
 import 'aliado_promo_campaign_widgets.dart';
@@ -47,17 +48,20 @@ Future<bool> _openDestination(
   }
   if (!campaign.opensProduct) return false;
   final importerId = campaign.importadorId!.trim();
-  if (!campaign.opensCombo) {
-    CartService.instance.setPromoAttribution(
-      importadorId: importerId,
-      campaignId: campaign.id,
-    );
-  }
-  final ids = campaign.resolvedProductIds;
+  void attributeCampaign() => CartService.instance.setPromoAttribution(
+        importadorId: importerId,
+        campaignId: campaign.id,
+      );
+  final ids = campaign.resolvedProductIds.toSet();
+  final needsFreshSelection = campaign.isBanner && ids.length > 1;
 
   final byId = <String, PartModel>{};
   final missing = <String>[];
   for (final id in ids) {
+    if (needsFreshSelection) {
+      missing.add(id);
+      continue;
+    }
     PartModel? cached;
     for (final part in cachedParts) {
       if (part.id == id && (part.ownerId?.trim() ?? '') == importerId) {
@@ -87,13 +91,16 @@ Future<bool> _openDestination(
         includeBelowIndividualMinimum: campaign.opensCombo,
       );
       for (final part in fetched) {
-        byId[part.id] = _withCampaignDiscount(part, campaign);
+        if (part.ownerId?.trim() == importerId) {
+          byId[part.id] = _withCampaignDiscount(part, campaign);
+        }
       }
     } catch (_) {
       if (context.mounted && byId.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('No se pudieron cargar los productos de la promoción.'),
+            content:
+                Text('No se pudieron cargar los productos de la promoción.'),
           ),
         );
       }
@@ -116,27 +123,42 @@ Future<bool> _openDestination(
     );
     return false;
   }
-  if (campaign.opensCombo && parts.length != ids.length) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Este combo cambió y ya no están disponibles todos sus productos.',
-        ),
+  if (ids.length == 1) {
+    attributeCampaign();
+    await CatalogRouteLock.pushHeld(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => ProductDetailScreen(part: parts.first),
       ),
     );
-    return false;
+    return true;
   }
-  final chosen = await showAliadoPromoProductsSheet(
+
+  final selection = await showAliadoPromoProductsSheet(
     context: context,
     campaign: campaign,
     parts: parts,
     viewer: viewer,
   );
-  if (!context.mounted || chosen == null) return false;
+  if (!context.mounted || selection == null) return false;
+  if (selection.openBag) {
+    await CatalogRouteLock.pushHeld(
+      context,
+      MaterialPageRoute<void>(builder: (_) => CartScreen(profile: viewer)),
+    );
+    return true;
+  }
+  final chosen = selection.part;
+  if (chosen == null) return false;
+  if (!campaign.opensCombo) attributeCampaign();
   await CatalogRouteLock.pushHeld(
     context,
     MaterialPageRoute<void>(
-      builder: (_) => ProductDetailScreen(part: chosen),
+      builder: (_) => ProductDetailScreen(
+        part: campaign.opensCombo
+            ? chosen.copyWith(activeCampaignDiscountPercent: 0)
+            : chosen,
+      ),
     ),
   );
   return true;

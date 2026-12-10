@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
@@ -97,7 +98,7 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                 child: const Text('Marcar todo leído'),
               ),
             if (!_selectionMode)
-              PopupMenuButton<int>(
+              GlassPopupMenuButton<int>(
                 tooltip: 'Más opciones',
                 icon: const MaterialLucideIcon(Icons.more_vert),
                 onSelected: (value) async {

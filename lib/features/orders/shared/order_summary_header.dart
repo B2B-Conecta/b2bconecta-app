@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -93,7 +94,7 @@ class OrderSummaryHeader extends StatelessWidget {
             ? 'Revisar cantidad'
             : 'Ver pedido';
     final amount = orderAmountSummary(lines);
-    final cancelAction = PopupMenuButton<String>(
+    final cancelAction = GlassPopupMenuButton<String>(
       tooltip: 'Más opciones del pedido',
       enabled: !cancelBusy,
       onSelected: (_) => onCancel!(),

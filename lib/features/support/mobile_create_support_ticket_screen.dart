@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:flutter/material.dart';
 import '../../app/theme/b2b_theme_extension.dart';
 import '../../core/data/supabase_service.dart';
@@ -140,7 +141,7 @@ class _MobileCreateSupportTicketScreenState
                     style:
                         TextStyle(fontSize: 23, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
+                GlassDropdownFormField<String>(
                     value: _category,
                     isExpanded: true,
                     decoration: const InputDecoration(

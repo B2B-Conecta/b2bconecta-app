@@ -41,14 +41,20 @@ Future<void> showImporterCommandPalette(BuildContext context) {
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: theme.dialogSurface,
+      clipBehavior: Clip.antiAlias,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-        child: SizedBox(
-          height: MediaQuery.sizeOf(ctx).height * 0.88,
-          child: const _Palette(compact: true),
+        child: SafeArea(
+          top: false,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.72,
+            ),
+            child: const _Palette(compact: true),
+          ),
         ),
       ),
     );
@@ -328,100 +334,97 @@ class _PaletteState extends State<_Palette> {
     return Focus(
       onKeyEvent: _onKey,
       child: Material(
-          color: theme.dialogSurface,
-          borderRadius: BorderRadius.circular(widget.compact ? 0 : 16),
-          child: Column(
-            mainAxisSize:
-                widget.compact ? MainAxisSize.max : MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 8, 8),
-                child: Row(
-                  children: [
-                    LucideIcon(
-                      LucideGlyph.search,
+        color: theme.dialogSurface,
+        borderRadius: BorderRadius.circular(widget.compact ? 0 : 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 8, 8),
+              child: Row(
+                children: [
+                  LucideIcon(
+                    LucideGlyph.search,
+                    size: 18,
+                    color: theme.textSecondary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _ctrl,
+                      focusNode: _focus,
+                      autofocus: true,
+                      enabled: true,
+                      readOnly: false,
+                      keyboardType: TextInputType.text,
+                      textInputAction: TextInputAction.search,
+                      onChanged: _onChanged,
+                      onSubmitted: (_) => _openSelected(),
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: theme.textPrimary,
+                      ),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        border: InputBorder.none,
+                        hintText: importerSearchHint,
+                        hintStyle: TextStyle(color: theme.textMuted),
+                      ),
+                    ),
+                  ),
+                  if (!widget.compact)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.surfaceSubtle,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        isMac ? '⌘K' : 'Ctrl+K',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: theme.textSecondary,
+                        ),
+                      ),
+                    ),
+                  IconButton(
+                    tooltip: 'Cerrar',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: LucideIcon(
+                      LucideGlyph.close,
                       size: 18,
                       color: theme.textSecondary,
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: _ctrl,
-                        focusNode: _focus,
-                        autofocus: true,
-                        enabled: true,
-                        readOnly: false,
-                        keyboardType: TextInputType.text,
-                        textInputAction: TextInputAction.search,
-                        onChanged: _onChanged,
-                        onSubmitted: (_) => _openSelected(),
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: theme.textPrimary,
-                        ),
-                        decoration: InputDecoration(
-                          isDense: true,
-                          border: InputBorder.none,
-                          hintText: importerSearchHint,
-                          hintStyle: TextStyle(color: theme.textMuted),
-                        ),
-                      ),
-                    ),
-                    if (!widget.compact)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: theme.surfaceSubtle,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          isMac ? '⌘K' : 'Ctrl+K',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: theme.textSecondary,
-                          ),
-                        ),
-                      ),
-                    IconButton(
-                      tooltip: 'Cerrar',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      icon: LucideIcon(
-                        LucideGlyph.close,
-                        size: 18,
-                        color: theme.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (_loading)
-                LinearProgressIndicator(
-                  minHeight: 2,
-                  color: theme.brand,
-                  backgroundColor: theme.borderSubtle,
-                ),
-              Flexible(
-                fit: widget.compact ? FlexFit.tight : FlexFit.loose,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: widget.compact ? double.infinity : 420,
                   ),
-                  child: ListView.builder(
-                  shrinkWrap: !widget.compact,
+                ],
+              ),
+            ),
+            if (_loading)
+              LinearProgressIndicator(
+                minHeight: 2,
+                color: theme.brand,
+                backgroundColor: theme.borderSubtle,
+              ),
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 420),
+                child: ListView.builder(
+                  shrinkWrap: true,
                   padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
                   itemCount: _hits.length,
                   itemBuilder: (context, i) {
                     final hit = _hits[i];
                     final selected = i == _selected;
                     return Material(
-                      color: selected ? theme.brandContainer : theme.dialogSurface,
+                      color:
+                          selected ? theme.brandContainer : theme.dialogSurface,
                       borderRadius: BorderRadius.circular(10),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(10),
@@ -436,7 +439,9 @@ class _PaletteState extends State<_Palette> {
                               LucideIcon(
                                 hit.glyph,
                                 size: 16,
-                                color: selected ? theme.brand : theme.textSecondary,
+                                color: selected
+                                    ? theme.brand
+                                    : theme.textSecondary,
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -471,12 +476,12 @@ class _PaletteState extends State<_Palette> {
                       ),
                     );
                   },
-                  ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
+      ),
     );
   }
 }

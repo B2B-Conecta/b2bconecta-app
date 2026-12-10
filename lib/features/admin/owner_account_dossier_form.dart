@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/app_notice_message.dart';
 
@@ -400,7 +401,8 @@ class _OwnerAccountDossierFormState extends State<OwnerAccountDossierForm> {
           onTap: () => setState(() => _touched = true),
           decoration: _dec(
             'Contraseña temporal',
-            errorText: OwnerAccountCreateRules.passwordError(_passwordCtrl.text),
+            errorText:
+                OwnerAccountCreateRules.passwordError(_passwordCtrl.text),
             suffixIcon: TextButton(
               onPressed: () => setState(() => _hidePassword = !_hidePassword),
               child: Text(
@@ -637,32 +639,40 @@ class _OwnerAccountDossierFormState extends State<OwnerAccountDossierForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _isCreate ? 'Crear / Invitar usuario' : 'Editar expediente',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: AdminUsersChrome.titleColor,
+            if (AppBreakpoints.usesMobileShell(context))
+              AdminMobileSheetTitle(
+                _isCreate ? 'Invitar usuario' : 'Editar expediente',
+                onClose: _busy ? null : _close,
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _isCreate
+                            ? 'Crear / Invitar usuario'
+                            : 'Editar expediente',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: AdminUsersChrome.titleColor,
+                        ),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Cerrar',
-                    onPressed: () => _close(),
-                    icon: LucideIcon(
-                      LucideGlyph.close,
-                      size: 20,
-                      color: AdminUsersChrome.muted,
+                    IconButton(
+                      tooltip: 'Cerrar',
+                      onPressed: () => _close(),
+                      icon: LucideIcon(
+                        LucideGlyph.close,
+                        size: 20,
+                        color: AdminUsersChrome.muted,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
             Divider(height: 1, color: AdminUsersChrome.border),
             Expanded(
               child: ListView(

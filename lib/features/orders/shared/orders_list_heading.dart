@@ -9,10 +9,12 @@ class OrdersListHeading extends StatelessWidget {
       {super.key,
       required this.count,
       this.description = '',
+      this.countOnly = false,
       this.mobileTitle});
   final int count;
   final String description;
   final String? mobileTitle;
+  final bool countOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +29,8 @@ class OrdersListHeading extends StatelessWidget {
     final countLabel = Text('$count ${count == 1 ? 'pedido' : 'pedidos'}',
         style: TextStyle(fontSize: 13, color: AppColors.textSecondary));
     // The desktop shell already provides the page title.
-    if (MediaQuery.sizeOf(context).width >= AppBreakpoints.b2bDesktop) {
+    if (countOnly ||
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.b2bDesktop) {
       return Padding(
           padding: const EdgeInsets.only(bottom: 8), child: countLabel);
     }

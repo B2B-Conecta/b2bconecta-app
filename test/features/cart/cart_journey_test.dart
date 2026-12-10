@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/cart/cart_quantity_field.dart';
 import 'package:motolink_pro_app/features/cart/cart_screen.dart';
 import 'package:motolink_pro_app/features/cart/mobile_checkout_screen.dart';
@@ -182,6 +183,24 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
       expect(cart.itemCount, 12);
+      if (size.width == 390 || size.width == 1440) {
+        Finder quantityGlyph(LucideGlyph glyph) => find.byWidgetPredicate(
+            (widget) => widget is LucideIcon && widget.glyph == glyph);
+        final plus = quantityGlyph(LucideGlyph.plus);
+        final minus = quantityGlyph(LucideGlyph.minus);
+        await tester.ensureVisible(plus);
+        await tester.pumpAndSettle();
+        final tapArea = find.ancestor(of: plus, matching: find.byType(InkWell));
+        expect(tester.getSize(plus).width, size.width < 768 ? 16 : 14);
+        expect(tester.getSize(tapArea.first).height, 44);
+        expect(tester.getCenter(plus), tester.getCenter(tapArea.first));
+        await tester.tap(plus);
+        await tester.pump();
+        expect(cart.itemCount, 13);
+        await tester.tap(minus);
+        await tester.pump();
+        expect(cart.itemCount, 12);
+      }
       await tester.scrollUntilVisible(find.text('Resumen de tu compra'), 100,
           scrollable: productScroll);
       expect(find.text('Resumen de tu compra'), findsOneWidget);

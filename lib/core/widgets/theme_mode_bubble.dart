@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
@@ -33,16 +34,10 @@ class ThemeModeBubble extends StatelessWidget {
         final mode = controller.mode;
         final theme = B2BThemeExtension.of(context);
         final onBrand = Theme.of(context).colorScheme.onPrimary;
-        return PopupMenuButton<ThemeMode>(
+        return GlassPopupMenuButton<ThemeMode>(
           tooltip: 'Claro / Oscuro',
           padding: EdgeInsets.zero,
-          offset: const Offset(0, 44),
           constraints: const BoxConstraints(minWidth: 52, maxWidth: 56),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(color: theme.border),
-          ),
-          color: theme.dialogSurface,
           onOpened: () => FocusManager.instance.primaryFocus?.unfocus(),
           onSelected: (m) {
             FocusManager.instance.primaryFocus?.unfocus();

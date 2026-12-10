@@ -11,7 +11,11 @@ import 'package:motolink_pro_app/features/orders/shared/transaction_request_mode
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   var currency = 'DIVISAS';
+  var hasEntrepreneurBadgeColumn = true;
   final requests = <Uri>[];
+  final contactRequests = <http.Request>[];
+  const buyerRif = 'J-12345678-9';
+  const supplierPhone = '+584120000000';
   final row = <String, dynamic>{
     'id': 'order',
     'aliado_id': 'buyer',
@@ -24,6 +28,7 @@ void main() {
     'tasa_bcv_aplicada': 10,
     'total_ref': 260,
     'total_bs': 2600,
+    'aliado_entrepreneur_badge': true,
     'discount_rules': {'checkout_pricing_version': 1},
   };
   setUpAll(() async {
@@ -54,8 +59,38 @@ void main() {
               request: request,
               headers: {'content-type': 'application/json'});
         }
+        if (request.url.path.endsWith('/rpc/get_profiles_contact')) {
+          contactRequests.add(request);
+          return http.Response(
+            jsonEncode([
+              {'id': 'buyer', 'rif': buyerRif},
+              {'id': 'supplier', 'phone': supplierPhone},
+            ]),
+            200,
+            request: request,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        expect(request.url.path, endsWith('/transaction_requests'));
         requests.add(request.url);
         final selected = request.url.queryParameters['select'] ?? '';
+        expect(
+          selected,
+          isNot(matches(RegExp(r'\b(rif|phone|direccion|fiscal_maps_url)\b'))),
+        );
+        if (!hasEntrepreneurBadgeColumn &&
+            selected.contains('aliado_entrepreneur_badge')) {
+          return http.Response(
+            jsonEncode({
+              'code': '42703',
+              'message': 'column transaction_requests.aliado_entrepreneur_badge '
+                  'does not exist',
+            }),
+            400,
+            request: request,
+            headers: {'content-type': 'application/json'},
+          );
+        }
         // Reproduce PostgREST projection: omitted columns are absent from the response.
         final data = {...row, 'metodo_pago_moneda': currency};
         data.removeWhere(
@@ -70,6 +105,45 @@ void main() {
         .signInWithPassword(email: 'buyer@example.test', password: 'fixture');
   });
   tearDownAll(() => Supabase.instance.dispose());
+  setUp(() {
+    hasEntrepreneurBadgeColumn = true;
+    requests.clear();
+    contactRequests.clear();
+  });
+
+  void expectOrderContact(TransactionRequestModel order) {
+    expect(jsonDecode(contactRequests.single.body)['p_ids'],
+        unorderedEquals(['buyer', 'supplier']));
+    expect(order.aliadoRif, buyerRif);
+    expect(order.ownerPhone, supplierPhone);
+  }
+
+  for (final columnExists in [true, false]) {
+    test('admin report loads with badge column availability $columnExists',
+        () async {
+      hasEntrepreneurBadgeColumn = columnExists;
+      final orders = await OrdersService.fetchTransactionRequestsForAdminReport(
+        createdFromLocal: DateTime(2026, 11, 1),
+        createdToLocal: DateTime(2026, 11, 30),
+        statuses: ['pendiente'],
+        ownerId: ' supplier ',
+        limit: 25,
+      );
+
+      expect(orders.single.aliadoEntrepreneurBadge, columnExists);
+      expectOrderContact(orders.single);
+      expect(requests, hasLength(columnExists ? 1 : 2));
+      final initial = {...requests.first.queryParametersAll}..remove('select');
+      final last = {...requests.last.queryParametersAll}..remove('select');
+      expect(last, initial);
+      expect(last['created_at'],
+          unorderedEquals([startsWith('gte.'), startsWith('lte.')]));
+      expect(last['status'], ['in.("pendiente")']);
+      expect(last['importador_id'], ['eq.supplier']);
+      expect(last['order'], [startsWith('created_at.desc')]);
+      expect(last['limit'], ['25']);
+    });
+  }
 
   final loaders = <String, Future<List<TransactionRequestModel>> Function()>{
     'ally history': OrdersService.fetchMyTransactionRequests,
@@ -88,6 +162,7 @@ void main() {
           () async {
         currency = mode;
         final order = (await entry.value()).single;
+        expectOrderContact(order);
         expect(order.metodoPagoMoneda, mode);
         expect(order.amountCurrencyLabel, mode == 'DIVISAS' ? 'USD' : 'REF');
         expect(order.tasaBcvAplicada, 10);
@@ -112,10 +187,9 @@ void main() {
   test('single order lookup uses the same frozen currency projection',
       () async {
     currency = 'DIVISAS';
-    expect(
-        (await OrdersService.fetchTransactionRequestById('order'))!
-            .amountCurrencyLabel,
-        'USD');
+    final order = (await OrdersService.fetchTransactionRequestById('order'))!;
+    expect(order.amountCurrencyLabel, 'USD');
+    expectOrderContact(order);
   });
   test(
       'volume label requires an applied discount, including historical snapshots',

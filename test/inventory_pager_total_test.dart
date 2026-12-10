@@ -59,22 +59,32 @@ void main() {
 
   testWidgets('la barra llega hasta el último producto, no hasta el lote cargado',
       (tester) async {
+    var page = 0;
     await tester.pumpWidget(MaterialApp(
       theme: buildAppTheme(),
       home: Scaffold(
-        body: ListPageBar(
-          total: 87,
-          pageIndex: 0,
-          pageSize: 10,
-          onPageIndex: _noopIndex,
-          onPageSize: _noopSize,
+        body: StatefulBuilder(
+          builder: (context, setState) => ListPageBar(
+            total: 87,
+            pageIndex: page,
+            pageSize: 10,
+            onPageIndex: (index) => setState(() => page = index),
+          ),
         ),
       ),
     ));
-    expect(find.text('1–10 de 87'), findsOneWidget);
+    expect(find.text('Mostrando 1–10 de 87'), findsOneWidget);
+    expect(find.text('1 / 9'), findsOneWidget);
+    for (var index = 1; index <= 8; index++) {
+      await tester.tap(find.byTooltip('Siguiente'));
+      await tester.pump();
+      expect(page, index);
+    }
+    expect(find.text('Mostrando 81–87 de 87'), findsOneWidget);
+    expect(find.text('9 / 9'), findsOneWidget);
+    final next = find.byWidgetPredicate(
+      (widget) => widget is IconButton && widget.tooltip == 'Siguiente',
+    );
+    expect(tester.widget<IconButton>(next).onPressed, isNull);
   });
 }
-
-void _noopIndex(int _) {}
-
-void _noopSize(int _) {}

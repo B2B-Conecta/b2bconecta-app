@@ -3,6 +3,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:motolink_pro_app/core/auth/login_screen.dart';
+import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/widgets/motolink_pro_logo.dart';
 
 void main() {
@@ -43,11 +44,23 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          expect(find.text('Continuar con Google'), findsOneWidget);
-          expect(
-            find.text(register ? 'Crear cuenta' : 'Iniciar sesión'),
-            findsOneWidget,
+          final gmailOnly = register && width >= AppBreakpoints.authDesktop;
+          final provider = find.text(
+            gmailOnly ? 'Continuar con Gmail' : 'Continuar con Google',
           );
+          expect(provider, findsOneWidget);
+          await tester.ensureVisible(provider);
+          await tester.pumpAndSettle();
+          expect(provider.hitTestable(), findsOneWidget);
+          if (gmailOnly) {
+            expect(find.text('Cree su cuenta con Gmail'), findsOneWidget);
+            expect(find.text('Crear cuenta'), findsNothing);
+          } else {
+            expect(
+              find.text(register ? 'Crear cuenta' : 'Iniciar sesión'),
+              findsOneWidget,
+            );
+          }
           expect(tester.takeException(), isNull);
         },
       );

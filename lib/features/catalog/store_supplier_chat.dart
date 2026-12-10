@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 
@@ -658,7 +659,7 @@ class _StoreSupplierChatScreenState extends State<StoreSupplierChatScreen> {
               logoPath: _thread?.logoFor(uid),
               automaticallyImplyLeading: !widget.embedded,
               actions: [
-                  PopupMenuButton<void>(
+                  GlassPopupMenuButton<void>(
                       tooltip: 'Opciones del chat',
                       itemBuilder: (_) => [
                             PopupMenuItem<void>(
@@ -672,7 +673,7 @@ class _StoreSupplierChatScreenState extends State<StoreSupplierChatScreen> {
               title: title,
               subtitle: 'Consulta de repuesto',
               actions: [
-                  PopupMenuButton<void>(
+                  GlassPopupMenuButton<void>(
                       tooltip: 'Opciones del chat',
                       itemBuilder: (_) => [
                             PopupMenuItem<void>(
@@ -795,7 +796,7 @@ class _StoreSupplierChatScreenState extends State<StoreSupplierChatScreen> {
                 sending: _sending,
                 onSend: _send,
                 hasAttachment: _photo != null,
-                leading: PopupMenuButton<bool>(
+                leading: GlassPopupMenuButton<bool>(
                     tooltip: 'Adjuntar foto',
                     enabled: !_sending && !_pickingPhoto,
                     icon: const MaterialLucideIcon(Icons.attach_file),

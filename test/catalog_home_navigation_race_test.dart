@@ -19,6 +19,7 @@ void main() {
   var initialStarted = false;
   var searched = false;
   List<Map<String, dynamic>>? guideProducts;
+  List<Map<String, dynamic>> activePromos = [];
   http.Response response(dynamic data, http.Request request) => http.Response(
       jsonEncode(data), 200,
       request: request,
@@ -41,6 +42,9 @@ void main() {
             detectSessionInUri: false, autoRefreshToken: false),
         httpClient: MockClient((request) async {
           final path = request.url.path;
+          if (path.endsWith('/get_active_promo_campaigns_for_aliado')) {
+            return response(activePromos, request);
+          }
           if (path.endsWith('/search_catalog_product_ids')) {
             return response([
               {'product_id': 'oil', 'score': 1.0}
@@ -106,6 +110,36 @@ void main() {
         tester.widget<ProductDetailScreen>(find.byType(ProductDetailScreen));
     expect(detail.part.id, 'available');
     expect(find.text('3 de 9 · Ficha y cantidad'), findsOneWidget);
+  });
+
+  testWidgets('leaving the catalog cancels a pending promotion popup',
+      (tester) async {
+    final now = DateTime.now();
+    activePromos = [
+      {
+        'id': 'scheduled-promo',
+        'campaign_type': 'popup',
+        'image_public_url': 'https://fixture.supabase.co/promo.png',
+        'starts_at': now.subtract(const Duration(days: 1)).toIso8601String(),
+        'ends_at': now.add(const Duration(days: 1)).toIso8601String(),
+      },
+    ];
+    guideProducts = [product('tire', 'Caucho disponible')];
+    addTearDown(() {
+      activePromos = [];
+      guideProducts = null;
+    });
+    await tester.pumpWidget(const MaterialApp(
+      home: HomeScreen(
+        profile: ProfileModel(id: 'retailer', role: 'aliado'),
+        homeRole: AppHomeRole.aliado,
+        embedInDesktopShell: true,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Caucho disponible'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(

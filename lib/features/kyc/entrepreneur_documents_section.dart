@@ -7,6 +7,7 @@ import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/utils/document_pick_utils.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/kyc/document_review_status.dart';
+import 'package:motolink_pro_app/features/kyc/kyc_document_preview_sheet.dart';
 import 'package:motolink_pro_app/features/kyc/profile_document_model.dart';
 import 'package:motolink_pro_app/features/kyc/profile_kyc_document_tile.dart';
 import 'package:motolink_pro_app/features/onboarding/entrepreneur_retailer.dart';
@@ -285,6 +286,9 @@ class _EntrepreneurDocumentsSectionState
           busy: _busyType == logicalType,
           showPickActions: canReplace,
           actionsEnabled: canReplace && _busyType == null,
+          onView: doc == null || doc.storagePath.trim().isEmpty
+              ? null
+              : () => showKycDocumentPreviewSheet(context, doc: doc),
           onPickCamera: () => _upload(logicalType),
           onPickGallery: () => _upload(logicalType),
           onPickFile: () => _upload(logicalType),

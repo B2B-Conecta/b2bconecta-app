@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/layout/adaptive_admin_sheet.dart';
 import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
@@ -69,6 +70,7 @@ class _AdminPublishedCatalogsSectionState
   String? _productsError;
   bool _showHidden = false;
   String? _busyProductId;
+  int _productLoadRevision = 0;
 
   @override
   void initState() {
@@ -154,6 +156,7 @@ class _AdminPublishedCatalogsSectionState
   }
 
   Future<void> _selectImporter(ImporterOption option) async {
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _selected = option;
       _products.clear();
@@ -168,6 +171,7 @@ class _AdminPublishedCatalogsSectionState
 
   Future<void> _selectVisibility(bool hidden) async {
     if (_showHidden == hidden) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _showHidden = hidden;
       _productSearchCtrl.clear();
@@ -198,41 +202,49 @@ class _AdminPublishedCatalogsSectionState
   Future<void> _toggleVisibility(PartModel part) async {
     if (_busyProductId != null) return;
     final hide = part.isActive;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        title: Text(
-          hide ? 'Ocultar producto' : 'Mostrar producto',
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: AdminUsersChrome.titleColor,
-          ),
-        ),
-        content: Text(
-          hide
-              ? '«${part.nombre}» deja de verse en el catálogo de las tiendas. '
-                  'El proveedor conserva el SKU.'
-              : '«${part.nombre}» vuelve a verse en el catálogo de las tiendas.',
-          style: TextStyle(fontSize: 13, color: AdminUsersChrome.muted),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AdminUsersChrome.brand,
+    final title = hide ? 'Ocultar producto' : 'Mostrar producto';
+    final action = hide ? 'Ocultar' : 'Mostrar';
+    final message = hide
+        ? '«${part.nombre}» deja de verse en el catálogo de las tiendas. '
+            'El proveedor conserva el SKU.'
+        : '«${part.nombre}» vuelve a verse en el catálogo de las tiendas.';
+    final confirmation = widget.mobilePage
+        ? _confirmMobileVisibility(title, message, action)
+        : showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+              title: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AdminUsersChrome.titleColor,
+                ),
+              ),
+              content: Text(
+                message,
+                style: TextStyle(fontSize: 13, color: AdminUsersChrome.muted),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Cancelar'),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AdminUsersChrome.brand,
+                  ),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(action),
+                ),
+              ],
             ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(hide ? 'Ocultar' : 'Mostrar'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
+          );
+    if (await confirmation != true || !mounted || _busyProductId != null) {
+      return;
+    }
     setState(() => _busyProductId = part.id);
     try {
       await _setActive(productIds: [part.id], isActive: !hide);
@@ -254,25 +266,81 @@ class _AdminPublishedCatalogsSectionState
     }
   }
 
+  Future<bool?> _confirmMobileVisibility(
+    String title,
+    String message,
+    String action,
+  ) {
+    return showAdaptiveAdminSheet<bool>(
+      context: context,
+      builder: (sheetContext, _) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AdminMobileSheetTitle(
+                title,
+                onClose: () => Navigator.pop(sheetContext),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(message,
+                        style: Theme.of(sheetContext).textTheme.bodyMedium),
+                    const SizedBox(height: 16),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          OutlinedButton(
+                            onPressed: () => Navigator.pop(sheetContext, false),
+                            child: const Text('Cancelar'),
+                          ),
+                          FilledButton(
+                            onPressed: () => Navigator.pop(sheetContext, true),
+                            child: Text(action),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _loadProducts({required bool reset}) async {
     final selected = _selected;
     if (selected == null) return;
+    if (!reset && (_loadingProducts || _loadingMore || !_hasMore)) return;
+    final revision = ++_productLoadRevision;
+    final showHidden = _showHidden;
     if (reset) {
       setState(() {
         _loadingProducts = true;
+        _loadingMore = false;
         _productsError = null;
         _products.clear();
         _matchingTotal = null;
         _hasMore = true;
       });
     } else {
-      if (_loadingMore || !_hasMore) return;
       setState(() => _loadingMore = true);
     }
     try {
       final List<PartModel> batch;
       int? matching = _matchingTotal;
-      if (_showHidden) {
+      if (showHidden) {
         final rows = await _fetchCatalog(selected.id);
         batch = rows.where((part) => !part.isActive).toList();
         matching = batch.length;
@@ -285,7 +353,7 @@ class _AdminPublishedCatalogsSectionState
         );
         if (countFuture != null) matching = await countFuture;
       }
-      if (!mounted) return;
+      if (!mounted || revision != _productLoadRevision) return;
       final loaded = (reset ? 0 : _products.length) + batch.length;
       setState(() {
         if (reset) {
@@ -296,7 +364,7 @@ class _AdminPublishedCatalogsSectionState
         } else {
           _products.addAll(batch);
         }
-        _hasMore = !_showHidden &&
+        _hasMore = !showHidden &&
             listPagerHasMore(
               loaded: loaded,
               batchLength: batch.length,
@@ -307,7 +375,7 @@ class _AdminPublishedCatalogsSectionState
         _loadingMore = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || revision != _productLoadRevision) return;
       setState(() {
         _productsError = e.toString();
         _loadingProducts = false;
@@ -341,6 +409,8 @@ class _AdminPublishedCatalogsSectionState
       widget.onCloseFocus!();
       return;
     }
+    FocusManager.instance.primaryFocus?.unfocus();
+    _productLoadRevision++;
     setState(() {
       _selected = null;
       _products.clear();
@@ -368,47 +438,62 @@ class _AdminPublishedCatalogsSectionState
                 ? '$_matchingTotal oculto${_matchingTotal == 1 ? '' : 's'}.'
                 : '$_matchingTotal publicado${_matchingTotal == 1 ? '' : 's'}.'))
         : 'Productos publicados u ocultos del mayorista.';
+    final searchController =
+        selected == null ? _searchCtrl : _productSearchCtrl;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.mobilePage)
           AdminMobileSectionHeader(
-            title: 'Catálogo del mayorista',
+            title: selected == null
+                ? 'Catálogos publicados'
+                : 'Catálogo del mayorista',
             onBack: _goBack,
-            search: selected == null
-                ? null
-                : AliadoHeaderSearch(
-                    controller: _productSearchCtrl,
-                    hint: 'Buscar producto o SKU…',
-                    searchLabel: 'Buscar producto',
-                    onSearch: () =>
-                        FocusManager.instance.primaryFocus?.unfocus(),
-                    onClear: _productSearchCtrl.clear,
-                  ),
+            search: AliadoHeaderSearch(
+              controller: searchController,
+              hint: selected == null
+                  ? 'Buscar mayorista…'
+                  : 'Buscar producto o SKU…',
+              searchLabel:
+                  selected == null ? 'Buscar mayorista' : 'Buscar producto',
+              onSearch: () => FocusManager.instance.primaryFocus?.unfocus(),
+              onClear: searchController.clear,
+            ),
             actions: [
               IconButton(
                 tooltip: 'Actualizar',
-                onPressed: selected == null || _loadingProducts
-                    ? null
-                    : () => _loadProducts(reset: true),
+                onPressed: selected == null
+                    ? (_loadingImporters ? null : _loadImporters)
+                    : _loadingProducts
+                        ? null
+                        : () => _loadProducts(reset: true),
                 icon: const LucideIcon(LucideGlyph.refreshCw,
                     size: 20, color: Colors.white),
               ),
             ],
           ),
-        if (widget.mobilePage)
+        if (widget.mobilePage && selected != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AdminMobileTitle(title, fontSize: 17),
-                Text(subtitle),
+                AdminMobileTitle(title, fontSize: 19),
+                if (_matchingTotal != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: B2BThemeExtension.of(context).textSecondary,
+                    ),
+                  ),
+                ],
               ],
             ),
           )
-        else
+        else if (!widget.mobilePage)
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 10, 14, 8),
             child: Row(
@@ -479,7 +564,7 @@ class _AdminPublishedCatalogsSectionState
   Widget _body() {
     if (_loadingImporters) {
       return Center(
-        key: Key('admin-catalogs-importers-loading'),
+        key: const Key('admin-catalogs-importers-loading'),
         child: CircularProgressIndicator(color: AdminUsersChrome.brand),
       );
     }
@@ -498,36 +583,55 @@ class _AdminPublishedCatalogsSectionState
   Widget _picker() {
     final theme = B2BThemeExtension.of(context);
     final rows = _visibleImporters;
+    if (widget.mobilePage && rows.isNotEmpty) {
+      return PagedItems(
+        items: rows,
+        itemKey: (o) => o.id,
+        resetKey: _searchCtrl.text,
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+        separator: 8,
+        scrollPageBar: true,
+        compactPageBar: true,
+        onRefresh: _loadImporters,
+        itemBuilder: (o) => AdminMobileRow(
+          icon: LucideGlyph.store,
+          title: o.businessName,
+          appearance: AdminMobileRowAppearance.storefront,
+          onTap: () => _selectImporter(o),
+        ),
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-          child: TextField(
-            controller: _searchCtrl,
-            style: const TextStyle(fontSize: 13),
-            decoration: AdminUsersChrome.field(
-              label: 'Buscar',
-              hint: 'Mayorista por nombre…',
-            ).copyWith(
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 10,
-              ),
-              prefixIcon: Padding(
-                padding: EdgeInsets.only(left: 10, right: 6),
-                child: LucideIcon(
-                  LucideGlyph.search,
-                  size: 16,
-                  color: AdminUsersChrome.muted,
+        if (!widget.mobilePage)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            child: TextField(
+              controller: _searchCtrl,
+              style: const TextStyle(fontSize: 13),
+              decoration: AdminUsersChrome.field(
+                label: 'Buscar',
+                hint: 'Mayorista por nombre…',
+              ).copyWith(
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
                 ),
+                prefixIcon: Padding(
+                  padding: const EdgeInsets.only(left: 10, right: 6),
+                  child: LucideIcon(
+                    LucideGlyph.search,
+                    size: 16,
+                    color: AdminUsersChrome.muted,
+                  ),
+                ),
+                prefixIconConstraints:
+                    const BoxConstraints(minWidth: 36, minHeight: 36),
               ),
-              prefixIconConstraints:
-                  const BoxConstraints(minWidth: 36, minHeight: 36),
             ),
           ),
-        ),
         Expanded(
           child: rows.isEmpty
               ? Center(
@@ -594,24 +698,30 @@ class _AdminPublishedCatalogsSectionState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-          child: Row(
-            children: [
-              _CatalogPill(
-                label: 'Publicados',
-                selected: !_showHidden,
-                glyph: LucideGlyph.store,
-                onTap: () => _selectVisibility(false),
-              ),
-              const SizedBox(width: 6),
-              _CatalogPill(
-                label: 'Ocultos',
-                selected: _showHidden,
-                glyph: LucideGlyph.package,
-                onTap: () => _selectVisibility(true),
-              ),
-            ],
-          ),
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+          child: widget.mobilePage
+              ? AdminMobileChips<bool>(
+                  options: const {false: 'Publicados', true: 'Ocultos'},
+                  value: _showHidden,
+                  onChanged: _selectVisibility,
+                )
+              : Row(
+                  children: [
+                    _CatalogPill(
+                      label: 'Publicados',
+                      selected: !_showHidden,
+                      glyph: LucideGlyph.store,
+                      onTap: () => _selectVisibility(false),
+                    ),
+                    const SizedBox(width: 6),
+                    _CatalogPill(
+                      label: 'Ocultos',
+                      selected: _showHidden,
+                      glyph: LucideGlyph.package,
+                      onTap: () => _selectVisibility(true),
+                    ),
+                  ],
+                ),
         ),
         if (!widget.mobilePage)
           Padding(
@@ -629,7 +739,7 @@ class _AdminPublishedCatalogsSectionState
                   vertical: 10,
                 ),
                 prefixIcon: Padding(
-                  padding: EdgeInsets.only(left: 10, right: 6),
+                  padding: const EdgeInsets.only(left: 10, right: 6),
                   child: LucideIcon(
                     LucideGlyph.search,
                     size: 16,
@@ -649,7 +759,7 @@ class _AdminPublishedCatalogsSectionState
   Widget _productBody() {
     if (_loadingProducts && _products.isEmpty) {
       return Center(
-        key: Key('admin-catalogs-products-loading'),
+        key: const Key('admin-catalogs-products-loading'),
         child: CircularProgressIndicator(color: AdminUsersChrome.brand),
       );
     }
@@ -683,7 +793,7 @@ class _AdminPublishedCatalogsSectionState
     if (visible.isEmpty) {
       return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
           child: Text(
             'Ningún producto coincide con la búsqueda.',
             textAlign: TextAlign.center,
@@ -695,8 +805,13 @@ class _AdminPublishedCatalogsSectionState
 
     return PagedItems(
       items: visible,
+      itemKey: (part) => part.id,
+      resetKey: (_selected?.id, _showHidden, _productSearchCtrl.text),
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
-      separator: 0,
+      separator: widget.mobilePage ? 8 : 0,
+      compactPageBar: widget.mobilePage,
+      scrollPageBar: widget.mobilePage,
+      onRefresh: widget.mobilePage ? () => _loadProducts(reset: true) : null,
       hasMore: _hasMore && _productSearchCtrl.text.trim().isEmpty,
       totalCount: _productSearchCtrl.text.trim().isEmpty
           ? _matchingTotal
@@ -817,26 +932,148 @@ class _PublishedProductRow extends StatelessWidget {
   final VoidCallback onToggleVisibility;
   final bool adminMobilePreview;
 
+  void _openDetail(BuildContext context) {
+    final named = part.ownerBusinessName?.trim().isNotEmpty == true
+        ? part
+        : part.copyWith(ownerBusinessName: importerName);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ProductDetailScreen(
+          part: named,
+          adminMobilePreview: adminMobilePreview,
+        ),
+      ),
+    );
+  }
+
+  Widget _thumbnail(double size) {
+    final url = part.coverImageUrl;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox.square(
+        dimension: size,
+        child: url != null && url.isNotEmpty
+            ? Image.network(
+                url,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const _ThumbFallback(),
+              )
+            : const _ThumbFallback(),
+      ),
+    );
+  }
+
+  Widget _mobileCard(BuildContext context, String subtitle) {
+    final theme = B2BThemeExtension.of(context);
+    return Material(
+      color: theme.surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: theme.borderSubtle),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: () => _openDetail(context),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+              child: Row(
+                children: [
+                  _thumbnail(52),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          part.nombre,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: theme.textPrimary,
+                          ),
+                        ),
+                        if (subtitle.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: theme.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  LucideIcon(
+                    LucideGlyph.chevronRight,
+                    size: 16,
+                    color: theme.textSecondary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(11, 0, 11, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _CompactPrice(
+                    listPriceUsd: part.publishedListPriceUsd,
+                    salePriceUsd: part.salePriceUsd,
+                    ownerPagoSoloDivisas: part.ownerPagoSoloDivisas,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (busy)
+                  const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  OutlinedButton(
+                    onPressed: enabled ? onToggleVisibility : null,
+                    style: OutlinedButton.styleFrom(
+                      shape: const StadiumBorder(),
+                      minimumSize: const Size(0, 34),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      side: BorderSide(color: theme.borderStrong),
+                      foregroundColor: theme.brand,
+                    ),
+                    child: Text(part.isActive ? 'Ocultar' : 'Mostrar'),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final sku = part.sku?.trim();
     final category = part.category?.trim();
-    final wide = !adminMobilePreview && MediaQuery.sizeOf(context).width >= 720;
+    final subtitle = [
+      if (sku != null && sku.isNotEmpty) 'SKU $sku',
+      if (category != null && category.isNotEmpty) category,
+    ].join(' · ');
+    if (adminMobilePreview) return _mobileCard(context, subtitle);
+    final wide = MediaQuery.sizeOf(context).width >= 720;
 
     return Material(
       color: zebra ? AdminUsersChrome.zebra : AdminUsersChrome.rowEven,
       child: InkWell(
-        onTap: () {
-          final named = part.ownerBusinessName?.trim().isNotEmpty == true
-              ? part
-              : part.copyWith(ownerBusinessName: importerName);
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => ProductDetailScreen(
-                  part: named, adminMobilePreview: adminMobilePreview),
-            ),
-          );
-        },
+        onTap: () => _openDetail(context),
         child: Container(
           padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
           decoration: BoxDecoration(
@@ -847,21 +1084,7 @@ class _PublishedProductRow extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: part.coverImageUrl != null &&
-                          part.coverImageUrl!.isNotEmpty
-                      ? Image.network(
-                          part.coverImageUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const _ThumbFallback(),
-                        )
-                      : const _ThumbFallback(),
-                ),
-              ),
+              _thumbnail(48),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -879,10 +1102,7 @@ class _PublishedProductRow extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      [
-                        if (sku != null && sku.isNotEmpty) 'SKU $sku',
-                        if (category != null && category.isNotEmpty) category,
-                      ].join(' · '),
+                      subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

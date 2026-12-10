@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
@@ -142,7 +143,7 @@ class InventoryProductTile extends StatelessWidget {
         : visibility;
     final menu = selecting
         ? const SizedBox.shrink()
-        : PopupMenuButton<String>(
+        : GlassPopupMenuButton<String>(
             tooltip: 'Opciones de ${part.nombre}',
             icon: const MaterialLucideIcon(Icons.more_horiz),
             constraints: const BoxConstraints(minWidth: 180),

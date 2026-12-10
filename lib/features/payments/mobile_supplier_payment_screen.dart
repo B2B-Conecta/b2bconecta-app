@@ -1324,6 +1324,7 @@ class _MobileSupplierPaymentScreenState
             3 => () => Navigator.pop(context),
             _ => null,
           };
+    final primaryInContent = desktop && _step != 2;
     final primaryCta = _primaryCta(
       onPressed: primaryAction,
       waitingForInvoice: waitingForInvoice,
@@ -1388,12 +1389,13 @@ class _MobileSupplierPaymentScreenState
                                         TextButton.icon(
                                             onPressed:
                                                 _refreshing ? null : _refresh,
-                                            icon: const MaterialLucideIcon(Icons.refresh),
+                                            icon: const MaterialLucideIcon(
+                                                Icons.refresh),
                                             label: const Text(
                                                 'Reintentar actualización')),
                                       _supplier(),
                                       ...body,
-                                      if (desktop && _step != 0) ...[
+                                      if (primaryInContent && _step != 0) ...[
                                         const SizedBox(height: 16),
                                         primaryCta,
                                       ],
@@ -1408,7 +1410,7 @@ class _MobileSupplierPaymentScreenState
                                         const SizedBox(height: 20),
                                       ],
                                     ]))))),
-                actions: desktop
+                actions: primaryInContent
                     ? const SizedBox.shrink()
                     : Container(
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
@@ -1416,12 +1418,8 @@ class _MobileSupplierPaymentScreenState
                             color: _theme.surfaceCard,
                             border: Border(
                                 top: BorderSide(color: _theme.borderSubtle))),
-                        child: _primaryCta(
-                          onPressed: primaryAction,
-                          waitingForInvoice: waitingForInvoice,
-                          desktop: false,
-                          centered: false,
-                        )),
+                        child: primaryCta,
+                      ),
               )),
         ));
   }

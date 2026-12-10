@@ -4,14 +4,21 @@
 // es `to authenticated`). Un crawler no tiene sesión, así que esta función usa
 // la service role únicamente para armar la tarjeta.
 //
-// Si el producto está publicado (`is_active`): título = nombre y og:image = foto
-// pública del bucket product-images. No se envían precio, stock, SKU ni proveedor.
-// Si no existe o está en pausa: la misma tarjeta genérica de la marca, para no
-// revelar que ese id existió. El minorista, ya dentro de la app, ve el aviso
-// "no está disponible" sin datos del producto.
+// Si el producto está publicado (`is_active`) y el mayorista tiene acceso activo:
+// título = nombre y og:image = foto pública del bucket product-images.
+// No se envían precio, stock, SKU, proveedor ni origen interno.
+// Si no existe, está en pausa, o el proveedor está desactivado/suspendido:
+// la misma tarjeta genérica de la marca, para no revelar datos del producto.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 import { previewOrigin } from "./origin.ts";
+import {
+  isProductPubliclyVisible,
+  isSupplierPubliclyActive,
+  ownerProfile,
+  publicSupplierDisplayName,
+  publicSupplierLogoPath,
+} from "../_shared/public_visibility.mjs";
 
 const ORIGIN = previewOrigin(Deno.env.get("SUPABASE_URL") ?? "");
 const BRAND_IMAGE = `${ORIGIN}/icons/Icon-512.png`;
@@ -52,13 +59,16 @@ Deno.serve(async (req) => {
       });
       const { data } = await admin
         .from("products")
-        .select("name, image_url, image_urls, is_active")
+        .select(
+          "name, image_url, image_urls, is_active, profiles!products_owner_id_fkey(role, account_access_status, deactivated_at, business_name, catalog_publish_as_platform)",
+        )
         .eq("id", id)
         .maybeSingle();
-      const active = data?.is_active === true;
+      const owner = ownerProfile(data);
+      const visible = isProductPubliclyVisible(data, owner);
       const name = typeof data?.name === "string" ? data.name.trim() : "";
-      const photo = active ? coverUrl(data) : "";
-      if (active && name) {
+      const photo = visible ? coverUrl(data) : "";
+      if (visible && name) {
         title = name;
         description =
           "Disponible en el catálogo B2B Conecta. Inicia sesión para ver precio y comprarlo.";
@@ -95,13 +105,15 @@ async function storeCard(id: string): Promise<{
   });
   const { data } = await admin
     .from("profiles")
-    .select("business_name, role, deactivated_at, logo_storage_path")
+    .select(
+      "business_name, role, deactivated_at, account_access_status, logo_storage_path, catalog_publish_as_platform",
+    )
     .eq("id", id)
     .maybeSingle();
-  if (data?.role !== "importador" || data?.deactivated_at) return generic;
-  const name = typeof data.business_name === "string" ? data.business_name.trim() : "";
+  if (!isSupplierPubliclyActive(data)) return generic;
+  const name = publicSupplierDisplayName(data);
   if (!name) return generic;
-  const logo = String(data.logo_storage_path ?? "").trim();
+  const logo = String(publicSupplierLogoPath(data) ?? "").trim();
   return {
     title: name,
     description: "Vitrina en B2B Conecta. Inicia sesión para ver el catálogo y pedir.",

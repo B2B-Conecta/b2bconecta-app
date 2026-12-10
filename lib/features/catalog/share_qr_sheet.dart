@@ -8,7 +8,9 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/layout/modal_panel_title.dart';
 
 /// Pieza gráfica del enlace público: QR, nombre de B2B Conecta y el URL.
 Future<void> showShareQrSheet(
@@ -18,6 +20,41 @@ Future<void> showShareQrSheet(
   String heading = 'Compartir QR',
   String? subtitle,
 }) {
+  final desktop =
+      MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
+  if (desktop) {
+    final theme = B2BThemeExtension.of(context);
+    return showDialog<void>(
+      context: context,
+      barrierColor: theme.textPrimary.withOpacity(0.45),
+      builder: (ctx) {
+        final t = B2BThemeExtension.of(ctx);
+        return Dialog(
+          backgroundColor: t.dialogSurface,
+          clipBehavior: Clip.antiAlias,
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 40, vertical: 32),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: t.borderSubtle),
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 440,
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.85,
+            ),
+            child: _ShareQrCard(
+              title: title,
+              url: url,
+              heading: heading,
+              subtitle: subtitle,
+              asDialog: true,
+            ),
+          ),
+        );
+      },
+    );
+  }
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: AppBreakpoints.usesMobileShell(context),
@@ -41,12 +78,14 @@ class _ShareQrCard extends StatefulWidget {
     required this.url,
     required this.heading,
     this.subtitle,
+    this.asDialog = false,
   });
 
   final String title;
   final String url;
   final String heading;
   final String? subtitle;
+  final bool asDialog;
 
   @override
   State<_ShareQrCard> createState() => _ShareQrCardState();
@@ -119,29 +158,43 @@ class _ShareQrCardState extends State<_ShareQrCard> {
   @override
   Widget build(BuildContext context) {
     final subtitle = widget.subtitle?.trim();
+    final theme = B2BThemeExtension.of(context);
+    final titleColor =
+        widget.asDialog ? theme.textPrimary : AppColors.textPrimary;
+    final metaColor =
+        widget.asDialog ? theme.textSecondary : AppColors.textSecondary;
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        padding: EdgeInsets.fromLTRB(20, widget.asDialog ? 8 : 12, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 40,
-              height: 4,
-              margin: const EdgeInsets.only(bottom: 16),
-              decoration: BoxDecoration(
-                color: AppColors.borderSubtle,
-                borderRadius: BorderRadius.circular(2),
+            if (!widget.asDialog)
+              Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: AppColors.borderSubtle,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
-            ),
-            Text(
-              widget.heading,
-              style: TextStyle(
+            if (widget.asDialog)
+              ModalPanelTitle(
+                widget.heading,
+                horizontalPadding: 0,
                 fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary,
+                onClose: () => Navigator.of(context).pop(),
+              )
+            else
+              Text(
+                widget.heading,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                ),
               ),
-            ),
             const SizedBox(height: 4),
             Text(
               widget.title,
@@ -149,7 +202,7 @@ class _ShareQrCardState extends State<_ShareQrCard> {
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+                color: titleColor,
               ),
             ),
             if (subtitle != null && subtitle.isNotEmpty) ...[
@@ -157,7 +210,7 @@ class _ShareQrCardState extends State<_ShareQrCard> {
               Text(
                 subtitle,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                style: TextStyle(fontSize: 13, color: metaColor),
               ),
             ],
             const SizedBox(height: 16),
@@ -208,7 +261,7 @@ class _ShareQrCardState extends State<_ShareQrCard> {
             SelectableText(
               widget.url,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 12, color: metaColor),
             ),
             const SizedBox(height: 12),
             Wrap(

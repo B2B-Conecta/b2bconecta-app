@@ -80,4 +80,6 @@ else
   fi
 fi
 
+bash "$ROOT_DIR/scripts/assert_client_env_safe.sh" "$TARGET"
+
 echo "Restart flutter run after switching env (hot reload does not reload .env)."

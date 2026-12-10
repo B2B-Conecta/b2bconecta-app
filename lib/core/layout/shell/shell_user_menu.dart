@@ -147,6 +147,8 @@ class _ShellUserMenuState extends State<ShellUserMenu> {
       context: context,
       signingOut: widget.signingOut,
       importerAccountMenu: widget.importerAccountMenu,
+      retailerAccountMenu:
+          widget.profile.role?.trim().toLowerCase() == 'aliado',
     );
     if (action != null && mounted) {
       widget.onAction(action);
@@ -303,6 +305,7 @@ Future<ShellUserMenuAction?> showShellUserAccountMenu({
   required BuildContext context,
   bool signingOut = false,
   bool importerAccountMenu = false,
+  bool retailerAccountMenu = false,
 }) {
   final box = context.findRenderObject() as RenderBox?;
   final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
@@ -357,21 +360,21 @@ Future<ShellUserMenuAction?> showShellUserAccountMenu({
     context: context,
     position: position,
     items: [
-      if (importerAccountMenu) ...[
+      if (importerAccountMenu || retailerAccountMenu) ...[
         item(
           ShellUserMenuAction.profile,
-          'Datos del perfil',
+          'Perfil de cuenta',
           LucideGlyph.user,
         ),
         item(
-          ShellUserMenuAction.notificationPrefs,
-          'Alertas',
-          LucideGlyph.bell,
+          ShellUserMenuAction.accountSettings,
+          'Cuenta y seguridad',
+          LucideGlyph.shieldCheck,
         ),
         item(
-          ShellUserMenuAction.accountSettings,
-          'Seguridad',
-          LucideGlyph.shieldCheck,
+          ShellUserMenuAction.notificationPrefs,
+          'Preferencias de notificaciones',
+          LucideGlyph.bell,
         ),
       ] else ...[
         item(
@@ -511,9 +514,12 @@ class _ShellUserAvatarButtonState extends State<ShellUserAvatarButton> {
 
   Future<void> _open() async {
     if (widget.signingOut) return;
+    final role = widget.profile.role?.trim().toLowerCase();
     final action = await showShellUserAccountMenu(
       context: context,
       signingOut: widget.signingOut,
+      importerAccountMenu: role == 'importador',
+      retailerAccountMenu: role == 'aliado',
     );
     if (action != null && mounted) widget.onAction(action);
   }

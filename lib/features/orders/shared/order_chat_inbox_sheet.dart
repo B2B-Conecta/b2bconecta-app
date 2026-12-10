@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
-import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/core/data/supabase_access.dart';
 import 'package:motolink_pro_app/core/layout/adaptive_admin_sheet.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
@@ -72,6 +71,7 @@ Future<void> showOrderChatInboxSheet({
   if (mobile) {
     return Navigator.of(context)
         .push<void>(MaterialPageRoute(
+            settings: const RouteSettings(name: orderChatInboxRouteName),
             builder: (_) => Scaffold(
                 backgroundColor: theme.surfaceCard,
                 body: OrderChatInboxSheet(
@@ -89,6 +89,7 @@ Future<void> showOrderChatInboxSheet({
   return Navigator.of(context)
       .push<void>(
     MaterialPageRoute<void>(
+      settings: const RouteSettings(name: orderChatInboxRouteName),
       builder: (_) => Scaffold(
         backgroundColor: theme.background,
         appBar: AppBar(
@@ -492,6 +493,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
     }
     final kind = _kind;
     await Navigator.of(context).push<void>(MaterialPageRoute(
+      settings: const RouteSettings(name: orderChatConversationRouteName),
       builder: (_) => _conversation(id, kind, embedded: false),
     ));
     if (mounted) _scheduleRefresh();
@@ -513,15 +515,20 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
     final flags =
         orderChatInboxReplyFlags(role: widget.homeRole, thread: thread);
     final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
+    final linkedToOrder =
+        thread.requestIds.any((value) => value.trim().isNotEmpty);
     void openOrder() {
-      final navigator = Navigator.of(context);
-      if (!embedded) navigator.pop();
-      navigator.pop();
-      MainShellTabController.setPendingOpenOrderChat(false);
-      MainShellTabController.setPendingNotificationType(null);
-      MainShellTabController.setPendingNotificationRelatedId(id);
-      MainShellTabController.navigateToPedidosForNotification();
+      openLinkedOrderFromChat(
+        context: context,
+        role: widget.homeRole,
+        thread: thread,
+        presentation: embedded
+            ? OrderChatPresentation.embedded
+            : OrderChatPresentation.page,
+      );
     }
+
+    final openOrderAction = linkedToOrder ? openOrder : null;
 
     if (mobile) {
       return OrderMotolinkThreadSection(
@@ -546,7 +553,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
         conversationContext: MobileOrderChatCard(
             thread: thread,
             contextLabel: _isAdmin ? 'Chat del pedido' : null,
-            onOpenOrder: _isAdmin ? null : openOrder),
+            onOpenOrder: openOrderAction),
       );
     }
 
@@ -572,7 +579,8 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
           expandMessages: true,
           onThreadChanged: _scheduleRefresh,
           conversationContext: widget.homeRole == AppHomeRole.aliado
-              ? MobileOrderChatCard(thread: thread, onOpenOrder: openOrder)
+              ? MobileOrderChatCard(
+                  thread: thread, onOpenOrder: openOrderAction)
               : Wrap(
                   spacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
@@ -582,9 +590,9 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                       style: TextStyle(
                           fontSize: 13, color: AppColors.textSecondary),
                     ),
-                    if (!_isAdmin)
+                    if (openOrderAction != null)
                       TextButton(
-                        onPressed: openOrder,
+                        onPressed: openOrderAction,
                         child: const Text('Ver pedido'),
                       ),
                   ],

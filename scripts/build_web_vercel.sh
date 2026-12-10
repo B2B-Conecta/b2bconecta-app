@@ -10,6 +10,7 @@ FLUTTER_HOME="${FLUTTER_HOME:-/tmp/flutter}"
 
 echo "==> Writing .env from Vercel environment"
 bash "$ROOT_DIR/scripts/write_build_env.sh"
+bash "$ROOT_DIR/scripts/assert_client_env_safe.sh" "$ROOT_DIR/.env"
 
 if [[ ! -d "$FLUTTER_HOME/bin" ]]; then
   echo "==> Installing Flutter $FLUTTER_VERSION"

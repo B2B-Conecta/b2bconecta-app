@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/auth/auth_service.dart';
+import 'package:motolink_pro_app/core/auth/password_change_autofill.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/widgets/confirm_device_sign_out.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
@@ -159,8 +160,7 @@ class _SecuritySettingsTabState extends State<SecuritySettingsTab>
     if (current.isEmpty || neu.isEmpty) return false;
     if (neu == current) return false;
     if (!_passwordsMatch) return false;
-    return _strength == _PwdStrength.medium ||
-        _strength == _PwdStrength.strong;
+    return _strength == _PwdStrength.medium || _strength == _PwdStrength.strong;
   }
 
   void _showSnack(String message, {bool isError = false}) {
@@ -189,7 +189,7 @@ class _SecuritySettingsTabState extends State<SecuritySettingsTab>
       setState(() {});
       _showSnack('Contraseña actualizada correctamente.');
     } on AuthException catch (e) {
-      _showSnack(AuthService.mapAuthErrorMessage(e.message), isError: true);
+      _showSnack(AuthService.mapPasswordChangeError(e), isError: true);
     } catch (e) {
       _showSnack('No se pudo actualizar la contraseña: $e', isError: true);
     } finally {
@@ -246,7 +246,8 @@ class _SecuritySettingsTabState extends State<SecuritySettingsTab>
         _setupExpanded = false;
         _totpCodeController.clear();
       });
-      _showSnack('2FA activado. Guarda tu clave de respaldo en un lugar seguro.');
+      _showSnack(
+          '2FA activado. Guarda tu clave de respaldo en un lugar seguro.');
     } finally {
       if (mounted) setState(() => _confirming2fa = false);
     }
@@ -341,10 +342,10 @@ class _SecuritySettingsTabState extends State<SecuritySettingsTab>
       );
     }
 
-    final confirmError = _confirmPasswordController.text.isNotEmpty &&
-            !_passwordsMatch
-        ? 'Las contraseñas no coinciden'
-        : null;
+    final confirmError =
+        _confirmPasswordController.text.isNotEmpty && !_passwordsMatch
+            ? 'Las contraseñas no coinciden'
+            : null;
 
     return Align(
       alignment: Alignment.topCenter,
@@ -360,126 +361,144 @@ class _SecuritySettingsTabState extends State<SecuritySettingsTab>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      'Cambiar contraseña',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: theme.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Protege tu cuenta administrativa con una contraseña robusta.',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        height: 1.35,
-                        color: theme.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    TextField(
-                      controller: _currentPasswordController,
-                      obscureText: _obscureCurrent,
-                      autofillHints: const [AutofillHints.password],
-                      textInputAction: TextInputAction.next,
-                      style: TextStyle(color: theme.textPrimary),
-                      onChanged: (_) => setState(() {}),
-                      decoration: _fieldDecoration(
-                        theme: theme,
-                        label: 'Contraseña actual',
-                        suffixIcon: _eyeToggle(
-                          theme: theme,
-                          obscure: _obscureCurrent,
-                          onTap: () => setState(
-                            () => _obscureCurrent = !_obscureCurrent,
+                    AutofillGroup(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          PasswordChangeUsernameAnchor(
+                            email: Supabase
+                                    .instance.client.auth.currentUser?.email ??
+                                '',
                           ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _newPasswordController,
-                      obscureText: _obscureNew,
-                      autofillHints: const [AutofillHints.newPassword],
-                      textInputAction: TextInputAction.next,
-                      style: TextStyle(color: theme.textPrimary),
-                      onChanged: (_) => setState(() {}),
-                      decoration: _fieldDecoration(
-                        theme: theme,
-                        label: 'Nueva contraseña',
-                        suffixIcon: _eyeToggle(
-                          theme: theme,
-                          obscure: _obscureNew,
-                          onTap: () =>
-                              setState(() => _obscureNew = !_obscureNew),
-                        ),
-                      ),
-                    ),
-                    if (_newPasswordController.text.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      _StrengthMeter(
-                        theme: theme,
-                        segments: _strengthSegments,
-                        color: _strengthColor,
-                        label: _strengthLabel,
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _confirmPasswordController,
-                      obscureText: _obscureConfirm,
-                      autofillHints: const [AutofillHints.newPassword],
-                      textInputAction: TextInputAction.done,
-                      style: TextStyle(color: theme.textPrimary),
-                      onChanged: (_) => setState(() {}),
-                      onSubmitted:
-                          _saving || !_canUpdatePassword ? null : (_) => _updatePassword(),
-                      decoration: _fieldDecoration(
-                        theme: theme,
-                        label: 'Confirmar nueva contraseña',
-                        errorText: confirmError,
-                        suffixIcon: _eyeToggle(
-                          theme: theme,
-                          obscure: _obscureConfirm,
-                          onTap: () => setState(
-                            () => _obscureConfirm = !_obscureConfirm,
+                          Text(
+                            'Cambiar contraseña',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: theme.textPrimary,
+                            ),
                           ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    SizedBox(
-                      height: 44,
-                      child: FilledButton(
-                        onPressed:
-                            _saving || !_canUpdatePassword ? null : _updatePassword,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: mobile ? null : theme.brand,
-                          foregroundColor: mobile ? null : theme.surfaceCard,
-                          disabledBackgroundColor:
-                              mobile ? null : theme.brand.withOpacity(0.5),
-                          disabledForegroundColor: mobile
-                              ? null
-                              : theme.surfaceCard.withOpacity(0.85),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Protege tu cuenta administrativa con una contraseña robusta.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              height: 1.35,
+                              color: theme.textSecondary,
+                            ),
                           ),
-                        ),
-                        child: _saving
-                            ? SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color:
-                                      mobile ? Colors.white : theme.surfaceCard,
+                          const SizedBox(height: 18),
+                          TextField(
+                            controller: _currentPasswordController,
+                            obscureText: _obscureCurrent,
+                            autofillHints: const [AutofillHints.password],
+                            textInputAction: TextInputAction.next,
+                            style: TextStyle(color: theme.textPrimary),
+                            onChanged: (_) => setState(() {}),
+                            decoration: _fieldDecoration(
+                              theme: theme,
+                              label: 'Contraseña actual',
+                              suffixIcon: _eyeToggle(
+                                theme: theme,
+                                obscure: _obscureCurrent,
+                                onTap: () => setState(
+                                  () => _obscureCurrent = !_obscureCurrent,
                                 ),
-                              )
-                            : const Text(
-                                'Actualizar contraseña',
-                                style: TextStyle(fontWeight: FontWeight.w700),
                               ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _newPasswordController,
+                            obscureText: _obscureNew,
+                            autofillHints: const [AutofillHints.newPassword],
+                            textInputAction: TextInputAction.next,
+                            style: TextStyle(color: theme.textPrimary),
+                            onChanged: (_) => setState(() {}),
+                            decoration: _fieldDecoration(
+                              theme: theme,
+                              label: 'Nueva contraseña',
+                              suffixIcon: _eyeToggle(
+                                theme: theme,
+                                obscure: _obscureNew,
+                                onTap: () =>
+                                    setState(() => _obscureNew = !_obscureNew),
+                              ),
+                            ),
+                          ),
+                          if (_newPasswordController.text.isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            _StrengthMeter(
+                              theme: theme,
+                              segments: _strengthSegments,
+                              color: _strengthColor,
+                              label: _strengthLabel,
+                            ),
+                          ],
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _confirmPasswordController,
+                            obscureText: _obscureConfirm,
+                            autofillHints: const [AutofillHints.newPassword],
+                            textInputAction: TextInputAction.done,
+                            style: TextStyle(color: theme.textPrimary),
+                            onChanged: (_) => setState(() {}),
+                            onSubmitted: _saving || !_canUpdatePassword
+                                ? null
+                                : (_) => _updatePassword(),
+                            decoration: _fieldDecoration(
+                              theme: theme,
+                              label: 'Confirmar nueva contraseña',
+                              errorText: confirmError,
+                              suffixIcon: _eyeToggle(
+                                theme: theme,
+                                obscure: _obscureConfirm,
+                                onTap: () => setState(
+                                  () => _obscureConfirm = !_obscureConfirm,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          SizedBox(
+                            height: 44,
+                            child: FilledButton(
+                              onPressed: _saving || !_canUpdatePassword
+                                  ? null
+                                  : _updatePassword,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: mobile ? null : theme.brand,
+                                foregroundColor:
+                                    mobile ? null : theme.surfaceCard,
+                                disabledBackgroundColor: mobile
+                                    ? null
+                                    : theme.brand.withOpacity(0.5),
+                                disabledForegroundColor: mobile
+                                    ? null
+                                    : theme.surfaceCard.withOpacity(0.85),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              child: _saving
+                                  ? SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.5,
+                                        color: mobile
+                                            ? Colors.white
+                                            : theme.surfaceCard,
+                                      ),
+                                    )
+                                  : const Text(
+                                      'Actualizar contraseña',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w700),
+                                    ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     Padding(
@@ -491,8 +510,7 @@ class _SecuritySettingsTabState extends State<SecuritySettingsTab>
                       enabled: _twoFactorSwitch,
                       setupExpanded: _setupExpanded &&
                           !(_securityPrefs?.twoFactorEnabled ?? false),
-                      alreadyEnabled:
-                          _securityPrefs?.twoFactorEnabled ?? false,
+                      alreadyEnabled: _securityPrefs?.twoFactorEnabled ?? false,
                       secret: _securityPrefs?.totpSecret ?? '',
                       codeController: _totpCodeController,
                       confirming: _confirming2fa,
@@ -830,10 +848,10 @@ class _TwoFactorSection extends StatelessWidget {
                   SizedBox(
                     height: 42,
                     child: FilledButton(
-                      onPressed: confirming ||
-                              codeController.text.trim().length != 6
-                          ? null
-                          : onConfirm,
+                      onPressed:
+                          confirming || codeController.text.trim().length != 6
+                              ? null
+                              : onConfirm,
                       style: FilledButton.styleFrom(
                         backgroundColor: mobile ? null : theme.brand,
                         foregroundColor: mobile ? null : theme.surfaceCard,

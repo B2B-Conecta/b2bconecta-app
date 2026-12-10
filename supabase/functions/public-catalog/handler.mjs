@@ -1,3 +1,9 @@
+import {
+  isProductPubliclyVisible,
+  ownerProfile,
+  publicSupplierDisplayName,
+} from '../_shared/public_visibility.mjs';
+
 export const PRODUCTION_ORIGIN = 'https://fzugzjcwdzcwfxgviltw.supabase.co';
 export const PUBLIC_SAMPLE_LIMIT = 12;
 const normalize = (value) => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim();
@@ -5,10 +11,10 @@ const text = (value, max = 300) => typeof value === 'string' ? value.trim().slic
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 
 export function projectPublicProduct(row) {
-  const provider = row.profiles;
-  if (!row.is_active || !row.stock_covers_min_order || !uuid.test(row.id)
-    || provider?.role !== 'importador' || provider.account_access_status !== 'active'
-    || provider.deactivated_at || !text(provider.business_name) || !text(row.name)) return null;
+  const provider = ownerProfile(row) ?? row.profiles;
+  const supplier = publicSupplierDisplayName(provider);
+  if (!isProductPubliclyVisible(row, provider) || !row.stock_covers_min_order || !uuid.test(row.id)
+    || !supplier || !text(row.name)) return null;
   const images = [...new Set([...(Array.isArray(row.image_urls) ? row.image_urls : []), row.image_url])]
     .filter((value) => {
       if (typeof value !== 'string') return false;
@@ -24,7 +30,7 @@ export function projectPublicProduct(row) {
   return {
     id: row.id, name: text(row.name, 180), sku: text(row.sku, 100),
     description: text(row.description, 2500), compatibility: text(row.compatibility, 600),
-    category: category || 'Otros repuestos', supplier: text(provider.business_name, 140),
+    category: category || 'Otros repuestos', supplier: text(supplier, 140),
     minimum: Math.max(1, Number.isFinite(Number(row.min_order_qty)) ? Math.floor(Number(row.min_order_qty)) : 1),
     warranty: row.has_warranty === true, images,
   };
@@ -69,9 +75,9 @@ export function createHandler({ projectUrl, secretKey, publicKeys, fetcher = fet
     try {
       const url = new URL('/rest/v1/products', projectUrl);
       url.search = new URLSearchParams({
-        select: 'id,name,sku,description,compatibility,category,image_url,image_urls,min_order_qty,has_warranty,is_active,stock_covers_min_order,profiles!products_owner_id_fkey!inner(business_name,role,account_access_status,deactivated_at)',
+        select: 'id,name,sku,description,compatibility,category,image_url,image_urls,min_order_qty,has_warranty,is_active,stock_covers_min_order,profiles!products_owner_id_fkey!inner(business_name,role,account_access_status,deactivated_at,catalog_publish_as_platform)',
         is_active: 'eq.true', stock_covers_min_order: 'eq.true',
-        'profiles.role': 'eq.importador', 'profiles.account_access_status': 'eq.active', 'profiles.deactivated_at': 'is.null',
+        'profiles.role': 'eq.importador', 'profiles.deactivated_at': 'is.null',
         order: 'id.asc', limit: '240',
       }).toString();
       const headers = { apikey: secretKey };

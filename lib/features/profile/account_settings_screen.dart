@@ -9,6 +9,7 @@ import 'package:motolink_pro_app/app/app_scaffold_messenger.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/auth/auth_service.dart';
+import 'package:motolink_pro_app/core/auth/password_change_autofill.dart';
 import 'package:motolink_pro_app/core/notifications/web_push_service.dart';
 import 'package:motolink_pro_app/core/notifications/web_push_status.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
@@ -143,8 +144,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     if (current.isEmpty || neu.isEmpty) return false;
     if (neu == current) return false;
     if (!_passwordsMatch) return false;
-    return _strength == _PwdStrength.medium ||
-        _strength == _PwdStrength.strong;
+    return _strength == _PwdStrength.medium || _strength == _PwdStrength.strong;
   }
 
   void _showSnack(String message, {bool isError = false}) {
@@ -159,7 +159,8 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
 
   Future<void> _updatePassword() async {
     if (!_canUpdatePassword) {
-      _showSnack('Mejore la fortaleza o confirme la contraseña.', isError: true);
+      _showSnack('Mejore la fortaleza o confirme la contraseña.',
+          isError: true);
       return;
     }
     final current = _currentPasswordController.text;
@@ -178,7 +179,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
       setState(() {});
       _showSnack('Contraseña actualizada correctamente.');
     } on AuthException catch (e) {
-      _showSnack(AuthService.mapAuthErrorMessage(e.message), isError: true);
+      _showSnack(AuthService.mapPasswordChangeError(e), isError: true);
     } catch (e) {
       _showSnack('No se pudo actualizar la contraseña: $e', isError: true);
     } finally {
@@ -761,89 +762,93 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
           _saving || !_canUpdatePassword ? null : (_) => _updatePassword(),
     );
 
+    final email = Supabase.instance.client.auth.currentUser?.email ?? '';
     return _settingsCard(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Cambiar contraseña',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: theme.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Ingrese primero su contraseña actual. Luego podrá escribir la nueva.',
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.4,
-                color: theme.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 16),
-            _passwordField(
-              controller: _currentPasswordController,
-              hint: 'Contraseña actual',
-              obscure: _obscureCurrent,
-              enabled: true,
-              autofillHints: const [AutofillHints.password],
-              onToggleObscure: () =>
-                  setState(() => _obscureCurrent = !_obscureCurrent),
-            ),
-            const SizedBox(height: 12),
-            if (compactFields) ...[
-              newField,
-              if (_newPasswordController.text.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                _passwordStrengthMeter(theme),
-              ],
-              const SizedBox(height: 12),
-              confirmField,
-            ] else ...[
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: newField),
-                  const SizedBox(width: 12),
-                  Expanded(child: confirmField),
-                ],
-              ),
-              if (_newPasswordController.text.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                _passwordStrengthMeter(theme),
-              ],
-            ],
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 46,
-              child: FilledButton(
-                onPressed:
-                    _saving || !_canUpdatePassword ? null : _updatePassword,
-                style: FilledButton.styleFrom(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+        child: AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PasswordChangeUsernameAnchor(email: email),
+              Text(
+                'Cambiar contraseña',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: theme.textPrimary,
                 ),
-                child: _saving
-                    ? SizedBox(
-                        height: 22,
-                        width: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: AppColors.white,
-                        ),
-                      )
-                    : const Text(
-                        'Actualizar contraseña',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
               ),
-            ),
-          ],
+              const SizedBox(height: 6),
+              Text(
+                'Ingrese primero su contraseña actual. Luego podrá escribir la nueva.',
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.4,
+                  color: theme.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 16),
+              _passwordField(
+                controller: _currentPasswordController,
+                hint: 'Contraseña actual',
+                obscure: _obscureCurrent,
+                enabled: true,
+                autofillHints: const [AutofillHints.password],
+                onToggleObscure: () =>
+                    setState(() => _obscureCurrent = !_obscureCurrent),
+              ),
+              const SizedBox(height: 12),
+              if (compactFields) ...[
+                newField,
+                if (_newPasswordController.text.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  _passwordStrengthMeter(theme),
+                ],
+                const SizedBox(height: 12),
+                confirmField,
+              ] else ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: newField),
+                    const SizedBox(width: 12),
+                    Expanded(child: confirmField),
+                  ],
+                ),
+                if (_newPasswordController.text.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  _passwordStrengthMeter(theme),
+                ],
+              ],
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 46,
+                child: FilledButton(
+                  onPressed:
+                      _saving || !_canUpdatePassword ? null : _updatePassword,
+                  style: FilledButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: _saving
+                      ? SizedBox(
+                          height: 22,
+                          width: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: AppColors.white,
+                          ),
+                        )
+                      : const Text(
+                          'Actualizar contraseña',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -931,8 +936,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     final email = Supabase.instance.client.auth.currentUser?.email ?? '';
     final twoCol = width >= _twoColMin;
     final compactPwd = width < _twoColMin;
-    final showIntro =
-        widget.embedded || width >= AppBreakpoints.mobileMenu;
+    final showIntro = widget.embedded || width >= AppBreakpoints.mobileMenu;
 
     if (widget.panel == AccountSettingsPanel.alerts) {
       final optionCards = Column(
@@ -1090,9 +1094,13 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
         final width = constraints.maxWidth;
         return SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
-            widget.embedded ? 0 : (width >= AppBreakpoints.mobileMenu ? 32 : 20),
+            widget.embedded
+                ? 0
+                : (width >= AppBreakpoints.mobileMenu ? 32 : 20),
             widget.embedded ? 0 : (width >= AppBreakpoints.mobileMenu ? 8 : 4),
-            widget.embedded ? 0 : (width >= AppBreakpoints.mobileMenu ? 32 : 20),
+            widget.embedded
+                ? 0
+                : (width >= AppBreakpoints.mobileMenu ? 32 : 20),
             32 + widget.extraBottomPadding,
           ),
           child: Align(
@@ -1131,7 +1139,8 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
             ? B2bHeaderTitle.singleLineToolbarHeight(
                 context,
                 titleFontSize: material.appBarTheme.titleTextStyle?.fontSize ??
-                    material.textTheme.titleLarge?.fontSize ?? 22,
+                    material.textTheme.titleLarge?.fontSize ??
+                    22,
               )
             : null,
         title: mobile

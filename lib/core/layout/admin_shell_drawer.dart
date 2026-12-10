@@ -134,7 +134,9 @@ class AdminShellDrawer extends StatelessWidget {
               extended: true,
               signingOut: signingOut,
               openProfileOnTap: importerAccountMenu && !accountOpensMenu,
-              openSettingsOnTap: !importerAccountMenu && !accountOpensMenu,
+              openSettingsOnTap: !importerAccountMenu &&
+                  !accountOpensMenu &&
+                  profile.role?.trim().toLowerCase() != 'aliado',
               importerAccountMenu: importerAccountMenu,
               onAction: (action) {
                 Navigator.of(context).maybePop();

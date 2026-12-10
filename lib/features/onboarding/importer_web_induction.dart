@@ -1366,7 +1366,7 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
           'desde la ficha de un pedido o desde el encabezado.';
     }
     if (targets.contains(ImporterTourTarget.profileData)) {
-      return 'En Datos, toca Editar datos para actualizar tu negocio. '
+      return 'En Datos actualizas el perfil de cuenta de tu negocio. '
           'En Seguridad puedes cambiar tu contraseña.';
     }
     if (targets.contains(ImporterTourTarget.profileAlerts)) {

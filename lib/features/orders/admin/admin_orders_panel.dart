@@ -117,12 +117,16 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     MainShellTabController.registerAdminPedidosBandejaNotificationHandler(
       _onBandejaNotificationFromMain,
     );
+    MainShellTabController.registerAdminChatOrderHandler(
+      _openPendingOrderFromChat,
+    );
     _load();
   }
 
   @override
   void dispose() {
     MainShellTabController.registerAdminPedidosBandejaNotificationHandler(null);
+    MainShellTabController.registerAdminChatOrderHandler(null);
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -158,9 +162,67 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     if (pending == null) return;
     final expandId = adminExpandRequestIdForNotification(_rows, pending);
     if (expandId != null) {
+      if (MainShellTabController.peekPendingOpenOrderFromChat()) return;
       MainShellTabController.consumePendingNotificationRelatedId();
       setState(() => _expandedRequestId = expandId);
     }
+  }
+
+  void _openPendingOrderFromChat() {
+    if (!MainShellTabController.peekPendingOpenOrderFromChat()) return;
+    final pending = MainShellTabController.peekPendingNotificationRelatedId();
+    if (pending == null) {
+      MainShellTabController.consumePendingOpenOrderFromChat();
+      return;
+    }
+    final needsReload = _scope != PedidosListScope.todos ||
+        _fetchKind != 'todos' ||
+        _searchCtrl.text.trim().isNotEmpty ||
+        _statusFilter != null ||
+        _morosoOnly ||
+        _creditOnly ||
+        _replacementOnly ||
+        _pendingOnly ||
+        _dateFrom != null ||
+        _dateTo != null ||
+        _paymentFilters.isNotEmpty ||
+        _fulfillmentFilters.isNotEmpty;
+    if (needsReload) {
+      setState(() {
+        _scope = PedidosListScope.todos;
+        _pendingOnly = false;
+        _statusFilter = null;
+        _morosoOnly = false;
+        _creditOnly = false;
+        _replacementOnly = false;
+        _dateFrom = null;
+        _dateTo = null;
+        _paymentFilters.clear();
+        _fulfillmentFilters.clear();
+        if (_searchCtrl.text.isNotEmpty) _searchCtrl.clear();
+      });
+      _load();
+      return;
+    }
+    if (_loading) return;
+    _finishPendingChatOrder();
+  }
+
+  void _finishPendingChatOrder() {
+    if (!MainShellTabController.peekPendingOpenOrderFromChat()) return;
+    final pending = MainShellTabController.peekPendingNotificationRelatedId();
+    if (pending == null) {
+      MainShellTabController.consumePendingOpenOrderFromChat();
+      return;
+    }
+    final expandId = adminExpandRequestIdForNotification(_rows, pending);
+    MainShellTabController.consumePendingOpenOrderFromChat();
+    MainShellTabController.consumePendingNotificationRelatedId();
+    if (expandId == null) {
+      showOrderChatNotice(orderChatUnavailableMessage);
+      return;
+    }
+    setState(() => _expandedRequestId = expandId);
   }
 
   Future<void> _load() async {
@@ -208,6 +270,9 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
         _expandedRequestId = prevExpanded;
       });
       _tryExpandFromPendingNotification();
+      if (MainShellTabController.peekPendingOpenOrderFromChat()) {
+        _openPendingOrderFromChat();
+      }
     } catch (e) {
       if (!mounted || generation != _loadGeneration) return;
       setState(() {

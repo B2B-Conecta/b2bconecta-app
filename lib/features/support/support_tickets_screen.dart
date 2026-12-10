@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:motolink_pro_app/features/direct_admin/direct_admin_chat.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
@@ -531,7 +532,7 @@ class _CreateSupportTicketSheetState extends State<_CreateSupportTicketSheet> {
               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
             ),
             const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
+            GlassDropdownFormField<String>(
               value: _category,
               decoration: const InputDecoration(
                 labelText: 'Categoría',

@@ -71,6 +71,8 @@ void main() {
                 'precio_total_usd': 450
               };
             }
+          } else if (request.url.path.endsWith('/rpc/get_profiles_contact')) {
+            body = [];
           } else if (request.url.path
               .endsWith('/aliado_submit_supplier_payment_v1')) {
             submitted = true;
@@ -145,6 +147,24 @@ void main() {
     final line = await OrdersService.fetchTransactionRequestById('one');
     expect(line!.id, 'one');
     expect(line.pagoDeclaracion, isEmpty);
-    expect(requests, hasLength(2));
+    final queries = requests
+        .where((r) => r.url.path.endsWith('/transaction_requests'))
+        .toList();
+    expect(queries, hasLength(2));
+    expect(
+      queries.first.url.queryParameters['select'],
+      contains('pago_declaracion'),
+    );
+    expect(
+      queries.last.url.queryParameters['select'],
+      isNot(contains('pago_declaracion')),
+    );
+    final contact = requests.singleWhere(
+      (r) => r.url.path.endsWith('/rpc/get_profiles_contact'),
+    );
+    expect(
+      jsonDecode(contact.body)['p_ids'],
+      unorderedEquals(['ally', 'supplier']),
+    );
   });
 }

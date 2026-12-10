@@ -1,7 +1,6 @@
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
-import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
 import 'package:motolink_pro_app/features/orders/importador/importer_order_detail_chrome.dart';
@@ -120,6 +119,15 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
         final compactCards = mobileRetailer || mobileDetailBuilder != null;
         final useCorporateAdmin =
             viewerRole == AppHomeRole.administrador && mobileRowBuilder == null;
+        final adminDesktopList = useCorporateAdmin && !detailOpen;
+        final colors = OrderListColors.of(context);
+        final background = adminDesktopList && !colors.dark
+            ? colors.surface
+            : colors.background;
+        const tableShadowPadding = EdgeInsets.fromLTRB(12, 8, 12, 12);
+        final horizontalPadding =
+            (constraints.maxWidth >= 700 ? 20.0 : 12.0) -
+                (adminDesktopList ? tableShadowPadding.left : 0);
         final navigationInset =
             compactCards ? MediaQuery.paddingOf(context).bottom : 0.0;
         return ScrollCompactLayout(
@@ -137,18 +145,18 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                   }
                 },
                 child: ColoredBox(
-                    color: OrderListColors.of(context).background,
+                    color: background,
                     child: AnimatedPadding(
                       duration: ScrollCompactLayout.motionDuration(context),
                       curve: Curves.easeOutCubic,
                       padding: detailOpen && mobileDetailBuilder != null
                           ? EdgeInsets.zero
                           : EdgeInsets.fromLTRB(
-                              constraints.maxWidth >= 700 ? 20 : 12,
+                              horizontalPadding,
                               compact
                                   ? 4
                                   : (constraints.maxWidth >= 700 ? 20 : 12),
-                              constraints.maxWidth >= 700 ? 20 : 12,
+                              horizontalPadding,
                               detailOpen ? 20 : 4),
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -156,8 +164,20 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                             if (loading)
                               const LinearProgressIndicator(minHeight: 2),
                             if (!detailOpen) ...[
-                              controls,
-                              SizedBox(height: compactCards || compact ? 4 : 12)
+                              if (adminDesktopList)
+                                Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: tableShadowPadding.left,
+                                  ),
+                                  child: controls,
+                                )
+                              else
+                                controls,
+                              SizedBox(
+                                height: compactCards || compact || adminDesktopList
+                                    ? 4
+                                    : 12,
+                              ),
                             ],
                             Expanded(
                                 child: Row(
@@ -175,12 +195,12 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                               constraints: BoxConstraints(
                                                   maxWidth:
                                                       constraints.maxWidth),
-                                              child: _surface(context,
-                                                  LayoutBuilder(builder:
+                                              child: LayoutBuilder(builder:
                                                       (context,
                                                           listConstraints) {
                                                 if (useCorporateAdmin) {
                                                   return SingleChildScrollView(
+                                                    padding: tableShadowPadding,
                                                     child: OrdersDataTable(
                                                       groups: groups,
                                                       selectedKey: selectedKey,
@@ -313,7 +333,7 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                                                   },
                                                                 )),
                                                     ]);
-                                              }))))),
+                                              })))),
                                   if (selected != null &&
                                       mobileDetailBuilder != null)
                                     Expanded(
@@ -410,17 +430,6 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
               );
             });
       });
-
-  Widget _surface(BuildContext context, Widget child) {
-    if (widget.viewerRole == AppHomeRole.administrador) {
-      final theme = B2BThemeExtension.of(context);
-      return ColoredBox(color: theme.background, child: child);
-    }
-    return ColoredBox(
-      color: OrderListColors.of(context).background,
-      child: child,
-    );
-  }
 
   Widget _pageFooter(BuildContext context, Widget child) => Container(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),

@@ -5,6 +5,7 @@ import 'package:motolink_pro_app/core/layout/aliado_bottom_nav.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/layout/shell/shell_destination.dart';
 import 'package:motolink_pro_app/core/layout/shell/shell_nav_badge.dart';
+import 'package:motolink_pro_app/core/widgets/confirm_device_sign_out.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 
 /// Barra móvil del administrador: módulos principales + «Más».
@@ -19,6 +20,7 @@ class AdminMobileNav extends StatelessWidget {
     required this.onSelect,
     this.primaryIndices = const [0, 1, 2, 5],
     this.onOpenAccountMenu,
+    this.onSignOut,
     this.navBadges,
     this.resolveNavBadge,
     this.accountSelected = false,
@@ -33,6 +35,7 @@ class AdminMobileNav extends StatelessWidget {
 
   /// Abre Mi cuenta / Ajustes (sin drawer).
   final VoidCallback? onOpenAccountMenu;
+  final Future<void> Function()? onSignOut;
   final Listenable? navBadges;
   final ShellNavBadge? Function(Object? key)? resolveNavBadge;
   final bool accountSelected;
@@ -101,6 +104,8 @@ class AdminMobileNav extends StatelessWidget {
   Future<void> _openMore(BuildContext context, List<int> moreIdx) async {
     final theme = B2BThemeExtension.of(context);
     const account = -1;
+    const signOut = -2;
+    final onSignOut = this.onSignOut;
     final ordered = [...moreIdx]..sort((a, b) {
         const order = ['Soporte', 'Comisiones', 'Valoraciones'];
         return order
@@ -141,15 +146,26 @@ class AdminMobileNav extends StatelessWidget {
                             _managementRow(sheet, index),
                         ]),
                       ],
-                      if (onOpenAccountMenu != null) ...[
+                      if (onOpenAccountMenu != null || onSignOut != null) ...[
                         const SizedBox(height: 12),
                         const _MenuHeading('Cuenta'),
-                        AdminMobileRow(
-                          icon: LucideGlyph.userRound,
-                          title: 'Mi cuenta y ajustes',
-                          subtitle: 'Perfil y preferencias',
-                          onTap: () => Navigator.pop(sheet, account),
-                        ),
+                        if (onOpenAccountMenu != null)
+                          AdminMobileRow(
+                            icon: LucideGlyph.userRound,
+                            title: 'Mi cuenta y ajustes',
+                            subtitle: 'Perfil y preferencias',
+                            onTap: () => Navigator.pop(sheet, account),
+                          ),
+                        if (onSignOut != null) ...[
+                          if (onOpenAccountMenu != null)
+                            const SizedBox(height: 8),
+                          AdminMobileRow(
+                            icon: LucideGlyph.logOut,
+                            title: 'Cerrar sesión',
+                            danger: true,
+                            onTap: () => Navigator.pop(sheet, signOut),
+                          ),
+                        ],
                       ],
                     ]),
               ),
@@ -164,6 +180,8 @@ class AdminMobileNav extends StatelessWidget {
     if (!context.mounted || picked == null) return;
     if (picked == account) {
       onOpenAccountMenu?.call();
+    } else if (picked == signOut && onSignOut != null) {
+      await confirmDeviceSignOut(context, onSignOut: onSignOut);
     } else {
       onSelect(picked);
     }

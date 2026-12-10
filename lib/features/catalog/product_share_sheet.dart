@@ -5,7 +5,9 @@ import 'package:http/http.dart' as http;
 import 'package:share_plus/share_plus.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/layout/modal_panel_title.dart';
 import 'package:motolink_pro_app/core/utils/stored_file_actions.dart';
 import 'package:motolink_pro_app/features/catalog/part_model.dart';
 import 'package:motolink_pro_app/features/catalog/product_share_link.dart';
@@ -23,6 +25,18 @@ Future<void> showProductShareSheet(
   final devUrl = ProductShareLink.devUrlFor(part.id);
   final name = part.nombre.trim().isEmpty ? 'Producto' : part.nombre.trim();
   final image = part.coverImageUrl?.trim();
+  final desktop =
+      MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
+  if (desktop) {
+    return _showProductShareWebDialog(
+      context,
+      name: name,
+      url: url,
+      devUrl: devUrl,
+      image: image,
+      includeDevLink: includeDevLink,
+    );
+  }
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: AppBreakpoints.usesMobileShell(context),
@@ -150,6 +164,172 @@ Future<void> showProductShareSheet(
         ),
       );
     },
+  );
+}
+
+Future<void> _showProductShareWebDialog(
+  BuildContext context, {
+  required String name,
+  required String url,
+  required String devUrl,
+  required String? image,
+  required bool includeDevLink,
+}) {
+  final theme = B2BThemeExtension.of(context);
+  return showDialog<void>(
+    context: context,
+    barrierColor: theme.textPrimary.withOpacity(0.45),
+    builder: (ctx) {
+      final t = B2BThemeExtension.of(ctx);
+      final maxHeight = MediaQuery.sizeOf(ctx).height * 0.85;
+      return Dialog(
+        backgroundColor: t.dialogSurface,
+        clipBehavior: Clip.antiAlias,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 32),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: t.borderSubtle),
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: 440, maxHeight: maxHeight),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SizedBox(height: 8),
+              ModalPanelTitle(
+                'Compartir producto',
+                subtitle: name,
+                onClose: () => Navigator.of(ctx).pop(),
+              ),
+              Flexible(
+                fit: FlexFit.loose,
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+                  children: [
+                    _webShareTile(
+                      ctx,
+                      icon: Icons.ios_share_rounded,
+                      title: includeDevLink
+                          ? 'Compartir enlace real'
+                          : 'Compartir enlace',
+                      subtitle: includeDevLink
+                          ? 'El de la aplicación publicada. Sirve para WhatsApp u otras aplicaciones.'
+                          : 'Para enviarlo por WhatsApp u otra aplicación.',
+                      onTap: () async {
+                        Navigator.of(ctx).pop();
+                        await _shareText(context, name: name, url: url);
+                      },
+                    ),
+                    _webShareTile(
+                      ctx,
+                      icon: Icons.qr_code_2,
+                      title: 'Mostrar QR del producto',
+                      subtitle:
+                          'Muéstralo o compártelo. Es el mismo QR de las etiquetas impresas.',
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        showShareQrSheet(
+                          context,
+                          title: name,
+                          url: url,
+                          heading: 'QR del producto',
+                          subtitle:
+                              'El mismo QR que aparece en las etiquetas impresas.',
+                        );
+                      },
+                    ),
+                    _webShareTile(
+                      ctx,
+                      icon: Icons.link,
+                      title: includeDevLink ? 'Copiar enlace real' : 'Copiar enlace',
+                      subtitle: includeDevLink
+                          ? 'Este es el principal. Es el que deben abrir los clientes.'
+                          : 'Para pegarlo donde quiera enviarlo.',
+                      onTap: () async {
+                        await Clipboard.setData(ClipboardData(text: url));
+                        if (ctx.mounted) Navigator.of(ctx).pop();
+                        _toast(
+                          context,
+                          includeDevLink
+                              ? 'Enlace real copiado.'
+                              : 'Enlace copiado.',
+                        );
+                      },
+                    ),
+                    if (includeDevLink)
+                      _webShareTile(
+                        ctx,
+                        icon: Icons.science_outlined,
+                        title: 'Copiar enlace de prueba',
+                        subtitle:
+                            'Solo para revisar en el sitio de pruebas. No se lo envíe a un cliente.',
+                        onTap: () async {
+                          await Clipboard.setData(ClipboardData(text: devUrl));
+                          if (ctx.mounted) Navigator.of(ctx).pop();
+                          _toast(context, 'Enlace de prueba copiado.');
+                        },
+                      ),
+                    if (image != null && image.isNotEmpty) ...[
+                      _webShareTile(
+                        ctx,
+                        icon: Icons.image_outlined,
+                        title: 'Compartir foto',
+                        subtitle:
+                            'Para historias o estados, que no juntan foto y enlace',
+                        onTap: () async {
+                          Navigator.of(ctx).pop();
+                          await _shareImage(context, url: image, name: name);
+                        },
+                      ),
+                      _webShareTile(
+                        ctx,
+                        icon: Icons.download_outlined,
+                        title: 'Descargar foto',
+                        onTap: () async {
+                          Navigator.of(ctx).pop();
+                          await _downloadImage(context, image);
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
+Widget _webShareTile(
+  BuildContext context, {
+  required IconData icon,
+  required String title,
+  String? subtitle,
+  required VoidCallback onTap,
+}) {
+  final t = B2BThemeExtension.of(context);
+  return ListTile(
+    leading: MaterialLucideIcon(icon, color: t.brand),
+    title: Text(
+      title,
+      style: TextStyle(
+        color: t.textPrimary,
+        fontWeight: FontWeight.w700,
+        fontSize: 14,
+      ),
+    ),
+    subtitle: subtitle == null
+        ? null
+        : Text(
+            subtitle,
+            style: TextStyle(color: t.textSecondary, fontSize: 12, height: 1.3),
+          ),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    onTap: onTap,
   );
 }
 

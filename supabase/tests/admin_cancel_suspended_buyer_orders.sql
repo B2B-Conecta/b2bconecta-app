@@ -16,6 +16,8 @@ declare
   v_second_supplier uuid;
   v_disc_stock integer;
   v_led_stock integer;
+  v_disc_units integer;
+  v_led_units integer;
   v_failed boolean;
   v_count integer;
   v_all_group uuid := gen_random_uuid();
@@ -26,9 +28,11 @@ begin
   where role = 'administrador' and deactivated_at is null
     and account_access_status is distinct from 'rejected'
   order by id limit 1;
-  select owner_id, stock into strict v_first_supplier, v_disc_stock
+  select owner_id, stock, greatest(coalesce(min_order_qty, 1), 1)
+    into strict v_first_supplier, v_disc_stock, v_disc_units
   from public.products where id = v_disc;
-  select owner_id, stock into strict v_second_supplier, v_led_stock
+  select owner_id, stock, greatest(coalesce(min_order_qty, 1), 1)
+    into strict v_second_supplier, v_led_stock, v_led_units
   from public.products where id = v_led;
   if v_first_supplier is not distinct from v_second_supplier then
     raise exception 'QA requiere dos proveedores distintos';
@@ -37,10 +41,10 @@ begin
   insert into public.transaction_requests (
     id, checkout_group_id, aliado_id, importador_id, product_id, cantidad, precio_total_usd
   ) values
-    (v_line_a, v_group, v_buyer, v_first_supplier, v_disc, 1, 10),
-    (v_line_b, v_group, v_buyer, v_first_supplier, v_disc, 2, 20),
-    (v_line_c, v_group, v_buyer, v_second_supplier, v_led, 1, 10),
-    (v_other, gen_random_uuid(), v_buyer, v_second_supplier, v_led, 1, 10);
+    (v_line_a, v_group, v_buyer, v_first_supplier, v_disc, v_disc_units, 10 * v_disc_units),
+    (v_line_b, v_group, v_buyer, v_first_supplier, v_disc, v_disc_units + 1, 10 * (v_disc_units + 1)),
+    (v_line_c, v_group, v_buyer, v_second_supplier, v_led, v_led_units, 10 * v_led_units),
+    (v_other, gen_random_uuid(), v_buyer, v_second_supplier, v_led, v_led_units, 10 * v_led_units);
 
   perform set_config('request.jwt.claim.sub', v_buyer::text, true);
   v_failed := false;
@@ -83,15 +87,15 @@ begin
   end;
   if not v_failed
     or (select status from public.transaction_requests where id = v_line_c) <> 'pendiente'
-    or (select stock from public.products where id = v_led) <> v_led_stock - 2 then
+    or (select stock from public.products where id = v_led) <> v_led_stock - 2 * v_led_units then
     raise exception 'QA modificó una selección que incluía un proveedor pagado';
   end if;
 
   v_count := public.admin_anula_pendientes_cuenta_suspendida(
     array[v_line_c], 'QA solo proveedor sin pago');
   if v_count <> 1
-    or (select stock from public.products where id = v_led) <> v_led_stock - 1
-    or (select stock from public.products where id = v_disc) <> v_disc_stock - 3
+    or (select stock from public.products where id = v_led) <> v_led_stock - v_led_units
+    or (select stock from public.products where id = v_disc) <> v_disc_stock - (2 * v_disc_units + 1)
     or (select status from public.transaction_requests where id = v_line_b) <> 'pendiente' then
     raise exception 'QA falló la anulación independiente por proveedor';
   end if;
@@ -120,19 +124,19 @@ begin
     if sqlerrm not like '%seguir pendientes%' then raise; end if;
     v_failed := true;
   end;
-  if not v_failed or (select stock from public.products where id = v_led) <> v_led_stock - 1 then
+  if not v_failed or (select stock from public.products where id = v_led) <> v_led_stock - v_led_units then
     raise exception 'QA el reintento devolvió inventario dos veces';
   end if;
   insert into public.transaction_requests (
     id, checkout_group_id, aliado_id, importador_id, product_id, cantidad, precio_total_usd
   ) values
-    (v_all_first, v_all_group, v_buyer, v_first_supplier, v_disc, 1, 10),
-    (v_all_second, v_all_group, v_buyer, v_second_supplier, v_led, 1, 10);
+    (v_all_first, v_all_group, v_buyer, v_first_supplier, v_disc, v_disc_units, 10 * v_disc_units),
+    (v_all_second, v_all_group, v_buyer, v_second_supplier, v_led, v_led_units, 10 * v_led_units);
   v_count := public.admin_anula_pendientes_cuenta_suspendida(
     array[v_all_first, v_all_second], 'QA todos los proveedores');
   if v_count <> 2
     or (select stock from public.products where id = v_disc) <> v_disc_stock
-    or (select stock from public.products where id = v_led) <> v_led_stock - 1
+    or (select stock from public.products where id = v_led) <> v_led_stock - v_led_units
     or (select status from public.transaction_requests where id = v_other) <> 'pendiente'
     or (select count(*) from public.notifications
         where related_id::text in (v_all_first::text, v_all_second::text)

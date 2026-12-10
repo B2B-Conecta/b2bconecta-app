@@ -105,19 +105,9 @@ class _CartScreenState extends State<CartScreen> {
       MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
   bool _supplierPaysUsd(String owner) {
     final lines = _cart.supplierGroups[owner] ?? const <CartLine>[];
-    if (lines.any((line) => line.part.ownerPagoSoloDivisas) ||
-        _cart.importadorRequiresUsdForPromo(owner) ||
-        (_tasa ?? 0) <= 0) {
-      return true;
-    }
+    if (checkoutBolivaresUnavailable(lines, _tasa) != null) return true;
     return _cart.supplierCurrencyPreferences[owner] ??
         (_pagoMoneda == _PagoMoneda.usd);
-  }
-
-  bool _supplierCanPayBolivares(String owner, List<CartLine> lines) {
-    if ((_tasa ?? 0) <= 0) return false;
-    if (_cart.importadorRequiresUsdForPromo(owner)) return false;
-    return !lines.any((line) => line.part.ownerPagoSoloDivisas);
   }
 
   Map<String, bool> get _supplierCurrencies => {
@@ -616,11 +606,14 @@ class _CartScreenState extends State<CartScreen> {
   }
 
   void _removeLine(CartLine line) {
-    if (line.comboCampaignId case final campaignId?) {
-      _cart.removePromoCombo(campaignId);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Combo eliminado de tu bolsa.')),
-      );
+    if (line.comboCampaignId case final id?) {
+      _cart.removePromoCombo(id);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(
+          content: Text('Combo eliminado de tu bolsa.'),
+          behavior: SnackBarBehavior.floating,
+        ));
       return;
     }
     final accountRevision = _cart.accountRevision;
@@ -728,6 +721,7 @@ class _CartScreenState extends State<CartScreen> {
     final minimumUnits = SupplierOrderMinUnits.definedMinimum(lines);
     final missingUnits = SupplierOrderMinUnits.missing(lines);
     final ownerId = lines.first.part.ownerId?.trim() ?? '';
+    final bolivaresUnavailable = checkoutBolivaresUnavailable(lines, tasa);
     final mode = _modeFor(lines);
     final quote = MobileSupplierTotals(
         lines: lines,
@@ -896,40 +890,24 @@ class _CartScreenState extends State<CartScreen> {
                         _CartCurrencySelector(
                             selected: mode.index,
                             labels: const ['Bolívares', 'USD'],
-                            canPayBolivares:
-                                _supplierCanPayBolivares(ownerId, entry.value),
+                            canPayBolivares: bolivaresUnavailable == null,
                             onSelected: _submitting ||
                                     _choosingDelivery ||
                                     !_cart.canEdit
                                 ? null
                                 : (index) => _cart.setSupplierCurrencies(
                                     {ownerId: index == _PagoMoneda.usd.index})),
-                        const SizedBox(height: 8),
-                        if (_cart.importadorRequiresUsdForPromo(ownerId))
-                          Text(
-                            _cart.comboPriceUsdForImportador(ownerId) == null
-                                ? 'Este combo se paga solo en divisas (USD).'
-                                : 'Combo promocional: ${formatRefAmount(_cart.comboPriceUsdForImportador(ownerId)!)} USD. Solo pago en divisas.',
-                            style: const TextStyle(fontSize: 12),
-                          )
-                        else if (entry.value
-                            .any((line) => line.part.ownerPagoSoloDivisas))
-                          const Text('Este proveedor solo acepta USD.',
-                              style: TextStyle(fontSize: 12))
-                        else if ((_tasa ?? 0) <= 0)
-                          const Text(
-                              'Bolívares no disponible: falta la tasa BCV.',
-                              style: TextStyle(fontSize: 12)),
-                        if (quote.usdSavings > 0.009)
-                          Text(
-                              mode == _PagoMoneda.usd
-                                  ? 'Ahorras ${formatRefAmount(quote.usdSavings)} USD con este proveedor.'
-                                  : 'Si pagas en USD, ahorras ${formatRefAmount(quote.usdSavings)} USD.',
+                        if (bolivaresUnavailable != null) ...[
+                          const SizedBox(height: 8),
+                          Text(bolivaresUnavailable,
+                              style: const TextStyle(fontSize: 12)),
+                        ],
+                        if (quote.usdSavingsMessage case final message?) ...[
+                          const SizedBox(height: 6),
+                          Text(message,
                               style: TextStyle(
-                                  fontSize: 12, color: AppColors.textPrimary))
-                        else
-                          const Text('Elige la moneda para este proveedor.',
-                              style: TextStyle(fontSize: 12)),
+                                  fontSize: 12, color: AppColors.textPrimary)),
+                        ],
                         const SizedBox(height: 10),
                         _CartSummaryRow(
                             label: 'Subtotal del proveedor',
@@ -1670,8 +1648,7 @@ class _CartLineCard extends StatelessWidget {
 
   Widget _thumbPlaceholder() => ColoredBox(
         color: AppColors.surfaceTinted,
-        child:
-            LucideIcon(LucideGlyph.image, size: 20, color: AppColors.textMuted),
+        child: LucideIcon(LucideGlyph.image, size: 20, color: AppColors.textMuted),
       );
 }
 

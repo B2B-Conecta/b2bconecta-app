@@ -197,6 +197,7 @@ class _AdminUserPresenceSectionState extends State<AdminUserPresenceSection> {
             total: _rows.length,
             pageIndex: _pageIndex,
             pageSize: _pageSize,
+            showPageSizeControls: true,
             onPageIndex: (index) => setState(() => _pageIndex = index),
             onPageSize: (size) => setState(() {
               _pageSize = size;

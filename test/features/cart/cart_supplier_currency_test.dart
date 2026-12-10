@@ -272,8 +272,9 @@ void main() {
         findsOneWidget);
     expect(
         find.descendant(
-            of: group('two'),
-            matching: find.textContaining('falta la tasa BCV')),
+          of: group('two'),
+          matching: find.text('No hay tasa BCV vigente para cobrar en bolívares.'),
+        ),
         findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());

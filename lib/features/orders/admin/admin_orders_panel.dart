@@ -1,4 +1,7 @@
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/orders/shared/orders_list_heading.dart';
+import 'package:motolink_pro_app/features/orders/shared/orders_service.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -31,8 +34,6 @@ import 'package:motolink_pro_app/features/payments/admin_pago_revision_section.d
 import 'package:motolink_pro_app/features/payments/efectivo_respaldo_registrar.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_chat_launch.dart';
-import 'package:motolink_pro_app/features/orders/shared/orders_service.dart';
-import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_card_collapsible_layout.dart'
     show OrderSectionHelp;
 import 'package:motolink_pro_app/features/orders/shared/order_return_buttons.dart';
@@ -116,12 +117,16 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     MainShellTabController.registerAdminPedidosBandejaNotificationHandler(
       _onBandejaNotificationFromMain,
     );
+    MainShellTabController.registerAdminChatOrderHandler(
+      _openPendingOrderFromChat,
+    );
     _load();
   }
 
   @override
   void dispose() {
     MainShellTabController.registerAdminPedidosBandejaNotificationHandler(null);
+    MainShellTabController.registerAdminChatOrderHandler(null);
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -157,9 +162,67 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     if (pending == null) return;
     final expandId = adminExpandRequestIdForNotification(_rows, pending);
     if (expandId != null) {
+      if (MainShellTabController.peekPendingOpenOrderFromChat()) return;
       MainShellTabController.consumePendingNotificationRelatedId();
       setState(() => _expandedRequestId = expandId);
     }
+  }
+
+  void _openPendingOrderFromChat() {
+    if (!MainShellTabController.peekPendingOpenOrderFromChat()) return;
+    final pending = MainShellTabController.peekPendingNotificationRelatedId();
+    if (pending == null) {
+      MainShellTabController.consumePendingOpenOrderFromChat();
+      return;
+    }
+    final needsReload = _scope != PedidosListScope.todos ||
+        _fetchKind != 'todos' ||
+        _searchCtrl.text.trim().isNotEmpty ||
+        _statusFilter != null ||
+        _morosoOnly ||
+        _creditOnly ||
+        _replacementOnly ||
+        _pendingOnly ||
+        _dateFrom != null ||
+        _dateTo != null ||
+        _paymentFilters.isNotEmpty ||
+        _fulfillmentFilters.isNotEmpty;
+    if (needsReload) {
+      setState(() {
+        _scope = PedidosListScope.todos;
+        _pendingOnly = false;
+        _statusFilter = null;
+        _morosoOnly = false;
+        _creditOnly = false;
+        _replacementOnly = false;
+        _dateFrom = null;
+        _dateTo = null;
+        _paymentFilters.clear();
+        _fulfillmentFilters.clear();
+        if (_searchCtrl.text.isNotEmpty) _searchCtrl.clear();
+      });
+      _load();
+      return;
+    }
+    if (_loading) return;
+    _finishPendingChatOrder();
+  }
+
+  void _finishPendingChatOrder() {
+    if (!MainShellTabController.peekPendingOpenOrderFromChat()) return;
+    final pending = MainShellTabController.peekPendingNotificationRelatedId();
+    if (pending == null) {
+      MainShellTabController.consumePendingOpenOrderFromChat();
+      return;
+    }
+    final expandId = adminExpandRequestIdForNotification(_rows, pending);
+    MainShellTabController.consumePendingOpenOrderFromChat();
+    MainShellTabController.consumePendingNotificationRelatedId();
+    if (expandId == null) {
+      showOrderChatNotice(orderChatUnavailableMessage);
+      return;
+    }
+    setState(() => _expandedRequestId = expandId);
   }
 
   Future<void> _load() async {
@@ -207,6 +270,9 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
         _expandedRequestId = prevExpanded;
       });
       _tryExpandFromPendingNotification();
+      if (MainShellTabController.peekPendingOpenOrderFromChat()) {
+        _openPendingOrderFromChat();
+      }
     } catch (e) {
       if (!mounted || generation != _loadGeneration) return;
       setState(() {
@@ -345,6 +411,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: theme.dialogSurface,
+      showDragHandle: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -355,34 +422,34 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
 
             Widget section(String title, List<Widget> children) {
               return Padding(
-                padding: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
                       title,
                       style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: theme.textSecondary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: theme.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Wrap(spacing: 6, runSpacing: 6, children: children),
+                    Wrap(spacing: 6, runSpacing: 2, children: children),
                   ],
                 ),
               );
             }
 
-            B2bDataTableFilterPill pill({
+            AdminMobileFilterChip pill({
               required String label,
               required bool selected,
               required VoidCallback onTap,
             }) {
-              return B2bDataTableFilterPill(
+              return AdminMobileFilterChip(
                 label: label,
                 selected: selected,
-                onTap: onTap,
+                onPressed: onTap,
               );
             }
 
@@ -408,34 +475,18 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Center(
-                        child: Container(
-                          width: 40,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: theme.borderSubtle,
-                            borderRadius: BorderRadius.circular(2),
+                      Row(
+                        children: [
+                          const Expanded(
+                              child: AdminMobileTitle('Filtrar pedidos')),
+                          IconButton(
+                            tooltip: 'Cerrar',
+                            onPressed: () => Navigator.of(ctx).pop(),
+                            icon: const LucideIcon(LucideGlyph.close, size: 20),
                           ),
-                        ),
+                        ],
                       ),
-                      const SizedBox(height: 14),
-                      Text(
-                        'Filtrar pedidos',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: theme.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Estado, pago, encomienda y periodo',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: theme.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 8),
                       section('Estado del listado', [
                         pill(
                           label: 'Todos',
@@ -516,7 +567,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
                             },
                           ),
                       ]),
-                      FilledButton(
+                      OutlinedButton.icon(
                         onPressed: () async {
                           Navigator.of(ctx).pop();
                           final draft = await AdminOrdersFiltersDialog.show(
@@ -526,34 +577,45 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
                           if (draft == null || !mounted) return;
                           _applyFiltersDraft(draft);
                         },
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(44),
-                        ),
-                        child: const Text('Periodo y más filtros…'),
-                      ),
-                      const SizedBox(height: 8),
-                      OutlinedButton(
-                        onPressed: () {
-                          _clearFilters();
-                          Navigator.of(ctx).pop();
-                        },
+                        icon: const LucideIcon(LucideGlyph.calendar, size: 17),
+                        label: const Text('Período y más filtros'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: theme.textPrimary,
                           side: BorderSide(color: theme.borderStrong),
                           minimumSize: const Size.fromHeight(44),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
                         ),
-                        child: const Text('Limpiar filtros'),
                       ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        child: Text(
-                          'Listo',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: theme.brand,
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () {
+                                _clearFilters();
+                                Navigator.of(ctx).pop();
+                              },
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size.fromHeight(44),
+                                side: BorderSide(color: theme.borderStrong),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 6),
+                              ),
+                              child: const Text('Limpiar filtros',
+                                  textAlign: TextAlign.center),
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: () => Navigator.of(ctx).pop(),
+                              style: FilledButton.styleFrom(
+                                  minimumSize: const Size.fromHeight(44)),
+                              child: const Text('Listo'),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -1218,9 +1280,10 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                OrdersListHeading(count: groups.length, mobileTitle: 'Pedidos'),
+                OrdersListHeading(count: groups.length, countOnly: true),
                 OrderPriorityControls(
                   compact: true,
+                  glassSort: true,
                   scope: _scope,
                   onScope: _onScopeChanged,
                   pendingOnly: _pendingOnly,
@@ -1246,6 +1309,9 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
               OrdersListHeading(count: groups.length),
               OrderListFilterBar(
                 softStyle: true,
+                searchFillColor: Theme.of(context).brightness == Brightness.light
+                    ? B2BThemeExtension.of(context).surfaceCard
+                    : null,
                 searchController: _searchCtrl,
                 onSearchChanged: (_) => setState(() {
                   _expandedRequestId = null;

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/layout/modal_panel_title.dart';
 import 'package:motolink_pro_app/core/layout/scroll_compact_layout.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_home_header.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_header_metrics.dart';
@@ -284,34 +285,7 @@ class AdminMobileTitle extends StatelessWidget {
       );
 }
 
-class AdminMobileSheetTitle extends StatelessWidget {
-  const AdminMobileSheetTitle(
-    this.title, {
-    super.key,
-    required this.onClose,
-    this.horizontalPadding = 16,
-  });
-
-  final String title;
-  final VoidCallback? onClose;
-  final double horizontalPadding;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.only(
-            left: horizontalPadding, right: horizontalPadding / 2),
-        child: Row(
-          children: [
-            Expanded(child: AdminMobileTitle(title)),
-            IconButton(
-              tooltip: 'Cerrar',
-              onPressed: onClose,
-              icon: const LucideIcon(LucideGlyph.close, size: 20),
-            ),
-          ],
-        ),
-      );
-}
+typedef AdminMobileSheetTitle = ModalPanelTitle;
 
 class AdminMobileChips<T> extends StatelessWidget {
   const AdminMobileChips(
@@ -402,6 +376,7 @@ class AdminMobileRow extends StatelessWidget {
       this.accessory,
       this.supporting,
       this.grouped = false,
+      this.danger = false,
       this.appearance = AdminMobileRowAppearance.standard,
       this.onTap});
 
@@ -413,6 +388,7 @@ class AdminMobileRow extends StatelessWidget {
   final Widget? accessory;
   final Widget? supporting;
   final bool grouped;
+  final bool danger;
   final AdminMobileRowAppearance appearance;
   final VoidCallback? onTap;
 
@@ -426,6 +402,7 @@ class AdminMobileRow extends StatelessWidget {
       AdminMobileRowAppearance.standard => (40.0, 21.0, 11.0),
     };
     final standard = appearance == AdminMobileRowAppearance.standard;
+    final error = Theme.of(context).colorScheme.error;
     final row = Semantics(
         button: onTap != null,
         child: InkWell(
@@ -439,13 +416,15 @@ class AdminMobileRow extends StatelessWidget {
                 height: iconSize,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: theme.brandContainer,
+                  color:
+                      danger ? error.withOpacity(0.10) : theme.brandContainer,
                   borderRadius: BorderRadius.circular(
                       appearance == AdminMobileRowAppearance.tile
                           ? 9
                           : iconSize / 2),
                 ),
-                child: LucideIcon(icon, size: glyphSize, color: theme.brand),
+                child: LucideIcon(icon,
+                    size: glyphSize, color: danger ? error : theme.brand),
               ),
               const SizedBox(width: 11),
               Expanded(
@@ -454,6 +433,7 @@ class AdminMobileRow extends StatelessWidget {
                       children: [
                     Text(title,
                         style: TextStyle(
+                            color: danger ? error : null,
                             fontSize:
                                 appearance == AdminMobileRowAppearance.summary
                                     ? 17

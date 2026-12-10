@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -97,9 +98,7 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
   late bool _payUsd = widget.initialPayUsd;
   late final Map<String, bool> _payUsdBySupplier = {
     for (final entry in _groups.entries)
-      entry.key: entry.value.any(
-                  (line) => line.isCombo || line.part.ownerPagoSoloDivisas) ||
-              (widget.rate ?? 0) <= 0
+      entry.key: checkoutBolivaresUnavailable(entry.value, widget.rate) != null
           ? true
           : widget.initialPayUsdBySupplier[entry.key] ?? widget.initialPayUsd,
   };
@@ -154,8 +153,7 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
       rate: widget.rate);
   bool get _currencyValid => _groups.entries.every((entry) =>
       _supplierPaysUsd(entry.key) ||
-      ((widget.rate ?? 0) > 0 &&
-          !entry.value.any((l) => l.part.ownerPagoSoloDivisas)));
+      checkoutBolivaresUnavailable(entry.value, widget.rate) == null);
   bool get _deliveryValid =>
       !_loading &&
       _failed.isEmpty &&
@@ -899,7 +897,7 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
                           })),
                   if (_chosen[id]?.id == carrier.id &&
                       carrier.drivers.isNotEmpty)
-                    DropdownButtonFormField<String>(
+                    GlassDropdownFormField<String>(
                         key: ValueKey('driver-$id-${carrier.id}'),
                         value: _drivers[id],
                         isExpanded: true,
@@ -941,23 +939,13 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
             'Las tarifas de transporte son estimadas. Cada proveedor confirma disponibilidad, envío y factura.'),
       ];
 
-  String? _lockedCurrencyMessage(String supplierId) {
-    final lines = _groups[supplierId]!;
-    if (lines.any((line) => line.isCombo)) {
-      return 'Este combo se paga solo en divisas (USD).';
-    }
-    if (lines.any((line) => line.part.ownerPagoSoloDivisas)) {
-      return 'Este proveedor solo acepta divisas.';
-    }
-    if ((widget.rate ?? 0) <= 0) {
-      return 'No hay una tasa BCV disponible para pagar en bolívares.';
-    }
-    return null;
-  }
-
   Future<void> _changeCurrency(String supplierId) async {
-    if (_sending || _lockedCurrencyMessage(supplierId) != null) return;
+    if (_sending) return;
     final supplier = _totals.suppliers[supplierId]!;
+    if (checkoutBolivaresUnavailable(supplier.lines, widget.rate) != null) {
+      return;
+    }
+    final savingsMessage = supplier.usdSavingsMessage;
     final choice = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
@@ -987,9 +975,8 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
                   RadioListTile<bool>(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Divisas · USD'),
-                      subtitle: Text(supplier.usdSavings > 0.009
-                          ? 'Ahorra ${formatRefAmount(supplier.usdSavings)} USD con este proveedor.'
-                          : 'Este proveedor no ofrece un ahorro adicional en USD.'),
+                      subtitle:
+                          savingsMessage == null ? null : Text(savingsMessage),
                       value: true,
                       groupValue: _supplierPaysUsd(supplierId),
                       onChanged: (value) => Navigator.pop(sheetContext, value)),
@@ -1007,8 +994,8 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
 
   Widget _supplierCurrency(String id) {
     final quote = _totals.suppliers[id]!;
-    final usd = _supplierPaysUsd(id);
-    final lockedCurrency = _lockedCurrencyMessage(id);
+    final usd = quote.payUsd;
+    final unavailable = checkoutBolivaresUnavailable(quote.lines, widget.rate);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         const MaterialLucideIcon(Icons.payments_outlined, size: 22),
@@ -1020,22 +1007,19 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
               style: TextStyle(fontWeight: FontWeight.w700)),
           Text(usd ? 'USD' : 'Bolívares al BCV'),
         ])),
-        if (lockedCurrency == null)
+        if (unavailable == null)
           TextButton(
               key: ValueKey('currency-$id'),
               onPressed: _sending ? null : () => _changeCurrency(id),
               child: const Text('Cambiar')),
       ]),
-      if (quote.usdSavings > 0.009)
-        Text(
-            usd
-                ? 'Ahorro en USD: ${formatRefAmount(quote.usdSavings)} USD'
-                : 'Si pagas en USD, ahorras ${formatRefAmount(quote.usdSavings)} USD.',
+      if (quote.usdSavingsMessage case final message?)
+        Text(message,
             style: TextStyle(
                 fontSize: 12,
                 color: B2BThemeExtension.of(context).textPrimary)),
-      if (lockedCurrency != null)
-        Text(lockedCurrency, style: const TextStyle(fontSize: 12)),
+      if (unavailable != null)
+        Text(unavailable, style: const TextStyle(fontSize: 12)),
       _row('Subtotal a este proveedor', _supplierAmount(id, quote.net),
           bold: true),
       if (quote.credit > 0)

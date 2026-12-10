@@ -1,1 +1,0 @@
-select to_regprocedure('public.list_customer_pickup_for_checkout(uuid)');

@@ -3,16 +3,17 @@ import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:motolink_pro_app/core/widgets/b2b_header_title.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
-import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/core/data/supabase_access.dart';
+import 'package:motolink_pro_app/core/layout/adaptive_admin_sheet.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/notifications/notification_provider.dart';
 import 'package:motolink_pro_app/core/notifications/notifications_service.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
+import 'package:motolink_pro_app/core/widgets/aliado_header_search.dart';
 import 'package:motolink_pro_app/core/widgets/app_date_picker.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/catalog/store_supplier_chat.dart';
@@ -70,6 +71,7 @@ Future<void> showOrderChatInboxSheet({
   if (mobile) {
     return Navigator.of(context)
         .push<void>(MaterialPageRoute(
+            settings: const RouteSettings(name: orderChatInboxRouteName),
             builder: (_) => Scaffold(
                 backgroundColor: theme.surfaceCard,
                 body: OrderChatInboxSheet(
@@ -87,6 +89,7 @@ Future<void> showOrderChatInboxSheet({
   return Navigator.of(context)
       .push<void>(
     MaterialPageRoute<void>(
+      settings: const RouteSettings(name: orderChatInboxRouteName),
       builder: (_) => Scaffold(
         backgroundColor: theme.background,
         appBar: AppBar(
@@ -366,55 +369,95 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
   }
 
   Future<void> _editFilters() async {
+    FocusManager.instance.primaryFocus?.unfocus();
     var status = _filter;
     var date = _datePreset;
-    final result = await showDialog<(OrderChatInboxFilter, _DatePreset)>(
+    final result =
+        await showAdaptiveAdminSheet<(OrderChatInboxFilter, _DatePreset)>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, update) => AlertDialog(
-          title: const Text('Filtrar chats'),
-          scrollable: true,
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_kind == _ChatKind.pedidos)
-                DropdownButtonFormField<OrderChatInboxFilter>(
-                  value: status,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Estado'),
-                  items: [
-                    for (final value in [
-                      OrderChatInboxFilter.all,
-                      OrderChatInboxFilter.active,
-                      OrderChatInboxFilter.closed
-                    ])
-                      DropdownMenuItem(
-                          value: value, child: Text(_statusLabel(value))),
-                  ],
-                  onChanged: (value) => update(() => status = value!),
+      desktopMaxWidth: 460,
+      builder: (sheet, _) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: StatefulBuilder(
+            builder: (context, update) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AdminMobileSheetTitle(
+                  'Filtrar chats',
+                  horizontalPadding: 0,
+                  onClose: () => Navigator.pop(sheet),
                 ),
-              DropdownButtonFormField<_DatePreset>(
-                value: date,
-                isExpanded: true,
-                decoration:
-                    const InputDecoration(labelText: 'Fecha de actividad'),
-                items: [
-                  for (final value in _DatePreset.values)
-                    DropdownMenuItem(
-                        value: value, child: Text(_dateLabel(value))),
-                ],
-                onChanged: (value) => update(() => date = value!),
-              ),
-            ],
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_kind == _ChatKind.pedidos) ...[
+                          const AdminMobileTitle('Estado', fontSize: 13),
+                          const SizedBox(height: 6),
+                          AdminMobileChips<OrderChatInboxFilter>(
+                            options: {
+                              for (final value in [
+                                OrderChatInboxFilter.all,
+                                OrderChatInboxFilter.active,
+                                OrderChatInboxFilter.closed,
+                              ])
+                                value: _statusLabel(value),
+                            },
+                            value: status,
+                            onChanged: (value) => update(() => status = value),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        const AdminMobileTitle('Fecha de actividad', fontSize: 13),
+                        const SizedBox(height: 6),
+                        AdminMobileChips<_DatePreset>(
+                          options: {
+                            for (final value in _DatePreset.values)
+                              value: _dateLabel(value),
+                          },
+                          value: date,
+                          onChanged: (value) => update(() => date = value),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(sheet),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 44),
+                        ),
+                        child: const Text('Cancelar'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 3,
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(sheet, (status, date)),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 44),
+                        ),
+                        child: const Text(
+                          'Aplicar filtros',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancelar')),
-            FilledButton(
-                onPressed: () => Navigator.pop(ctx, (status, date)),
-                child: const Text('Aplicar filtros')),
-          ],
         ),
       ),
     );
@@ -450,6 +493,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
     }
     final kind = _kind;
     await Navigator.of(context).push<void>(MaterialPageRoute(
+      settings: const RouteSettings(name: orderChatConversationRouteName),
       builder: (_) => _conversation(id, kind, embedded: false),
     ));
     if (mounted) _scheduleRefresh();
@@ -471,15 +515,20 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
     final flags =
         orderChatInboxReplyFlags(role: widget.homeRole, thread: thread);
     final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
+    final linkedToOrder =
+        thread.requestIds.any((value) => value.trim().isNotEmpty);
     void openOrder() {
-      final navigator = Navigator.of(context);
-      if (!embedded) navigator.pop();
-      navigator.pop();
-      MainShellTabController.setPendingOpenOrderChat(false);
-      MainShellTabController.setPendingNotificationType(null);
-      MainShellTabController.setPendingNotificationRelatedId(id);
-      MainShellTabController.navigateToPedidosForNotification();
+      openLinkedOrderFromChat(
+        context: context,
+        role: widget.homeRole,
+        thread: thread,
+        presentation: embedded
+            ? OrderChatPresentation.embedded
+            : OrderChatPresentation.page,
+      );
     }
+
+    final openOrderAction = linkedToOrder ? openOrder : null;
 
     if (mobile) {
       return OrderMotolinkThreadSection(
@@ -496,13 +545,15 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
         onThreadChanged: _scheduleRefresh,
         mobileAppBarBuilder: (actions) => MobileChatAppBar(
             title: thread.counterpartName,
-            subtitle: 'Chat del pedido',
+            subtitle: _isAdmin ? null : 'Chat del pedido',
             showAvatar: true,
             logoPath: _orderLogo(thread),
             actions: actions,
             automaticallyImplyLeading: !embedded),
         conversationContext: MobileOrderChatCard(
-            thread: thread, onOpenOrder: _isAdmin ? null : openOrder),
+            thread: thread,
+            contextLabel: _isAdmin ? 'Chat del pedido' : null,
+            onOpenOrder: openOrderAction),
       );
     }
 
@@ -528,7 +579,8 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
           expandMessages: true,
           onThreadChanged: _scheduleRefresh,
           conversationContext: widget.homeRole == AppHomeRole.aliado
-              ? MobileOrderChatCard(thread: thread, onOpenOrder: openOrder)
+              ? MobileOrderChatCard(
+                  thread: thread, onOpenOrder: openOrderAction)
               : Wrap(
                   spacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
@@ -538,9 +590,9 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                       style: TextStyle(
                           fontSize: 13, color: AppColors.textSecondary),
                     ),
-                    if (!_isAdmin)
+                    if (openOrderAction != null)
                       TextButton(
-                        onPressed: openOrder,
+                        onPressed: openOrderAction,
                         child: const Text('Ver pedido'),
                       ),
                   ],
@@ -1070,74 +1122,39 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
         ? _threads.where((t) => _orderUnread(t.requestIds) > 0).length
         : _consultas.where((t) => _directUnread(t.thread.id) > 0).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Container(
-          decoration: const BoxDecoration(
-              color: mobileChatBlue,
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(24))),
-          child: SafeArea(
-              bottom: false,
-              child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 14),
-                  child: Column(children: [
-                    Row(children: [
-                      BackButton(
-                          color: Colors.white,
-                          onPressed: () => Navigator.maybePop(context)),
-                      const Expanded(
-                        child: B2bHeaderTitle(
-                          title: Text('Chats',
-                              style: TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white)),
-                        ),
-                      ),
-                      IconButton(
-                          tooltip: 'Actualizar chats',
-                          onPressed: _showsDirectInbox
-                              ? () {
-                                  if (_kind == _ChatKind.todos)
-                                    unawaited(_load());
-                                  setState(() => _directRefresh++);
-                                }
-                              : _loading
-                                  ? null
-                                  : _load,
-                          color: Colors.white,
-                          disabledColor: Colors.white70,
-                          icon: const MaterialLucideIcon(Icons.refresh)),
-                    ]),
-                    if (!_signedOut)
-                      Padding(
-                          padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
-                          child: TextField(
-                            controller: _search,
-                            onChanged: (_) => setState(() {}),
-                            style: const TextStyle(
-                                color: Color(0xFF172240), fontSize: 14),
-                            decoration: InputDecoration(
-                                hintText: _showsDirectInbox
-                                    ? 'Buscar conversaciones…'
-                                    : isOrders
-                                        ? 'Pedido, negocio, producto o SKU…'
-                                        : 'Buscar negocio o producto…',
-                                hintStyle:
-                                    const TextStyle(color: Color(0xFF52617A)),
-                                prefixIcon: const MaterialLucideIcon(
-                                    Icons.search,
-                                    color: Color(0xFF52617A)),
-                                filled: true,
-                                fillColor: Colors.white,
-                                contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 12),
-                                border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(24),
-                                    borderSide: BorderSide.none),
-                                enabledBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(24),
-                                    borderSide: BorderSide.none)),
-                          )),
-                  ])))),
+      AdminMobileSectionHeader(
+        title: 'Chats',
+        onBack: () => Navigator.maybePop(context),
+        actions: [
+          IconButton(
+            tooltip: 'Actualizar chats',
+            onPressed: _showsDirectInbox
+                ? () {
+                    if (_kind == _ChatKind.todos) unawaited(_load());
+                    setState(() => _directRefresh++);
+                  }
+                : _loading
+                    ? null
+                    : _load,
+            color: Colors.white,
+            disabledColor: Colors.white70,
+            icon: const MaterialLucideIcon(Icons.refresh),
+          ),
+        ],
+        search: _signedOut
+            ? null
+            : AliadoHeaderSearch(
+                controller: _search,
+                hint: _showsDirectInbox
+                    ? 'Buscar conversaciones…'
+                    : isOrders
+                        ? 'Pedido, negocio, producto o SKU…'
+                        : 'Buscar negocio o producto…',
+                searchLabel: 'Buscar chats',
+                onSearch: () => FocusManager.instance.primaryFocus?.unfocus(),
+                onChanged: (_) => setState(() {}),
+              ),
+      ),
       if (!_signedOut)
         Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
@@ -337,7 +338,7 @@ class _CombinedMinimumEditorState extends State<_CombinedMinimumEditor> {
                             ),
                           ),
                       const SizedBox(height: 8),
-                      DropdownButtonFormField<String>(
+                      GlassDropdownFormField<String>(
                         value: _categoryFilter ?? '',
                         isExpanded: true,
                         decoration:

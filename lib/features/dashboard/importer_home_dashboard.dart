@@ -1,5 +1,6 @@
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:flutter/services.dart';
 
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
@@ -9,6 +10,7 @@ import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_header_metrics.dart';
+import 'package:motolink_pro_app/core/widgets/aliado_header_search.dart';
 import 'package:motolink_pro_app/core/widgets/importer_mobile_header.dart';
 import 'package:motolink_pro_app/core/widgets/ios_chrome.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';

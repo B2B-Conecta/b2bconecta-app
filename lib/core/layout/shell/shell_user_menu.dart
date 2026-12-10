@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/profile/profile_role_labels.dart';
@@ -146,6 +147,8 @@ class _ShellUserMenuState extends State<ShellUserMenu> {
       context: context,
       signingOut: widget.signingOut,
       importerAccountMenu: widget.importerAccountMenu,
+      retailerAccountMenu:
+          widget.profile.role?.trim().toLowerCase() == 'aliado',
     );
     if (action != null && mounted) {
       widget.onAction(action);
@@ -302,6 +305,7 @@ Future<ShellUserMenuAction?> showShellUserAccountMenu({
   required BuildContext context,
   bool signingOut = false,
   bool importerAccountMenu = false,
+  bool retailerAccountMenu = false,
 }) {
   final box = context.findRenderObject() as RenderBox?;
   final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
@@ -316,7 +320,10 @@ Future<ShellUserMenuAction?> showShellUserAccountMenu({
     box.size.width,
     box.size.height,
   );
-  final position = RelativeRect.fromRect(rect, Offset.zero & overlay.size);
+  final position = RelativeRect.fromRect(
+    rect.shift(Offset(0, box.size.height + 5)),
+    Offset.zero & overlay.size,
+  );
   final theme = B2BThemeExtension.of(context);
   final danger = Theme.of(context).colorScheme.error;
 
@@ -349,31 +356,25 @@ Future<ShellUserMenuAction?> showShellUserAccountMenu({
     );
   }
 
-  return showMenu<ShellUserMenuAction>(
+  return showGlassPopupMenu<ShellUserMenuAction>(
     context: context,
     position: position,
-    elevation: 16,
-    color: theme.dialogSurface,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: BorderSide(color: theme.borderStrong),
-    ),
     items: [
-      if (importerAccountMenu) ...[
+      if (importerAccountMenu || retailerAccountMenu) ...[
         item(
           ShellUserMenuAction.profile,
-          'Datos del perfil',
+          'Perfil de cuenta',
           LucideGlyph.user,
         ),
         item(
-          ShellUserMenuAction.notificationPrefs,
-          'Alertas',
-          LucideGlyph.bell,
+          ShellUserMenuAction.accountSettings,
+          'Cuenta y seguridad',
+          LucideGlyph.shieldCheck,
         ),
         item(
-          ShellUserMenuAction.accountSettings,
-          'Seguridad',
-          LucideGlyph.shieldCheck,
+          ShellUserMenuAction.notificationPrefs,
+          'Preferencias de notificaciones',
+          LucideGlyph.bell,
         ),
       ] else ...[
         item(
@@ -513,9 +514,12 @@ class _ShellUserAvatarButtonState extends State<ShellUserAvatarButton> {
 
   Future<void> _open() async {
     if (widget.signingOut) return;
+    final role = widget.profile.role?.trim().toLowerCase();
     final action = await showShellUserAccountMenu(
       context: context,
       signingOut: widget.signingOut,
+      importerAccountMenu: role == 'importador',
+      retailerAccountMenu: role == 'aliado',
     );
     if (action != null && mounted) widget.onAction(action);
   }

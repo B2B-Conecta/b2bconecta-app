@@ -7,9 +7,8 @@ import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/layout/modal_panel_title.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
-import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
-import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'importer_sales_snapshot.dart';
 
 Future<void> showImporterSalesProductSheet({
@@ -161,49 +160,23 @@ class _ImporterSalesProductSheetState
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
-    final brandedHeader = mobile && !_isTop;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (brandedHeader) importerPanelHeader(context, _title),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (!brandedHeader)
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _title,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 18,
-                          color: theme.textPrimary,
-                        ),
-                      ),
-                    ),
-                    if (mobile)
-                      IconButton(
-                        tooltip: 'Cerrar más vendidos',
-                        onPressed: () => Navigator.maybePop(context),
-                        icon: const LucideIcon(LucideGlyph.close, size: 20),
-                      ),
-                  ],
-                ),
-              const SizedBox(height: 2),
-              Text(
-                _total == 0
+              ModalPanelTitle(
+                _title,
+                subtitle: _total == 0
                     ? 'Últimos ${widget.days} días'
                     : '$_total resultados · últimos ${widget.days} días',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: theme.textSecondary,
-                ),
+                horizontalPadding: 0,
+                fontSize: 18,
+                onClose: () => Navigator.maybePop(context),
               ),
-              const SizedBox(height: 10),
               TextField(
                 controller: _searchCtrl,
                 decoration: InputDecoration(

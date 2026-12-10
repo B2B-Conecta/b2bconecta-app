@@ -136,6 +136,7 @@ class AdminMobileOrderDetail extends StatefulWidget {
     required this.orderActions,
     this.providerSelector,
     this.onCancel,
+    this.onAlert,
   });
 
   final OrderListEntry entry;
@@ -152,12 +153,13 @@ class AdminMobileOrderDetail extends StatefulWidget {
   final String paymentStatus;
   final List<Widget> extras;
   final VoidCallback? onCancel;
+  final VoidCallback? onAlert;
 
   @override
   State<AdminMobileOrderDetail> createState() => _AdminMobileOrderDetailState();
 }
 
-enum _OrderAction { manage, cancel }
+enum _OrderAction { manage, alert, cancel }
 
 class _AdminMobileOrderDetailState extends State<AdminMobileOrderDetail> {
   final _paymentKey = GlobalKey();
@@ -222,6 +224,9 @@ class _AdminMobileOrderDetailState extends State<AdminMobileOrderDetail> {
               _SectionSurface(children: [
                 _actionTile(sheet, 'Gestionar pago y envío',
                     LucideGlyph.fileText, _OrderAction.manage),
+                if (widget.onAlert != null)
+                  _actionTile(sheet, 'Enviar alerta', LucideGlyph.bell,
+                      _OrderAction.alert),
               ]),
               if (widget.onCancel != null) ...[
                 const SizedBox(height: 10),
@@ -240,6 +245,8 @@ class _AdminMobileOrderDetailState extends State<AdminMobileOrderDetail> {
     switch (action) {
       case _OrderAction.manage:
         _openManagement();
+      case _OrderAction.alert:
+        widget.onAlert?.call();
       case _OrderAction.cancel:
         widget.onCancel?.call();
       case null:

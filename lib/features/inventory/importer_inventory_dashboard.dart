@@ -1,3 +1,5 @@
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -1446,6 +1448,7 @@ class _ImporterInventoryDashboardState
       title: (name == null || name.isEmpty) ? 'Mi vitrina' : name,
       url: ImporterStoreShareLink.urlFor(id),
       subtitle: 'Vitrina del proveedor',
+      showShareHelp: true,
     );
   }
 
@@ -1745,7 +1748,7 @@ class _ImporterInventoryDashboardState
                     onChanged: (value) => update(() => lowStock = value),
                   ),
                   _filterSectionTitle(theme, 'Categoría'),
-                  DropdownButtonFormField<String>(
+                  GlassDropdownFormField<String>(
                     value: category,
                     isExpanded: true,
                     decoration: const InputDecoration(
@@ -1777,7 +1780,7 @@ class _ImporterInventoryDashboardState
                     ),
                   if (_sourceSegmentationEnabled) ...[
                     _filterSectionTitle(theme, 'Proveedor de origen'),
-                    DropdownButtonFormField<String>(
+                    GlassDropdownFormField<String>(
                       value: sourceOptions.contains(sourceSupplier)
                           ? sourceSupplier
                           : allSourcesLabel,
@@ -1980,7 +1983,7 @@ class _ImporterInventoryDashboardState
     }
   }
 
-  Widget _toolsMenu({required bool compact}) => PopupMenuButton<String>(
+  Widget _toolsMenu({required bool compact}) => GlassPopupMenuButton<String>(
         icon: compact ? const MaterialLucideIcon(Icons.more_horiz) : null,
         tooltip: 'Herramientas de inventario',
         onSelected: _runInventoryTool,

@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/layout/modal_panel_title.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
-import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 import 'importer_sales_product_sheet.dart';
 import 'importer_sales_snapshot.dart';
 
@@ -22,7 +22,10 @@ Future<void> _showImporterPanel(BuildContext context, Widget child) {
       useSafeArea: true,
       showDragHandle: true,
       backgroundColor: theme.dialogSurface,
-      builder: (_) => child,
+      builder: (_) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(child: child),
+      ),
     );
   }
   return showDialog<void>(
@@ -91,51 +94,49 @@ class _SalesMetricSheet extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
-        12,
-        8,
+        4,
+        16,
         16 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _sheetHeader(context, spec.title, spec.subtitle),
-          const SizedBox(height: 14),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Row(
-              children: [
-                for (var i = 0; i < spec.stats.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  Expanded(
-                    child: _FactChip(
-                      label: spec.stats[i].$1,
-                      value: spec.stats[i].$2,
-                    ),
+          ModalPanelTitle(
+            spec.title,
+            subtitle: spec.subtitle,
+            horizontalPadding: 0,
+            fontSize: 18,
+            onClose: () => Navigator.maybePop(context),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              for (var i = 0; i < spec.stats.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: _FactChip(
+                    label: spec.stats[i].$1,
+                    value: spec.stats[i].$2,
                   ),
-                ],
+                ),
               ],
-            ),
+            ],
           ),
           if (preview.isNotEmpty) ...[
             const SizedBox(height: 14),
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Text(
-                spec.breakdownTitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12.5,
-                  color: theme.textSecondary,
-                ),
+            Text(
+              spec.breakdownTitle,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 12.5,
+                color: theme.textSecondary,
               ),
             ),
             const SizedBox(height: 8),
             for (final row in preview)
               Padding(
-                padding: const EdgeInsets.only(right: 8, bottom: 8),
+                padding: const EdgeInsets.only(bottom: 8),
                 child: _ShareRow(
                   name: row.$1,
                   trailing: row.$2,
@@ -144,7 +145,7 @@ class _SalesMetricSheet extends StatelessWidget {
               ),
           ],
           Padding(
-            padding: const EdgeInsets.only(right: 8, top: 4),
+            padding: const EdgeInsets.only(top: 4),
             child: Wrap(
               alignment: WrapAlignment.end,
               spacing: 8,
@@ -166,8 +167,7 @@ class _SalesMetricSheet extends StatelessWidget {
       case ImporterSalesMetricKind.active:
         return _MetricSpec(
           title: 'Pedidos en curso',
-          subtitle:
-              'Aún sin entregar ni cancelar, últimos $days días.',
+          subtitle: 'Aún sin entregar ni cancelar, últimos $days días.',
           stats: [
             ('En curso', '${snapshot.ordersActive}'),
             ('Entregados', '${snapshot.ordersEntregados}'),
@@ -221,8 +221,7 @@ class _SalesMetricSheet extends StatelessWidget {
         );
         return _MetricSpec(
           title: 'Unidades vendidas',
-          subtitle:
-              'Cantidades pedidas, sin cancelados, últimos $days días.',
+          subtitle: 'Cantidades pedidas, sin cancelados, últimos $days días.',
           stats: [
             ('Unidades', '${snapshot.unitsSold}'),
             ('Por día', snapshot.unitsPerDay.toStringAsFixed(1)),
@@ -251,8 +250,7 @@ class _SalesMetricSheet extends StatelessWidget {
       case ImporterSalesMetricKind.revenue:
         return _MetricSpec(
           title: 'Facturado',
-          subtitle:
-              'REF de pedidos no cancelados, últimos $days días.',
+          subtitle: 'REF de pedidos no cancelados, últimos $days días.',
           stats: [
             ('Facturado', '${formatRefAmount(snapshot.revenueRef)} REF'),
             (
@@ -304,69 +302,65 @@ class _SalesSkuSheet extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
-        12,
-        8,
+        4,
+        16,
         16 + MediaQuery.viewInsetsOf(context).bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _sheetHeader(
-            context,
+          ModalPanelTitle(
             product.name,
-            lowRotation
+            subtitle: lowRotation
                 ? 'Rotación, últimos ${snapshot.days} días'
                 : 'Desempeño, últimos ${snapshot.days} días',
+            horizontalPadding: 0,
+            fontSize: 18,
+            onClose: () => Navigator.maybePop(context),
           ),
-          const SizedBox(height: 14),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Row(
-              children: [
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: _FactChip(
+                  label: 'Unidades',
+                  value: '${product.units}',
+                ),
+              ),
+              if (!lowRotation || product.revenue > 0) ...[
+                const SizedBox(width: 8),
                 Expanded(
                   child: _FactChip(
-                    label: 'Unidades',
-                    value: '${product.units}',
+                    label: 'Facturado',
+                    value: '${formatRefAmount(product.revenue)} REF',
                   ),
                 ),
-                if (!lowRotation || product.revenue > 0) ...[
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _FactChip(
-                      label: 'Facturado',
-                      value: '${formatRefAmount(product.revenue)} REF',
-                    ),
-                  ),
-                ],
-                if (!lowRotation && snapshot.revenueRef > 0) ...[
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _FactChip(
-                      label: 'Del período',
-                      value: '${(share * 100).toStringAsFixed(0)}%',
-                    ),
-                  ),
-                ],
               ],
-            ),
+              if (!lowRotation && snapshot.revenueRef > 0) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _FactChip(
+                    label: 'Del período',
+                    value: '${(share * 100).toStringAsFixed(0)}%',
+                  ),
+                ),
+              ],
+            ],
           ),
           if (product.units == 0) ...[
             const SizedBox(height: 12),
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Text(
-                'Sin pedidos en el período. Revisa precio, foto o visibilidad.',
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.35,
-                  color: theme.textSecondary,
-                ),
+            Text(
+              'Sin pedidos en el período. Revisa precio, foto o visibilidad.',
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.35,
+                color: theme.textSecondary,
               ),
             ),
           ],
           Padding(
-            padding: const EdgeInsets.only(right: 8, top: 12),
+            padding: const EdgeInsets.only(top: 12),
             child: Align(
               alignment: Alignment.centerRight,
               child: _actionButton(
@@ -390,57 +384,6 @@ class _SalesSkuSheet extends StatelessWidget {
   }
 }
 
-Widget _sheetHeader(BuildContext context, String title, String subtitle) {
-  if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        importerPanelHeader(context, title),
-        const SizedBox(height: 8),
-        Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
-      ],
-    );
-  }
-  final theme = B2BThemeExtension.of(context);
-  return Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-                color: theme.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              subtitle,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.35,
-                color: theme.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
-      IconButton(
-        tooltip: 'Cerrar',
-        visualDensity: VisualDensity.compact,
-        onPressed: () => Navigator.of(context).maybePop(),
-        icon: MaterialLucideIcon(Icons.close, size: 18, color: theme.textSecondary),
-      ),
-    ],
-  );
-}
-
 Widget _actionButton(
   BuildContext context,
   _SheetAction action, {
@@ -457,9 +400,8 @@ Widget _actionButton(
     padding: const WidgetStatePropertyAll(
       EdgeInsets.symmetric(horizontal: 14),
     ),
-    foregroundColor: primary
-        ? null
-        : WidgetStatePropertyAll(theme.textSecondary),
+    foregroundColor:
+        primary ? null : WidgetStatePropertyAll(theme.textSecondary),
     side: primary
         ? null
         : WidgetStatePropertyAll(BorderSide(color: theme.borderSubtle)),
@@ -469,21 +411,25 @@ Widget _actionButton(
       ),
     ),
   );
-  final icon = MaterialLucideIcon(action.icon, size: 18);
-  final label = Text(action.label, maxLines: 1, overflow: TextOverflow.ellipsis);
+  final content = Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      MaterialLucideIcon(action.icon, size: 18),
+      const SizedBox(width: 8),
+      Flexible(child: Text(action.label)),
+    ],
+  );
   if (primary) {
-    return FilledButton.icon(
+    return FilledButton(
       onPressed: run,
       style: style,
-      icon: icon,
-      label: label,
+      child: content,
     );
   }
-  return OutlinedButton.icon(
+  return OutlinedButton(
     onPressed: run,
     style: style,
-    icon: icon,
-    label: label,
+    child: content,
   );
 }
 
@@ -597,14 +543,15 @@ class _ShareRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              trailing,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: theme.textSecondary,
+            Flexible(
+              child: Text(
+                trailing,
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: theme.textSecondary,
+                ),
               ),
             ),
           ],

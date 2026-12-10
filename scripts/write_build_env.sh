@@ -19,6 +19,24 @@ if [[ -z "$url" || -z "$key" ]]; then
   exit 1
 fi
 
+reject_privileged() {
+  local name="$1"
+  local value="$2"
+  if [[ "$value" == *$'\n'* || "$value" == *$'\r'* ]]; then
+    echo "ERROR: $name contiene un salto de línea y no puede escribirse en .env." >&2
+    exit 1
+  fi
+  if [[ "$value" == sb_secret_* || "$value" == *service_role* || "$value" == *"BEGIN PRIVATE KEY"* ]]; then
+    echo "ERROR: $name parece una credencial privilegiada y no debe entrar en el cliente." >&2
+    exit 1
+  fi
+}
+
+reject_privileged "NEXT_PUBLIC_SUPABASE_URL" "$url"
+reject_privileged "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" "$key"
+reject_privileged "SUPABASE_AUTH_REDIRECT_URL" "$redirect"
+reject_privileged "NEXT_PUBLIC_WEB_PUSH_VAPID_PUBLIC_KEY" "$vapid_public"
+
 if [[ -z "$redirect" ]]; then
   echo "WARN: SUPABASE_AUTH_REDIRECT_URL not set; defaulting to http://localhost:3000"
   redirect="http://localhost:3000"
@@ -37,4 +55,5 @@ SUPABASE_AUTH_REDIRECT_URL=$redirect
 NEXT_PUBLIC_WEB_PUSH_VAPID_PUBLIC_KEY=$vapid_public
 EOF
 
+bash "$ROOT_DIR/scripts/assert_client_env_safe.sh" "$TARGET"
 echo "Wrote $TARGET (redirect=$redirect)"

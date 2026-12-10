@@ -150,22 +150,29 @@ void main() {
   testWidgets(
       'guest detail integrates identity without exposing support identifiers',
       (tester) async {
+    var registrationRequests = 0;
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(
         home: ProductDetailScreen(
-            part: _part, guestPreview: true, onRegisterToOrder: () {})));
+            part: _part,
+            guestPreview: true,
+            onRegisterToOrder: () => registrationRequests++)));
     await tester.pumpAndSettle();
     expect(find.text(_part.nombre), findsOneWidget);
     expect(find.text('Código: FRE-245'), findsOneWidget);
     expect(find.text('Referencia interna (ID)'), findsNothing);
     expect(find.text('Información para soporte'), findsNothing);
     expect(find.textContaining(_part.id), findsNothing);
-    expect(find.text('Regístrate para pedir'), findsOneWidget);
+    final register = find.text('Regístrate para comprar').hitTestable();
+    expect(register, findsOneWidget);
     expect(tester.getRect(find.text(_part.nombre)).bottom, lessThan(420));
     expect(find.textContaining('Mín.'), findsNothing);
+    await tester.tap(register);
+    await tester.pumpAndSettle();
+    expect(registrationRequests, 1);
     expect(tester.takeException(), isNull);
   });
 
@@ -192,7 +199,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(find.text(_part.nombre), findsOneWidget);
-      expect(find.text('Regístrate para pedir'), findsOneWidget);
+      expect(find.text('Regístrate para comprar').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

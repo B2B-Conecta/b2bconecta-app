@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/app/theme/theme_controller.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_nav.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/layout/admin_glass_detail_dialog.dart';
@@ -73,13 +76,18 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(MainShellTabController.unregister);
 
+      var signOutCalls = 0;
+      final signOut = Completer<void>();
       await tester.pumpWidget(MaterialApp(
         theme: buildAppTheme(),
         builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: TextScaler.linear(scale)),
             child: child!),
-        home: const _PreviewShell(),
+        home: _PreviewShell(onSignOut: () {
+          signOutCalls++;
+          return signOut.future;
+        }),
       ));
       Future<void> open(String title) async {
         await tester.tap(find.text('Más').hitTestable());
@@ -246,12 +254,58 @@ void main() {
 
       await open('Mi cuenta y ajustes');
       expect(find.text('Ajustes'), findsOneWidget);
+      final controller = ThemeController.instance;
+      addTearDown(() => controller.setMode(ThemeMode.light));
+      final darkToggle = find.byTooltip('Activar modo oscuro').hitTestable();
+      await tester.tap(darkToggle);
+      await tester.pumpAndSettle();
+      expect(controller.mode, ThemeMode.dark);
+      expect(find.byType(PopupMenuItem<ThemeMode>), findsNothing);
+
+      final lightToggle = find.byTooltip('Activar modo claro').hitTestable();
+      expect(
+        find.descendant(
+          of: find.byTooltip('Activar modo claro'),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is LucideIcon && widget.glyph == LucideGlyph.moon,
+          ),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(lightToggle);
+      await tester.pumpAndSettle();
+      expect(controller.mode, ThemeMode.light);
+      expect(darkToggle, findsOneWidget);
       await tester.tap(find.text('Notificaciones').hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('Ajustes'), findsNothing);
       await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
       expect(find.text('Ajustes'), findsOneWidget);
+
+      await open('Cerrar sesión');
+      final dialog = find.byType(AlertDialog);
+      expect(dialog, findsOneWidget);
+      expect(find.text('¿Seguro que deseas salir de este dispositivo?'),
+          findsOneWidget);
+      expect(signOutCalls, 0);
+      await tester.tap(find.widgetWithText(TextButton, 'Cancelar'));
+      await tester.pumpAndSettle();
+      expect(dialog, findsNothing);
+      expect(signOutCalls, 0);
+      expect(find.text('Ajustes'), findsOneWidget);
+
+      await open('Cerrar sesión');
+      final confirm = find.widgetWithText(FilledButton, 'Cerrar sesión');
+      await tester.tap(confirm);
+      await tester.pump();
+      expect(signOutCalls, 1);
+      final busyButton = find.widgetWithText(FilledButton, 'Cerrando sesión…');
+      expect(tester.widget<FilledButton>(busyButton).onPressed, isNull);
+      signOut.complete();
+      await tester.pumpAndSettle();
+      expect(dialog, findsNothing);
+      expect(signOutCalls, 1);
       expect(tester.takeException(), isNull);
     });
   }
@@ -288,7 +342,9 @@ Map<String, Object> _cut(String id, String store, String start, String end,
     };
 
 class _PreviewShell extends StatefulWidget {
-  const _PreviewShell();
+  const _PreviewShell({required this.onSignOut});
+
+  final Future<void> Function() onSignOut;
 
   @override
   State<_PreviewShell> createState() => _PreviewShellState();
@@ -347,6 +403,7 @@ class _PreviewShellState extends State<_PreviewShell> {
           _settings = false;
         }),
         onOpenAccountMenu: () => setState(() => _settings = true),
+        onSignOut: widget.onSignOut,
         resolveNavBadge: (key) =>
             key == 'Soporte' ? const ShellNavBadge.count(3) : null,
       ),

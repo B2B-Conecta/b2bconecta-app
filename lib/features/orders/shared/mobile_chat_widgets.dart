@@ -51,10 +51,12 @@ class MobileChatAppBar extends StatelessWidget implements PreferredSizeWidget {
       this.showAvatar = false,
       this.actions,
       this.bottom,
+      this.showSignatureWithSubtitle = false,
       this.automaticallyImplyLeading = true});
   final String title;
   final String? subtitle, logoPath;
   final bool showAvatar, automaticallyImplyLeading;
+  final bool showSignatureWithSubtitle;
   final List<Widget>? actions;
   final PreferredSizeWidget? bottom;
 
@@ -79,6 +81,7 @@ class MobileChatAppBar extends StatelessWidget implements PreferredSizeWidget {
         ],
         Expanded(
             child: B2bHeaderTitle(
+          showSignatureWithSubtitle: showSignatureWithSubtitle,
           title: Text(title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -102,9 +105,10 @@ class MobileChatAppBar extends StatelessWidget implements PreferredSizeWidget {
 /// Real order data; a group with mixed statuses retains its aggregate label.
 class MobileOrderChatCard extends StatelessWidget {
   const MobileOrderChatCard(
-      {super.key, required this.thread, this.onOpenOrder});
+      {super.key, required this.thread, this.onOpenOrder, this.contextLabel});
   final OrderChatThread thread;
   final VoidCallback? onOpenOrder;
+  final String? contextLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -137,7 +141,8 @@ class MobileOrderChatCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12)),
               clipBehavior: Clip.antiAlias,
               child: image == null
-                  ? MaterialLucideIcon(Icons.inventory_2_outlined, color: theme.textSecondary)
+                  ? MaterialLucideIcon(Icons.inventory_2_outlined,
+                      color: theme.textSecondary)
                   : Image.network(image,
                       fit: BoxFit.contain,
                       errorBuilder: (_, __, ___) => MaterialLucideIcon(
@@ -148,6 +153,9 @@ class MobileOrderChatCard extends StatelessWidget {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                if (contextLabel case final label?)
+                  Text(label,
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
                 Text('${thread.reference} · ${thread.title}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,

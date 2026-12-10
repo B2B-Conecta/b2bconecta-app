@@ -1,11 +1,16 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/features/orders/shared/orders_list_heading.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/aliado_bottom_nav.dart';
+import 'package:motolink_pro_app/core/layout/b2b_data_table_shell.dart';
+import 'package:motolink_pro_app/core/widgets/app_date_picker.dart';
+import 'package:motolink_pro_app/core/widgets/ios_chrome.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/admin/admin_home_mobile.dart';
 import 'package:motolink_pro_app/features/orders/admin/admin_checkout_group_expanded_section.dart';
@@ -14,12 +19,15 @@ import 'package:motolink_pro_app/features/orders/admin/admin_mobile_order_detail
 import 'package:motolink_pro_app/features/orders/admin/admin_order_provider_selector.dart';
 import 'package:motolink_pro_app/features/orders/admin/admin_order_tracking.dart';
 import 'package:motolink_pro_app/features/orders/admin/admin_orders_panel.dart';
+import 'package:motolink_pro_app/features/orders/admin/admin_orders_filters_dialog.dart';
 import 'package:motolink_pro_app/features/orders/admin/admin_recalc_tasa_bcv_button.dart';
 import 'package:motolink_pro_app/features/orders/admin/transaction_request_admin_sections.dart';
 import 'package:motolink_pro_app/features/orders/importador/importer_aliado_solicitud_section.dart';
+import 'package:motolink_pro_app/features/orders/importador/importer_pedidos_filters_draft.dart';
 import 'package:motolink_pro_app/features/orders/shared/courier_timeline_widget.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_chat_launch.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_delivery_stepper.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_priority_controls.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -72,6 +80,138 @@ void main() {
     );
   });
   tearDownAll(() => Supabase.instance.dispose());
+
+  for (final reduceMotion in [false, true]) {
+    testWidgets('orders calendar keeps filters with reduced motion $reduceMotion',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 560);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final now = DateTime.now();
+      final start = DateTime(now.year, now.month, 1);
+      final chosen = DateTime(now.year, now.month, 9);
+      ImporterPedidosFiltersDraft? applied;
+
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            disableAnimations: reduceMotion,
+            highContrast: reduceMotion,
+          ),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                applied = await AdminOrdersFiltersDialog.show(
+                  context,
+                  initial: ImporterPedidosFiltersDraft(dateFrom: start),
+                );
+              },
+              child: const Text('Abrir filtros'),
+            ),
+          ),
+        ),
+      ));
+
+      await tester.tap(find.text('Abrir filtros'));
+      await tester.pumpAndSettle();
+      final fromField = find.widgetWithText(FilterDateField, 'Desde');
+      await tester.ensureVisible(fromField);
+      await tester.tap(fromField);
+      await tester.pump();
+      final glass = find.byType(IosGlass);
+      final slide = find.ancestor(of: glass, matching: find.byType(SlideTransition));
+      expect(slide, reduceMotion ? findsNothing : findsOneWidget);
+      if (!reduceMotion) {
+        expect(tester.widget<SlideTransition>(slide).position.value.dy, greaterThan(0));
+      }
+      await tester.pumpAndSettle();
+      final surface = tester.widget<IosGlass>(glass);
+      expect(surface.blur, !reduceMotion);
+      expect(surface.tint.alpha < 255, !reduceMotion);
+      await tester.tap(find.descendant(of: glass, matching: find.text('9')));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Aceptar'));
+      await tester.pumpAndSettle();
+      expect(find.text(formatAppFilterDate(chosen)), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Aplicar filtros'));
+      await tester.pumpAndSettle();
+      expect(applied?.dateFrom, chosen);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('desktop orders align filters and table on a white surface',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1360, 900);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(MainShellTabController.unregister);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: AdminOrdersPanel())),
+    );
+    await tester.pumpAndSettle();
+
+    final search = find.byType(TextField);
+    final header = find.byType(B2bDataTableHeader);
+    final filters = find.ancestor(
+      of: find.text('Filtros'),
+      matching: find.byWidgetPredicate((widget) => widget is OutlinedButton),
+    );
+    final headerRect = tester.getRect(header);
+    expect(tester.getRect(search).left, headerRect.left);
+    expect(tester.getRect(filters).right, headerRect.right);
+    expect(tester.getRect(find.byType(OrderPriorityControls)).left,
+        headerRect.left);
+
+    final searchBackground = find.ancestor(
+      of: search,
+      matching: find.byType(ColoredBox),
+    ).first;
+    expect(tester.widget<ColoredBox>(searchBackground).color, Colors.white);
+    expect(tester.widget<TextField>(search).decoration?.fillColor, Colors.white);
+
+    final theme = B2BThemeExtension.of(tester.element(header));
+    final headerBackground = find.descendant(
+      of: header,
+      matching: find.byType(Container),
+    ).first;
+    final decoration =
+        tester.widget<Container>(headerBackground).decoration! as BoxDecoration;
+    expect(decoration.color, theme.tableHeaderBg);
+    final tableFrame = find.ancestor(
+      of: header,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is DecoratedBox &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration as BoxDecoration).boxShadow?.isNotEmpty == true,
+      ),
+    );
+    expect(tableFrame, findsOneWidget);
+    expect(tester.getRect(tableFrame).left, headerRect.left);
+    expect(tester.getRect(tableFrame).right, headerRect.right);
+    final scrollView = find.ancestor(
+      of: tableFrame,
+      matching: find.byType(SingleChildScrollView),
+    );
+    final viewport = tester.getRect(scrollView);
+    expect(headerRect.left - viewport.left, greaterThanOrEqualTo(10));
+    expect(viewport.right - headerRect.right, greaterThanOrEqualTo(10));
+    final rowBackgrounds = tester
+        .widgetList<AnimatedContainer>(find.descendant(
+          of: find.byType(B2bDataTableShell),
+          matching: find.byType(AnimatedContainer),
+        ))
+        .map((row) => (row.decoration as BoxDecoration?)?.color);
+    expect(rowBackgrounds, containsAll([theme.tableRowEven, theme.tableRowOdd]));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('desktop scopes the entire detail to the selected supplier',
       (tester) async {
@@ -217,6 +357,7 @@ void main() {
           body: AdminOrdersPanel(
             mobileHeaderBuilder: (search, open, progress) =>
                 AdminHomeMobileHeader(
+              sectionTitle: 'Pedidos',
               onSearch: open,
               onMessages: () {},
               onNotifications: () {},
@@ -229,8 +370,29 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
+      expect(
+          find.descendant(
+              of: find.byType(AdminHomeMobileHeader),
+              matching: find.text('Pedidos')),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(OrdersListHeading),
+              matching: find.text('Pedidos')),
+          findsNothing);
       expect(find.text('Por gestionar'), findsOneWidget);
       expect(find.byType(AdminMobileOrderSummary), findsNWidgets(2));
+      await tester.tap(find.byTooltip('Filtros de pedidos'));
+      await tester.pumpAndSettle();
+      final filters = find.byType(BottomSheet);
+      expect(find.text('Filtrar pedidos'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Pago Móvil'), findsOneWidget);
+      final done = find.descendant(
+          of: filters, matching: find.widgetWithText(FilledButton, 'Listo'));
+      await tester.ensureVisible(done);
+      await tester.tap(done);
+      await tester.pumpAndSettle();
+      expect(filters, findsNothing);
       await tester.enterText(find.byType(TextField), 'ACEITE-003');
       await tester.pumpAndSettle();
 

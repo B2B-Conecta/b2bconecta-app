@@ -2,7 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/app/theme/theme_controller.dart';
+
 import 'package:motolink_pro_app/core/layout/admin_desktop_shell.dart';
+import 'package:motolink_pro_app/core/layout/shell/admin_shell_top_bar.dart';
 import 'package:motolink_pro_app/core/layout/shell/desktop_nav_rail_preference.dart';
 import 'package:motolink_pro_app/core/layout/shell/shell_destination.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
@@ -18,6 +23,44 @@ void main() {
     await DesktopNavRailPreference.setExpanded(true);
   });
 
+  testWidgets('admin header toggles and saves the theme with one press',
+      (tester) async {
+    final controller = ThemeController.instance;
+    await controller.load();
+    addTearDown(() => controller.setMode(ThemeMode.light));
+
+    await tester.pumpWidget(ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => MaterialApp(
+        theme: buildAppTheme(),
+        darkTheme: buildAppDarkTheme(),
+        themeMode: controller.mode,
+        home: Scaffold(
+          appBar: AdminShellTopBar(
+            breadcrumbs: const [AdminShellBreadcrumb(label: 'Pedidos')],
+            profile: const ProfileModel(id: 'admin-1', role: 'administrador'),
+            unreadNotifications: 0,
+            onNotificationTap: (_) {},
+          ),
+        ),
+      ),
+    ));
+
+    final prefs = await SharedPreferences.getInstance();
+    for (final (tooltip, brightness, storedMode) in [
+      ('Activar modo oscuro', Brightness.dark, 'dark'),
+      ('Activar modo claro', Brightness.light, 'light'),
+    ]) {
+      await tester.tap(find.byTooltip(tooltip));
+      await tester.pumpAndSettle();
+      final header = tester.element(find.byType(AdminShellTopBar));
+      expect(Theme.of(header).brightness, brightness);
+      expect(prefs.getString('app_theme_mode'), storedMode);
+      expect(find.byWidgetPredicate((w) => w is PopupMenuItem<ThemeMode>),
+          findsNothing);
+    }
+  });
+
   testWidgets('admin dark rail paints selected destination in blue fill',
       (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
@@ -27,6 +70,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: buildAppDarkTheme(),
         home: AdminDesktopShell(
           selectedIndex: 0,
           onDestinationSelected: (_) {},
@@ -74,7 +118,7 @@ void main() {
       ),
     );
     expect(
-      materials.any((m) => m.color == const Color(0xFF2563EB)),
+      materials.any((m) => m.color == B2BThemeExtension.dark.sidebarActiveFill),
       isTrue,
       reason: 'Selected rail tile should use corporate blue fill',
     );

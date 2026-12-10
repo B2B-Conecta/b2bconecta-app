@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -13,16 +14,41 @@ import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/layout/aliado_bottom_nav.dart';
 import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
+import 'package:motolink_pro_app/core/layout/modal_panel_title.dart';
 import 'package:motolink_pro_app/core/layout/shell/shell_body_navigator.dart';
+import 'package:motolink_pro_app/core/widgets/b2b_header_title.dart';
 import 'package:motolink_pro_app/features/catalog/part_model.dart';
 import 'package:motolink_pro_app/features/dashboard/importer_home_dashboard.dart';
+import 'package:motolink_pro_app/features/dashboard/importer_command_palette.dart';
 import 'package:motolink_pro_app/features/dashboard/importer_recent_orders_card.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/inventory/importer_inventory_dashboard.dart';
 import 'package:motolink_pro_app/features/inventory/inventory_product_tile.dart';
 import 'package:motolink_pro_app/features/inventory/inventory_service.dart';
 import 'package:motolink_pro_app/features/inventory/importer_priority_actions.dart';
+import 'package:motolink_pro_app/features/inventory/importer_sales_explore.dart';
+import 'package:motolink_pro_app/features/inventory/importer_sales_product_sheet.dart';
+import 'package:motolink_pro_app/features/inventory/importer_sales_snapshot.dart';
 import 'package:motolink_pro_app/features/onboarding/importer_web_induction.dart';
+
+Future<void> applyInventoryStockFilter(
+  WidgetTester tester,
+  String label,
+) async {
+  await tester.tap(find.byTooltip('Filtrar productos').hitTestable());
+  await tester.pumpAndSettle();
+  final option = find.widgetWithText(ChoiceChip, label);
+  await tester.ensureVisible(option);
+  await tester.tap(option.hitTestable());
+  await tester.pumpAndSettle();
+  expect(tester.widget<ChoiceChip>(option).selected, isTrue);
+
+  final apply = find.widgetWithText(FilledButton, 'Aplicar filtros');
+  await tester.ensureVisible(apply);
+  await tester.pumpAndSettle();
+  await tester.tap(apply.hitTestable());
+  await tester.pumpAndSettle();
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -92,7 +118,7 @@ void main() {
             } else if (request.url.path.endsWith('/transaction_requests') &&
                 recentOrders.isNotEmpty) {
               body = recentOrders;
-            } else if (request.url.path.endsWith('/profiles')) {
+            } else if (request.url.path.endsWith('/rpc/get_my_profile')) {
               body = {
                 'id': 'supplier',
                 'business_name': 'Proveedor de prueba',
@@ -216,23 +242,24 @@ void main() {
     expect(find.byType(InventoryProductTile), findsWidgets);
     expect(tester.getTopLeft(find.byType(InventoryProductTile).first).dy,
         lessThan(300));
+    expect(
+      requests.where((r) => r.url.path.endsWith('/rpc/get_my_profile')),
+      hasLength(1),
+    );
+    final initialRequestCount = requests.length;
     final metricQueries = requests
         .where((r) => (r.url.queryParameters['select'] ?? '')
             .contains('stock_covers_min_order,category'))
         .length;
-    await tester.ensureVisible(find.text('Sin stock').first);
-    await tester.tap(find.text('Sin stock').first);
-    await tester.pumpAndSettle();
-    expect(
-        requests.any((r) => r.url.queryParameters['stock'] == 'lte.0'), isTrue);
+    await applyInventoryStockFilter(tester, 'Sin stock');
+    expect(requests.last.url.queryParameters['stock'], 'lte.0');
+    expect(find.widgetWithText(InputChip, 'Sin stock'), findsOneWidget);
     expect(find.text('Repuesto 0'), findsOneWidget);
     expect(find.text('Repuesto 1'), findsNothing);
 
-    final inStock = find.widgetWithText(ChoiceChip, 'Con stock');
-    await tester.ensureVisible(inStock);
-    await tester.tap(inStock);
-    await tester.pumpAndSettle();
-    expect(tester.widget<ChoiceChip>(inStock).selected, isTrue);
+    await applyInventoryStockFilter(tester, 'Con stock');
+    expect(find.widgetWithText(InputChip, 'Con stock'), findsOneWidget);
+    expect(find.widgetWithText(InputChip, 'Sin stock'), findsNothing);
     expect(requests.last.url.queryParameters['stock'], 'gt.0');
     expect(find.text('Repuesto 0'), findsNothing);
     expect(find.text('Repuesto 1'), findsOneWidget);
@@ -245,9 +272,12 @@ void main() {
     expect(
         requests.any((r) =>
             r.url.path.contains('transaction_requests') ||
-            r.url.path.contains('commission') ||
-            r.url.path.contains('/rpc/')),
+            r.url.path.contains('commission')),
         isFalse);
+    expect(
+      requests.skip(initialRequestCount).map((r) => r.url.path),
+      everyElement(endsWith('/products')),
+    );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -265,6 +295,7 @@ void main() {
           home: Scaffold(body: ImporterInventoryDashboard())));
       await tester.pumpAndSettle();
 
+      await applyInventoryStockFilter(tester, 'Con stock');
       final search = find.byType(TextField);
       final filter = find.byTooltip('Filtrar productos');
       final initialSearchTop = tester.getTopLeft(search).dy;
@@ -276,7 +307,8 @@ void main() {
       expect(compactSearchTop, lessThan(initialSearchTop - 20));
       expect(compactSearchTop, greaterThanOrEqualTo(0));
       expect(filter.hitTestable(), findsOneWidget);
-      expect(find.text('Todos').hitTestable(), findsOneWidget);
+      expect(find.widgetWithText(InputChip, 'Con stock').hitTestable(),
+          findsOneWidget);
 
       tester.widget<CustomScrollView>(list).controller!.jumpTo(0);
       await tester.pumpAndSettle();
@@ -291,11 +323,18 @@ void main() {
     await tester.pumpWidget(
         const MaterialApp(home: Scaffold(body: ImporterInventoryDashboard())));
     await tester.pumpAndSettle();
+    expect(
+      requests.where((r) => r.url.path.endsWith('/rpc/get_my_profile')),
+      hasLength(1),
+    );
     await tester.tap(find.byTooltip('Filtrar productos'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.tap(find.byType(GlassDropdownFormField<String>));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Coronas especiales').last);
+    await tester.tap(find.widgetWithText(
+      CheckedPopupMenuItem<DropdownMenuItem<String>>,
+      'Coronas especiales',
+    ));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Aplicar filtros'));
     await tester.pumpAndSettle();
@@ -303,7 +342,10 @@ void main() {
         requests.any((r) =>
             r.url.queryParameters['category'] == 'eq.Coronas especiales'),
         isTrue);
-    expect(requests.every((r) => r.method == 'GET'), isTrue);
+    expect(
+      requests.where((r) => r.method != 'GET').map((r) => r.url.path),
+      [endsWith('/rpc/get_my_profile')],
+    );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -409,7 +451,8 @@ void main() {
 
       final scroll = find.byType(CustomScrollView);
       final nav = find.byType(AliadoBottomNav);
-      final ordersTab = find.descendant(of: nav, matching: find.text('Pedidos'));
+      final ordersTab =
+          find.descendant(of: nav, matching: find.text('Pedidos'));
       final navTop = tester.getTopLeft(nav).dy;
       expect(ordersTab.hitTestable(), findsOneWidget);
       await tester.tap(find.byTooltip('Filtrar productos'));
@@ -420,16 +463,22 @@ void main() {
       await tester.tap(find.byTooltip('Cerrar filtros'));
       await tester.pumpAndSettle();
       expect(ordersTab.hitTestable(), findsOneWidget);
+      await applyInventoryStockFilter(tester, 'Con stock');
       expect(tester.getBottomRight(scroll).dy, greaterThan(navTop));
       await tester.drag(scroll, const Offset(0, -440));
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsNothing);
-      expect(find.text('Todos').hitTestable(), findsOneWidget);
+      expect(find.widgetWithText(InputChip, 'Con stock').hitTestable(),
+          findsOneWidget);
       await tester.tap(find.byTooltip('Abrir búsqueda'));
       await tester.pumpAndSettle();
       expect(find.text('SKU-1').hitTestable(), findsOneWidget);
       await tester.tap(find.byTooltip('Borrar búsqueda'));
       await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(TextButton, 'Restablecer'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(InputChip, 'Con stock'), findsNothing);
 
       final controller = tester.widget<CustomScrollView>(scroll).controller!;
       controller.jumpTo(controller.position.maxScrollExtent);
@@ -445,15 +494,19 @@ void main() {
       expect(find.text('Importar catálogo'), findsOneWidget);
       expect(find.text('Etiquetas QR'), findsOneWidget);
       expect(ordersTab.hitTestable(), findsNothing);
-      final bulk = find.text('Publicar o pausar varios');
-      await tester.scrollUntilVisible(
-        bulk,
-        120,
-        scrollable: find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.byType(Scrollable),
-        ),
+      final toolsScroll = find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(Scrollable),
       );
+      final webInventory = find.text('Abrir Inventario en la web');
+      await tester.scrollUntilVisible(webInventory, 120,
+          scrollable: toolsScroll);
+      await Scrollable.ensureVisible(tester.element(webInventory),
+          alignment: 0.5);
+      await tester.pumpAndSettle();
+      expect(webInventory.hitTestable(), findsOneWidget);
+      final bulk = find.text('Publicar o pausar varios');
+      await Scrollable.ensureVisible(tester.element(bulk), alignment: 0.5);
       await tester.pumpAndSettle();
       expect(bulk.hitTestable(), findsOneWidget);
       await tester.tap(bulk);
@@ -481,6 +534,16 @@ void main() {
       await tester.tap(find.text('Editar producto'));
       await tester.pumpAndSettle();
       expect(find.text('Fotos del producto'), findsOneWidget);
+      expect(find.text('Producto 1 de 16'), findsOneWidget);
+      Finder editNavigation(String label) => scale > 1
+          ? find.byTooltip(label).hitTestable()
+          : find.widgetWithText(TextButton, label).hitTestable();
+      await tester.tap(editNavigation('Siguiente'));
+      await tester.pumpAndSettle();
+      expect(find.text('Producto 2 de 16'), findsOneWidget);
+      await tester.tap(editNavigation('Anterior'));
+      await tester.pumpAndSettle();
+      expect(find.text('Producto 1 de 16'), findsOneWidget);
       expect(find.text('Guardar cambios').hitTestable(), findsOneWidget);
       expect(tester.getBottomRight(find.byType(ListView).last).dy,
           greaterThan(navTop));
@@ -638,6 +701,153 @@ void main() {
     expect(find.text('7 días'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('sales overlays use a compact title and dismiss independently',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 680);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const product = ImporterSalesProductStat(
+      productId: 'part',
+      name: 'Cadena DID 428',
+      units: 20,
+      revenue: 100,
+    );
+    const snapshot = ImporterSalesSnapshot(
+      ordersActive: 2,
+      ordersCount: 3,
+      ordersEntregados: 1,
+      unitsSold: 20,
+      revenueRef: 100,
+      topProducts: [product],
+    );
+
+    final overlays = <(String, void Function(BuildContext))>[
+      for (final (title, metric) in [
+        ('Pedidos en curso', ImporterSalesMetricKind.active),
+        ('Pedidos entregados', ImporterSalesMetricKind.delivered),
+        ('Unidades vendidas', ImporterSalesMetricKind.units),
+        ('Facturado', ImporterSalesMetricKind.revenue),
+      ])
+        (
+          title,
+          (context) => showImporterSalesMetricSheet(
+                context: context,
+                snapshot: snapshot,
+                kind: metric,
+              ),
+        ),
+      (
+        product.name,
+        (context) => showImporterSalesSkuSheet(
+              context: context,
+              snapshot: snapshot,
+              product: product,
+              lowRotation: false,
+            ),
+      ),
+      for (final (title, kind) in [
+        ('Poca rotación', 'low'),
+        ('Más vendidos', 'top')
+      ])
+        (
+          title,
+          (context) => showImporterSalesProductSheet(
+                context: context,
+                kind: kind,
+                days: 30,
+              ),
+        ),
+    ];
+
+    await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: const TextScaler.linear(1.6),
+        ),
+        child: child!,
+      ),
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => Column(
+            children: [
+              for (final (index, overlay) in overlays.indexed)
+                TextButton(
+                  onPressed: () => overlay.$2(context),
+                  child: Text('Abrir ${index + 1}'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ));
+
+    final sheet = find.byType(BottomSheet);
+    final heading = find.byType(ModalPanelTitle);
+    for (final (index, overlay) in overlays.indexed) {
+      await tester.tap(find.text('Abrir ${index + 1}'));
+      await tester.pumpAndSettle();
+      expect(find.descendant(of: sheet, matching: heading), findsOneWidget);
+      expect(find.descendant(of: heading, matching: find.text(overlay.$1)),
+          findsOneWidget);
+      expect(find.descendant(of: sheet, matching: find.byType(B2bHeaderTitle)),
+          findsNothing);
+      await tester.tap(find.byTooltip('Cerrar').hitTestable());
+      await tester.pumpAndSettle();
+      expect(sheet, findsNothing);
+      expect(tester.takeException(), isNull, reason: overlay.$1);
+    }
+  });
+
+  testWidgets('mobile search sheet fits shortcuts and scrolls above keyboard',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    rows = List.generate(12, product);
+    final keyboardInset = ValueNotifier(0.0);
+    addTearDown(keyboardInset.dispose);
+    await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => ValueListenableBuilder(
+        valueListenable: keyboardInset,
+        builder: (context, bottom, _) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(viewInsets: EdgeInsets.only(bottom: bottom)),
+          child: child!,
+        ),
+      ),
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showImporterCommandPalette(context),
+            child: const Text('Abrir buscador'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Abrir buscador'));
+    await tester.pumpAndSettle();
+    final sheet = find.byType(BottomSheet);
+    expect(find.text('Comisiones por pagar').hitTestable(), findsOneWidget);
+    expect(tester.getSize(sheet).height, lessThan(310));
+
+    keyboardInset.value = 450;
+    await tester.enterText(find.byType(TextField), 'Repuesto');
+    await tester.pump(const Duration(milliseconds: 240));
+    await tester.pumpAndSettle();
+    final resultScroll = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byType(Scrollable),
+    );
+    expect(tester.state<ScrollableState>(resultScroll).position.maxScrollExtent,
+        greaterThan(0));
+    await tester.scrollUntilVisible(find.text('Repuesto 4'), 100,
+        scrollable: resultScroll);
+    expect(find.text('Repuesto 4').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('floating wholesale nav keeps destinations and orders badge',

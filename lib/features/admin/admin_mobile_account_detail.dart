@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/admin_glass_menu.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/core/widgets/aliado_home_header.dart';
@@ -53,14 +54,15 @@ class AdminMobileAccountDetail extends StatelessWidget {
                           fontWeight: FontWeight.w800)))),
         ]),
         actions: [
-          PopupMenuButton<String>(
+          AdminGlassMenu.icon(
             tooltip: 'Acciones de cuenta',
+            enabled: actions.isNotEmpty,
             icon: const LucideIcon(LucideGlyph.ellipsis,
                 size: 23, color: Colors.white),
-            onSelected: (action) => actions[action]?.call(),
-            itemBuilder: (_) => [
-              for (final action in actions.keys)
-                PopupMenuItem(value: action, child: Text(action))
+            menuChildren: [
+              for (final action in actions.entries)
+                MenuItemButton(
+                    onPressed: action.value, child: Text(action.key)),
             ],
           ),
         ],

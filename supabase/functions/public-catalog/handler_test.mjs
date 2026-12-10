@@ -6,7 +6,7 @@ const row = (n = 1) => ({
   id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, name: 'Producto ' + n,
   is_active: true, stock_covers_min_order: true, price_usd: 52, sale_price_usd: 48, stock: 100, owner_id: 'private',
   image_url: PRODUCTION_ORIGIN + '/storage/v1/object/public/product-images/owner/product.jpg', min_order_qty: 5,
-  profiles: { business_name: 'Proveedor ' + n % 4, role: 'importador', account_access_status: 'active', deactivated_at: null, rif: 'private', phone: 'private' },
+  profiles: { business_name: 'Proveedor ' + n % 4, role: 'importador', account_access_status: 'active', deactivated_at: null, catalog_publish_as_platform: false, rif: 'private', phone: 'private' },
 });
 const options = { projectUrl: PRODUCTION_ORIGIN, publicKeys: ['public-test'], secretKey: 'server-test' };
 const request = (extra = '') => new Request('https://example.test/public-catalog' + extra, { headers: { apikey: 'public-test' } });
@@ -20,6 +20,15 @@ test('inactive, unavailable, pending or deactivated suppliers never enter the sa
   for (const bad of [{ is_active: false }, { stock_covers_min_order: false }, { profiles: { ...row().profiles, account_access_status: 'pending_review' } }, { profiles: { ...row().profiles, deactivated_at: '2026-01-01' } }, { profiles: { ...row().profiles, role: 'aliado' } }, { image_url: 'https://kdrccmqcrruixuworlmz.supabase.co/storage/v1/object/public/product-images/a.jpg' }]) {
     assert.equal(projectPublicProduct({ ...row(), ...bad }), null);
   }
+});
+test('platform catalog suppliers appear as B2B Conecta without leaking internals', () => {
+  const p = projectPublicProduct({
+    ...row(),
+    source_supplier_name: 'Origen interno',
+    profiles: { ...row().profiles, catalog_publish_as_platform: true, business_name: 'Mayorista Real C.A.' },
+  });
+  assert.equal(p.supplier, 'B2B Conecta');
+  assert.doesNotMatch(JSON.stringify(p), /Mayorista Real|Origen interno|source_supplier/);
 });
 test('sample is capped at 12 distinct names and includes multiple providers', () => {
   const rows = Array.from({length:30}, (_,i) => row(i + 1));

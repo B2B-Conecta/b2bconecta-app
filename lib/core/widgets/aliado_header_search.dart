@@ -10,6 +10,7 @@ class AliadoHeaderSearch extends StatelessWidget {
     required this.hint,
     required this.onSearch,
     this.onFilters,
+    this.filterButtonBuilder,
     this.autofocus = false,
     this.focusNode,
     this.onClear,
@@ -26,6 +27,7 @@ class AliadoHeaderSearch extends StatelessWidget {
     required this.searchLabel,
   })  : controller = null,
         onFilters = null,
+        filterButtonBuilder = null,
         autofocus = false,
         focusNode = null,
         onClear = null,
@@ -39,6 +41,7 @@ class AliadoHeaderSearch extends StatelessWidget {
   final String hint;
   final VoidCallback onSearch;
   final VoidCallback? onFilters;
+  final Widget Function(Widget button)? filterButtonBuilder;
   final bool autofocus;
   final FocusNode? focusNode;
   final VoidCallback? onClear;
@@ -58,44 +61,52 @@ class AliadoHeaderSearch extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       borderSide: BorderSide.none,
     );
+    final field = TextField(
+      controller: controller,
+      focusNode: focusNode,
+      autofocus: autofocus,
+      readOnly: _opensSearchRoute,
+      canRequestFocus: !_opensSearchRoute,
+      onTap: _opensSearchRoute ? onSearch : null,
+      textInputAction: TextInputAction.search,
+      onChanged: onChanged,
+      onSubmitted: (_) => onSearch(),
+      textAlignVertical: TextAlignVertical.center,
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: TextStyle(color: muted, fontSize: 14),
+        prefixIcon: IconButton(
+          tooltip: searchLabel,
+          onPressed: onSearch,
+          icon: LucideIcon(LucideGlyph.search, size: 19, color: muted),
+        ),
+        suffixIcon: _searchActions(muted),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(vertical: 9),
+        filled: true,
+        fillColor: dark ? theme.colorScheme.surface : Colors.white,
+        border: outline,
+        enabledBorder: outline,
+        focusedBorder: outline.copyWith(
+          borderSide: BorderSide(color: theme.colorScheme.primary),
+        ),
+      ),
+    );
     return Padding(
       padding: AliadoHeaderMetrics.searchPadding,
-      child: TextField(
-        controller: controller,
-        focusNode: focusNode,
-        autofocus: autofocus,
-        readOnly: _opensSearchRoute,
-        canRequestFocus: !_opensSearchRoute,
-        onTap: _opensSearchRoute ? onSearch : null,
-        textInputAction: TextInputAction.search,
-        onChanged: onChanged,
-        onSubmitted: (_) => onSearch(),
-        textAlignVertical: TextAlignVertical.center,
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle: TextStyle(color: muted, fontSize: 14),
-          prefixIcon: IconButton(
-            tooltip: searchLabel,
-            onPressed: onSearch,
-            icon: LucideIcon(LucideGlyph.search, size: 19, color: muted),
-          ),
-          suffixIcon: _searchActions(muted),
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(vertical: 9),
-          filled: true,
-          fillColor: dark ? theme.colorScheme.surface : Colors.white,
-          border: outline,
-          enabledBorder: outline,
-          focusedBorder: outline.copyWith(
-            borderSide: BorderSide(color: theme.colorScheme.primary),
-          ),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: SizedBox(
+          width: double.infinity,
+          height: AliadoHeaderMetrics.searchFieldHeight(context),
+          child: field,
         ),
       ),
     );
   }
 
   Widget? _searchActions(Color muted) {
-    final filters = onFilters == null
+    final filterButton = onFilters == null
         ? null
         : Padding(
             padding: const EdgeInsets.only(right: 4),
@@ -128,6 +139,9 @@ class AliadoHeaderSearch extends StatelessWidget {
               ),
             ),
           );
+    final filters = filterButton == null
+        ? null
+        : filterButtonBuilder?.call(filterButton) ?? filterButton;
     final clear = onClear;
     if (clear == null) return filters;
     return ValueListenableBuilder<TextEditingValue>(

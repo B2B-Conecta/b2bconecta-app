@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
@@ -409,7 +410,7 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
               ),
             )
           else if (puedeCambiarMetodo)
-            DropdownButtonFormField<String>(
+            GlassDropdownFormField<String>(
               value: _metodoSeleccionado,
               decoration: const InputDecoration(
                 border: OutlineInputBorder(),

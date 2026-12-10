@@ -9,6 +9,8 @@ import 'package:motolink_pro_app/core/widgets/aliado_branded_header.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_header_search.dart';
 import 'package:motolink_pro_app/core/widgets/bcv_rate_badge.dart';
 import 'package:motolink_pro_app/core/widgets/ios_chrome.dart';
+import 'package:motolink_pro_app/core/widgets/importer_mobile_header.dart';
+import 'package:motolink_pro_app/features/admin/admin_home_mobile.dart';
 import 'package:motolink_pro_app/features/catalog/aliado_catalog_branded_header.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 
@@ -99,6 +101,31 @@ void main() {
           closeTo(expanded, .1));
       expect(tester.getRect(find.byType(TextField)), searchRect);
       expect(tester.getRect(find.byType(BcvRateBadge)), bcv);
+      await pump(Column(children: [
+        ImporterMobileHeader(
+          profile: const ProfileModel(id: 'supplier', role: 'importador'),
+          collapseProgress: 0,
+          search: AliadoHeaderSearch.launcher(
+            hint: 'Buscar pedidos, SKU o tienda…',
+            searchLabel: 'Abrir búsqueda',
+            onSearch: () {},
+          ),
+        ),
+        const Expanded(child: SizedBox()),
+      ]));
+      expect(tester.getRect(find.byType(TextField)), searchRect);
+      await pump(Column(children: [
+        AdminHomeMobileHeader(
+          collapseProgress: 0,
+          onSearch: () {},
+          onMessages: () {},
+          onNotifications: () {},
+          unreadMessages: 0,
+          unreadNotifications: 0,
+        ),
+        const Expanded(child: SizedBox()),
+      ]));
+      expect(tester.getRect(find.byType(TextField)), searchRect);
       await pump(Column(children: [
         staticHeader(withSearch: true, progress: 1),
         const Expanded(child: SizedBox())

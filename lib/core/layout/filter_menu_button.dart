@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 
+import 'admin_glass_menu.dart' show anchoredMenuScreenInset;
+
 /// Botón de filtro tipo «píldora» que abre un menú desplegable (uso en web/escritorio).
 class FilterMenuButton extends StatelessWidget {
   const FilterMenuButton({
@@ -29,23 +31,34 @@ class FilterMenuButton extends StatelessWidget {
     final theme = B2BThemeExtension.of(context);
     return MenuAnchor(
       alignmentOffset: const Offset(0, 6),
-      style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(theme.dialogSurface),
-        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        elevation: const WidgetStatePropertyAll(6),
-        shadowColor:
-            WidgetStatePropertyAll(theme.textPrimary.withOpacity(0.18)),
-        padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(vertical: 6),
+      style: const MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(Colors.transparent),
+        surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
+        elevation: WidgetStatePropertyAll(0),
+        padding: WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: anchoredMenuScreenInset),
         ),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(
+      ),
+      menuChildren: [
+        Material(
+          color: theme.dialogSurface,
+          surfaceTintColor: Colors.transparent,
+          elevation: 6,
+          shadowColor: theme.textPrimary.withOpacity(0.18),
+          shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(color: theme.border),
           ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: menuChildren,
+            ),
+          ),
         ),
-      ),
-      menuChildren: menuChildren,
+      ],
       builder: (context, controller, _) => FilterPillButton(
         icon: icon,
         label: label,

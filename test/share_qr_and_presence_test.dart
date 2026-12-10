@@ -140,6 +140,7 @@ void main() {
     tester.view.physicalSize = const Size(1000, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final rows = [
       for (var i = 0; i < 25; i++)
         AdminUserPresenceRow(
@@ -164,14 +165,21 @@ void main() {
     expect(find.text('Cuenta 0'), findsOneWidget);
     expect(find.text('Cuenta 9'), findsOneWidget);
     expect(find.text('Cuenta 10'), findsNothing);
-    expect(find.text('1–10 de 25'), findsOneWidget);
+    expect(find.text('Mostrando 1–10 de 25'), findsOneWidget);
 
     await tester.tap(find.text('20'));
     await tester.pump();
 
     expect(find.text('Cuenta 19'), findsOneWidget);
     expect(find.text('Cuenta 20'), findsNothing);
-    expect(find.text('1–20 de 25'), findsOneWidget);
+    expect(find.text('Mostrando 1–20 de 25'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Siguiente'));
+    await tester.pump();
+    expect(find.text('Cuenta 19'), findsNothing);
+    expect(find.text('Cuenta 20'), findsOneWidget);
+    expect(find.text('Cuenta 24'), findsOneWidget);
+    expect(find.text('Mostrando 21–25 de 25'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

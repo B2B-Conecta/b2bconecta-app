@@ -1,12 +1,14 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/layout/aliado_bottom_nav.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/admin/admin_home_mobile.dart';
 import 'package:motolink_pro_app/features/admin/admin_mobile_account_detail.dart';
@@ -24,6 +26,7 @@ void main() {
       'id': pendingId,
       'business_name': 'Moto Repuestos Centro',
       'email': 'centro@example.test',
+      'phone': '+58 4120000000',
       'rif': 'J-12345678-9',
       'ciudad': 'Maracay',
       'role': 'aliado',
@@ -100,6 +103,16 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(MainShellTabController.unregister);
+      final copiedValues = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copiedValues.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      });
+      addTearDown(() =>
+          messenger.setMockMethodCallHandler(SystemChannels.platform, null));
 
       await tester.pumpWidget(MaterialApp(
         theme: buildAppTheme(),
@@ -157,11 +170,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(search.hitTestable(), findsOneWidget);
 
-      await tester.tap(find.text('Invitar').hitTestable());
+      await tester.tap(find.byTooltip('Filtros de cuentas').hitTestable());
+      await tester.pumpAndSettle();
+      final viewAccounts = find.text('Ver cuentas');
+      await tester.ensureVisible(viewAccounts);
       await tester.pumpAndSettle();
       expect(
-          find.text('Crear / Invitar usuario').hitTestable(), findsOneWidget);
-      Navigator.of(tester.element(find.text('Crear / Invitar usuario'))).pop();
+          tester.getBottomLeft(find.byType(BottomSheet)).dy -
+              tester.getBottomLeft(viewAccounts).dy,
+          lessThan(50));
+      await tester.tap(viewAccounts.hitTestable());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Invitar').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Invitar usuario').hitTestable(), findsOneWidget);
+      expect(find.byType(AdminMobileSheetTitle), findsOneWidget);
+      await tester.tap(find.byTooltip('Cerrar').hitTestable());
       await tester.pumpAndSettle();
 
       await tester.enterText(search, 'J-12345678-9');
@@ -170,6 +195,20 @@ void main() {
       await tester.tap(find.text('Moto Repuestos Centro').hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('Detalle de cuenta'), findsOneWidget);
+      await tester.tap(find.text('Datos de la cuenta').hitTestable());
+      await tester.pumpAndSettle();
+      for (final field in ['Correo', 'Teléfono']) {
+        await tester.tap(find.byTooltip('Copiar $field').hitTestable());
+        await tester.pumpAndSettle();
+        expect(find.text('$field copiado'), findsOneWidget);
+      }
+      expect(copiedValues, ['centro@example.test', '+58 4120000000']);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text('Teléfono copiado'), findsNothing);
+      Navigator.of(tester.element(find.text('Datos de la cuenta').last)).pop();
+      await tester.pumpAndSettle();
+
       final detailScroll = find.descendant(
         of: find.byType(AdminMobileAccountDetail),
         matching: find.byType(Scrollable),
@@ -222,6 +261,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Registro de actividad'), findsOneWidget);
       expect(find.text('Taller Suspendido'), findsNothing);
+      await tester.tap(find.text('Presencia').hitTestable());
+      await tester.pumpAndSettle();
+      expect(
+          find.byTooltip('Actualizar presencia').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Auditoría').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Registro de actividad'), findsOneWidget);
       await tester.tap(find.text('Últimos 7 días').hitTestable());
       await tester.pumpAndSettle();
       await tester.tap(find.text('Últimos 30 días').hitTestable());

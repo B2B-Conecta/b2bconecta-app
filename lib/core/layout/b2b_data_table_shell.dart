@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -15,6 +16,7 @@ class B2bDataTableShell extends StatelessWidget {
     this.rows = const <Widget>[],
     this.footer,
     this.padding = const EdgeInsets.all(16),
+    this.showFrame = true,
     this.empty,
     this.rowsBusy = false,
   });
@@ -29,12 +31,16 @@ class B2bDataTableShell extends StatelessWidget {
   final Widget? empty;
   final EdgeInsetsGeometry padding;
 
+  /// Frames the whole section. Otherwise only the table gets the shadow.
+  final bool showFrame;
+
   /// Atenúa las filas + barra de progreso al paginar (fetch remoto).
   final bool rowsBusy;
 
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
+    final shadow = B2BThemeExtension.cardShadowOf(context);
     final tableBody = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -58,6 +64,16 @@ class B2bDataTableShell extends StatelessWidget {
           ),
       ],
     );
+    const tableRadius = BorderRadius.all(Radius.circular(12));
+    final table = Material(
+      color: theme.tableRowEven,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: tableRadius,
+        side: BorderSide(color: theme.borderSubtle),
+      ),
+      child: tableBody,
+    );
     final body = child ??
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -66,15 +82,16 @@ class B2bDataTableShell extends StatelessWidget {
               toolbar!,
               const SizedBox(height: 12),
             ],
-            Material(
-              color: theme.tableRowEven,
-              clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: theme.borderSubtle),
+            if (showFrame)
+              table
+            else
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: tableRadius,
+                  boxShadow: shadow,
+                ),
+                child: table,
               ),
-              child: tableBody,
-            ),
             if (footer != null) ...[
               const SizedBox(height: 8),
               footer!,
@@ -82,22 +99,17 @@ class B2bDataTableShell extends StatelessWidget {
           ],
         );
 
+    final content = Padding(padding: padding, child: body);
+    if (!showFrame) return content;
+
     return DecoratedBox(
       decoration: BoxDecoration(
         color: theme.surfaceCard,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: theme.borderSubtle),
-        boxShadow: [
-          BoxShadow(
-            color: theme.textPrimary.withOpacity(
-              Theme.of(context).brightness == Brightness.dark ? 0.28 : 0.06,
-            ),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+        boxShadow: shadow,
       ),
-      child: Padding(padding: padding, child: body),
+      child: content,
     );
   }
 }
@@ -457,14 +469,8 @@ class B2bDataRowActionsMenu extends StatelessWidget {
         ),
       );
     }
-    return PopupMenuButton<String>(
+    return GlassPopupMenuButton<String>(
       tooltip: tooltip,
-      offset: const Offset(0, 8),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: theme.borderStrong),
-      ),
-      color: theme.dialogSurface,
       onSelected: onSelected,
       itemBuilder: (context) => [
         for (final a in actions)

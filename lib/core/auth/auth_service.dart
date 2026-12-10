@@ -121,6 +121,15 @@ class AuthService {
     );
   }
 
+  /// Error de reautenticación al cambiar la contraseña con sesión activa.
+  static String mapPasswordChangeError(AuthException error) {
+    final mapped = mapAuthErrorMessage(error.message, code: error.code);
+    if (mapped == 'Correo o contraseña incorrectos.') {
+      return 'La contraseña actual es incorrecta.';
+    }
+    return mapped;
+  }
+
   /// Mensajes legibles para [AuthException.message] y respuestas genéricas.
   ///
   /// [kind] evita mostrar copy de «recuperación» en confirmación de registro.
@@ -156,12 +165,12 @@ class AuthService {
       return 'El registro está deshabilitado en este momento.';
     }
     if (m.contains('code verifier')) {
-      final effective = pendingPasswordRecovery ||
-              kind == AuthCallbackKind.recovery
-          ? AuthCallbackKind.recovery
-          : kind == AuthCallbackKind.signup
-              ? AuthCallbackKind.signup
-              : AuthCallbackKind.other;
+      final effective =
+          pendingPasswordRecovery || kind == AuthCallbackKind.recovery
+              ? AuthCallbackKind.recovery
+              : kind == AuthCallbackKind.signup
+                  ? AuthCallbackKind.signup
+                  : AuthCallbackKind.other;
       return switch (effective) {
         AuthCallbackKind.recovery =>
           'Abre el enlace en el mismo navegador (y sitio) donde solicitaste '

@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
@@ -662,7 +663,7 @@ class _ImporterCarrierFormState extends State<_ImporterCarrierForm> {
           ),
         ],
         const SizedBox(height: 16),
-        DropdownButtonFormField<String>(
+        GlassDropdownFormField<String>(
           value: _etaKey,
           decoration: _fieldDecoration(label: 'Tiempo estimado'),
           items: [

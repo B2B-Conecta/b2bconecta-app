@@ -7,7 +7,7 @@ import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/utils/bcv_base_price.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_branded_header.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_home_header.dart';
-import 'package:motolink_pro_app/core/widgets/aliado_header_metrics.dart';
+import 'package:motolink_pro_app/core/widgets/aliado_header_search.dart';
 import 'package:motolink_pro_app/core/widgets/bandeja_sheet.dart';
 import 'package:motolink_pro_app/core/widgets/bcv_rate_badge.dart';
 import 'package:motolink_pro_app/core/widgets/ios_chrome.dart';
@@ -122,76 +122,15 @@ class CatalogCollapsingSearchField extends StatelessWidget {
   final bool autofocus;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final muted =
-        dark ? theme.colorScheme.onSurfaceVariant : const Color(0xFF64748B);
-    final outline = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(20),
-      borderSide: BorderSide.none,
-    );
-    return Padding(
-      padding: AliadoHeaderMetrics.searchPadding,
-      child: TextField(
+  Widget build(BuildContext context) => AliadoHeaderSearch(
         controller: controller,
+        hint: 'Buscar repuestos, bujías, cauchos…',
         autofocus: autofocus,
-        textInputAction: TextInputAction.search,
-        onSubmitted: (_) => onSubmitted(),
-        textAlignVertical: TextAlignVertical.center,
-        decoration: InputDecoration(
-          hintText: 'Buscar repuestos, bujías, cauchos…',
-          hintStyle: TextStyle(color: muted, fontSize: 14),
-          prefixIcon: IconButton(
-            tooltip: 'Buscar en el catálogo',
-            onPressed: onSubmitted,
-            icon: LucideIcon(LucideGlyph.search, size: 19, color: muted),
-          ),
-          suffixIcon: Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: RetailerTourTarget(
-              child: IconButton(
-                tooltip: 'Filtros del catálogo',
-                onPressed: onOpenFilters,
-                style: IconButton.styleFrom(
-                  minimumSize: const Size.square(44),
-                  padding: EdgeInsets.zero,
-                  foregroundColor: AliadoBrandedHeader.filterBlue,
-                ),
-                icon: Badge(
-                  isLabelVisible: filterBadge > 0,
-                  label: Text('$filterBadge'),
-                  backgroundColor: AppColors.brandAccent,
-                  child: const SizedBox.square(
-                    dimension: 32,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AliadoBrandedHeader.filterBlue,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: LucideIcon(LucideGlyph.slidersHorizontal,
-                            size: 17, color: Colors.white),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          isDense: true,
-          contentPadding: const EdgeInsets.symmetric(vertical: 9),
-          filled: true,
-          fillColor: dark ? theme.colorScheme.surface : Colors.white,
-          border: outline,
-          enabledBorder: outline,
-          focusedBorder: outline.copyWith(
-            borderSide: BorderSide(color: theme.colorScheme.primary),
-          ),
-        ),
-      ),
-    );
-  }
+        onSearch: onSubmitted,
+        onFilters: onOpenFilters,
+        filterCount: filterBadge,
+        filterButtonBuilder: (button) => RetailerTourTarget(child: button),
+      );
 }
 
 class _CatalogIdentity extends StatelessWidget {

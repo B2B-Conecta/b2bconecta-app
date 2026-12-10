@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
@@ -681,7 +682,7 @@ class _ImporterPickupLocationDialogState
 
   Widget _estadoField() {
     final actual = _estado.text.trim();
-    return DropdownButtonFormField<String>(
+    return GlassDropdownFormField<String>(
       value: actual.isEmpty ? null : actual,
       isExpanded: true,
       decoration: _field(label: 'Estado', icon: Icons.map_outlined),

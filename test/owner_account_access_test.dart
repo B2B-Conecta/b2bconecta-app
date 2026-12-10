@@ -203,7 +203,7 @@ void main() {
           accountAccessStatus: AccountAccessStatus.active,
           deactivatedAt: DateTime.utc(2026, 8, 1),
         ),
-        'Eliminada',
+        'Dada de baja',
       );
       expect(
         OwnerAccountRules.statusLabelEs(

@@ -24,6 +24,8 @@ if grep -qE '127\.0\.0\.1|localhost:54321' "$ROOT_DIR/.env"; then
   exit 1
 fi
 
+bash "$ROOT_DIR/scripts/assert_client_env_safe.sh" "$ROOT_DIR/.env"
+
 if [[ "${CLEAN:-0}" == "1" ]]; then
   echo "Limpiando artefactos previos (CLEAN=1)..."
   flutter clean

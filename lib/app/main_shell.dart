@@ -79,6 +79,7 @@ import 'package:motolink_pro_app/features/kyc/entrepreneur_documents_section.dar
 import 'package:motolink_pro_app/features/kyc/profile_kyc_documents_section.dart';
 import 'package:motolink_pro_app/features/onboarding/entrepreneur_retailer.dart';
 import 'package:motolink_pro_app/features/profile/profile_b2b_form.dart';
+import 'package:motolink_pro_app/features/profile/profile_desktop_tab_header.dart';
 import 'package:motolink_pro_app/features/profile/account_settings_screen.dart';
 import 'package:motolink_pro_app/features/admin/admin_settings_hub.dart';
 import 'package:motolink_pro_app/features/admin/admin_settings_tab.dart';
@@ -513,6 +514,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       case ShellUserMenuAction.profile:
         if (widget.homeRole == AppHomeRole.importador) {
           _openImporterProfile();
+        } else if (widget.homeRole == AppHomeRole.aliado) {
+          _openAliadoProfileTab();
         } else {
           _openAdminProfile();
         }
@@ -778,6 +781,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         mobileHeaderBuilder: mobileHomeHeader == null
             ? null
             : (search, openSearch, progress) => AdminHomeMobileHeader(
+                  sectionTitle: 'Pedidos',
                   search: search,
                   onSearch: openSearch,
                   searchLabel: 'Abrir búsqueda de pedidos',
@@ -807,7 +811,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           setState(() => _adminReportsSection = section);
         },
       ),
-      AdminOrderRatingsPanel(mobile: mobileHomeHeader != null, onMobileBack: _leaveAdminMoreDestination),
+      AdminOrderRatingsPanel(
+        mobile: mobileHomeHeader != null,
+        onMobileBack: _leaveAdminMoreDestination,
+      ),
       AdminCommissionSettlementsPanel(viewerRole: _profile.role, mobile: mobileHomeHeader != null),
       AdminUsersHubPanel(
         viewer: _profile,
@@ -1123,6 +1130,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           primaryIndices: _adminPrimaryIndices,
           onSelect: _onAdminDestinationSelected,
           onOpenAccountMenu: () => _openAccountSettings(showOverview: true),
+          onSignOut: AuthService.signOut,
           navBadges: _adminShellBadges,
           resolveNavBadge: _adminShellBadges?.badgeFor,
         ),
@@ -1434,11 +1442,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 onOpenSettings: _openAccountSettings,
                 onOpenProfile: onOpenProfile ??
                     (role == AppHomeRole.aliado ? _openAliadoProfileTab : null),
-                onOpenNotificationPrefs: role == AppHomeRole.aliado
-                    ? _openAliadoProfileTab
-                    : (role == AppHomeRole.importador
+                onOpenNotificationPrefs:
+                    role == AppHomeRole.aliado || role == AppHomeRole.importador
                         ? _openNotificationPrefs
-                        : null),
+                        : null,
                 onSignOut: AuthService.signOut,
                 railBadgeLabel: railBadgeLabel,
                 trailingActions: trailingActions,
@@ -1449,7 +1456,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 onOpenGlobalSearch: onOpenGlobalSearch,
                 navBadges: navBadges,
                 resolveNavBadge: resolveNavBadge,
-                accountOpensMenu: accountOpensMenu,
+                accountOpensMenu: accountOpensMenu ||
+                    role == AppHomeRole.aliado ||
+                    role == AppHomeRole.importador,
                 shellSearch: shellSearch,
                 importerAccountMenu: role == AppHomeRole.importador,
                 searchHint: role == AppHomeRole.importador
@@ -2232,6 +2241,13 @@ class _ProfileTabState extends State<_ProfileTab>
       const Tab(text: 'Seguridad', height: 42),
     ];
 
+    final desktopTabs = <({String label, LucideGlyph icon})>[
+      (label: 'Datos del Perfil', icon: LucideGlyph.user),
+      if (_isAliado) (label: 'Verificación KYC', icon: LucideGlyph.userCheck),
+      (label: 'Alertas', icon: LucideGlyph.bell),
+      (label: 'Seguridad', icon: LucideGlyph.shieldCheck),
+    ];
+
     final profileBody = SafeArea(
       top: profileHeader == null && !widget.embedInDesktopShell,
       bottom: widget.embedInDesktopShell ||
@@ -2239,50 +2255,56 @@ class _ProfileTabState extends State<_ProfileTab>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              widget.embedInDesktopShell ? 0 : 20,
-              widget.embedInDesktopShell ? 0 : 4,
-              widget.embedInDesktopShell ? 0 : 20,
-              0,
-            ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: theme.surfaceSubtle,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: theme.borderSubtle),
+          if (widget.embedInDesktopShell)
+            ProfileDesktopTabHeader(
+              controller: _profileTabs,
+              tabs: desktopTabs,
+            )
+          else
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                widget.embedInDesktopShell ? 0 : 20,
+                widget.embedInDesktopShell ? 0 : 4,
+                widget.embedInDesktopShell ? 0 : 20,
+                0,
               ),
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: SizedBox(
-                  height: 42,
-                  child: TabBar(
-                    controller: _profileTabs,
-                    isScrollable: true,
-                    tabAlignment: TabAlignment.center,
-                    labelColor: theme.surfaceCard,
-                    unselectedLabelColor: theme.textPrimary,
-                    indicatorSize: TabBarIndicatorSize.tab,
-                    indicator: BoxDecoration(
-                      color: theme.brand,
-                      borderRadius: BorderRadius.circular(10),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: theme.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: theme.borderSubtle),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: SizedBox(
+                    height: 42,
+                    child: TabBar(
+                      controller: _profileTabs,
+                      isScrollable: true,
+                      tabAlignment: TabAlignment.center,
+                      labelColor: theme.surfaceCard,
+                      unselectedLabelColor: theme.textPrimary,
+                      indicatorSize: TabBarIndicatorSize.tab,
+                      indicator: BoxDecoration(
+                        color: theme.brand,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      dividerColor: theme.borderSubtle.withOpacity(0),
+                      labelStyle: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                      unselectedLabelStyle: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                      splashBorderRadius: BorderRadius.circular(10),
+                      tabs: tabs,
                     ),
-                    dividerColor: theme.borderSubtle.withOpacity(0),
-                    labelStyle: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                    ),
-                    unselectedLabelStyle: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                    ),
-                    splashBorderRadius: BorderRadius.circular(10),
-                    tabs: tabs,
                   ),
                 ),
               ),
             ),
-          ),
           const SizedBox(height: 12),
           Expanded(
             child: TabBarView(

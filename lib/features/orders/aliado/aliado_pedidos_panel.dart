@@ -121,13 +121,23 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
   }
 
   void _prepareAliadoFiltersForNotificationDeepLink() {
+    final fromChat = MainShellTabController.peekPendingOpenOrderFromChat();
+    if (fromChat && _searchCtrl.text.isNotEmpty) {
+      _searchCtrl.clear();
+    }
     final notifType = MainShellTabController.peekPendingNotificationType();
     final pending = MainShellTabController.peekPendingNotificationRelatedId();
     final match = pending == null
         ? null
         : findTransactionForNotificationRelatedId(_rows, pending);
-    if (notifType == null && match == null) return;
+    if (notifType == null && match == null && !fromChat) return;
     setState(() {
+      if (fromChat) {
+        _creditOnly = false;
+        _replacementOnly = false;
+        _dateFrom = null;
+        _dateTo = null;
+      }
       if (notifType == 'morosidad') {
         _morosoOnly = true;
         _pendingOnly = false;
@@ -150,6 +160,22 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
     });
   }
 
+  void _reportMissingChatOrderIfNeeded() {
+    if (!MainShellTabController.peekPendingOpenOrderFromChat()) return;
+    if (_loading) return;
+    if (MainShellTabController.peekPendingNotificationRelatedId() == null) {
+      MainShellTabController.consumePendingOpenOrderFromChat();
+      return;
+    }
+    if (_tryApplyExpandFromPendingNotification()) {
+      MainShellTabController.consumePendingOpenOrderFromChat();
+      return;
+    }
+    MainShellTabController.consumePendingOpenOrderFromChat();
+    MainShellTabController.consumePendingNotificationRelatedId();
+    showOrderChatNotice(orderChatUnavailableMessage);
+  }
+
   bool _tryApplyExpandFromPendingNotification() {
     final pending = MainShellTabController.peekPendingNotificationRelatedId();
     if (pending == null) return false;
@@ -163,6 +189,9 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
     if (match == null) return false;
     final openChat = MainShellTabController.consumePendingOpenOrderChat();
     MainShellTabController.consumePendingNotificationRelatedId();
+    if (MainShellTabController.peekPendingOpenOrderFromChat()) {
+      MainShellTabController.consumePendingOpenOrderFromChat();
+    }
     setState(() => _expandedRequestId = match.id);
     if (openChat) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -206,6 +235,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
         _loading = false;
       });
       _tryExpandFromPendingNotification();
+      _reportMissingChatOrderIfNeeded();
     } catch (e) {
       if (!mounted) return;
       setState(() {

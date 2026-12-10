@@ -5,6 +5,8 @@ import 'package:motolink_pro_app/core/widgets/ios_chrome.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'app_breakpoints.dart';
 
+const double anchoredMenuScreenInset = 12;
+
 class AdminGlassMenu extends StatelessWidget {
   const AdminGlassMenu({
     super.key,
@@ -44,10 +46,12 @@ class AdminGlassMenu extends StatelessWidget {
         backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
         elevation: const WidgetStatePropertyAll(0),
-        padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: anchoredMenuScreenInset),
+        ),
       ),
       menuChildren: [
-        _GlassMenuSurface(
+        GlassMenuSurface(
           alignment: alignment,
           child: maxContentHeight == null
               ? _menuContent()
@@ -71,8 +75,13 @@ class AdminGlassMenu extends StatelessWidget {
       );
 }
 
-class _GlassMenuSurface extends StatelessWidget {
-  const _GlassMenuSurface({required this.child, required this.alignment});
+/// Shared appearance and entrance for anchored menus across the app.
+class GlassMenuSurface extends StatelessWidget {
+  const GlassMenuSurface({
+    super.key,
+    required this.child,
+    required this.alignment,
+  });
 
   final Widget child;
   final AlignmentGeometry alignment;

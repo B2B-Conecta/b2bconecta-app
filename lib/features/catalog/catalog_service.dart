@@ -36,7 +36,7 @@ class CatalogService {
             .order('name')
             .order('id')
             .range(offset, offset + limit - 1);
-        final parts = rows.map(PartModel.fromJson).toList();
+        final parts = rows.map(_partFromCatalogRow).toList();
         return applyPromoDiscountsToParts(
             parts, await fetchActivePromoProductDiscounts());
       });
@@ -51,7 +51,7 @@ class CatalogService {
         .order('id')
         .limit(40));
     final products = collapseProductVariants(
-        rows.map((row) => PartModel.fromJson(row)).toList());
+        rows.map(_partFromCatalogRow).toList());
     return applyPromoDiscountsToParts(
         products, await fetchActivePromoProductDiscounts());
   }
@@ -72,8 +72,7 @@ class CatalogService {
           .eq('stock_covers_min_order', true);
       final parts = {
         for (final row in rows)
-          row['id'].toString():
-              PartModel.fromJson(Map<String, dynamic>.from(row)),
+          row['id'].toString(): _partFromCatalogRow(row),
       };
       final ordered = [
         for (final id in ids)
@@ -93,6 +92,7 @@ class CatalogService {
             'logo_storage_path, catalog_publish_as_platform',
           )
           .eq('role', 'importador')
+          .isFilter('deactivated_at', null)
           .order('business_name', ascending: true);
       final list = response as List<dynamic>;
       final options = list
@@ -111,7 +111,7 @@ class CatalogService {
               catalogFeaturedUntil: m['catalog_featured_until'] != null
                   ? DateTime.tryParse(m['catalog_featured_until'].toString())
                   : null,
-              logoStoragePath: m['logo_storage_path']?.toString(),
+              logoStoragePath: publish ? null : m['logo_storage_path']?.toString(),
               catalogPublishAsPlatform: publish,
             );
           })
@@ -277,12 +277,43 @@ class CatalogService {
   static const _ownerProfileFilter = 'profiles';
 
   static String _catalogProfileSelect(CatalogFilters filters) {
+    // Sin RIF/tel/dirección/markup: contacto y markup solo por RPC acotada.
+    // Lat/lng sí (ordenación por distancia sobre mayoristas activos).
     const rep =
-        'rating_avg_received_rolling100, rating_count_received_rolling100, catalog_paid_orders_30d, min_order_amount_ref, min_order_currency, min_order_units, catalog_featured_until, catalog_verified_at, catalog_publish_as_platform, source_supplier_segmentation, platform_catalog_markup_pct';
+        'rating_avg_received_rolling100, rating_count_received_rolling100, catalog_paid_orders_30d, min_order_amount_ref, min_order_currency, min_order_units, catalog_featured_until, catalog_verified_at, catalog_publish_as_platform, source_supplier_segmentation';
     final embed = _catalogNeedsProfileInner(filters)
         ? '$_ownerProfileEmbed!inner'
         : _ownerProfileEmbed;
     return '$embed(business_name, logo_storage_path, estado, ciudad, latitude, longitude, pago_solo_divisas, envio_tipo, monto_minimo_envio_gratis, envio_gratis_todos, envio_gratis_estados, transportistas_habilitados, $rep)';
+  }
+
+  /// Evita filtrar `source_supplier_name` / origen interno al minorista en vitrina.
+  static Map<String, dynamic> _sanitizeCatalogProductRow(Map<String, dynamic> row) {
+    final m = Map<String, dynamic>.from(row);
+    m.remove('source_supplier_name');
+    final cf = m['custom_fields'];
+    if (cf is Map) {
+      final custom = Map<String, dynamic>.from(cf);
+      custom.remove('_source_supplier_name');
+      m['custom_fields'] = custom;
+    }
+    final profiles = m['profiles'];
+    if (profiles is Map) {
+      final p = Map<String, dynamic>.from(profiles);
+      if (p['catalog_publish_as_platform'] == true ||
+          p['catalog_publish_as_platform']?.toString().toLowerCase() == 'true') {
+        p['business_name'] = 'B2B Conecta';
+        p['logo_storage_path'] = null;
+      }
+      m['profiles'] = p;
+    }
+    return m;
+  }
+
+  static PartModel _partFromCatalogRow(dynamic row) {
+    return PartModel.fromJson(
+      _sanitizeCatalogProductRow(Map<String, dynamic>.from(row as Map)),
+    );
   }
 
   static Future<List<PromoCampaignModel>>
@@ -713,7 +744,7 @@ class CatalogService {
       const distanceCompare = comparePartsByDistanceThenCatalogBoost;
       final withDist = constrainCatalogPartsToFilters(
         list.map((row) {
-          final p = PartModel.fromJson(row as Map<String, dynamic>);
+          final p = _partFromCatalogRow(row);
           final km = Haversine.distanceKm(
             refLat,
             refLng,
@@ -734,7 +765,7 @@ class CatalogService {
     }
 
     final filtered = constrainCatalogPartsToFilters(
-      list.map((row) => PartModel.fromJson(row as Map<String, dynamic>)),
+      list.map(_partFromCatalogRow),
       f,
     );
     final parts = collapseProductVariants(filtered);

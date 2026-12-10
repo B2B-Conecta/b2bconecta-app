@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:motolink_pro_app/core/layout/admin_glass_detail_dialog.dart';
 import 'package:motolink_pro_app/core/layout/admin_glass_menu.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
@@ -225,7 +226,7 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
             : theme.brandContainer);
     final desktop = _desktop;
     final webAdmin = desktop && widget.isAdminView;
-    final ticketMenu = PopupMenuButton<_SupportAction>(
+    final ticketMenu = GlassPopupMenuButton<_SupportAction>(
       tooltip: 'Opciones del reclamo',
       enabled: !_closing,
       onSelected: _onAction,
@@ -519,7 +520,7 @@ class _SupportTicketDetailScreenState extends State<SupportTicketDetailScreen> {
           : mobileSupportAppBar(context, 'Soporte B2B Conecta',
               avatar: true,
               actions: [
-                  PopupMenuButton<_SupportAction>(
+                  GlassPopupMenuButton<_SupportAction>(
                       tooltip: 'Opciones del reclamo',
                       enabled: !_closing,
                       onSelected: _onAction,

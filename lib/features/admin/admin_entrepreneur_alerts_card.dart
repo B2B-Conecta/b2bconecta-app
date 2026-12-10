@@ -196,6 +196,7 @@ class _AdminEntrepreneurAlertsCardState
         color: theme.surfaceCard,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: theme.borderSubtle),
+        boxShadow: B2BThemeExtension.cardShadowOf(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

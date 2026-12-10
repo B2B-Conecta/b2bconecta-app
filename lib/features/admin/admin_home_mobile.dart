@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_header_search.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_home_header.dart';
@@ -56,28 +57,33 @@ class AdminHomeMobileHeader extends StatelessWidget {
                 searchLabel: 'Abrir búsqueda global',
               )
             : null);
+    final actions = [
+      _action(LucideGlyph.messageCircle, 'Chats', onMessages, unreadMessages),
+      _action(LucideGlyph.bell, 'Notificaciones', onNotifications,
+          unreadNotifications),
+    ];
+    if (onBack case final back?) {
+      return AdminMobileSectionHeader(
+        title: sectionTitle ?? 'B2B Conecta',
+        onBack: back,
+        search: headerSearch,
+        collapseProgress: collapseProgress ?? 0,
+        actions: actions,
+      );
+    }
     return AliadoHomeHeader(
       collapseProgress: collapseProgress ?? (sectionTitle == null ? null : 0),
       identity: (_) => Row(children: [
-        if (onBack != null)
-          IconButton(
-            onPressed: onBack,
-            tooltip: 'Volver',
-            icon: const LucideIcon(LucideGlyph.arrowLeft,
-                size: 21, color: Colors.white),
-          )
-        else ...[
-          LucideIcon(sectionMark, size: 31, color: Colors.white),
-          if (separateSectionMark) ...[
-            const SizedBox(width: 11),
-            const SizedBox(
-              width: 1,
-              height: 30,
-              child: ColoredBox(color: Color(0xAAFFFFFF)),
-            ),
-          ],
-          const SizedBox(width: 12),
+        LucideIcon(sectionMark, size: 31, color: Colors.white),
+        if (separateSectionMark) ...[
+          const SizedBox(width: 11),
+          const SizedBox(
+            width: 1,
+            height: 30,
+            child: ColoredBox(color: Color(0xAAFFFFFF)),
+          ),
         ],
+        const SizedBox(width: 12),
         if (sectionTitle case final title?)
           Expanded(
             child: B2bHeaderTitle(
@@ -86,7 +92,7 @@ class AdminHomeMobileHeader extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                       color: Colors.white,
-                      fontSize: separateSectionMark || onBack != null ? 17 : 19,
+                      fontSize: separateSectionMark ? 17 : 19,
                       height: 1.18,
                       fontWeight: FontWeight.w800)),
             ),
@@ -115,11 +121,7 @@ class AdminHomeMobileHeader extends StatelessWidget {
       searchAction: sectionTitle == null || search != null
           ? _action(LucideGlyph.search, searchLabel, onSearch)
           : null,
-      actions: [
-        _action(LucideGlyph.messageCircle, 'Chats', onMessages, unreadMessages),
-        _action(LucideGlyph.bell, 'Notificaciones', onNotifications,
-            unreadNotifications),
-      ],
+      actions: actions,
       search: headerSearch == null
           ? null
           : Align(alignment: Alignment.topCenter, child: headerSearch),

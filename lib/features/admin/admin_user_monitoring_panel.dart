@@ -987,6 +987,8 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
               color: theme.surfaceCard,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: theme.brand),
+              boxShadow:
+                  _isMobile ? null : B2BThemeExtension.cardShadowOf(context),
             ),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),

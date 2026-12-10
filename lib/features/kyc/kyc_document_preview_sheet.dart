@@ -213,7 +213,8 @@ class _KycLightboxDialogState extends State<_KycLightboxDialog> {
                 Container(
                   color: const Color(0xFF111827),
                   padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
-                  child: Row(
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       IconButton(
                         tooltip: 'Alejar',
@@ -253,7 +254,6 @@ class _KycLightboxDialogState extends State<_KycLightboxDialog> {
                           color: Colors.white.withOpacity(0.9),
                         ),
                       ),
-                      const Spacer(),
                       if (_url != null)
                         TextButton(
                           onPressed: () => openStoredFileExternally(_url!),

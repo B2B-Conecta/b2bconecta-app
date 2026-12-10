@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:motolink_pro_app/features/cart/cart_draft_storage.dart';
 import 'package:motolink_pro_app/features/cart/cart_service.dart';
 import 'package:motolink_pro_app/features/catalog/part_model.dart';
+import 'package:motolink_pro_app/features/catalog/promo_campaign_model.dart';
 
 class MemoryDrafts implements CartDraftStorage {
   final values = <String, String>{};
@@ -41,6 +42,56 @@ String draft(List<Map<String, Object>> lines) => jsonEncode({
     });
 
 void main() {
+  test('recupera el combo debajo del mínimo individual y lo retira completo si cambia',
+      () async {
+    final storage = MemoryDrafts();
+    final now = DateTime.now();
+    PromoCampaignModel campaign(int units) => PromoCampaignModel(
+          id: 'combo',
+          internalTitle: 'Combo de prueba',
+          campaignType: PromoCampaignModel.typeBanner,
+          imageStoragePath: '',
+          imagePublicUrl: '',
+          importadorId: 'supplier-a',
+          productIds: const ['p1', 'p2'],
+          productQuantities: {'p1': units, 'p2': 3},
+          comboPriceUsd: 42,
+          discountPercent: 10,
+          actionType: PromoCampaignModel.actionOpenCombo,
+          startsAt: now.subtract(const Duration(days: 1)),
+          endsAt: now.add(const Duration(days: 1)),
+          priority: 0,
+          isActive: true,
+        );
+    final original = CartService();
+    await original.openAccount(
+      accountKey: 'buyer',
+      storage: storage,
+      loadProduct: (id) async => part(id),
+    );
+    original.addOrIncrement(part('p1'), delta: 5, precioUnitarioAliadoRef: 10);
+    expect(original.setPromoCombo(campaign(2), [part('p1'), part('p2')], 1),
+        isTrue);
+    await original.saved;
+    Future<CartService> restore(int units) async {
+      final restored = CartService();
+      await restored.openAccount(
+        accountKey: 'buyer',
+        storage: storage,
+        loadProduct: (id) async => part(id, price: 20),
+        loadPromos: () async => [campaign(units)],
+      );
+      return restored;
+    }
+
+    final active = await restore(2);
+    expect(active.lines.map((line) => line.quantity), [5, 2, 3]);
+    expect(active.totalRef(), 142);
+    final changed = await restore(4);
+    expect(changed.lines.single.quantity, 5);
+    expect(changed.restoreMessage, isNotNull);
+  });
+
   test('reload restores quantities and attribution with current catalog prices',
       () async {
     final storage = MemoryDrafts();

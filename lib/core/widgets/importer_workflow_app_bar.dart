@@ -93,23 +93,3 @@ AppBar importerWorkflowAppBar(
     bottom: bottom,
   );
 }
-
-Widget importerPanelHeader(
-  BuildContext context,
-  String title, {
-  String closeLabel = 'Cerrar',
-  List<Widget>? actions,
-}) {
-  final bar = importerWorkflowAppBar(
-    context,
-    title,
-    primary: false,
-    leading: IconButton(
-      tooltip: closeLabel,
-      onPressed: () => Navigator.maybePop(context),
-      icon: const LucideIcon(LucideGlyph.close, size: 21),
-    ),
-    actions: actions,
-  );
-  return SizedBox(height: bar.preferredSize.height, child: bar);
-}

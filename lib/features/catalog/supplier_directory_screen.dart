@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/desktop_workflow.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_header_search.dart';
+import 'package:motolink_pro_app/core/widgets/aliado_header_metrics.dart';
 import 'package:motolink_pro_app/core/widgets/b2b_header_title.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
@@ -119,7 +121,7 @@ class _SupplierDirectoryScreenState extends State<SupplierDirectoryScreen> {
                           Text('Filtrar proveedores',
                               style: Theme.of(context).textTheme.titleLarge),
                           const SizedBox(height: 20),
-                          DropdownButtonFormField<String>(
+                          GlassDropdownFormField<String>(
                               value: state,
                               isExpanded: true,
                               decoration:
@@ -133,7 +135,7 @@ class _SupplierDirectoryScreenState extends State<SupplierDirectoryScreen> {
                               ],
                               onChanged: (v) => update(() => state = v)),
                           const SizedBox(height: 16),
-                          DropdownButtonFormField<String>(
+                          GlassDropdownFormField<String>(
                               value: category,
                               isExpanded: true,
                               decoration:
@@ -190,6 +192,7 @@ class _SupplierDirectoryScreenState extends State<SupplierDirectoryScreen> {
   }
 
   AppBar _directoryHeader(double progress, {double? brandedToolbarHeight}) {
+    final searchHeight = AliadoHeaderMetrics.searchHeight(context);
     final compact = progress > .3;
     final opacity = MediaQuery.disableAnimationsOf(context)
         ? (compact ? 0.0 : 1.0)
@@ -207,13 +210,13 @@ class _SupplierDirectoryScreenState extends State<SupplierDirectoryScreen> {
                     size: 21, color: Colors.white))
         ],
         bottom: PreferredSize(
-            preferredSize: Size.fromHeight(70 * (1 - progress)),
+            preferredSize: Size.fromHeight(searchHeight * (1 - progress)),
             child: ClipRect(
                 child: Align(
                     alignment: Alignment.topCenter,
                     heightFactor: 1 - progress,
                     child: SizedBox(
-                        height: 70,
+                        height: searchHeight,
                         child: ExcludeFocus(
                             excluding: compact,
                             child: ExcludeSemantics(

@@ -87,7 +87,7 @@ class OrdersService {
     aliado_id,
     importador_id,
     product_id,
-    products ( name, sku, discount_rules, image_urls, source_supplier_name ),
+    products ( name, sku, discount_rules, image_urls ),
     status,
     cantidad,
     precio_total_usd,
@@ -193,10 +193,77 @@ class OrdersService {
     created_at,
     updated_at,
     aliado_entrepreneur_badge,
-    aliado:profiles!transaction_requests_aliado_id_fkey ( business_name, rif, phone, estado, ciudad, direccion, fiscal_maps_url, latitude, longitude, logo_storage_path, kyc_status, catalog_verified_at${includeBuyerAccess ? ', account_access_status, deactivated_at' : ''} ),
+    aliado:profiles!transaction_requests_aliado_id_fkey ( business_name, estado, ciudad, logo_storage_path, kyc_status, catalog_verified_at${includeBuyerAccess ? ', account_access_status, deactivated_at' : ''} ),
     importer_carrier:importer_carriers!transaction_requests_importer_carrier_id_fkey ( company_name, contact_phone, flete_pago_modo, accepted_pago_metodos, pago_metodo_instrucciones ),
-    importador:profiles!transaction_requests_importador_id_fkey ( business_name, rif, phone, estado, ciudad, direccion, fiscal_maps_url, latitude, longitude, logo_storage_path, kyc_status, catalog_verified_at, catalog_publish_as_platform, source_supplier_segmentation, accepted_pago_metodos, pago_metodo_instrucciones, pago_solo_divisas )
+    importador:profiles!transaction_requests_importador_id_fkey ( business_name, estado, ciudad, logo_storage_path, kyc_status, catalog_verified_at, catalog_publish_as_platform, source_supplier_segmentation, accepted_pago_metodos, pago_solo_divisas )
   ''';
+
+  static void _mergeProfileContactIntoEmbed(
+    Map<String, dynamic> row,
+    String embedKey,
+    Map<String, dynamic>? contact,
+  ) {
+    if (contact == null) return;
+    final existing = row[embedKey];
+    final map = existing is Map
+        ? Map<String, dynamic>.from(existing)
+        : <String, dynamic>{};
+    for (final key in const [
+      'rif',
+      'phone',
+      'direccion',
+      'fiscal_maps_url',
+      'latitude',
+      'longitude',
+      'pago_metodo_instrucciones',
+      'legal_contact_name',
+      'legal_contact_email',
+      'legal_contact_phone',
+      'cedula',
+    ]) {
+      if (contact.containsKey(key)) map[key] = contact[key];
+    }
+    row[embedKey] = map;
+  }
+
+  /// Completa RIF/teléfono/dirección vía RPC (no van en SELECT directo de profiles).
+  static Future<List<Map<String, dynamic>>> _enrichOrderRowsWithContacts(
+    List<dynamic> raw,
+  ) async {
+    final rows = raw
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList(growable: false);
+    final ids = <String>{};
+    for (final row in rows) {
+      final a = row['aliado_id']?.toString().trim();
+      final i = row['importador_id']?.toString().trim();
+      if (a != null && a.isNotEmpty) ids.add(a);
+      if (i != null && i.isNotEmpty) ids.add(i);
+    }
+    if (ids.isEmpty) return rows;
+    final contacts = await ProfileService.fetchProfilesContact(ids);
+    for (final row in rows) {
+      final a = row['aliado_id']?.toString().trim();
+      final i = row['importador_id']?.toString().trim();
+      if (a != null) _mergeProfileContactIntoEmbed(row, 'aliado', contacts[a]);
+      if (i != null) {
+        _mergeProfileContactIntoEmbed(row, 'importador', contacts[i]);
+      }
+    }
+    return rows;
+  }
+
+  static Future<T> _withOrderContacts<T>(T result) async {
+    if (result is List) {
+      final enriched = await _enrichOrderRowsWithContacts(result);
+      return enriched as T;
+    }
+    if (result is Map) {
+      final enriched = await _enrichOrderRowsWithContacts([result]);
+      return enriched.first as T;
+    }
+    return result;
+  }
 
   // Keep order reads available while an environment catches up with phase 2.
   static Future<T> _readOrders<T>(
@@ -206,7 +273,7 @@ class OrdersService {
     var fields = _trSelectMotoconecta(includeBuyerAccess: includeBuyerAccess);
     for (var attempt = 0; attempt < 5; attempt++) {
       try {
-        return await query(fields);
+        return await _withOrderContacts(await query(fields));
       } on PostgrestException catch (error) {
         var code = error.code;
         var message = error.message;
@@ -245,7 +312,7 @@ class OrdersService {
         }
       }
     }
-    return query(fields);
+    return _withOrderContacts(await query(fields));
   }
 
   /// Solicitudes del aliado autenticado (todas).

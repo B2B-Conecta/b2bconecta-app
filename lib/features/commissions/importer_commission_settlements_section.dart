@@ -1,3 +1,4 @@
+import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -187,7 +188,7 @@ class _ImporterCommissionSettlementsSectionState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          DropdownButtonFormField<String>(
+          GlassDropdownFormField<String>(
             value: weeks.contains(_weekFilterKey) ? _weekFilterKey : '',
             isExpanded: true,
             decoration: const InputDecoration(

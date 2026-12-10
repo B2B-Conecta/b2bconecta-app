@@ -11,6 +11,16 @@ import 'package:motolink_pro_app/features/orders/shared/transaction_request_mode
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final requests = <http.Request>[];
+  var role = 'aliado';
+  List<http.Request> checkoutCalls() {
+    expect(
+      requests.where((r) => r.url.path.endsWith('/rpc/get_my_profile')),
+      hasLength(1),
+    );
+    return requests
+        .where((r) => r.url.path.startsWith('/rest/v1/rpc/aliado_checkout_'))
+        .toList();
+  }
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
@@ -36,14 +46,17 @@ void main() {
                 'created_at': '2026-11-01T00:00:00Z'
               }
             };
-          } else if (request.url.path.endsWith('/profiles')) {
+          } else if (request.url.path.endsWith('/rpc/get_my_profile')) {
             body = {
               'id': 'ally',
-              'role': 'aliado',
+              'role': role,
               'fiscal_maps_url': 'https://maps.app.goo.gl/test'
             };
-          } else {
+          } else if (request.url.path
+              .startsWith('/rest/v1/rpc/aliado_checkout_')) {
             body = 'master-order';
+          } else {
+            fail('Unexpected checkout request: ${request.url.path}');
           }
           return http.Response(jsonEncode(body), 200,
               headers: {'content-type': 'application/json'}, request: request);
@@ -52,7 +65,10 @@ void main() {
         .signInWithPassword(email: 'qa@example.test', password: 'fixture');
   });
   tearDownAll(() => Supabase.instance.dispose());
-  setUp(requests.clear);
+  setUp(() {
+    requests.clear();
+    role = 'aliado';
+  });
 
   test(
       'mixed checkout makes one atomic RPC with complete per-supplier currency map',
@@ -71,7 +87,7 @@ void main() {
       'one': {'carrier_id': 'carrier', 'driver_id': null}
     });
     expect(result, 'master-order');
-    final calls = requests.where((r) => r.url.path.contains('/rpc/')).toList();
+    final calls = checkoutCalls();
     expect(calls, hasLength(1));
     expect(calls.single.url.path, endsWith('/aliado_checkout_proveedores_v1'));
     final payload = jsonDecode(calls.single.body);
@@ -89,7 +105,7 @@ void main() {
       'one': 'DIVISAS',
       'two': 'DIVISAS'
     });
-    final request = requests.where((r) => r.url.path.contains('/rpc/')).single;
+    final request = checkoutCalls().single;
     expect(
         request.url.path, endsWith('/aliado_checkout_multi_importador_moneda'));
     expect(jsonDecode(request.body)['p_moneda'], 'DIVISAS');
@@ -108,7 +124,7 @@ void main() {
         deliveryByImportador: const {
           'one': {'mode': 'PICKUP', 'location_id': 'pickup-one'}
         });
-    final request = requests.where((r) => r.url.path.contains('/rpc/')).single;
+    final request = checkoutCalls().single;
     expect(request.url.path, endsWith('/aliado_checkout_confirmar_v2'));
     final payload = jsonDecode(request.body);
     expect(payload['p_request_id'], 'request-one');
@@ -133,7 +149,7 @@ void main() {
       currencyByImportador: const {'one': 'DIVISAS', 'two': 'BOLIVARES'},
       requestId: 'combo-request',
     );
-    final request = requests.where((r) => r.url.path.contains('/rpc/')).single;
+    final request = checkoutCalls().single;
     expect(request.url.path, endsWith('/aliado_checkout_confirmar_combo_v1'));
     final payload = jsonDecode(request.body);
     expect(payload['p_lines'], lines);
@@ -152,7 +168,20 @@ void main() {
           'one': 'EUR'
         }),
         throwsArgumentError);
-    expect(requests.where((r) => r.url.path.contains('/rpc/')), isEmpty);
+    expect(checkoutCalls(), isEmpty);
+  });
+  test('a supplier cannot confirm a retail checkout', () async {
+    role = 'importador';
+    await expectLater(
+      OrdersService.checkoutMultiImportadorCart(
+        lines: const [
+          {'product_id': 'part', 'cantidad': 5},
+        ],
+        currencyByImportador: const {'one': 'DIVISAS'},
+      ),
+      throwsStateError,
+    );
+    expect(checkoutCalls(), isEmpty);
   });
   test('order list retains the separate amounts of a mixed-currency order', () {
     TransactionRequestModel line(

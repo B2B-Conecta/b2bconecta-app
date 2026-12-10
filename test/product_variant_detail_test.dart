@@ -61,6 +61,14 @@ void main() {
               onRegisterToOrder: () {})));
       await tester.pumpAndSettle();
       final selector = find.byType(ProductVariantSelector);
+      if (selector.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(selector, 120,
+            scrollable: find.descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            ).first);
+        await tester.pumpAndSettle();
+      }
       expect(selector, findsOneWidget);
       final blueChoice =
           find.descendant(of: selector, matching: find.text('Azul'));

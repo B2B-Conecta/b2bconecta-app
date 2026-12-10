@@ -41,25 +41,29 @@ class OrderFloatingChat {
 
     late final OverlayEntry entry;
     entry = OverlayEntry(
-      builder: (ctx) => OrderChatWidget(
-        transactionRequestId: transactionRequestId,
-        mergedThreadRequestIds: mergedThreadRequestIds,
-        orderLines: orderLines,
-        supplierThreads: supplierThreads,
-        initialSupplierIndex: initialSupplierIndex,
-        allowReplyAsAliado: allowReplyAsAliado,
-        allowReplyAsAdmin: allowReplyAsAdmin,
-        allowReplyAsImportador: allowReplyAsImportador,
-        deliveryGrace: deliveryGrace,
-        title: title,
-        onThreadChanged: onThreadChanged,
-        initiallyMinimized: startMinimized,
-        onDismiss: () {
-          entry.remove();
-          if (_entry == entry) _entry = null;
-          if (!completer.isCompleted) completer.complete();
-          NotificationProvider.active?.reload();
-        },
+      builder: (ctx) => Navigator(
+        // The floating entry is above the page navigator. Its menus must
+        // share a navigator with the chat to paint and receive taps above it.
+        onGenerateRoute: (_) => _FloatingChatRoute(
+          builder: (context) => OrderChatWidget(
+            transactionRequestId: transactionRequestId,
+            mergedThreadRequestIds: mergedThreadRequestIds,
+            orderLines: orderLines,
+            supplierThreads: supplierThreads,
+            initialSupplierIndex: initialSupplierIndex,
+            allowReplyAsAliado: allowReplyAsAliado,
+            allowReplyAsAdmin: allowReplyAsAdmin,
+            allowReplyAsImportador: allowReplyAsImportador,
+            deliveryGrace: deliveryGrace,
+            title: title,
+            onThreadChanged: onThreadChanged,
+            initiallyMinimized: startMinimized,
+            onDismiss: () {
+              close();
+              NotificationProvider.active?.reload();
+            },
+          ),
+        ),
       ),
     );
     _entry = entry;
@@ -75,6 +79,18 @@ class OrderFloatingChat {
     _completer = null;
     if (c != null && !c.isCompleted) c.complete();
   }
+}
+
+class _FloatingChatRoute extends OverlayRoute<void> {
+  _FloatingChatRoute({required this.builder});
+
+  final WidgetBuilder builder;
+
+  // With no modal barrier, the order remains interactive around the chat.
+  @override
+  Iterable<OverlayEntry> createOverlayEntries() => [
+        OverlayEntry(builder: builder),
+      ];
 }
 
 /// Widget flotante minimizable del chat de pedido (`OrderChatWidget`).

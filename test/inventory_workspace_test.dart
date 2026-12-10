@@ -118,7 +118,7 @@ void main() {
             } else if (request.url.path.endsWith('/transaction_requests') &&
                 recentOrders.isNotEmpty) {
               body = recentOrders;
-            } else if (request.url.path.endsWith('/profiles')) {
+            } else if (request.url.path.endsWith('/rpc/get_my_profile')) {
               body = {
                 'id': 'supplier',
                 'business_name': 'Proveedor de prueba',
@@ -242,6 +242,11 @@ void main() {
     expect(find.byType(InventoryProductTile), findsWidgets);
     expect(tester.getTopLeft(find.byType(InventoryProductTile).first).dy,
         lessThan(300));
+    expect(
+      requests.where((r) => r.url.path.endsWith('/rpc/get_my_profile')),
+      hasLength(1),
+    );
+    final initialRequestCount = requests.length;
     final metricQueries = requests
         .where((r) => (r.url.queryParameters['select'] ?? '')
             .contains('stock_covers_min_order,category'))
@@ -267,9 +272,12 @@ void main() {
     expect(
         requests.any((r) =>
             r.url.path.contains('transaction_requests') ||
-            r.url.path.contains('commission') ||
-            r.url.path.contains('/rpc/')),
+            r.url.path.contains('commission')),
         isFalse);
+    expect(
+      requests.skip(initialRequestCount).map((r) => r.url.path),
+      everyElement(endsWith('/products')),
+    );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -315,6 +323,10 @@ void main() {
     await tester.pumpWidget(
         const MaterialApp(home: Scaffold(body: ImporterInventoryDashboard())));
     await tester.pumpAndSettle();
+    expect(
+      requests.where((r) => r.url.path.endsWith('/rpc/get_my_profile')),
+      hasLength(1),
+    );
     await tester.tap(find.byTooltip('Filtrar productos'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(GlassDropdownFormField<String>));
@@ -330,7 +342,10 @@ void main() {
         requests.any((r) =>
             r.url.queryParameters['category'] == 'eq.Coronas especiales'),
         isTrue);
-    expect(requests.every((r) => r.method == 'GET'), isTrue);
+    expect(
+      requests.where((r) => r.method != 'GET').map((r) => r.url.path),
+      [endsWith('/rpc/get_my_profile')],
+    );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

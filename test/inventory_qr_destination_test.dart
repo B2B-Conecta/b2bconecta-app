@@ -19,6 +19,7 @@ void main() {
   var owner = 'supplier';
   var active = true;
   var visible = true;
+  var viewerRole = 'aliado';
   final requests = <http.Request>[];
   Map<String, dynamic> product() => {
         'id': id,
@@ -70,8 +71,8 @@ void main() {
           }
         } else if (request.url.path.endsWith('/public_shared_product')) {
           body = visible && active ? product() : null;
-        } else if (request.url.path.endsWith('/profiles')) {
-          body = {'id': 'supplier', 'role': 'aliado'};
+        } else if (request.url.path.endsWith('/rpc/get_my_profile')) {
+          body = {'id': 'supplier', 'role': viewerRole};
         } else {
           body = [];
         }
@@ -89,6 +90,7 @@ void main() {
     owner = 'supplier';
     active = true;
     visible = true;
+    viewerRole = 'aliado';
     requests.clear();
     ProductShareLink.pending.value = null;
   });
@@ -137,6 +139,7 @@ void main() {
 
   testWidgets('otro mayorista no puede editar el producto', (tester) async {
     owner = 'other-supplier';
+    viewerRole = 'importador';
     await open(
         tester,
         const ProductShareDestinationScreen(

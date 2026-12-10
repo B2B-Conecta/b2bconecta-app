@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -13,6 +15,7 @@ import 'package:motolink_pro_app/core/widgets/chat_conversation_widgets.dart';
 import 'package:motolink_pro_app/features/orders/shared/mobile_chat_widgets.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_chat_inbox_sheet.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_chat_thread.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_chat_widget.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 
@@ -182,6 +185,66 @@ void main() {
       expect(find.text('Repuestos Delta Caracas C.A.'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     }
+  });
+
+  testWidgets('attachment menu is interactive above the floating order chat',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await Supabase.initialize(
+      url: 'https://fixture.supabase.co',
+      anonKey: 'fixture',
+      authOptions: const FlutterAuthClientOptions(
+          autoRefreshToken: false, detectSessionInUri: false),
+      httpClient: MockClient((request) async => http.Response('[]', 200,
+          request: request, headers: {'content-type': 'application/json'})),
+    );
+    addTearDown(() async => Supabase.instance.dispose());
+    addTearDown(OrderFloatingChat.close);
+    var backgroundTaps = 0;
+    await pump(
+      tester,
+      Align(
+        alignment: Alignment.topLeft,
+        child: Builder(
+          builder: (context) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextButton(
+                onPressed: () => OrderFloatingChat.show(
+                  context: context,
+                  transactionRequestId: order.id,
+                  orderLines: const [order],
+                  allowReplyAsAliado: true,
+                  allowReplyAsAdmin: false,
+                ),
+                child: const Text('Abrir chat flotante'),
+              ),
+              TextButton(
+                onPressed: () => backgroundTaps++,
+                child: const Text('Acción del pedido'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      width: 1280,
+    );
+    await tester.tap(find.text('Abrir chat flotante'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Acción del pedido'));
+    expect(backgroundTaps, 1);
+    await tester.tap(find.byTooltip('Adjuntar foto o video'));
+    await tester.pumpAndSettle();
+    for (final label in ['Tomar foto', 'Elegir foto', 'Grabar video', 'Elegir video']) {
+      expect(find.text(label).hitTestable(), findsOneWidget);
+    }
+    await tester.tapAt(const Offset(20, 300));
+    await tester.pumpAndSettle();
+    expect(find.text('Elegir foto'), findsNothing);
+    expect(find.byType(OrderChatWidget), findsOneWidget);
+    OrderFloatingChat.close();
+    await tester.pumpAndSettle();
+    expect(find.byType(OrderChatWidget), findsNothing);
   });
 
   testWidgets('mobile keyboard leaves the inbox usable', (tester) async {

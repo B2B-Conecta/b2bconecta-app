@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/admin_card_grid.dart';
 
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -402,12 +403,9 @@ class _B2BCommissionsBillingTabState extends State<B2BCommissionsBillingTab> {
                           ],
                         );
                       }
-                      return Row(
-                        children: [
-                          Expanded(child: monthTile),
-                          const SizedBox(width: 10),
-                          Expanded(child: pendingTile),
-                        ],
+                      return AdminCardGrid(
+                        columns: 2,
+                        children: [monthTile, pendingTile],
                       );
                     },
                   ),

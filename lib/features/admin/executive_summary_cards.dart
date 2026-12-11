@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/layout/admin_card_grid.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
@@ -13,9 +14,11 @@ class ExecutiveSummaryStaticCards extends StatelessWidget {
   const ExecutiveSummaryStaticCards({
     super.key,
     required this.orders,
+    this.mobile = false,
   });
 
   final List<TransactionRequestModel> orders;
+  final bool mobile;
 
   @override
   Widget build(BuildContext context) {
@@ -53,15 +56,13 @@ class ExecutiveSummaryStaticCards extends StatelessWidget {
         .length;
     final prefNota = orders
         .where(
-          (r) =>
-              r.documentTypePreference == DocumentTypePreference.notaEntrega,
+          (r) => r.documentTypePreference == DocumentTypePreference.notaEntrega,
         )
         .length;
     final prefFiscal = orders
         .where(
           (r) =>
-              r.documentTypePreference ==
-              DocumentTypePreference.facturaFiscal,
+              r.documentTypePreference == DocumentTypePreference.facturaFiscal,
         )
         .length;
     final prefPend = orders
@@ -72,6 +73,14 @@ class ExecutiveSummaryStaticCards extends StatelessWidget {
         )
         .length;
 
+    String? revenueDetail;
+    if (totalBs != null) {
+      revenueDetail =
+          mobile ? formatVesAmount(totalBs) : formatBsLabel(totalBs);
+      if (mobile && bcvRate != null) {
+        revenueDetail += ' · BCV ${bcvRate.toStringAsFixed(2)}';
+      }
+    }
     final cards = <_StaticKpi>[
       _StaticKpi(
         label: 'Pedidos',
@@ -80,12 +89,9 @@ class ExecutiveSummaryStaticCards extends StatelessWidget {
       ),
       _StaticKpi(
         label: 'Total REF / USD',
-        value: totalRef.toStringAsFixed(2),
-        subtitle: totalBs == null
-            ? null
-            : bcvRate == null
-                ? formatVesAmount(totalBs)
-                : '${formatVesAmount(totalBs)} · BCV ${bcvRate.toStringAsFixed(2)}',
+        value: mobile ? totalRef.toStringAsFixed(2) : formatVesAmount(totalRef),
+        subtitle: revenueDetail,
+        rate: bcvRate,
         glyph: LucideGlyph.dollarSign,
       ),
       _StaticKpi(
@@ -110,6 +116,23 @@ class ExecutiveSummaryStaticCards extends StatelessWidget {
       ),
     ];
 
+    if (!mobile) {
+      return LayoutBuilder(builder: (context, constraints) {
+        const gap = 10.0;
+        const minCardWidth = 168.0;
+        final columns = const [6, 3, 2, 1].firstWhere((count) =>
+            count == 1 ||
+            count * minCardWidth + (count - 1) * gap <= constraints.maxWidth);
+        return AdminCardGrid(
+          columns: columns,
+          gap: gap,
+          children: [
+            for (final card in cards)
+              _StaticKpiCard(theme: theme, kpi: card, desktop: true),
+          ],
+        );
+      });
+    }
     return Wrap(
       spacing: 10,
       runSpacing: 10,
@@ -129,24 +152,52 @@ class _StaticKpi {
     required this.value,
     required this.glyph,
     this.subtitle,
+    this.rate,
   });
 
   final String label;
   final String value;
   final String? subtitle;
+  final double? rate;
   final LucideGlyph glyph;
 }
 
 class _StaticKpiCard extends StatelessWidget {
-  const _StaticKpiCard({required this.theme, required this.kpi});
+  const _StaticKpiCard({
+    required this.theme,
+    required this.kpi,
+    this.desktop = false,
+  });
 
   final B2BThemeExtension theme;
   final _StaticKpi kpi;
+  final bool desktop;
 
   @override
   Widget build(BuildContext context) {
+    final icon = Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: theme.brandContainer,
+        borderRadius: BorderRadius.circular(9),
+      ),
+      alignment: Alignment.center,
+      child: LucideIcon(kpi.glyph, size: 16, color: theme.brand),
+    );
+    final label = Text(
+      kpi.label,
+      maxLines: desktop ? null : 2,
+      overflow: desktop ? TextOverflow.visible : TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: theme.textSecondary,
+        height: 1.25,
+      ),
+    );
     return Container(
-      width: 168,
+      width: desktop ? null : 168,
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
       decoration: BoxDecoration(
         color: theme.surfaceCard,
@@ -157,53 +208,55 @@ class _StaticKpiCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: theme.brandContainer,
-              borderRadius: BorderRadius.circular(9),
-            ),
-            alignment: Alignment.center,
-            child: LucideIcon(kpi.glyph, size: 16, color: theme.brand),
-          ),
+          if (desktop)
+            Row(children: [
+              icon,
+              const SizedBox(width: 8),
+              Expanded(child: label)
+            ])
+          else
+            icon,
           const SizedBox(height: 10),
-          Text(
-            kpi.value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: theme.textPrimary,
-              height: 1.15,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            kpi.label,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: theme.textSecondary,
-              height: 1.25,
-            ),
-          ),
-          if (kpi.subtitle != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              kpi.subtitle!,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              kpi.value,
+              maxLines: 1,
               style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: theme.textMuted,
-                height: 1.25,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: theme.textPrimary,
+                height: 1.15,
               ),
             ),
+          ),
+          if (!desktop) ...[const SizedBox(height: 4), label],
+          if (kpi.subtitle != null) ...[
+            const SizedBox(height: 4),
+            Row(children: [
+              Flexible(
+                  child: Text(
+                kpi.subtitle!,
+                maxLines: desktop ? null : 2,
+                overflow:
+                    desktop ? TextOverflow.visible : TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: desktop ? theme.textSecondary : theme.textMuted,
+                  height: 1.25,
+                ),
+              )),
+              if (desktop && kpi.rate != null)
+                Tooltip(
+                  message: 'Tasa BCV: Bs ${formatTasaBcvDisplay(kpi.rate!)}',
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    child: LucideIcon(LucideGlyph.info,
+                        size: 14, color: theme.brand),
+                  ),
+                ),
+            ]),
           ],
         ],
       ),

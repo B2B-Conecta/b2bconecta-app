@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/layout/equal_height_card_row.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/features/onboarding/importer_web_induction.dart';
@@ -567,8 +568,7 @@ class _ReputationOverviewState extends State<ReputationOverview> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           if (wide)
-                            Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                            EqualHeightCardRow(
                                 children: [
                                   Expanded(flex: 3, child: _criteria(snapshot)),
                                   const SizedBox(width: 14),

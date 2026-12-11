@@ -17,6 +17,7 @@ import 'catalog_workbook_photos.dart';
 import 'product_image_bulk_service.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/layout/equal_height_card_row.dart';
 import 'package:motolink_pro_app/core/utils/excel_file_export.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'catalog_import_header_guess.dart';
@@ -2196,101 +2197,109 @@ class _ImporterFlexibleImportScreenState
     return LayoutBuilder(
       builder: (context, constraints) {
         final threeCol = constraints.maxWidth >= 640;
-        final tileWidth =
-            threeCol ? (constraints.maxWidth - 24) / 3 : constraints.maxWidth;
-
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: modes.map((mode) {
-            final selected = _upsertMode == mode;
-            return SizedBox(
-              width: tileWidth,
-              child: Material(
-                color: selected
-                    ? AppColors.brandBlueContainer.withOpacity(0.65)
-                    : AppColors.fieldFill,
+        Widget modeCard(CatalogImportUpsertMode mode) {
+          final selected = _upsertMode == mode;
+          return SizedBox(
+            width: double.infinity,
+            child: Material(
+              color: selected
+                  ? AppColors.brandBlueContainer.withOpacity(0.65)
+                  : AppColors.fieldFill,
+              borderRadius: AppDecorations.radius12,
+              child: InkWell(
                 borderRadius: AppDecorations.radius12,
-                child: InkWell(
-                  borderRadius: AppDecorations.radius12,
-                  onTap: _importing
-                      ? null
-                      : () => setState(() => _upsertMode = mode),
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      borderRadius: AppDecorations.radius12,
-                      border: Border.all(
-                        color: selected
-                            ? AppColors.brandBlue.withOpacity(0.55)
-                            : Colors.transparent,
-                        width: 1.5,
+                onTap: _importing
+                    ? null
+                    : () => setState(() => _upsertMode = mode),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    borderRadius: AppDecorations.radius12,
+                    border: Border.all(
+                      color: selected
+                          ? AppColors.brandBlue.withOpacity(0.55)
+                          : Colors.transparent,
+                      width: 1.5,
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? AppColors.brandBlue.withOpacity(0.12)
+                              : B2BThemeExtension.of(context).inputFill,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: MaterialLucideIcon(
+                          _upsertModeIcon(mode),
+                          size: 20,
+                          color: selected
+                              ? AppColors.brandBlue
+                              : AppColors.textSecondary,
+                        ),
                       ),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: selected
-                                ? AppColors.brandBlue.withOpacity(0.12)
-                                : B2BThemeExtension.of(context).inputFill,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: MaterialLucideIcon(
-                            _upsertModeIcon(mode),
-                            size: 20,
-                            color: selected
-                                ? AppColors.brandBlue
-                                : AppColors.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _upsertModeLabel(mode, compact: true),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13,
-                                ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              _upsertModeLabel(mode, compact: true),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                _upsertModeDescription(mode),
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: AppColors.textSecondary,
-                                  height: 1.35,
-                                ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _upsertModeDescription(mode),
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.textSecondary,
+                                height: 1.35,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                        Radio<CatalogImportUpsertMode>(
-                          value: mode,
-                          groupValue: _upsertMode,
-                          onChanged: _importing
-                              ? null
-                              : (v) {
-                                  if (v != null) {
-                                    setState(() => _upsertMode = v);
-                                  }
-                                },
-                        ),
-                      ],
-                    ),
+                      ),
+                      Radio<CatalogImportUpsertMode>(
+                        value: mode,
+                        groupValue: _upsertMode,
+                        onChanged: _importing
+                            ? null
+                            : (v) {
+                                if (v != null) {
+                                  setState(() => _upsertMode = v);
+                                }
+                              },
+                      ),
+                    ],
                   ),
                 ),
               ),
-            );
-          }).toList(),
-        );
+            ),
+          );
+        }
+
+        if (!threeCol) {
+          return Column(children: [
+            for (final mode in modes) ...[
+              if (mode != modes.first) const SizedBox(height: 12),
+              modeCard(mode),
+            ],
+          ]);
+        }
+        return EqualHeightCardRow(children: [
+          for (final mode in modes) ...[
+            if (mode != modes.first) const SizedBox(width: 12),
+            Expanded(child: modeCard(mode)),
+          ],
+        ]);
       },
     );
   }
@@ -2340,8 +2349,7 @@ class _ImporterFlexibleImportScreenState
       title: 'Opciones avanzadas',
       subtitle: 'Separador decimal y columnas extra.',
       child: desktop
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          ? EqualHeightCardRow(
               children: [
                 for (var i = 0; i < optionTiles.length; i++) ...[
                   if (i > 0) const SizedBox(width: 10),
@@ -2356,7 +2364,8 @@ class _ImporterFlexibleImportScreenState
             ),
     );
 
-    if (!desktop) {
+    // Each desktop section contains two options with an icon and a control.
+    if (!desktop || MediaQuery.sizeOf(context).width < 1120) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -2374,8 +2383,7 @@ class _ImporterFlexibleImportScreenState
       children: [
         rules,
         const SizedBox(height: 12),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        EqualHeightCardRow(
           children: [
             Expanded(child: visibility),
             const SizedBox(width: 12),

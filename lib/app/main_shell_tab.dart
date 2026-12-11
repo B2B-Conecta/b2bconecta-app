@@ -570,6 +570,23 @@ class MainShellTabController {
     navigateToPedidosForNotification();
   }
 
+  static const orderFromChatSource = 'pedido_desde_chat';
+
+  /// Opens the exact order linked to a conversation, including closed orders.
+  static void openOrderFromChat(String requestId, {required bool asAdmin}) {
+    setPendingOpenOrderChat(false);
+    setPendingNotificationRelatedId(requestId);
+    setPendingNotificationType(orderFromChatSource);
+    if (!asAdmin) {
+      navigateToPedidosForNotification();
+      return;
+    }
+    _goTo?.call(adminPedidosTabIndex);
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _adminPedidosBandejaNotificationHandler?.call();
+    });
+  }
+
   /// Lee y limpia el alcance de bandeja pendiente (notificación admin).
   static AdminPedidosNotificationScope? consumePendingAdminPedidosScope() {
     final v = _pendingAdminPedidosScope;

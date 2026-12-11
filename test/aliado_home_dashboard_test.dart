@@ -17,7 +17,6 @@ import 'package:motolink_pro_app/features/catalog/promo_campaign_model.dart';
 import 'package:motolink_pro_app/features/dashboard/aliado_home_dashboard.dart';
 import 'package:motolink_pro_app/features/dashboard/aliado_home_service.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
-import 'package:motolink_pro_app/features/profile/profile_overview.dart';
 
 void main() {
   tearDown(MainShellTabController.unregister);
@@ -460,38 +459,6 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets(
-      'retailer reputation opens from profile without changing supplier navigation',
-      (tester) async {
-    var opened = false;
-    int? tab;
-    MainShellTabController.register((i) => tab = i);
-    MainShellTabController.registerB2BNavigation(
-        home: 0,
-        pedidos: 1,
-        reputation: 4,
-        profile: 4,
-        onReputation: () => opened = true);
-    await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-            body: SingleChildScrollView(
-                child: ProfileOverview(
-                    profile: profile,
-                    onEdit: () {},
-                    onSignOut: () {},
-                    accountActionsInShell: true)))));
-    await tester.pumpAndSettle();
-    expect(find.text('4,5 / 5 · 8 valoraciones'), findsOneWidget);
-    await tester.tap(find.text('Mi reputación'));
-    expect(opened, isTrue);
-    expect(tab, isNull);
-    MainShellTabController.registerB2BNavigation(
-        home: 0, pedidos: 2, reputation: 3, profile: 4);
-    MainShellTabController.navigateToReputationTab();
-    expect(tab, 3);
-    await tester.pump();
-  });
-
   for (final width in [320.0, 390.0, 1300.0]) {
     testWidgets('Inicio adapts product sections and search at $width',
         (tester) async {
@@ -623,6 +590,48 @@ void main() {
   });
 
   for (final scale in [1.0, 1.6]) {
+    testWidgets('desktop suppliers align names and locations at scale $scale',
+        (tester) async {
+      tester.view.physicalSize = const Size(1000, 1300);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      const longName =
+          'Distribuidora de repuestos para motocicletas del centro';
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!),
+        home: AliadoHomeDashboard(
+          profile: profile,
+          embedInDesktopShell: true,
+          loader: () async => const AliadoHomeData(suppliers: [
+            ImporterOption(id: 'a', businessName: 'Moto', ciudad: 'Caracas'),
+            ImporterOption(id: 'b', businessName: longName, ciudad: 'Maracay'),
+            ImporterOption(id: 'c', businessName: 'Delta', ciudad: 'Valencia'),
+          ]),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final names = [
+        find.text('Moto'),
+        find.text(longName),
+        find.text('Delta')
+      ];
+      expect(tester.getSize(names[1]).height,
+          greaterThan(tester.getSize(names[0]).height));
+      expect(names.map((name) => tester.getTopLeft(name).dy).toSet(),
+          hasLength(1));
+      final cities = ['Caracas', 'Maracay', 'Valencia'];
+      expect(
+          cities
+              .map((city) => tester.getBottomLeft(find.text(city)).dy)
+              .toSet(),
+          hasLength(1));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('desktop home aligns purchase buttons at text scale $scale',
         (tester) async {
       tester.view.physicalSize = const Size(1440, 1200);

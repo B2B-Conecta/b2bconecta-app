@@ -111,6 +111,10 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
   }
 
   void _onNotificationPedidosDeepLink() {
+    if (MainShellTabController.peekPendingNotificationType() ==
+        MainShellTabController.orderFromChatSource) {
+      _clearFilters();
+    }
     _prepareAliadoFiltersForNotificationDeepLink();
     final expanded = _tryApplyExpandFromPendingNotification();
     if (expanded ||

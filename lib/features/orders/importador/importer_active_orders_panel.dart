@@ -147,6 +147,10 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
   }
 
   void _onNotificationPedidosDeepLink() {
+    if (MainShellTabController.peekPendingNotificationType() ==
+        MainShellTabController.orderFromChatSource) {
+      _clearFilters();
+    }
     _prepareImporterFilterForNotificationDeepLink();
     final search = MainShellTabController.consumeImporterPedidosSearch();
     if (search != null && search.isNotEmpty) {

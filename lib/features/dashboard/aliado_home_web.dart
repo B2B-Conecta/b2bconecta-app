@@ -510,7 +510,7 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
                       builder: (_) =>
                           SupplierDirectoryScreen(viewer: widget.profile))),
             ),
-            Row(children: [
+            EqualHeightCardRow(children: [
               for (final supplier in featured)
                 Expanded(child: _webSupplierTile(supplier, theme)),
             ]),
@@ -541,6 +541,7 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
               color: theme.textPrimary,
             ),
           ),
+          const Spacer(),
           Text(
             supplier.ubicacionLine,
             maxLines: 1,
@@ -828,16 +829,13 @@ class _WebHomeRailState extends State<_WebHomeRail> {
           SingleChildScrollView(
             controller: _scroll,
             scrollDirection: Axis.horizontal,
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final product in widget.products) ...[
-                    if (product != widget.products.first) const SizedBox(width: 10),
-                    SizedBox(width: width, child: widget.cardBuilder(product)),
-                  ],
+            child: EqualHeightCardRow(
+              children: [
+                for (final product in widget.products) ...[
+                  if (product != widget.products.first) const SizedBox(width: 10),
+                  SizedBox(width: width, child: widget.cardBuilder(product)),
                 ],
-              ),
+              ],
             ),
           ),
         ],

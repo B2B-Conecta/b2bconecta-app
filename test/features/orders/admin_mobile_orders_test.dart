@@ -26,9 +26,11 @@ import 'package:motolink_pro_app/features/orders/importador/importer_aliado_soli
 import 'package:motolink_pro_app/features/orders/importador/importer_pedidos_filters_draft.dart';
 import 'package:motolink_pro_app/features/orders/shared/courier_timeline_widget.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_chat_launch.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_chat_inbox_sheet.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_delivery_stepper.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_priority_controls.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
+import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -63,6 +65,31 @@ void main() {
       authOptions: const FlutterAuthClientOptions(
           autoRefreshToken: false, detectSessionInUri: false),
       httpClient: MockClient((request) async {
+        if (request.url.path.endsWith('/token')) {
+          return http.Response(
+            jsonEncode({
+              'access_token': 'fixture-token',
+              'refresh_token': 'fixture-refresh',
+              'token_type': 'bearer',
+              'expires_in': 3600,
+              'user': {
+                'id': 'admin',
+                'aud': 'authenticated',
+                'app_metadata': {},
+                'user_metadata': {},
+                'created_at': '2026-11-25T00:00:00Z',
+              },
+            }),
+            200,
+            request: request,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.endsWith('/admin_aliados_pedidos_morosos_flags')) {
+          return http.Response('{"message":"No disponible"}', 503,
+              request: request,
+              headers: {'content-type': 'application/json'});
+        }
         final rows = request.url.path.endsWith('/transaction_requests')
             ? [
                 line('AAAA0001', 'Disco de freno', 'DISCO-001'),
@@ -74,12 +101,101 @@ void main() {
                     status: 'en_preparacion'),
               ]
             : [];
-        return http.Response(jsonEncode(rows), 200,
+        final idFilter = request.url.queryParameters['id'];
+        final matched = idFilter != null && idFilter.startsWith('eq.')
+            ? rows.where((row) => row['id'] == idFilter.substring(3)).toList()
+            : rows;
+        return http.Response(jsonEncode(matched), 200,
             request: request, headers: {'content-type': 'application/json'});
       }),
     );
+    await Supabase.instance.client.auth.signInWithPassword(
+      email: 'admin@example.test', password: 'fixture');
   });
   tearDownAll(() => Supabase.instance.dispose());
+
+  for (final (width, allChats) in [
+    (390.0, true),
+    (390.0, false),
+    (1360.0, false),
+  ]) {
+    testWidgets('Ver pedido opens the chat supplier at $width ($allChats)',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 900);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(MainShellTabController.unregister);
+      const supplier = 'segundo proveedor';
+      final order = TransactionRequestModel.fromJson(
+        line('CCCC0003', 'Aceite de prueba', 'ACEITE-003',
+            group: 'GRUPO001', supplier: supplier, status: 'en_preparacion'),
+      );
+      int? selectedTab;
+      MainShellTabController.register((index) => selectedTab = index);
+
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) {
+            void openChats() => showOrderChatInboxSheet(
+                  context: context,
+                  homeRole: AppHomeRole.administrador,
+                  hasSession: () => true,
+                  fetchOrders: () async => [order],
+                );
+            return Scaffold(
+              floatingActionButton: FloatingActionButton(
+                onPressed: openChats,
+                child: const Text('Abrir chats'),
+              ),
+              body: AdminOrdersPanel(
+                mobileHeaderBuilder: width >= 768
+                    ? null
+                    : (search, openSearch, progress) => AdminHomeMobileHeader(
+                          sectionTitle: 'Pedidos',
+                          onSearch: openSearch,
+                          onMessages: openChats,
+                          onNotifications: () {},
+                          unreadMessages: 0,
+                          unreadNotifications: 0,
+                          search: search,
+                          collapseProgress: progress,
+                        ),
+              ),
+            );
+          },
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'pedido oculto por filtro');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.tap(find.text('Abrir chats'));
+      await tester.pumpAndSettle();
+
+      if (allChats) {
+        await tester.tap(find.text('Todos'));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.textContaining(supplier).hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(width < 768 ? 'Ver pedido →' : 'Ver pedido'));
+      await tester.pumpAndSettle();
+
+      expect(selectedTab, MainShellTabController.adminPedidosTabIndex);
+      expect(find.byType(OrderChatInboxSheet), findsNothing);
+      final detail = find.byType(AdminExpandableOrderCard);
+      expect(detail, findsOneWidget);
+      expect(tester.widget<AdminExpandableOrderCard>(detail).initialOrderLineId,
+          order.id);
+      final tracking = find.descendant(
+        of: detail,
+        matching: find.byType(AdminOrderTracking),
+      );
+      expect(tester.widget<AdminOrderTracking>(tracking).lines.single.id,
+          order.id);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final reduceMotion in [false, true]) {
     testWidgets('orders calendar keeps filters with reduced motion $reduceMotion',

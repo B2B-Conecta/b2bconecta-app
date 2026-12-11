@@ -55,6 +55,7 @@ class AdminExpandableOrderCard extends StatefulWidget {
     super.key,
     required this.request,
     this.checkoutGroupLines,
+    this.initialOrderLineId,
     required this.expanded,
     this.highlighted = false,
     required this.onToggle,
@@ -69,6 +70,7 @@ class AdminExpandableOrderCard extends StatefulWidget {
 
   final TransactionRequestModel request;
   final List<TransactionRequestModel>? checkoutGroupLines;
+  final String? initialOrderLineId;
   final bool expanded;
 
   /// Fila elegida en el master-detail de escritorio.
@@ -93,6 +95,14 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
   AdminOrderProviderKey? _selectedProvider;
 
   @override
+  void didUpdateWidget(covariant AdminExpandableOrderCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialOrderLineId != oldWidget.initialOrderLineId) {
+      _selectedProvider = null;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final checkoutLines = widget.checkoutGroupLines;
     final orderLines = checkoutLines != null && checkoutLines.isNotEmpty
@@ -101,7 +111,12 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
     final providers = adminOrderProviders(orderLines);
     final selected = providers.containsKey(_selectedProvider)
         ? _selectedProvider!
-        : providers.keys.first;
+        : providers.entries
+                .where((entry) =>
+                    entry.value.any((line) => line.id == widget.initialOrderLineId))
+                .firstOrNull
+                ?.key ??
+            providers.keys.first;
     _selectedProvider = selected;
     final lines = providers[selected]!;
     final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;

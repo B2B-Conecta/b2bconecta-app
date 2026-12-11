@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
+import 'package:motolink_pro_app/core/layout/admin_card_grid.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 
@@ -144,9 +145,8 @@ class _ActivityMetricsGridState extends State<ActivityMetricsGrid> {
         _MetricSpec(
           focus: ActivityMetricFocus.catalogs,
           label: 'Catálogos publicados',
-          value: widget.catalogsLoading
-              ? '…'
-              : '${widget.catalogsCount ?? '—'}',
+          value:
+              widget.catalogsLoading ? '…' : '${widget.catalogsCount ?? '—'}',
           subtitle: 'Ver lista',
           glyph: LucideGlyph.store,
           accent: accents.catalogs,
@@ -164,20 +164,15 @@ class _ActivityMetricsGridState extends State<ActivityMetricsGrid> {
                 : constraints.maxWidth >= 560
                     ? 2
                     : 1;
-        const gap = 10.0;
-        final width = (constraints.maxWidth - gap * (cols - 1)) / cols;
-
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              spacing: gap,
-              runSpacing: gap,
+            AdminCardGrid(
+              columns: cols,
               children: [
                 for (final spec in cards)
-                  SizedBox(
+                  KeyedSubtree(
                     key: spec.debugKey,
-                    width: width,
                     child: _ActivityMetricCard(
                       spec: spec,
                       selected: widget.focus == spec.focus,
@@ -190,8 +185,7 @@ class _ActivityMetricsGridState extends State<ActivityMetricsGrid> {
               const SizedBox(height: 10),
               _ActiveFilterBanner(
                 label: _focusLabel,
-                onClear: () =>
-                    widget.onFocusChanged(ActivityMetricFocus.none),
+                onClear: () => widget.onFocusChanged(ActivityMetricFocus.none),
               ),
             ],
           ],
@@ -347,8 +341,6 @@ class _ActivityMetricCard extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 spec.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -356,23 +348,23 @@ class _ActivityMetricCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
-                spec.value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  height: 1.15,
-                  color: theme.textPrimary,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  spec.value,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    height: 1.15,
+                    color: theme.textPrimary,
+                  ),
                 ),
               ),
               if (spec.subtitle != null) ...[
                 const SizedBox(height: 2),
                 Text(
                   spec.subtitle!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,

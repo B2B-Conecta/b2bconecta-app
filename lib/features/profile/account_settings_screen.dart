@@ -44,6 +44,7 @@ class AccountSettingsScreen extends StatefulWidget {
     this.roleLabel,
     this.importerAlerts = false,
     this.extraBottomPadding = 0,
+    this.showPanelIntro = true,
   });
 
   /// Sin AppBar: se embebe como pestaña de Perfil.
@@ -55,6 +56,7 @@ class AccountSettingsScreen extends StatefulWidget {
   /// Rol visible en la tarjeta de sesión. Evita el texto de tienda minorista.
   final String? roleLabel;
   final double extraBottomPadding;
+  final bool showPanelIntro;
 
   /// Usa los nombres y descripciones de alertas para el mayorista.
   final bool importerAlerts;
@@ -936,7 +938,8 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     final email = Supabase.instance.client.auth.currentUser?.email ?? '';
     final twoCol = width >= _twoColMin;
     final compactPwd = width < _twoColMin;
-    final showIntro = widget.embedded || width >= AppBreakpoints.mobileMenu;
+    final showIntro = widget.showPanelIntro &&
+        (widget.embedded || width >= AppBreakpoints.mobileMenu);
 
     if (widget.panel == AccountSettingsPanel.alerts) {
       final optionCards = Column(

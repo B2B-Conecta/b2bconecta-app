@@ -26,9 +26,21 @@ Future<void> showImporterSalesProductSheet({
       useSafeArea: true,
       showDragHandle: true,
       backgroundColor: theme.dialogSurface,
-      builder: (ctx) => SizedBox(
-        height: MediaQuery.sizeOf(ctx).height * 0.88,
-        child: _ImporterSalesProductSheet(kind: kind, days: days),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
+        child: SafeArea(
+          top: false,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.88,
+            ),
+            child: _ImporterSalesProductSheet(
+              kind: kind,
+              days: days,
+              compact: true,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -60,10 +72,12 @@ class _ImporterSalesProductSheet extends StatefulWidget {
   const _ImporterSalesProductSheet({
     required this.kind,
     required this.days,
+    this.compact = false,
   });
 
   final String kind;
   final int days;
+  final bool compact;
 
   @override
   State<_ImporterSalesProductSheet> createState() =>
@@ -160,7 +174,15 @@ class _ImporterSalesProductSheetState
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
+    Widget status(Widget child) => Center(
+          heightFactor: widget.compact ? 1 : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            child: child,
+          ),
+        );
     return Column(
+      mainAxisSize: widget.compact ? MainAxisSize.min : MainAxisSize.max,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
@@ -198,12 +220,13 @@ class _ImporterSalesProductSheetState
             ],
           ),
         ),
-        Expanded(
+        Flexible(
+          fit: widget.compact ? FlexFit.loose : FlexFit.tight,
           child: _loading
-              ? const Center(child: CircularProgressIndicator())
+              ? status(const CircularProgressIndicator())
               : _error != null
-                  ? Center(
-                      child: Column(
+                  ? status(
+                      Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(_error!),
@@ -215,16 +238,18 @@ class _ImporterSalesProductSheetState
                       ),
                     )
                   : _items.isEmpty
-                      ? Center(
-                          child: Text(
+                      ? status(
+                          Text(
                             _searchCtrl.text.trim().isEmpty
                                 ? 'No hay productos en este listado.'
                                 : 'Ningún SKU coincide con la búsqueda.',
                             style: TextStyle(color: AppColors.textSecondary),
+                            textAlign: TextAlign.center,
                           ),
                         )
                       : ListView.separated(
                           controller: _scroll,
+                          shrinkWrap: widget.compact,
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                           itemCount: _items.length + (_loadingMore ? 1 : 0),
                           separatorBuilder: (_, __) =>

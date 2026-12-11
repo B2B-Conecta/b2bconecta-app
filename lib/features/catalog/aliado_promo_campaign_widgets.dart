@@ -165,7 +165,8 @@ class PromoActivePeriodChip extends StatelessWidget {
             MaterialLucideIcon(Icons.calendar_month_outlined,
                 size: 14, color: fg),
             const SizedBox(width: 6),
-            Column(
+            Flexible(
+                child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -195,7 +196,7 @@ class PromoActivePeriodChip extends StatelessWidget {
                   ),
                 ],
               ],
-            ),
+            )),
           ],
         ),
       ),

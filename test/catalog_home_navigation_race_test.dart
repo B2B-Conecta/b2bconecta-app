@@ -7,6 +7,9 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
+import 'package:motolink_pro_app/features/catalog/aliado_catalog_branded_header.dart';
+import 'package:motolink_pro_app/features/catalog/aliado_catalog_filters_sheet.dart';
+import 'package:motolink_pro_app/features/catalog/aliado_catalog_web_panel.dart';
 import 'package:motolink_pro_app/features/catalog/catalog_filters.dart';
 import 'package:motolink_pro_app/features/catalog/home_screen.dart';
 import 'package:motolink_pro_app/features/catalog/product_detail_screen.dart';
@@ -18,6 +21,9 @@ void main() {
   final initialRows = Completer<http.Response>();
   var initialStarted = false;
   var searched = false;
+  Completer<void>? categoriesGate;
+  var categoryRequests = 0;
+  var stockRequests = 0;
   List<Map<String, dynamic>>? guideProducts;
   List<Map<String, dynamic>> activePromos = [];
   http.Response response(dynamic data, http.Request request) => http.Response(
@@ -54,6 +60,22 @@ void main() {
             return response({}, request);
           }
           final select = request.url.queryParameters['select'] ?? '';
+          if (categoriesGate != null) {
+            if (path.endsWith('/aliado_catalog_categories')) {
+              categoryRequests++;
+              await categoriesGate!.future;
+              return response([
+                {'category': 'Frenos'}
+              ], request);
+            }
+            if (path.endsWith('/products') &&
+                select.startsWith('id,name,description,sku,category')) {
+              stockRequests++;
+              return response([
+                {'id': 'brake', 'name': 'Disco de freno', 'category': 'Frenos'},
+              ], request);
+            }
+          }
           if (path.endsWith('/products') && select.startsWith('*')) {
             if (guideProducts case final products?) {
               if (request.url.queryParameters.containsKey('owner_id')) {
@@ -73,6 +95,97 @@ void main() {
   });
   tearDownAll(() => Supabase.instance.dispose());
   tearDown(MainShellTabController.unregister);
+
+  Future<Completer<void>> mountCatalogWithSlowCategories(
+      WidgetTester tester) async {
+    categoryRequests = 0;
+    stockRequests = 0;
+    final gate = categoriesGate = Completer<void>();
+    guideProducts = [product('brake', 'Disco de freno')];
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+      categoriesGate = null;
+      guideProducts = null;
+    });
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const MaterialApp(
+      home: HomeScreen(
+        profile: ProfileModel(
+            id: 'retailer', role: 'aliado', accountAccessStatus: 'active'),
+        homeRole: AppHomeRole.aliado,
+      ),
+    ));
+    await tester.pump();
+    return gate;
+  }
+
+  testWidgets('rapid taps open one filter immediately and reuse category data',
+      (tester) async {
+    final gate = await mountCatalogWithSlowCategories(tester);
+    final open = tester
+        .widget<AliadoCatalogBrandedHeader>(
+            find.byType(AliadoCatalogBrandedHeader))
+        .onOpenFilters!;
+    await tester.tap(find.byTooltip('Filtros del catálogo'));
+    // Simula más pulsaciones antes de que se pinte la barrera del modal.
+    for (var i = 0; i < 10; i++) {
+      open();
+    }
+    await tester.pump();
+    final panels = find.byType(AliadoCatalogFiltersSheet, skipOffstage: false);
+    expect(panels, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.widget<AliadoCatalogFiltersSheet>(panels).loadingCategories,
+        isTrue);
+    final shipping =
+        find.descendant(of: panels, matching: find.text('Envío incluido'));
+    await tester.ensureVisible(shipping);
+    await tester.tap(shipping);
+    await tester.pump();
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(panels, findsOneWidget);
+    expect(find.byType(AliadoCatalogCategoryTree), findsOneWidget);
+    await tester.tap(find.text('Aplicar filtros'));
+    await tester.pumpAndSettle();
+    expect(panels, findsNothing);
+    expect(find.byTooltip('Filtros del catálogo (1 activos)'), findsOneWidget);
+    await tester.tap(find.byTooltip('Filtros del catálogo (1 activos)'));
+    await tester.pumpAndSettle();
+    expect(panels, findsOneWidget);
+    expect(categoryRequests, 1);
+    expect(stockRequests, 1);
+    await tester.tap(find.byTooltip('Cerrar'));
+    await tester.pumpAndSettle();
+    expect(panels, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'closing filters from Inicio before loading prevents a late popup',
+      (tester) async {
+    final gate = await mountCatalogWithSlowCategories(tester);
+    MainShellTabController.navigateToAliadoCatalog(openFilters: true);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final panels = find.byType(AliadoCatalogFiltersSheet, skipOffstage: false);
+    expect(panels, findsOneWidget);
+    await tester.tap(find.byTooltip('Cerrar'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(panels, findsNothing);
+    await tester.tap(find.byTooltip('Filtros del catálogo'));
+    await tester.pumpAndSettle();
+    expect(panels, findsOneWidget);
+    expect(find.byType(AliadoCatalogCategoryTree), findsOneWidget);
+    expect(categoryRequests, 1);
+    expect(stockRequests, 1);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('catalog guide offers an available product after loading',
       (tester) async {

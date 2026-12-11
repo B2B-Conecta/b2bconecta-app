@@ -70,13 +70,14 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
   int _loadGeneration = 0;
   String? _error;
   String? _expandedRequestId;
+  String? _chatOrderLineId;
   late final TextEditingController _searchCtrl;
   String? _statusFilter;
   String? _anularMotolinkBusyId;
   bool _morosoOnly = false;
   bool _creditOnly = false;
   bool _replacementOnly = false;
-  Map<String, AdminAliadoMorosidadFlag> _morosidadFlags = {};
+  Map<String, AdminAliadoMorosidadFlag>? _morosidadFlags;
   PedidosListScope _scope = PedidosListScope.enCurso;
   bool _pendingOnly = false;
   bool _pendingFirst = true;
@@ -135,6 +136,12 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     final pending = MainShellTabController.consumePendingAdminPedidosScope();
     final pendingOnly =
         MainShellTabController.consumePendingAdminPedidosPendingOnly();
+    if (MainShellTabController.peekPendingNotificationType() ==
+        MainShellTabController.orderFromChatSource) {
+      _clearFilters(reload: false);
+      unawaited(_load());
+      return;
+    }
     if (pending != null || pendingOnly) {
       setState(() {
         if (pending != null) {
@@ -160,11 +167,33 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
   void _tryExpandFromPendingNotification() {
     final pending = MainShellTabController.peekPendingNotificationRelatedId();
     if (pending == null) return;
+    if (MainShellTabController.peekPendingNotificationType() ==
+        MainShellTabController.orderFromChatSource) {
+      final group = _displayGroups
+          .where((group) => group.any((line) => line.id == pending))
+          .firstOrNull;
+      MainShellTabController.consumePendingNotificationRelatedId();
+      MainShellTabController.consumePendingNotificationType();
+      if (group == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se encontró el pedido del chat.')),
+        );
+      } else {
+        setState(() {
+          _expandedRequestId = checkoutGroupExpandKey(group);
+          _chatOrderLineId = pending;
+        });
+      }
+      return;
+    }
     final expandId = adminExpandRequestIdForNotification(_rows, pending);
     if (expandId != null) {
       if (MainShellTabController.peekPendingOpenOrderFromChat()) return;
       MainShellTabController.consumePendingNotificationRelatedId();
-      setState(() => _expandedRequestId = expandId);
+      setState(() {
+        _expandedRequestId = expandId;
+        _chatOrderLineId = null;
+      });
     }
   }
 
@@ -222,7 +251,10 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       showOrderChatNotice(orderChatUnavailableMessage);
       return;
     }
-    setState(() => _expandedRequestId = expandId);
+    setState(() {
+      _expandedRequestId = expandId;
+      _chatOrderLineId = pending;
+    });
   }
 
   Future<void> _load() async {
@@ -234,21 +266,26 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     });
     try {
       final List<TransactionRequestModel> rows;
-      Map<String, AdminAliadoMorosidadFlag> flags = {};
-
       switch (kind) {
         case 'curso':
           rows = await SupabaseService.fetchActiveTransactionRequestsForAdmin();
           break;
         case 'cerrados':
           rows = await SupabaseService.fetchClosedTransactionRequestsForAdmin();
-          flags = await SupabaseService.adminAliadosPedidosMorososFlags();
           break;
         default:
           rows =
               await SupabaseService.fetchUnifiedTransactionRequestsForAdmin();
-          flags = await SupabaseService.adminAliadosPedidosMorososFlags();
           break;
+      }
+
+      Map<String, AdminAliadoMorosidadFlag>? flags;
+      if (kind != 'curso') {
+        try {
+          flags = await SupabaseService.adminAliadosPedidosMorososFlags();
+        } catch (_) {
+          // Keep the order view usable while suspension status is unavailable.
+        }
       }
 
       if (!mounted || generation != _loadGeneration) return;
@@ -292,10 +329,11 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     );
   }
 
-  void _clearFilters() {
+  void _clearFilters({bool reload = true}) {
     _searchCtrl.clear();
     setState(() {
       _expandedRequestId = null;
+      _chatOrderLineId = null;
       _statusFilter = null;
       _scope = PedidosListScope.todos;
       _morosoOnly = false;
@@ -307,7 +345,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       _fulfillmentFilters.clear();
       _pendingOnly = false;
     });
-    if (_fetchKind != _loadedKind || _loading) _load();
+    if (reload && (_fetchKind != _loadedKind || _loading)) _load();
   }
 
   void _togglePaymentFilter(String key) {
@@ -1057,11 +1095,11 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (primary.esPedidoMoroso) ...[
+        if (_morosidadFlags != null && primary.esPedidoMoroso) ...[
           AdminAliadoMorosidadActions(
             aliadoId: primary.aliadoId,
             aliadoName: primary.aliadoBusinessName ?? 'Tienda minorista',
-            pedidosSuspendidosMorosidad: _morosidadFlags[primary.aliadoId]
+            pedidosSuspendidosMorosidad: _morosidadFlags?[primary.aliadoId]
                     ?.pedidosSuspendidosMorosidad ??
                 false,
             onChanged: _load,
@@ -1096,14 +1134,16 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     required bool isCheckoutGroup,
   }) {
     if (isCheckoutGroup) {
-      final morosoFooter = _showMorosoChip && adminCheckoutGroupEsMoroso(lines)
+      final morosoFooter = _morosidadFlags != null &&
+              _showMorosoChip &&
+              adminCheckoutGroupEsMoroso(lines)
           ? AdminAliadoMorosidadActions(
               aliadoId: adminCheckoutGroupMorosoRef(lines).aliadoId,
               aliadoName:
                   adminCheckoutGroupMorosoRef(lines).aliadoBusinessName ??
                       'Tienda minorista',
               pedidosSuspendidosMorosidad:
-                  _morosidadFlags[adminCheckoutGroupMorosoRef(lines).aliadoId]
+                  _morosidadFlags?[adminCheckoutGroupMorosoRef(lines).aliadoId]
                           ?.pedidosSuspendidosMorosidad ??
                       false,
               onChanged: _load,
@@ -1230,7 +1270,10 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       selectedKey: _expandedRequestId,
       onSelect: (key) {
         FocusManager.instance.primaryFocus?.unfocus();
-        setState(() => _expandedRequestId = key);
+        setState(() {
+          _expandedRequestId = key;
+          _chatOrderLineId = null;
+        });
       },
       onClose: () => setState(() => _expandedRequestId = null),
       onClearFilters: _clearFilters,
@@ -1443,6 +1486,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       workspaceDetail: true,
       request: group.first,
       checkoutGroupLines: group.length > 1 ? group : null,
+      initialOrderLineId: _chatOrderLineId,
       expanded: true,
       onToggle: () {
         OrderFloatingChat.close();

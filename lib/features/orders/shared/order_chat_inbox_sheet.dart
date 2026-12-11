@@ -486,20 +486,24 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
     return chatActivityInRange(at: at, from: from, to: to);
   }
 
-  Future<void> _open(String id, bool wide) async {
+  Future<void> _open(String id, bool wide, {_ChatKind? kind}) async {
     if (wide) {
       setState(() => _selectedId = id);
       return;
     }
-    final kind = _kind;
+    final conversationKind = kind ?? _kind;
     await Navigator.of(context).push<void>(MaterialPageRoute(
       settings: const RouteSettings(name: orderChatConversationRouteName),
-      builder: (_) => _conversation(id, kind, embedded: false),
+      builder: (_) => _conversation(id, conversationKind, embedded: false),
     ));
     if (mounted) _scheduleRefresh();
   }
 
-  Widget _conversation(String id, _ChatKind kind, {required bool embedded}) {
+  Widget _conversation(
+    String id,
+    _ChatKind kind, {
+    required bool embedded,
+  }) {
     if (kind == _ChatKind.consultas) {
       return StoreSupplierChatScreen(
         key: ValueKey('consulta-$id'),
@@ -737,11 +741,8 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                         subtitle: 'Pedido ${thread.reference}',
                         at: _activity(thread),
                         unread: _orderUnread(thread.requestIds),
-                        open: () => openOrderChatFromInbox(
-                            context: context,
-                            role: widget.homeRole,
-                            thread: thread,
-                            onThreadChanged: _scheduleRefresh),
+                        open: () => _open(thread.primaryRequestId, false,
+                            kind: _ChatKind.pedidos),
                         conversation: () => _conversation(
                             thread.primaryRequestId, _ChatKind.pedidos,
                             embedded: true)

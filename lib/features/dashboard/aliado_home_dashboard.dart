@@ -9,6 +9,7 @@ import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import '../../app/main_shell_tab.dart';
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/b2b_theme_extension.dart';
+import '../../core/layout/equal_height_card_row.dart';
 import '../../core/widgets/ios_chrome.dart';
 import '../../core/widgets/app_notice_message.dart';
 import '../../core/data/supabase_service.dart';

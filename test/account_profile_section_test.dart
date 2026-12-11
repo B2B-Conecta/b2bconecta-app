@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:motolink_pro_app/app/config/terms_config.dart';
+import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/profile/profile_overview.dart';
@@ -40,6 +41,8 @@ void main() {
   ProfileModel profileFor(String role) {
     return ProfileModel(
       id: 'account-$role',
+      ratingAsPayerAvgRolling100: role == 'aliado' ? 4.5 : null,
+      ratingAsPayerCountRolling100: role == 'aliado' ? 8 : null,
       role: role,
       businessName:
           role == 'importador' ? 'Repuestos Delta Caracas C.A.' : 'Taller Demo',
@@ -87,6 +90,31 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+      'retailer reputation opens from profile without changing supplier navigation',
+      (tester) async {
+    var opened = false;
+    int? tab;
+    MainShellTabController.register((i) => tab = i);
+    MainShellTabController.registerB2BNavigation(
+        home: 0,
+        pedidos: 1,
+        reputation: 4,
+        profile: 4,
+        onReputation: () => opened = true);
+    addTearDown(MainShellTabController.unregister);
+    await pumpOverview(tester, role: 'aliado', size: const Size(1200, 1400));
+    expect(find.text('4,5 / 5 · 8 valoraciones'), findsOneWidget);
+    await tester.tap(find.text('Mi reputación'));
+    expect(opened, isTrue);
+    expect(tab, isNull);
+    MainShellTabController.registerB2BNavigation(
+        home: 0, pedidos: 2, reputation: 3, profile: 4);
+    MainShellTabController.navigateToReputationTab();
+    expect(tab, 3);
+    await tester.pump();
+  });
 
   for (final role in ['aliado', 'importador']) {
     testWidgets('desktop account profile renders for $role', (tester) async {

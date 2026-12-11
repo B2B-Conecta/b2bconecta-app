@@ -22,6 +22,7 @@ import 'package:motolink_pro_app/features/dashboard/importer_home_dashboard.dart
 import 'package:motolink_pro_app/features/dashboard/importer_command_palette.dart';
 import 'package:motolink_pro_app/features/dashboard/importer_recent_orders_card.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
+import 'package:motolink_pro_app/features/reputation/reputation_overview.dart';
 import 'package:motolink_pro_app/features/inventory/importer_inventory_dashboard.dart';
 import 'package:motolink_pro_app/features/inventory/inventory_product_tile.dart';
 import 'package:motolink_pro_app/features/inventory/inventory_service.dart';
@@ -615,7 +616,8 @@ void main() {
       if (mobileLayout) {
         expect(first.dy, second.dy);
         expect(find.text('tiendas activas'), findsOneWidget);
-        await tester.tap(search);
+        await tester.tap(
+            find.ancestor(of: search, matching: find.byType(TextField)));
         await tester.tap(find.byTooltip('Actualizar resumen'));
         expect(searches, 1);
         expect(refreshes, 1);
@@ -968,6 +970,83 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final importer in [true, false]) {
+    testWidgets('reputation panels align on desktop, importer=$importer',
+        (tester) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      rows = [];
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: ReputationOverview(
+            profile: ProfileModel(
+                id: 'test', role: importer ? 'importador' : 'aliado'),
+            isImporter: importer,
+            standaloneRetailer: !importer,
+            showHeading: false,
+            onProfileRefresh: () async {},
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      Rect card(String title) => tester.getRect(find
+          .ancestor(of: find.text(title), matching: find.byType(Container))
+          .first);
+      final criteria = card('Por criterio');
+      final weekly = card('Último cierre disponible');
+      expect(criteria.right, lessThan(weekly.left));
+      expect(criteria.top, weekly.top);
+      expect(criteria.bottom, weekly.bottom);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('sales rankings align panels and actions with unequal lists',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const snapshot = ImporterSalesSnapshot(
+      ordersCount: 3,
+      ordersEntregados: 1,
+      revenueRef: 123456789.50,
+      topProducts: [
+        ImporterSalesProductStat(productId: 'a', name: 'Aceite', units: 6),
+        ImporterSalesProductStat(productId: 'b', name: 'Bujía', units: 2),
+      ],
+      lowRotation: [
+        ImporterSalesProductStat(productId: 'c', name: 'Cadena', units: 0),
+      ],
+    );
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: ImporterSalesSnapshotCard(snapshot: snapshot),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final buttons = find.text('Abrir listado');
+    expect(buttons, findsNWidgets(2));
+    expect(tester.getTopLeft(buttons.first).dy,
+        tester.getTopLeft(buttons.last).dy);
+    await tester.tap(find.text('Entregados'));
+    await tester.pumpAndSettle();
+    final facts = find.descendant(
+        of: find.byType(Dialog), matching: find.byType(DecoratedBox));
+    Rect fact(String title) => tester.getRect(find
+        .ancestor(
+            of: find.descendant(
+                of: find.byType(Dialog), matching: find.text(title)),
+            matching: facts)
+        .first);
+    expect(fact('Entregados').bottom, fact('Ticket medio').bottom);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final width in [768.0, 1100.0, 1440.0]) {
     testWidgets('desktop summary combines inventory in one row at $width',
         (tester) async {
@@ -996,6 +1075,10 @@ void main() {
           isFalse);
       expect(
           tester.getTopLeft(cards.first).dy, tester.getTopLeft(inventory).dy);
+      expect(tester.getRect(cards.first).bottom, tester.getRect(inventory).bottom);
+      expect(tester.getRect(cards.last).bottom, tester.getRect(inventory).bottom);
+      expect(tester.getTopLeft(find.text('Gestionar pedidos →')).dy,
+          tester.getTopLeft(find.text('Ver comisiones →')).dy);
       if (width >= 1100) {
         expect(tester.getSize(cards.first).height, lessThan(180));
       }

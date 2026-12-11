@@ -7,6 +7,7 @@ import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/layout/equal_height_card_row.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_header_metrics.dart';
@@ -265,13 +266,12 @@ class _ImporterHomeDashboardState extends State<ImporterHomeDashboard> {
                     ],
                   );
                 }
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                return EqualHeightCardRow(
                   children: [
                     for (var i = 0; i < cards.length; i++) ...[
                       if (i > 0) const SizedBox(width: 12),
                       Expanded(
-                        child: row && i == 0
+                        child: i == 0
                             ? ImporterTourAnchor(
                                 target: ImporterTourTarget.homePriorities,
                                 priority: 2,
@@ -515,8 +515,7 @@ class _ImporterHomeDashboardState extends State<ImporterHomeDashboard> {
                     if (onboarding != null) ...[
                       const SizedBox(height: 16),
                       if (splitOnboarding)
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        EqualHeightCardRow(
                           children: [
                             Expanded(child: onboarding),
                             const SizedBox(width: 12),

@@ -464,7 +464,10 @@ class _AdminEncomiendasReportPanelState
   }
 
   Widget _summary() {
-    return ExecutiveSummaryStaticCards(orders: _applyLocalFiltersCore());
+    return ExecutiveSummaryStaticCards(
+      orders: _applyLocalFiltersCore(),
+      mobile: widget.mobile,
+    );
   }
 
   Widget _buildEncomiendasBody() {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/layout/admin_card_grid.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/admin/admin_reports_hub_section.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_chrome.dart';
@@ -171,24 +172,12 @@ class QuickActionsCard extends StatelessWidget {
           const SizedBox(height: 14),
           LayoutBuilder(
             builder: (context, constraints) {
-              const gap = 10.0;
               final wide = constraints.maxWidth >= 900;
-              // Móvil/tablet: grid 2×2 compacto (icono arriba, título abajo).
-              final cols = wide ? 4 : 2;
-              final compactTiles = !wide;
-              final tileW = (constraints.maxWidth - gap * (cols - 1)) / cols;
-              return Wrap(
-                spacing: gap,
-                runSpacing: gap,
+              return AdminCardGrid(
+                columns: wide ? 4 : 2,
                 children: [
                   for (final action in actions)
-                    SizedBox(
-                      width: tileW,
-                      child: _QuickActionTile(
-                        action: action,
-                        compact: compactTiles,
-                      ),
-                    ),
+                    _QuickActionTile(action: action, compact: !wide),
                 ],
               );
             },

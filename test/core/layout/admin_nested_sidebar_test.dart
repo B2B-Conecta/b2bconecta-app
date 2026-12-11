@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:motolink_pro_app/core/layout/admin_desktop_shell.dart';
 import 'package:motolink_pro_app/core/layout/shell/desktop_nav_rail_preference.dart';
 import 'package:motolink_pro_app/core/layout/shell/shell_destination.dart';
+import 'package:motolink_pro_app/core/layout/shell/shell_nav_badge.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_hub_section.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
@@ -36,6 +37,7 @@ void main() {
         lucideIcon: LucideGlyph.truck,
         label: 'Pedidos',
         title: 'Pedidos',
+        badgeKey: 27,
       ),
       ShellDestination(
         icon: Icons.manage_accounts_outlined,
@@ -43,6 +45,7 @@ void main() {
         lucideIcon: LucideGlyph.userRound,
         label: 'Usuarios',
         title: 'Usuarios',
+        badgeKey: 1,
         children: const [
           ShellDestination(
             icon: Icons.manage_accounts_outlined,
@@ -51,6 +54,7 @@ void main() {
             id: AdminUsersHubSection.cuentas,
             label: 'Cuentas',
             title: 'Cuentas',
+            badgeKey: 105,
           ),
           ShellDestination(
             icon: Icons.monitor_heart_outlined,
@@ -79,6 +83,8 @@ void main() {
               nestedId = id;
             },
             destinations: destinations,
+            resolveNavBadge: (key) =>
+                key is int ? ShellNavBadge.count(key) : null,
             pages: const [
               ColoredBox(color: Colors.white, child: Text('Pedidos page')),
               ColoredBox(color: Colors.white, child: Text('Usuarios page')),
@@ -101,12 +107,17 @@ void main() {
     await pumpShell();
 
     expect(find.text('Cuentas'), findsNothing);
+    final badgeX = tester.getCenter(find.text('27')).dx;
+    expect(tester.getCenter(find.text('1')).dx, closeTo(badgeX, 0.1));
 
     await tester.tap(find.text('Usuarios'));
     await pumpShell();
     await tester.pump(const Duration(milliseconds: 250));
 
     expect(selectedIndex, 1);
+    for (final label in ['27', '1', '99+']) {
+      expect(tester.getCenter(find.text(label)).dx, closeTo(badgeX, 0.1));
+    }
     expect(nestedId, AdminUsersHubSection.cuentas);
     expect(find.text('Cuentas'), findsWidgets);
     expect(find.text('Actividad'), findsOneWidget);
@@ -121,5 +132,15 @@ void main() {
 
     expect(nestedId, AdminUsersHubSection.actividad);
     expect(find.text('Cuentas'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Contraer menú'));
+    await tester.pumpAndSettle();
+    expect(find.text('27'), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('99+'), findsNothing);
+    await tester.tap(find.byTooltip('Expandir menú'));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(find.text('27')).dx, closeTo(badgeX, 0.1));
+    expect(tester.getCenter(find.text('1')).dx, closeTo(badgeX, 0.1));
   });
 }

@@ -873,13 +873,28 @@ extension on _AliadoHomeDashboardState {
         .where((promo) => promo.isBanner && promo.hasDisplayCreative)
         .toList();
     final popups = _activeHomePopups(data);
+    final popupAction = popups.isEmpty
+        ? null
+        : IconButton(
+            tooltip: 'Ver pop-ups (${popups.length})',
+            onPressed: () => _openPopupLibrary(data),
+            icon: LucideIcon(
+              LucideGlyph.megaphone,
+              size: 18,
+              color: B2BThemeExtension.of(context).brand,
+            ),
+          );
     return [
       if (campaigns.isEmpty && categories.isEmpty)
-        _block(_homeHeading('Inicio', showGuide: true), top: 8),
+        _block(
+          _homeHeading('Inicio', showGuide: true, secondaryAction: popupAction),
+          top: 8,
+        ),
       if (campaigns.isNotEmpty) ...[
         _block(
           _homeHeading('Para tu negocio',
               showGuide: true,
+              secondaryAction: popupAction,
               action: campaigns.length > 1 ? 'Ver todas' : null,
               onAction: () => showAliadoActivePromotionsSheet(
                     context: context,
@@ -896,31 +911,6 @@ extension on _AliadoHomeDashboardState {
             top: 0,
             fullWidth: campaigns.length > 1),
       ],
-      if (popups.isNotEmpty)
-        _block(
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: () => _openPopupLibrary(data),
-              icon: const LucideIcon(LucideGlyph.megaphone, size: 17),
-              label: Text('Ver pop-ups (${popups.length})'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: B2BThemeExtension.of(context).brand,
-                side: BorderSide(
-                  color: B2BThemeExtension.of(context).brand.withOpacity(0.3),
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 9,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-          ),
-          top: campaigns.isEmpty ? 10 : 4,
-        ),
       if (categories.isNotEmpty)
         _block(
           top: campaigns.length > 1 ? 4 : 18,
@@ -930,6 +920,7 @@ extension on _AliadoHomeDashboardState {
               _homeHeading(
                 'Categorías',
                 showGuide: campaigns.isEmpty,
+                secondaryAction: campaigns.isEmpty ? popupAction : null,
                 action: 'Ver todas',
                 showActionAngle: true,
                 onAction: () => _categories(
@@ -1114,50 +1105,63 @@ extension on _AliadoHomeDashboardState {
           {String? subtitle,
           String? action,
           bool showGuide = false,
+          Widget? secondaryAction,
           bool showActionAngle = false,
           VoidCallback? onAction}) =>
       Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: Row(children: [
-            Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Text(title,
-                      style: const TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -.45,
-                          height: 1.15)),
-                  if (subtitle != null)
-                    Text(subtitle,
-                        style: TextStyle(color: AppColors.textSecondary)),
-                ])),
-            if (showGuide)
-              IconButton(
-                tooltip: 'Guía de compra',
-                onPressed: () => showRetailerInduction(
-                  context,
-                  profileId: widget.profile.id,
-                ),
-                icon: LucideIcon(
-                  LucideGlyph.sparkles,
-                  size: 18,
-                  color: B2BThemeExtension.of(context).brand,
-                ),
-              ),
-            if (action != null)
-              TextButton(
-                  onPressed: onAction,
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(action,
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                    if (showActionAngle) ...[
-                      const SizedBox(width: 4),
-                      const _HomeAngle(size: 16),
-                    ],
-                  ])),
-          ]));
+          child: LayoutBuilder(
+              builder: (context, constraints) => Row(children: [
+                    Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          Text(title,
+                              style: const TextStyle(
+                                  fontSize: 21,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -.45,
+                                  height: 1.15)),
+                          if (subtitle != null)
+                            Text(subtitle,
+                                style:
+                                    TextStyle(color: AppColors.textSecondary)),
+                        ])),
+                    if (showGuide)
+                      IconButton(
+                        tooltip: 'Guía de compra',
+                        onPressed: () => showRetailerInduction(
+                          context,
+                          profileId: widget.profile.id,
+                        ),
+                        icon: LucideIcon(
+                          LucideGlyph.sparkles,
+                          size: 18,
+                          color: B2BThemeExtension.of(context).brand,
+                        ),
+                      ),
+                    if (secondaryAction != null) secondaryAction,
+                    if (action != null)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                            maxWidth: constraints.maxWidth * .42),
+                        child: TextButton(
+                            onPressed: onAction,
+                            child:
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                              Flexible(
+                                child: Text(action,
+                                    textAlign: TextAlign.end,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700)),
+                              ),
+                              if (showActionAngle) ...[
+                                const SizedBox(width: 4),
+                                const _HomeAngle(size: 16),
+                              ],
+                            ])),
+                      ),
+                  ])));
 
   Widget _homePanel(Widget child) => DecoratedBox(
         decoration: BoxDecoration(

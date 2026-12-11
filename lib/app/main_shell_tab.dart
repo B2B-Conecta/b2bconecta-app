@@ -103,6 +103,7 @@ class MainShellTabController {
   static String? _pendingCommissionSettlementId;
   static VoidCallback? _adminCommissionSettlementDeepLink;
   static VoidCallback? _importerCommissionSettlementDeepLink;
+  static VoidCallback? _openMobileImporterCommissions;
   static bool _importerCommissionPreferPendiente = false;
   static String? _pendingKycProfileId;
   static VoidCallback? _adminKycNotificationDeepLink;
@@ -191,6 +192,7 @@ class MainShellTabController {
     _pendingCommissionSettlementId = null;
     _adminCommissionSettlementDeepLink = null;
     _importerCommissionSettlementDeepLink = null;
+    _openMobileImporterCommissions = null;
     _importerCommissionPreferPendiente = false;
     _pendingKycProfileId = null;
     _adminKycNotificationDeepLink = null;
@@ -780,7 +782,8 @@ class MainShellTabController {
   static void navigateToImporterCommissionSettlementsForNotification() {
     _goTo?.call(_resolvedB2BProfileTabIndex);
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      _importerCommissionSettlementDeepLink?.call();
+      (_importerCommissionSettlementDeepLink ?? _openMobileImporterCommissions)
+          ?.call();
     });
   }
 
@@ -792,6 +795,10 @@ class MainShellTabController {
   static void registerImporterCommissionSettlementDeepLink(
       VoidCallback? onNavigate) {
     _importerCommissionSettlementDeepLink = onNavigate;
+  }
+
+  static void registerMobileImporterCommissions(VoidCallback? open) {
+    _openMobileImporterCommissions = open;
   }
 
   static void setPendingCommissionSettlementId(String? id) {

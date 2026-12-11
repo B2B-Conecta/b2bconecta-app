@@ -1018,7 +1018,8 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
     if (target == _revealedProfileTarget ||
         (target != ImporterTourTarget.profileData &&
             target != ImporterTourTarget.commercialSettings &&
-            target != ImporterTourTarget.shippingSettings)) {
+            target != ImporterTourTarget.shippingSettings &&
+            target != ImporterTourTarget.profileAlerts)) {
       return;
     }
     final targetContext = tour._contextFor(target, requireVisible: false);

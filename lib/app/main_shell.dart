@@ -22,6 +22,7 @@ import 'package:motolink_pro_app/core/notifications/notifications_service.dart';
 import 'package:motolink_pro_app/core/notifications/push_notification_service.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/auth/auth_service.dart';
+import 'package:motolink_pro_app/core/data/supabase_access.dart';
 import 'theme/app_theme.dart';
 import 'theme/b2b_theme_extension.dart';
 import 'theme/theme_controller.dart';
@@ -81,6 +82,7 @@ import 'package:motolink_pro_app/features/onboarding/entrepreneur_retailer.dart'
 import 'package:motolink_pro_app/features/profile/profile_b2b_form.dart';
 import 'package:motolink_pro_app/features/profile/profile_desktop_tab_header.dart';
 import 'package:motolink_pro_app/features/profile/account_settings_screen.dart';
+import 'package:motolink_pro_app/features/profile/b2b_mobile_profile.dart';
 import 'package:motolink_pro_app/features/admin/admin_settings_hub.dart';
 import 'package:motolink_pro_app/features/admin/admin_settings_tab.dart';
 import 'package:motolink_pro_app/features/cart/cart_screen.dart';
@@ -422,7 +424,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       setState(() {
         _adminSettingsOpen = true;
         _adminSettingsTab = initialTab;
-        _adminSettingsShowOverview = showOverview;
+        _adminSettingsShowOverview =
+            showOverview || initialTab == AdminSettingsTab.perfil;
       });
       return;
     }
@@ -933,7 +936,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       onProfileSaved: _refreshProfile,
       onMobileBack: mobile ? () => setState(() => _adminSettingsOpen = false) : null,
       mobileOverview: _adminSettingsShowOverview,
-      accountName: mobile ? _profile.businessName : null,
+      accountProfile: mobile ? _profile : null,
+      accountEmail: mobile ? SupabaseAccess.client.auth.currentUser?.email : null,
     );
   }
 
@@ -1286,6 +1290,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _ProfileTab(
         profile: _profile,
         homeRole: role,
+        isActive: _tabIndex == ImporterShellTabs.perfil,
         onProfileSaved: _refreshProfile,
         onNotificationTap: _openNotificationCenter,
         unreadNotifications: _notifications.unreadCount,
@@ -1830,6 +1835,7 @@ class _ProfileTab extends StatefulWidget {
     this.onMessagesTap,
     this.unreadMessages = 0,
     this.embedInDesktopShell = false,
+    this.isActive = true,
   });
 
   final ProfileModel profile;
@@ -1840,6 +1846,7 @@ class _ProfileTab extends StatefulWidget {
   final VoidCallback? onMessagesTap;
   final int unreadMessages;
   final bool embedInDesktopShell;
+  final bool isActive;
 
   @override
   State<_ProfileTab> createState() => _ProfileTabState();
@@ -1849,8 +1856,12 @@ class _ProfileTabState extends State<_ProfileTab>
     with SingleTickerProviderStateMixin {
   late final TabController _profileTabs;
   final GlobalKey _kycSectionKey = GlobalKey();
+  final _mobileProfile = GlobalKey<B2bMobileProfileState>();
 
   bool get _isAliado => widget.homeRole == AppHomeRole.aliado;
+  bool get _usesMobileProfile => !widget.embedInDesktopShell &&
+      (_isAliado || widget.homeRole == AppHomeRole.importador) &&
+      widget.profile.hasActiveAccountAccess;
 
   /// Aliado: Datos | KYC | Alertas | Seguridad. Importador: Datos | Alertas | Seguridad.
   int get _tabCount => _isAliado ? 4 : 3;
@@ -1884,6 +1895,14 @@ class _ProfileTabState extends State<_ProfileTab>
   void _applyProfileSubTab(int index) {
     if (!mounted) return;
     final i = index.clamp(0, _profileTabs.length - 1);
+    final mobileProfile = _mobileProfile.currentState;
+    if (mobileProfile != null) {
+      // On mobile the tour highlights the Alertas action on the profile.
+      if (_isAliado || ImporterWebInduction.profileSubTab != i) {
+        mobileProfile.openSection(i);
+      }
+      return;
+    }
     if (_profileTabs.index == i && !_profileTabs.indexIsChanging) return;
     if (ImporterWebInduction.isActive) {
       _profileTabs.animateTo(i, duration: Duration.zero);
@@ -1895,7 +1914,7 @@ class _ProfileTabState extends State<_ProfileTab>
   /// El recorrido ya está en Alertas, pero el [TabController] puede seguir
   /// en Datos si el aviso llegó antes de que esta pestaña existiera.
   void _syncImporterTourProfileTab() {
-    if (!mounted || !_tourOwnsProfileTabs) return;
+    if (!mounted || !_tourOwnsProfileTabs || _usesMobileProfile) return;
     final want = ImporterWebInduction.profileSubTab;
     if (want == null) return;
     _applyProfileSubTab(want);
@@ -2073,7 +2092,7 @@ class _ProfileTabState extends State<_ProfileTab>
   Widget build(BuildContext context) {
     final wantedTab =
         _tourOwnsProfileTabs ? ImporterWebInduction.profileSubTab : null;
-    if (wantedTab != null && _profileTabs.index != wantedTab) {
+    if (!_usesMobileProfile && wantedTab != null && _profileTabs.index != wantedTab) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _syncImporterTourProfileTab();
       });
@@ -2083,6 +2102,7 @@ class _ProfileTabState extends State<_ProfileTab>
 
     final useBranded =
         widget.homeRole == AppHomeRole.aliado && !widget.embedInDesktopShell;
+    final retailerMobile = useBranded && _usesMobileProfile;
     final useImporterHeader = widget.homeRole == AppHomeRole.importador &&
         !widget.embedInDesktopShell;
     final Widget? profileHeader;
@@ -2093,6 +2113,9 @@ class _ProfileTabState extends State<_ProfileTab>
         ),
         child: ImporterMobileHeader(
           profile: widget.profile,
+          sectionIdentity: _usesMobileProfile
+              ? B2bProfileTitle(profile: widget.profile)
+              : null,
           collapseProgress: 0,
           onMessagesTap: widget.onMessagesTap,
           onNotificationTap: widget.onNotificationTap,
@@ -2103,6 +2126,8 @@ class _ProfileTabState extends State<_ProfileTab>
     } else if (useBranded) {
       profileHeader = AliadoBrandedHeader(
         profile: widget.profile,
+        identity: retailerMobile ? B2bProfileTitle(profile: widget.profile) : null,
+        showBcv: !retailerMobile,
         onMessagesTap: widget.onMessagesTap,
         onNotificationTap: widget.onNotificationTap,
         unreadMessages: widget.unreadMessages,
@@ -2146,11 +2171,10 @@ class _ProfileTabState extends State<_ProfileTab>
           : profileForm,
     );
 
-    final kycBody = _scrollPad(
-      maxWidth: 960,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    final kycContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!retailerMobile) ...[
           Text(
             'Verificación KYC',
             style: TextStyle(
@@ -2161,35 +2185,58 @@ class _ProfileTabState extends State<_ProfileTab>
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            'Sube y gestiona los documentos de tu expediente comercial.',
-            style: TextStyle(
-              fontSize: 14.5,
-              height: 1.45,
-              color: theme.textSecondary,
-            ),
+        ],
+        Text(
+          'Sube y gestiona los documentos de tu expediente comercial.',
+          style: TextStyle(
+            fontSize: 14.5,
+            height: 1.45,
+            color: theme.textSecondary,
           ),
-          const SizedBox(height: 16),
-          if (widget.profile.isEntrepreneurRetailer &&
-              EntrepreneurDeferredKycDocs.documentsSectionVisible(
-                widget.profile.entrepreneurStatus,
-              )) ...[
-            EntrepreneurDocumentsSection(
-              profile: widget.profile,
-              onChanged: widget.onProfileSaved,
-            ),
-            const SizedBox(height: 16),
-          ],
-          ProfileKycDocumentsSection(
-            key: _kycSectionKey,
-            role: 'aliado',
+        ),
+        const SizedBox(height: 16),
+        if (widget.profile.isEntrepreneurRetailer &&
+            EntrepreneurDeferredKycDocs.documentsSectionVisible(
+              widget.profile.entrepreneurStatus,
+            )) ...[
+          EntrepreneurDocumentsSection(
             profile: widget.profile,
-            kycStatus: widget.profile.kycStatus,
             onChanged: widget.onProfileSaved,
           ),
+          const SizedBox(height: 16),
         ],
-      ),
+        ProfileKycDocumentsSection(
+          key: _kycSectionKey,
+          role: 'aliado',
+          profile: widget.profile,
+          kycStatus: widget.profile.kycStatus,
+          onChanged: widget.onProfileSaved,
+        ),
+      ],
     );
+
+    if (_usesMobileProfile) {
+      return Scaffold(
+        backgroundColor: theme.background,
+        body: Column(
+          children: [
+            profileHeader!,
+            Expanded(
+              child: B2bMobileProfile(
+                key: _mobileProfile,
+                profile: widget.profile,
+                isActive: widget.isActive,
+                onSaved: widget.onProfileSaved,
+                onSupport: _openSupportTickets,
+                kycContent: _isAliado ? kycContent : null,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final kycBody = _scrollPad(maxWidth: 960, child: kycContent);
 
     Widget settingsPad(AccountSettingsPanel panel) {
       return Padding(

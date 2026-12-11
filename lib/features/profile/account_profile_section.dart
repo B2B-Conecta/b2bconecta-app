@@ -22,10 +22,12 @@ class AccountProfileSection extends StatefulWidget {
     super.key,
     required this.profile,
     this.onSaved,
+    this.compactEditor = false,
   });
 
   final ProfileModel profile;
   final VoidCallback? onSaved;
+  final bool compactEditor;
 
   @override
   State<AccountProfileSection> createState() => _AccountProfileSectionState();
@@ -480,59 +482,64 @@ class _AccountProfileSectionState extends State<AccountProfileSection> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),
         child: Container(
-          padding: EdgeInsets.all(mobile ? 16 : 24),
-          decoration: BoxDecoration(
-            color: theme.surfaceCard,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: theme.borderSubtle),
-          ),
+          padding:
+              EdgeInsets.all(widget.compactEditor ? 4 : (mobile ? 16 : 24)),
+          decoration: widget.compactEditor
+              ? null
+              : BoxDecoration(
+                  color: theme.surfaceCard,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: theme.borderSubtle),
+                ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: theme.brandContainer,
-                      borderRadius: BorderRadius.circular(10),
+              if (!widget.compactEditor) ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: theme.brandContainer,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: LucideIcon(
+                        LucideGlyph.user,
+                        size: 18,
+                        color: theme.brand,
+                      ),
                     ),
-                    child: LucideIcon(
-                      LucideGlyph.user,
-                      size: 18,
-                      color: theme.brand,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Perfil de cuenta',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            color: theme.textPrimary,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Perfil de cuenta',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: theme.textPrimary,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          subtitle,
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.35,
-                            color: theme.textSecondary,
+                          const SizedBox(height: 4),
+                          Text(
+                            subtitle,
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.35,
+                              color: theme.textSecondary,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
+                  ],
+                ),
+                const SizedBox(height: 18),
+              ],
               Row(
                 children: [
                   _logoPreview(theme),

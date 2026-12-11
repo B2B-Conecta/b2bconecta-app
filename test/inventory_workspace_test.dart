@@ -56,6 +56,7 @@ void main() {
   var rows = <Map<String, dynamic>>[];
   var recentOrders = <Map<String, dynamic>>[];
   var salesRows = <Map<String, dynamic>>[];
+  var rankingRows = <Map<String, dynamic>>[];
   Map<String, dynamic>? salesSnapshot;
   int? storeCount = 4;
   final requests = <http.Request>[];
@@ -102,6 +103,19 @@ void main() {
             requests.add(request);
             if (request.url.path.endsWith('/importer_daily_store_notice')) {
               body = {'show': false, 'store_count': storeCount};
+            } else if (request.url.path
+                .endsWith('/importador_sales_product_page')) {
+              final params = jsonDecode(request.body) as Map<String, dynamic>;
+              final search = (params['p_search'] as String? ?? '').toLowerCase();
+              final matches = rankingRows.where((row) =>
+                  (row['name'] as String).toLowerCase().contains(search));
+              body = {
+                'total': matches.length,
+                'items': matches
+                    .skip(params['p_offset'] as int)
+                    .take(params['p_limit'] as int)
+                    .toList(),
+              };
             } else if (request.url.path
                 .endsWith('/importador_sales_snapshot')) {
               body = salesSnapshot ?? <String, dynamic>{};
@@ -164,6 +178,7 @@ void main() {
     rows = List.generate(3, product);
     recentOrders = [];
     salesRows = [];
+    rankingRows = [];
     salesSnapshot = null;
     storeCount = 4;
     requests.clear();
@@ -703,6 +718,73 @@ void main() {
     expect(find.text('7 días'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('mobile rankings fit short and filtered lists and page long lists',
+      (tester) async {
+    const screen = Size(390, 844);
+    tester.view.physicalSize = screen;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Map<String, dynamic> ranked(int index) => {
+          'product_id': 'rank-$index',
+          'name': 'Producto $index',
+          'units': 5,
+        };
+    rankingRows = List.generate(4, ranked);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showImporterSalesProductSheet(
+              context: context,
+              kind: 'top',
+              days: 30,
+            ),
+            child: const Text('Abrir ranking'),
+          ),
+        ),
+      ),
+    ));
+    final panel = find.byType(BottomSheet);
+    final list = find.byType(ListView);
+    final search = find.byType(TextField);
+    Future<void> open() async {
+      await tester.tap(find.text('Abrir ranking'));
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    expect(find.text('Producto 3').hitTestable(), findsOneWidget);
+    final shortHeight = tester.getSize(panel).height;
+    expect(shortHeight, lessThan(screen.height * .55));
+    expect(tester.getRect(panel).bottom, screen.height);
+    await tester.tap(find.byTooltip('Cerrar'));
+    await tester.pumpAndSettle();
+
+    rankingRows = List.generate(35, ranked);
+    await open();
+    expect(tester.getSize(panel).height, greaterThan(shortHeight));
+    expect(tester.getSize(panel).height, lessThan(screen.height));
+    await tester.drag(list, const Offset(0, -680));
+    await tester.pumpAndSettle();
+    await tester.drag(list, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(
+      requests.any((request) =>
+          request.url.path.endsWith('/importador_sales_product_page') &&
+          (jsonDecode(request.body) as Map)['p_offset'] == 25),
+      isTrue,
+    );
+
+    await tester.enterText(search, 'Sin coincidencias');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Ningún SKU coincide con la búsqueda.'), findsOneWidget);
+    expect(tester.getSize(panel).height, lessThan(shortHeight));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('sales overlays use a compact title and dismiss independently',

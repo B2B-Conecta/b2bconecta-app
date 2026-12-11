@@ -23,6 +23,7 @@ class ImporterMobileHeader extends StatelessWidget {
     this.onNotificationTap,
     this.unreadMessages = 0,
     this.unreadNotifications = 0,
+    this.sectionIdentity,
   });
 
   final ProfileModel profile;
@@ -34,6 +35,7 @@ class ImporterMobileHeader extends StatelessWidget {
   final VoidCallback? onNotificationTap;
   final int unreadMessages;
   final int unreadNotifications;
+  final Widget? sectionIdentity;
 
   @override
   Widget build(BuildContext context) {
@@ -41,52 +43,46 @@ class ImporterMobileHeader extends StatelessWidget {
 
     return AliadoHomeHeader(
       collapseProgress: collapseProgress,
-      identity: (compact) => Row(
-        children: [
-          Tooltip(
-            message: 'Abrir perfil',
-            child: InkWell(
-              onTap: MainShellTabController.navigateToProfileTab,
-              customBorder: const CircleBorder(),
-              child: Padding(
-                padding: const EdgeInsets.all(3),
-                child: HeaderBusinessLogo(
-                  path: profile.logoStoragePath,
-                  size: 38,
-                ),
+      identity: (compact) =>
+          sectionIdentity ??
+          Row(
+            children: [
+              HeaderBusinessAvatar(
+                path: profile.logoStoragePath,
+                importer: true,
+                onTap: MainShellTabController.navigateToProfileTab,
               ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: B2bHeaderTitle(
-              title: Text(
-                businessName == null || businessName.isEmpty
-                    ? 'Mi negocio'
-                    : businessName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  height: 1.12,
-                ),
-              ),
-              subtitle: compact ||
-                      MediaQuery.textScalerOf(context).scale(12) > 18
-                  ? null
-                  : const Text(
-                      'Mayorista',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Color(0xFFE5EFFF), fontSize: 12),
+              const SizedBox(width: 8),
+              Expanded(
+                child: B2bHeaderTitle(
+                  title: Text(
+                    businessName == null || businessName.isEmpty
+                        ? 'Mi negocio'
+                        : businessName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      height: 1.12,
                     ),
-              showSignatureWithSubtitle: true,
-            ),
+                  ),
+                  subtitle: compact ||
+                          MediaQuery.textScalerOf(context).scale(12) > 18
+                      ? null
+                      : const Text(
+                          'Mayorista',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style:
+                              TextStyle(color: Color(0xFFE5EFFF), fontSize: 12),
+                        ),
+                  showSignatureWithSubtitle: true,
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
       searchAction: search == null
           ? null
           : _toolbarButton(

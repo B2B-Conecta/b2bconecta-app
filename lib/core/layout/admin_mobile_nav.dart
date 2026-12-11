@@ -152,8 +152,8 @@ class AdminMobileNav extends StatelessWidget {
                         if (onOpenAccountMenu != null)
                           AdminMobileRow(
                             icon: LucideGlyph.userRound,
-                            title: 'Mi cuenta y ajustes',
-                            subtitle: 'Perfil y preferencias',
+                            title: 'Perfil',
+                            subtitle: 'Datos de la cuenta y preferencias',
                             onTap: () => Navigator.pop(sheet, account),
                           ),
                         if (onSignOut != null) ...[

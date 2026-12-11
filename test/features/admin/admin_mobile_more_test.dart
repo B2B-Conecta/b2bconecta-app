@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -17,7 +18,9 @@ import 'package:motolink_pro_app/core/widgets/chat_conversation_widgets.dart';
 import 'package:motolink_pro_app/core/layout/shell/shell_destination.dart';
 import 'package:motolink_pro_app/core/layout/shell/shell_nav_badge.dart';
 import 'package:motolink_pro_app/features/admin/admin_settings_hub.dart';
+import 'package:motolink_pro_app/features/admin/admin_mobile_profile.dart';
 import 'package:motolink_pro_app/features/commissions/admin_commission_settlements_panel.dart';
+import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/reputation/admin_order_ratings_panel.dart';
 import 'package:motolink_pro_app/features/support/admin_support_tickets_panel.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -252,8 +255,49 @@ void main() {
       await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
 
-      await open('Mi cuenta y ajustes');
-      expect(find.text('Ajustes'), findsOneWidget);
+      await open('Perfil');
+      expect(find.text('Perfil'), findsOneWidget);
+      expect(find.text('MotoLink Operaciones'), findsOneWidget);
+      expect(find.text('Cuenta activa'), findsOneWidget);
+      final messenger = tester.binding.defaultBinaryMessenger;
+      String? copied;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      final copyRif = find.byTooltip('Copiar RIF');
+      await tester.ensureVisible(copyRif);
+      await tester.pumpAndSettle();
+      await tester.tap(copyRif.hitTestable());
+      await tester.pumpAndSettle();
+      expect(copied, 'J-40512236-8');
+      expect(find.text('RIF copiado'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Ver todos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ver todos').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Datos completos'), findsOneWidget);
+      expect(find.text('Av. Principal, local 8'), findsOneWidget);
+      await tester.tap(find.byTooltip('Cerrar').hitTestable());
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Editar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Editar').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Editar perfil'), findsOneWidget);
+      expect(find.text('Cambiar foto'), findsOneWidget);
+      expect(find.text('Restaurar iniciales'), findsOneWidget);
+      final email = find.widgetWithText(TextField, 'Correo electrónico');
+      expect(tester.widget<TextField>(email).readOnly, isTrue);
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
       final controller = ThemeController.instance;
       addTearDown(() => controller.setMode(ThemeMode.light));
       final darkToggle = find.byTooltip('Activar modo oscuro').hitTestable();
@@ -276,14 +320,44 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.mode, ThemeMode.light);
       expect(darkToggle, findsOneWidget);
+      await tester.ensureVisible(find.text('Notificaciones'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Notificaciones').hitTestable());
       await tester.pumpAndSettle();
-      expect(find.text('Ajustes'), findsNothing);
+      expect(find.text('Perfil'), findsNothing);
       await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
-      expect(find.text('Ajustes'), findsOneWidget);
+      expect(find.text('Perfil'), findsOneWidget);
 
-      await open('Cerrar sesión');
+      await tester.ensureVisible(find.text('Seguridad'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Seguridad').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Cambiar contraseña'), findsOneWidget);
+      expect(find.text('Dispositivos y sesiones activas'), findsOneWidget);
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Comisiones'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Comisiones').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Método de pago y cuenta asociada'), findsOneWidget);
+      expect(find.text('Ver historial completo en Comisiones'), findsOneWidget);
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+
+      final profileSignOut = find.ancestor(
+        of: find.text('Cerrar sesión'),
+        matching: find.byWidgetPredicate((widget) => widget is TextButton),
+      );
+      await tester.ensureVisible(profileSignOut);
+      await tester.pumpAndSettle();
+      expect(
+          tester.getCenter(profileSignOut).dx,
+          closeTo(tester.getCenter(find.byType(AdminMobileProfile)).dx, 1));
+      await tester.tap(profileSignOut);
+      await tester.pumpAndSettle();
       final dialog = find.byType(AlertDialog);
       expect(dialog, findsOneWidget);
       expect(find.text('¿Seguro que deseas salir de este dispositivo?'),
@@ -293,7 +367,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(dialog, findsNothing);
       expect(signOutCalls, 0);
-      expect(find.text('Ajustes'), findsOneWidget);
+      expect(find.text('Perfil'), findsOneWidget);
 
       await open('Cerrar sesión');
       final confirm = find.widgetWithText(FilledButton, 'Cerrar sesión');
@@ -368,7 +442,22 @@ class _PreviewShellState extends State<_PreviewShell> {
     return Scaffold(
       extendBody: true,
       body: _settings
-          ? AdminSettingsHub(onMobileBack: _back)
+          ? AdminSettingsHub(
+              onMobileBack: _back,
+              onSignOut: widget.onSignOut,
+              accountProfile: const ProfileModel(
+                id: 'admin-profile',
+                role: 'administrador',
+                businessName: 'MotoLink Operaciones',
+                accountAccessStatus: 'active',
+                rif: 'J-40512236-8',
+                phone: '0412 555 0182',
+                estado: 'Miranda',
+                ciudad: 'Caracas',
+                direccion: 'Av. Principal, local 8',
+                email: 'admin@ejemplo.test',
+              ),
+            )
           : switch (_page) {
               3 => AdminOrderRatingsPanel(mobile: true, onMobileBack: _back),
               4 => frame(

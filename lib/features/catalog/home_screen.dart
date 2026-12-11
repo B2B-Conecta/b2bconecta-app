@@ -100,6 +100,10 @@ class _HomeScreenState extends State<HomeScreen>
   late final TextEditingController _ownerCiudadFilterController;
   late final Future<List<ImporterOption>> _importersFuture;
   late final Future<List<PromoCampaignModel>> _promoFuture;
+  late final _catalogBootstrap = Future.wait<Object>([
+    _importersFuture,
+    _promoFuture,
+  ]);
   bool _promoPopupCheckScheduled = false;
   Timer? _promoPopupTimer;
   bool _promoPopupOpen = false;
@@ -112,7 +116,9 @@ class _HomeScreenState extends State<HomeScreen>
   bool _onlyWithCommercialDiscount = false;
   bool _onlyEnvioIncluido = false;
   bool _categoryCountsAvailable = false;
-  Future<void>? _categoryLoad;
+  Future<CatalogFilterCategories?>? _categoryLoad;
+  DateTime? _categoriesLoadedAt;
+  bool _filtersOpen = false;
   bool _desktopFiltersVisible = true;
   double? _allySortLat;
   double? _allySortLng;
@@ -208,10 +214,7 @@ class _HomeScreenState extends State<HomeScreen>
       return;
     }
     try {
-      final importers = await _importersFuture;
-      if (mounted && widget.isActiveTab) {
-        await _openCatalogFiltersSheet(importers);
-      }
+      await _openCatalogFiltersSheet();
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -496,7 +499,11 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _maybeShowPromoPopup(List<PromoCampaignModel> popups) async {
-    if (!mounted || !widget.isActiveTab || popups.isEmpty || _promoPopupOpen) return;
+    if (!mounted ||
+        !widget.isActiveTab ||
+        popups.isEmpty ||
+        _promoPopupOpen ||
+        _filtersOpen) return;
     _promoPopupOpen = true;
     try {
       final sorted = List<PromoCampaignModel>.from(popups)
@@ -647,16 +654,25 @@ class _HomeScreenState extends State<HomeScreen>
     _applyFiltersFromUi();
   }
 
-  Future<void> _loadCatalogCategories() => _categoryLoad ??=
-      _fetchCatalogCategories().whenComplete(() => _categoryLoad = null);
+  // El índice de existencias se descarga por páginas. Reutilizar tanto la
+  // precarga en curso como el último resultado completo durante dos minutos.
+  Future<CatalogFilterCategories?>? _loadCatalogCategories() {
+    final loadedAt = _categoriesLoadedAt;
+    if (loadedAt != null &&
+        DateTime.now().difference(loadedAt) < const Duration(minutes: 2)) {
+      return null;
+    }
+    return _categoryLoad ??=
+        _fetchCatalogCategories().whenComplete(() => _categoryLoad = null);
+  }
 
-  Future<void> _fetchCatalogCategories() async {
+  Future<CatalogFilterCategories?> _fetchCatalogCategories() async {
     final stockRequest = SupabaseService.fetchWebCatalogStockIndex()
         .then<List<WebCatalogStockItem>?>((stock) => stock, onError: (_) => null);
     try {
       final rows = await SupabaseService.fetchAliadoCatalogCategories();
       final stock = await stockRequest;
-      if (!mounted) return;
+      if (!mounted) return null;
       setState(() {
         _categoryGroups = catalogCategoryFamilies(rows);
         _categoryCountsAvailable = stock != null;
@@ -664,8 +680,13 @@ class _HomeScreenState extends State<HomeScreen>
                 (widget.embedInDesktopShell && stock.isEmpty)
             ? webStoreCategoryFamilies(rows, includeEmpty: true)
             : webStoreCategoryFamiliesFromStock(stock, includeEmpty: true);
+        _categoriesLoadedAt = stock == null ? null : DateTime.now();
       });
-    } catch (_) {}
+      return (groups: _filterCategories, showCounts: _categoryCountsAvailable);
+    } catch (_) {
+      // Conservar el último árbol y reintentar en la siguiente apertura.
+      return null;
+    }
   }
 
   List<String> _categoryValuesFor(String label) {
@@ -675,7 +696,7 @@ class _HomeScreenState extends State<HomeScreen>
       return _activeFilters.categoryAnyOf;
     }
     return catalogValuesForSelection(
-      _catalogCategoryTree.isEmpty ? _categoryGroups : _catalogCategoryTree,
+      _filterCategories,
       label,
     );
   }
@@ -693,31 +714,42 @@ class _HomeScreenState extends State<HomeScreen>
     ).published;
   }
 
-  Future<void> _openCatalogFiltersSheet(List<ImporterOption> importers) async {
-    await _loadCatalogCategories();
-    if (!mounted || !widget.isActiveTab) return;
-    final result = await AliadoCatalogFiltersSheet.show(
-      context,
-      initial: _currentFiltersDraft(),
-      importers: importers,
-      categoryGroups: _catalogCategoryTree.isEmpty
-          ? _categoryGroups
-          : _catalogCategoryTree,
-      showCategoryCounts: _categoryCountsAvailable,
-      onOpenImporterStore: (id) {
-        CatalogRouteLock.push(
-          context,
-          MaterialPageRoute<void>(
-            builder: (_) => ImporterStoreProfileScreen(
-              importerId: id,
-              viewer: widget.profile,
+  List<AliadoCatalogCategoryGroup> get _filterCategories =>
+      _catalogCategoryTree.isEmpty ? _categoryGroups : _catalogCategoryTree;
+
+  Future<void> _openCatalogFiltersSheet([
+    List<ImporterOption>? importers,
+  ]) async {
+    if (!mounted || !widget.isActiveTab || _filtersOpen) return;
+    // Reservar la apertura antes de cualquier espera, también desde Inicio.
+    _filtersOpen = true;
+    try {
+      final result = await AliadoCatalogFiltersSheet.show(
+        context,
+        initial: _currentFiltersDraft(),
+        importers: importers ?? const [],
+        pendingImporters: importers == null ? _importersFuture : null,
+        categoryGroups: _filterCategories,
+        showCategoryCounts: _categoryCountsAvailable,
+        pendingCategories: _loadCatalogCategories(),
+        onOpenImporterStore: (id) {
+          if (!mounted) return;
+          CatalogRouteLock.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => ImporterStoreProfileScreen(
+                importerId: id,
+                viewer: widget.profile,
+              ),
             ),
-          ),
-        );
-      },
-    );
-    if (result == null || !mounted) return;
-    await _applyFiltersDraft(result);
+          );
+        },
+      );
+      if (result == null || !mounted) return;
+      await _applyFiltersDraft(result);
+    } finally {
+      _filtersOpen = false;
+    }
   }
 
   Future<List<PartModel>> _fetchProducts({required bool reset}) async {
@@ -1362,7 +1394,7 @@ class _HomeScreenState extends State<HomeScreen>
       backgroundColor: AppColors.background,
       appBar: useBrandedHeader ? null : appBar,
       body: FutureBuilder<List<Object>>(
-        future: Future.wait<Object>([_importersFuture, _promoFuture]),
+        future: _catalogBootstrap,
         builder: (context, bootstrapSnapshot) {
           final importers = bootstrapSnapshot.data != null
               ? bootstrapSnapshot.data![0] as List<ImporterOption>
@@ -1384,7 +1416,7 @@ class _HomeScreenState extends State<HomeScreen>
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
               _promoPopupTimer = Timer(const Duration(milliseconds: 450), () {
-                if (!widget.isActiveTab) {
+                if (!widget.isActiveTab || _filtersOpen) {
                   _promoPopupCheckScheduled = false;
                   return;
                 }
@@ -1403,9 +1435,8 @@ class _HomeScreenState extends State<HomeScreen>
                   textScale: MediaQuery.textScalerOf(context).scale(14) / 14);
               final hPad = AliadoCatalogLayout.horizontalPadding(catalogWidth);
               _catalogCrossAxisCount = crossAxisCount;
-              final openFilters = bootstrapSnapshot.hasError
-                  ? null
-                  : () => _openCatalogFiltersSheet(importers);
+              void openFilters() => _openCatalogFiltersSheet(
+                  bootstrapSnapshot.hasData ? importers : null);
 
               if (widget.embedInDesktopShell) {
                 return _desktopCatalogBody(importers);

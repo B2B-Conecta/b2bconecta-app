@@ -258,6 +258,70 @@ void main() {
     });
   }
 
+  for (final bannerCount in [0, 2]) {
+    testWidgets(
+        'mobile home keeps the pop-up icon in the heading with $bannerCount banners',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 830);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final now = DateTime.now();
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: const TextScaler.linear(1.5),
+          ),
+          child: child!,
+        ),
+        home: AliadoHomeDashboard(
+          profile: profile,
+          isActiveTab: false,
+          loader: () async => AliadoHomeData(promotions: [
+            for (var i = 0; i <= bannerCount; i++)
+              PromoCampaignModel(
+                id: 'fixture-$i',
+                internalTitle: 'Promoción $i',
+                displayTitle: 'Promoción $i',
+                campaignType: i < bannerCount
+                    ? PromoCampaignModel.typeBanner
+                    : PromoCampaignModel.typePopup,
+                imageStoragePath: 'promo-$i.png',
+                imagePublicUrl: 'https://fixture.invalid/promo-$i.png',
+                actionType: PromoCampaignModel.actionOpenStore,
+                startsAt: now.subtract(const Duration(days: 1)),
+                endsAt: now.add(const Duration(days: 1)),
+                priority: 0,
+                isActive: true,
+              ),
+          ]),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      final popup = find.byTooltip('Ver pop-ups (1)');
+      final heading =
+          find.text(bannerCount == 0 ? 'Inicio' : 'Para tu negocio');
+      expect(popup, findsOneWidget);
+      expect(find.text('Ver pop-ups (1)'), findsNothing);
+      expect(
+          tester.getCenter(popup).dy, closeTo(tester.getCenter(heading).dy, 1));
+      if (bannerCount == 2) {
+        final all = tester.getCenter(find.text('Ver todas'));
+        expect(tester.getCenter(popup).dy, closeTo(all.dy, 1));
+        expect(tester.getCenter(popup).dx, lessThan(all.dx));
+      }
+      await tester.tap(popup);
+      await tester.pumpAndSettle();
+      expect(find.text('Pop-ups disponibles'), findsOneWidget);
+      expect(
+        find.text(bannerCount == 0 ? 'Promoción 0' : 'Promoción 2'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('mobile product rails align their ends and center middle cards',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);

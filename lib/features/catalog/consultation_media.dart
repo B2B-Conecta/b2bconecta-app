@@ -1,7 +1,8 @@
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:motolink_pro_app/core/widgets/b2b_header_title.dart';
+import '../../app/theme/b2b_theme_extension.dart';
+import '../../core/widgets/importer_workflow_app_bar.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/data/supabase_access.dart';
 import '../../core/utils/upload_file_guard.dart';
@@ -94,34 +95,38 @@ class _ConsultationPhotoState extends State<ConsultationPhoto> {
       });
 }
 
-PreferredSizeWidget consultationAppBar(
-        {required String title,
-        String? subtitle,
-        VoidCallback? onBack,
-        bool automaticallyImplyLeading = true,
-        List<Widget>? actions}) =>
-    AppBar(
-        automaticallyImplyLeading: automaticallyImplyLeading,
-        foregroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        toolbarHeight: 72,
-        shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(24))),
-        leading: onBack == null ? null : BackButton(onPressed: onBack),
-        actions: actions,
-        title: B2bHeaderTitle(
-          title: Text(title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white)),
-          subtitle: subtitle == null
-              ? null
-              : Text(subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style:
-                      const TextStyle(fontSize: 12, color: Color(0xFFE5EFFF))),
-        ));
+PreferredSizeWidget consultationAppBar(BuildContext context,
+    {required String title,
+    String? subtitle,
+    VoidCallback? onBack,
+    bool automaticallyImplyLeading = true,
+    List<Widget>? actions}) {
+  final theme = B2BThemeExtension.of(context);
+  return importerWorkflowAppBar(
+    context,
+    title,
+    subtitle: subtitle,
+    automaticallyImplyLeading: automaticallyImplyLeading,
+    leading: onBack == null ? null : BackButton(onPressed: onBack),
+    actions: actions,
+    desktop: () => AppBar(
+      automaticallyImplyLeading: automaticallyImplyLeading,
+      backgroundColor: theme.surfaceCard,
+      foregroundColor: theme.textPrimary,
+      surfaceTintColor: Colors.transparent,
+      leading: onBack == null ? null : BackButton(onPressed: onBack),
+      actions: actions,
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          if (subtitle != null)
+            Text(subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: theme.textSecondary)),
+        ],
+      ),
+    ),
+  );
+}

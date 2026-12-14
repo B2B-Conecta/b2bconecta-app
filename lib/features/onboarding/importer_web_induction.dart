@@ -296,7 +296,13 @@ class ImporterWebTourLayer extends StatelessWidget {
           },
           child: Stack(
             children: [
-              child!,
+              ExcludeFocus(
+                excluding: showOverlay &&
+                    tour.step.targets.contains(
+                      ImporterTourTarget.inventoryAvailability,
+                    ),
+                child: child!,
+              ),
               if (showOverlay)
                 Positioned.fill(
                   child: _ImporterTourOverlay(viewToken: viewToken),
@@ -353,14 +359,14 @@ class _ImporterTourController extends ChangeNotifier {
     ),
     _TourStep(
       title: 'Disponibilidad del producto',
+      advanceOnTarget: false,
       targets: [
         ImporterTourTarget.inventoryAvailability,
         ImporterTourTarget.inventoryTools,
         ImporterTourTarget.navInventory,
       ],
-      body:
-          'Toca el interruptor Publicado o Pausado para decidir si la tienda ve ese producto. '
-          'Si todavía no hay productos, abre Herramientas y elige Publicar o pausar varios.',
+      body: 'Publicado significa visible en el catálogo y Pausado lo oculta. '
+          'Usa la selección múltiple para gestionar varios productos. Pulsa Siguiente.',
     ),
     _TourStep(
       title: 'Carga masiva',
@@ -369,7 +375,7 @@ class _ImporterTourController extends ChangeNotifier {
         ImporterTourTarget.inventoryTools,
         ImporterTourTarget.navInventory,
       ],
-      body: 'Abre Herramientas y elige Importar Excel, CSV o PDF. '
+      body: 'Abre Herramientas y elige Importar catálogo (Excel, CSV o PDF). '
           'Ahí cargas el catálogo de una vez. Este paso espera a que pulses Siguiente.',
     ),
     _TourStep(
@@ -441,9 +447,8 @@ class _ImporterTourController extends ChangeNotifier {
       targets: [
         ImporterTourTarget.profileAlerts,
       ],
-      body: 'En Alertas hay dos grupos. En la plataforma: pedidos de tiendas, '
-          'recordatorios de documentos y mensajes en el chat. '
-          'Fuera de la página: Activar en este navegador, para avisos aunque la pestaña esté atrás.',
+      body: 'En Alertas revisas avisos de pedidos, documentos y mensajes. '
+          'Si está disponible, usa Activar en este navegador para recibirlos fuera de la página.',
     ),
   ];
 
@@ -496,14 +501,14 @@ class _ImporterTourController extends ChangeNotifier {
   static const _inventorySteps = <_TourStep>[
     _TourStep(
       title: 'Disponibilidad del producto',
+      advanceOnTarget: false,
       targets: [
         ImporterTourTarget.inventoryAvailability,
         ImporterTourTarget.inventoryTools,
         ImporterTourTarget.navInventory,
       ],
-      body:
-          'Toca el interruptor Publicado o Pausado para decidir si la tienda ve ese producto. '
-          'Si todavía no hay productos, abre Herramientas y elige Publicar o pausar varios.',
+      body: 'Publicado significa visible en el catálogo y Pausado lo oculta. '
+          'Usa la selección múltiple para gestionar varios productos. Pulsa Siguiente.',
     ),
     _TourStep(
       title: 'Carga masiva',
@@ -512,7 +517,7 @@ class _ImporterTourController extends ChangeNotifier {
         ImporterTourTarget.inventoryTools,
         ImporterTourTarget.navInventory,
       ],
-      body: 'Abre Herramientas y elige Importar Excel, CSV o PDF. '
+      body: 'Abre Herramientas y elige Importar catálogo (Excel, CSV o PDF). '
           'Ahí cargas el catálogo de una vez. Este paso espera a que pulses Siguiente.',
     ),
   ];
@@ -1091,7 +1096,13 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
         return Stack(
           children: [
             Positioned.fill(
-              child: _TourScrim(hole: hole, color: scrim, radius: radius),
+              child: _TourScrim(
+                hole: hole,
+                color: scrim,
+                radius: radius,
+                allowTargetTap:
+                    focused != ImporterTourTarget.inventoryAvailability,
+              ),
             ),
             if (hole != null && !mobile)
               Positioned.fill(
@@ -1245,7 +1256,13 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
                             ),
                         ] else
                           Text(
-                            mobile
+                            mobile ||
+                                    (tour.step.targets.contains(
+                                            ImporterTourTarget
+                                                .inventoryAvailability) &&
+                                        focused !=
+                                            ImporterTourTarget
+                                                .inventoryAvailability)
                                 ? _mobileBody(tour, focused)
                                 : tour.step.body,
                             style: TextStyle(
@@ -1341,8 +1358,12 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
           'pendientes y la salud del inventario.';
     }
     if (targets.contains(ImporterTourTarget.inventoryAvailability)) {
-      return 'Abre Herramientas y elige Publicar o pausar varios. '
-          'También puedes cambiar la visibilidad al editar un producto.';
+      if (target == ImporterTourTarget.inventoryAvailability) {
+        return 'Publicado significa visible en el catálogo y Pausado lo oculta. '
+            'En Herramientas puedes gestionar varios productos con Publicar o pausar varios. Pulsa Siguiente.';
+      }
+      return 'Si aún no tienes productos, abre Herramientas y elige Importar catálogo. '
+          'Si ya tienes inventario, revisa si está Publicado o Pausado. Pulsa Siguiente para continuar.';
     }
     if (targets.contains(ImporterTourTarget.inventoryTools)) {
       final formats = kIsWeb ? 'Excel, CSV o PDF' : 'Excel o CSV';
@@ -1408,10 +1429,10 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
         'La flecha señala Pedidos en el menú. Ábrelo o pulsa Siguiente.',
       ImporterTourTarget.navReputation =>
         'La flecha señala Reputación en el menú. Ábrela o pulsa Siguiente.',
-      ImporterTourTarget.inventoryTools => _ImporterTourController
-              .instance.step.advanceOnTarget
-          ? 'La flecha señala Herramientas. Ahí publicas o pausas varios productos.'
-          : 'La flecha señala Herramientas. Ahí está Importar Excel, CSV o PDF.',
+      ImporterTourTarget.inventoryTools =>
+        'La flecha señala Herramientas. Ahí está Importar catálogo.',
+      ImporterTourTarget.inventoryAvailability =>
+        'La guía señala el estado del producto. Pulsa Siguiente.',
       ImporterTourTarget.profileData =>
         'Aquí están los datos que ven las tiendas. El paso sigue hasta Siguiente.',
       ImporterTourTarget.profileAlerts =>
@@ -1493,15 +1514,18 @@ class _TourScrim extends LeafRenderObjectWidget {
     required this.hole,
     required this.color,
     required this.radius,
+    required this.allowTargetTap,
   });
 
   final Rect? hole;
   final Color color;
   final double radius;
+  final bool allowTargetTap;
 
   @override
   RenderObject createRenderObject(BuildContext context) {
-    return _RenderTourScrim(hole: hole, color: color, radius: radius);
+    return _RenderTourScrim(hole: hole, color: color, radius: radius)
+      ..allowTargetTap = allowTargetTap;
   }
 
   @override
@@ -1509,7 +1533,8 @@ class _TourScrim extends LeafRenderObjectWidget {
     renderObject
       ..hole = hole
       ..color = color
-      ..radius = radius;
+      ..radius = radius
+      ..allowTargetTap = allowTargetTap;
   }
 }
 
@@ -1525,6 +1550,7 @@ class _RenderTourScrim extends RenderBox {
   Rect? _hole;
   Color _color;
   double _radius;
+  bool allowTargetTap = true;
 
   set hole(Rect? value) {
     if (_hole == value) return;
@@ -1561,7 +1587,8 @@ class _RenderTourScrim extends RenderBox {
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
     if (!size.contains(position)) return false;
     final shape = _holeShape;
-    if (shape != null && shape.contains(position)) return false;
+    if (allowTargetTap && shape != null && shape.contains(position))
+      return false;
     result.add(BoxHitTestEntry(this, position));
     return true;
   }

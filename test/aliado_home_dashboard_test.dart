@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:motolink_pro_app/app/aliado_shell_tabs.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/config/terms_config.dart';
 import 'package:motolink_pro_app/core/layout/aliado_bottom_nav.dart';
 import 'package:motolink_pro_app/core/notifications/notification_deep_link.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/cart/cart_service.dart';
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'package:motolink_pro_app/features/catalog/aliado_catalog_categories.dart';
@@ -16,6 +18,7 @@ import 'package:motolink_pro_app/features/catalog/part_model.dart';
 import 'package:motolink_pro_app/features/catalog/promo_campaign_model.dart';
 import 'package:motolink_pro_app/features/dashboard/aliado_home_dashboard.dart';
 import 'package:motolink_pro_app/features/dashboard/aliado_home_service.dart';
+import 'package:motolink_pro_app/features/onboarding/retailer_induction.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 
 void main() {
@@ -248,9 +251,18 @@ void main() {
         final leftInset = tester.getRect(banner(0)).left;
         expect(leftInset, tester.getTopLeft(find.text('Para tu negocio')).dx);
         expect(tester.getRect(banner(1)).right, greaterThan(width));
-        await tester.tap(find.byTooltip('Tarjeta 2 de 2'));
+        await tester.pump(const Duration(seconds: 4));
+        expect(tester.getRect(banner(0)).left, leftInset);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(milliseconds: 240));
+        final animatedLeft = tester.getRect(banner(1)).left;
+        expect(animatedLeft, greaterThan(leftInset));
+        expect(animatedLeft, lessThan(width * .9));
         await tester.pumpAndSettle();
         expect(width - tester.getRect(banner(1)).right, closeTo(leftInset, .5));
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(banner(0)).left, closeTo(leftInset, .5));
       }
       expect(find.byTooltip('Tarjeta 1 de 2'),
           count == 1 ? findsNothing : findsOneWidget);
@@ -258,10 +270,60 @@ void main() {
     });
   }
 
+  testWidgets('automatic promotion waits until the purchase guide closes',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(endRetailerTour);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final now = DateTime.now();
+    await tester.pumpWidget(MaterialApp(
+      home: AliadoHomeDashboard(
+        profile: profile,
+        loader: () async => AliadoHomeData(promotions: [
+          PromoCampaignModel(
+            id: 'guided-popup',
+            internalTitle: 'Oferta de prueba',
+            displayTitle: 'Oferta de prueba',
+            campaignType: PromoCampaignModel.typePopup,
+            imageStoragePath: 'popup.png',
+            imagePublicUrl: 'https://fixture.invalid/popup.png',
+            actionType: PromoCampaignModel.actionOpenStore,
+            startsAt: now.subtract(const Duration(days: 1)),
+            endsAt: now.add(const Duration(days: 1)),
+            priority: 0,
+            isActive: true,
+          ),
+        ]),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await showRetailerInductionIfNeeded(
+      tester.element(find.byType(RetailerTourScreen)),
+      profileId: profile.id,
+      endsAt: now.add(const Duration(hours: 1)),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('1 de 9 · Inicio'), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
+
+    endRetailerTour();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+    await tester.tap(find.text('Cerrar'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Promociones'), findsOneWidget);
+  });
+
   for (final bannerCount in [0, 2]) {
-    testWidgets(
-        'mobile home keeps the pop-up icon in the heading with $bannerCount banners',
+    testWidgets('mobile home unifies campaigns with $bannerCount banners',
         (tester) async {
+      SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = const Size(320, 830);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -282,6 +344,7 @@ void main() {
             for (var i = 0; i <= bannerCount; i++)
               PromoCampaignModel(
                 id: 'fixture-$i',
+                offerCode: i == 0 && bannerCount > 0 ? 'oferta-0' : null,
                 internalTitle: 'Promoción $i',
                 displayTitle: 'Promoción $i',
                 campaignType: i < bannerCount
@@ -295,29 +358,74 @@ void main() {
                 priority: 0,
                 isActive: true,
               ),
+            if (bannerCount > 0)
+              PromoCampaignModel(
+                id: 'popup-de-la-promocion-0',
+                offerCode: 'OFERTA-0',
+                internalTitle: 'Promoción 0',
+                campaignType: PromoCampaignModel.typePopup,
+                imageStoragePath: 'promo-0.png',
+                imagePublicUrl: 'https://fixture.invalid/promo-0.png',
+                actionType: PromoCampaignModel.actionOpenStore,
+                startsAt: now.subtract(const Duration(days: 1)),
+                endsAt: now.add(const Duration(days: 1)),
+                priority: 0,
+                isActive: true,
+              ),
           ]),
         ),
       ));
       await tester.pumpAndSettle();
-      final popup = find.byTooltip('Ver pop-ups (1)');
+      final total = bannerCount + 1;
+      final promotions = find.byTooltip(
+        total == 1 ? 'Promociones, 1 nueva' : 'Promociones, $total nuevas',
+      );
       final heading =
           find.text(bannerCount == 0 ? 'Inicio' : 'Para tu negocio');
-      expect(popup, findsOneWidget);
+      expect(promotions, findsOneWidget);
       expect(find.text('Ver pop-ups (1)'), findsNothing);
+      final icon =
+          find.descendant(of: promotions, matching: find.byType(LucideIcon));
+      final label =
+          find.descendant(of: promotions, matching: find.text('Promociones'));
+      final counter =
+          find.descendant(of: promotions, matching: find.byType(Badge));
+      expect(find.descendant(of: counter, matching: find.text('$total')),
+          findsOneWidget);
+      expect(tester.getRect(icon).right, lessThan(tester.getRect(label).left));
       expect(
-          tester.getCenter(popup).dy, closeTo(tester.getCenter(heading).dy, 1));
-      if (bannerCount == 2) {
-        final all = tester.getCenter(find.text('Ver todas'));
-        expect(tester.getCenter(popup).dy, closeTo(all.dy, 1));
-        expect(tester.getCenter(popup).dx, lessThan(all.dx));
-      }
-      await tester.tap(popup);
+          tester.getRect(label).right, lessThan(tester.getRect(counter).left));
+      expect(tester.getCenter(promotions).dy,
+          closeTo(tester.getCenter(heading).dy, 1));
+      expect(find.text('Ver todas'), findsNothing);
+      await tester.tap(promotions);
       await tester.pumpAndSettle();
-      expect(find.text('Pop-ups disponibles'), findsOneWidget);
-      expect(
-        find.text(bannerCount == 0 ? 'Promoción 0' : 'Promoción 2'),
-        findsOneWidget,
+      expect(find.text('Nueva'), findsNWidgets(total));
+      expect(find.text('Promoción 0'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'Al abrir el listado');
+      await tester.tap(find.text('Promoción $bannerCount'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'Al abrir el detalle');
+      await tester.tap(find.text('Cerrar'));
+      await tester.pumpAndSettle();
+      final remaining = find.byTooltip(
+        bannerCount == 0 ? 'Promociones' : 'Promociones, $bannerCount nuevas',
       );
+      expect(remaining, findsOneWidget);
+      await tester.tap(remaining);
+      await tester.pumpAndSettle();
+      expect(find.text('Nueva'), findsNWidgets(bannerCount));
+      expect(find.text('Promoción $bannerCount'), findsOneWidget);
+      if (bannerCount > 0) {
+        await tester.tap(find.text('Promoción 0'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Cerrar'));
+        await tester.pumpAndSettle();
+        final oneLeft = find.byTooltip('Promociones, 1 nueva');
+        expect(oneLeft, findsOneWidget);
+        expect(find.descendant(of: oneLeft, matching: find.text('1')),
+            findsOneWidget);
+      }
       expect(tester.takeException(), isNull);
     });
   }

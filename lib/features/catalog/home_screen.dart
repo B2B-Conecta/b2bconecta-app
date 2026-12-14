@@ -501,6 +501,7 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _maybeShowPromoPopup(List<PromoCampaignModel> popups) async {
     if (!mounted ||
         !widget.isActiveTab ||
+        isRetailerTourFor(widget.profile.id) ||
         popups.isEmpty ||
         _promoPopupOpen ||
         _filtersOpen) return;
@@ -512,11 +513,20 @@ class _HomeScreenState extends State<HomeScreen>
         if (!campaign.isActive ||
             !campaign.isScheduleLive ||
             !campaign.hasDisplayCreative) continue;
-        if (!mounted || !widget.isActiveTab) return;
+        if (!mounted ||
+            !widget.isActiveTab ||
+            isRetailerTourFor(widget.profile.id)) return;
+        final profileId = widget.profile.id;
         final shown = await showAliadoPromoPopupIfDue(
           context: context,
           campaign: campaign,
-          profileId: widget.profile.id,
+          profileId: profileId,
+          canPresent: () =>
+              mounted &&
+              widget.isActiveTab &&
+              !_filtersOpen &&
+              widget.profile.id == profileId &&
+              !isRetailerTourFor(profileId),
           onDismissed: () {},
           onFilterImporter: campaign.filtersImporter ||
                   campaign.opensStore ||

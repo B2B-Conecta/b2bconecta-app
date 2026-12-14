@@ -57,7 +57,7 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
     _schedulePromoPopup(data);
     final hero = _webHeroBanner(data);
     final theme = B2BThemeExtension.of(context);
-    final popups = _activeHomePopups(data);
+    final promotions = _activeHomePromotions(data);
     final warning = EntrepreneurFirstPurchaseWarningBanner.maybe(widget.profile);
     final entrepreneur = warning == null
         ? EntrepreneurRailStatusCard.homeBanner(widget.profile)
@@ -72,9 +72,9 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
               Align(
                 alignment: Alignment.centerRight,
                 child: _WebHomePromoActions(
-                  popupCount: popups.length,
-                  onOpenPopups:
-                      popups.isEmpty ? null : () => _openPopupLibrary(data),
+                  promotions: promotions.isEmpty
+                      ? null
+                      : _homePromotionsButton(promotions),
                   onOpenGuide: () => showRetailerInduction(
                     context,
                     profileId: widget.profile.id,
@@ -1907,13 +1907,11 @@ class _WebAddButton extends StatelessWidget {
 /// Acciones compactas encima de las vallas (solo escritorio).
 class _WebHomePromoActions extends StatelessWidget {
   const _WebHomePromoActions({
-    required this.popupCount,
-    required this.onOpenPopups,
+    required this.promotions,
     required this.onOpenGuide,
   });
 
-  final int popupCount;
-  final VoidCallback? onOpenPopups;
+  final Widget? promotions;
   final VoidCallback onOpenGuide;
 
   @override
@@ -1921,16 +1919,8 @@ class _WebHomePromoActions extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (onOpenPopups != null) ...[
-          _WebHomeActionChip(
-            tooltip: popupCount == 1
-                ? 'Ver pop-up disponible'
-                : 'Ver pop-ups ($popupCount)',
-            icon: LucideGlyph.megaphone,
-            badge: popupCount > 0 ? '$popupCount' : null,
-            emphasize: popupCount > 0,
-            onPressed: onOpenPopups!,
-          ),
+        if (promotions != null) ...[
+          promotions!,
           const SizedBox(width: 6),
         ],
         _WebHomeActionChip(

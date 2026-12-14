@@ -31,6 +31,27 @@ PromoCampaignModel _campaign({
 }
 
 void main() {
+  test('offer code is optional, decoded for retailers and clearable by admins',
+      () {
+    const dates = {'starts_at': '2026-12-01', 'ends_at': '2026-12-31'};
+    final linked =
+        PromoCampaignModel.fromJson({...dates, 'offer_code': ' lanzamiento '});
+    expect(
+        linked.toInsertJson(createdBy: 'admin')['offer_code'], 'lanzamiento');
+    expect(linked.toUpdateJson()['offer_code'], 'lanzamiento');
+    expect(
+        PromoCampaignModel.fromAliadoRpcJson({
+          ...dates,
+          'offer_code': 'lanzamiento',
+        }).offerCode,
+        'lanzamiento');
+    expect(
+        PromoCampaignModel.fromJson({...dates, 'offer_code': ''})
+            .toUpdateJson(),
+        containsPair('offer_code', null));
+    expect(PromoCampaignModel.fromJson(dates).toUpdateJson(),
+        isNot(contains('offer_code')));
+  });
   test('una valla informativa sigue sin destino', () {
     final campaign = _campaign();
     expect(campaign.isTappable, isFalse);

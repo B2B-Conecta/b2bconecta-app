@@ -202,7 +202,7 @@ class _NewConsultationScreenState extends State<NewConsultationScreen> {
             appBar:
                 MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu
                     ? desktopWorkflowAppBar(context, title, onBack: _back)
-                    : consultationAppBar(title: title, onBack: _back),
+                    : consultationAppBar(context, title: title, onBack: _back),
             body: SafeArea(
                 top: false,
                 child: Center(

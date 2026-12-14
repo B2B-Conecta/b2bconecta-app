@@ -1003,6 +1003,40 @@ Future<void> showAliadoActivePromotionsSheet({
   );
   if (selected == null || !context.mounted) return;
   onCampaignViewed?.call(selected);
+  if (selected.isBanner) {
+    if (selected.isTappable) {
+      onPromoCampaignSelected?.call(selected);
+    } else {
+      await showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        useSafeArea: true,
+        builder: (sheetContext) => SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                Expanded(child: Text(selected.promoLabel)),
+                CloseButton(onPressed: () => Navigator.pop(sheetContext)),
+              ]),
+              AspectRatio(
+                aspectRatio: 2.4,
+                child: PromoCreativeImage(
+                  url: selected.imagePublicUrl,
+                  mobileUrl: selected.mobileImagePublicUrl,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return;
+  }
   await showAliadoPromoPopupDialog(
     context: context,
     campaign: selected,

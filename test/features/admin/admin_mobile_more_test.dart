@@ -9,7 +9,6 @@ import 'package:http/testing.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/theme_controller.dart';
-import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_nav.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/layout/admin_glass_detail_dialog.dart';
@@ -267,7 +266,8 @@ void main() {
         }
         return null;
       });
-      addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      addTearDown(() =>
+          messenger.setMockMethodCallHandler(SystemChannels.platform, null));
       final copyRif = find.byTooltip('Copiar RIF');
       await tester.ensureVisible(copyRif);
       await tester.pumpAndSettle();
@@ -300,26 +300,21 @@ void main() {
       await tester.pumpAndSettle();
       final controller = ThemeController.instance;
       addTearDown(() => controller.setMode(ThemeMode.light));
-      final darkToggle = find.byTooltip('Activar modo oscuro').hitTestable();
-      await tester.tap(darkToggle);
+      expect(find.byTooltip('Activar modo oscuro').hitTestable(), findsNothing);
+      expect(find.byTooltip('Activar modo claro').hitTestable(), findsNothing);
+      final appearance = find.text('Apariencia');
+      await tester.ensureVisible(appearance);
+      await tester.pumpAndSettle();
+      await tester.tap(appearance.hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Oscuro').hitTestable());
       await tester.pumpAndSettle();
       expect(controller.mode, ThemeMode.dark);
-      expect(find.byType(PopupMenuItem<ThemeMode>), findsNothing);
-
-      final lightToggle = find.byTooltip('Activar modo claro').hitTestable();
-      expect(
-        find.descendant(
-          of: find.byTooltip('Activar modo claro'),
-          matching: find.byWidgetPredicate(
-            (widget) => widget is LucideIcon && widget.glyph == LucideGlyph.moon,
-          ),
-        ),
-        findsOneWidget,
-      );
-      await tester.tap(lightToggle);
+      await tester.tap(appearance.hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Claro').hitTestable());
       await tester.pumpAndSettle();
       expect(controller.mode, ThemeMode.light);
-      expect(darkToggle, findsOneWidget);
       await tester.ensureVisible(find.text('Notificaciones'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Notificaciones').hitTestable());
@@ -353,8 +348,7 @@ void main() {
       );
       await tester.ensureVisible(profileSignOut);
       await tester.pumpAndSettle();
-      expect(
-          tester.getCenter(profileSignOut).dx,
+      expect(tester.getCenter(profileSignOut).dx,
           closeTo(tester.getCenter(find.byType(AdminMobileProfile)).dx, 1));
       await tester.tap(profileSignOut);
       await tester.pumpAndSettle();

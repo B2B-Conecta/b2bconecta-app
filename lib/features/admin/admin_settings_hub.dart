@@ -138,20 +138,21 @@ class _AdminSettingsHubState extends State<AdminSettingsHub> {
           title: title,
           onBack: _backMobile,
           actions: [
-            ListenableBuilder(
-              listenable: themeController,
-              builder: (context, _) => IconButton(
-                tooltip: themeController.isDark
-                    ? 'Activar modo claro'
-                    : 'Activar modo oscuro',
-                color: Colors.white,
-                onPressed: themeController.toggle,
-                icon: LucideIcon(
-                  themeController.isDark ? LucideGlyph.moon : LucideGlyph.sun,
-                  size: 20,
+            if (tab != null)
+              ListenableBuilder(
+                listenable: themeController,
+                builder: (context, _) => IconButton(
+                  tooltip: themeController.isDark
+                      ? 'Activar modo claro'
+                      : 'Activar modo oscuro',
+                  color: Colors.white,
+                  onPressed: themeController.toggle,
+                  icon: LucideIcon(
+                    themeController.isDark ? LucideGlyph.moon : LucideGlyph.sun,
+                    size: 20,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
         Expanded(
@@ -218,7 +219,7 @@ class _AdminSettingsHubState extends State<AdminSettingsHub> {
         actions: const [
           Padding(
             padding: EdgeInsets.only(right: 12),
-            child: ThemeModeBubble(compact: true, toggleOnPress: true),
+            child: ThemeModeBubble(compact: true),
           ),
         ],
         bottom: PreferredSize(

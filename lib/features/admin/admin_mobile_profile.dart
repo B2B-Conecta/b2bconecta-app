@@ -10,6 +10,7 @@ import '../../core/widgets/ios_chrome.dart';
 import '../../core/widgets/lucide_icon.dart';
 import '../kyc/account_access_status.dart';
 import '../profile/profile_model.dart';
+import '../profile/profile_appearance_tile.dart';
 import 'admin_settings_tab.dart';
 
 class AdminMobileProfile extends StatelessWidget {
@@ -240,6 +241,16 @@ class AdminMobileProfile extends StatelessWidget {
                     subtitle: subtitle,
                     onTap: () => onOpenPreference(destination),
                   ),
+                ProfileAppearanceTile(
+                  rowBuilder: (icon, label, onTap) => AdminMobileRow(
+                    appearance: AdminMobileRowAppearance.tile,
+                    grouped: true,
+                    icon: icon,
+                    title: 'Apariencia',
+                    subtitle: label,
+                    onTap: onTap,
+                  ),
+                ),
               ]),
               const SizedBox(height: 10),
               Align(

@@ -21,6 +21,7 @@ import '../onboarding/importer_web_induction.dart';
 import '../onboarding/retailer_induction.dart';
 import 'account_profile_section.dart';
 import 'account_settings_screen.dart';
+import 'profile_appearance_tile.dart';
 import 'importer_commercial_settings.dart';
 import 'profile_model.dart';
 
@@ -783,6 +784,15 @@ class B2bMobileProfileState extends State<B2bMobileProfile> {
     final danger = Theme.of(context).colorScheme.error;
     final importer = profile.isImportador;
     final identity = _identityCard(context);
+    final appearance = ProfileAppearanceTile(
+      rowBuilder: (icon, label, onTap) => _shortcut(
+        context,
+        icon: icon,
+        label: 'Apariencia',
+        subtitle: label,
+        onTap: onTap,
+      ),
+    );
 
     Widget accountButton(String label, LucideGlyph icon, int section) {
       return OutlinedButton(
@@ -932,12 +942,16 @@ class B2bMobileProfileState extends State<B2bMobileProfile> {
                       label: 'Comisiones',
                       onTap: _openCommissions,
                     ),
+                    _divider(context),
+                    appearance,
                   ],
                 ],
               ),
               const SizedBox(height: 15),
               if (!importer) ...[
                 _heading(context, 'Mi cuenta'),
+                const SizedBox(height: 8),
+                _card(context, children: [appearance]),
                 const SizedBox(height: 8),
               ],
               Row(

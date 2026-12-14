@@ -7,9 +7,65 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:motolink_pro_app/app/theme/app_dark_tokens.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/theme_controller.dart';
+import 'package:motolink_pro_app/core/widgets/theme_mode_bubble.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_chrome.dart';
+import 'package:motolink_pro_app/features/profile/profile_appearance_tile.dart';
 
 void main() {
+  testWidgets('Perfil guarda la apariencia y el atajo invierte el tema visible',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'app_theme_mode': 'light'});
+    final controller = ThemeController.instance;
+    controller.attach();
+    await controller.load();
+    final platform = tester.binding.platformDispatcher;
+    addTearDown(platform.clearPlatformBrightnessTestValue);
+    addTearDown(() => controller.setMode(ThemeMode.light));
+
+    await tester.pumpWidget(ListenableBuilder(
+      listenable: controller,
+      builder: (_, __) => MaterialApp(
+        theme: buildAppTheme(),
+        darkTheme: buildAppDarkTheme(),
+        themeMode: controller.mode,
+        home: const Scaffold(
+          body: Column(children: [ThemeModeBubble(), ProfileAppearanceTile()]),
+        ),
+      ),
+    ));
+    final prefs = await SharedPreferences.getInstance();
+    for (final (label, mode) in [
+      ('Oscuro', ThemeMode.dark),
+      ('Claro', ThemeMode.light),
+      ('Según el dispositivo', ThemeMode.system),
+    ]) {
+      await tester.tap(find.text('Apariencia'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).hitTestable().last);
+      await tester.pumpAndSettle();
+      expect(controller.mode, mode);
+      expect(prefs.getString('app_theme_mode'), mode.name);
+      expect(find.text(label), findsOneWidget);
+    }
+
+    await controller.load();
+    expect(controller.mode, ThemeMode.system);
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      platform.platformBrightnessTestValue = brightness;
+      await tester.pumpAndSettle();
+      expect(
+          Theme.of(tester.element(find.byType(ProfileAppearanceTile)))
+              .brightness,
+          brightness);
+      expect(AppColors.brightness, brightness);
+    }
+    await tester.tap(find.byTooltip('Activar modo claro'));
+    await tester.pumpAndSettle();
+    expect(controller.mode, ThemeMode.light);
+    expect(prefs.getString('app_theme_mode'), 'light');
+    expect(find.text('Claro'), findsOneWidget);
+  });
+
   tearDown(() {
     AppColors.brightness = Brightness.light;
   });

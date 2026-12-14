@@ -3,10 +3,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_theme.dart';
 
-/// Preferencia de apariencia: **solo claro u oscuro**.
+/// Preferencia de apariencia, con seguimiento del dispositivo en modo automático.
 ///
 /// Actualiza [AppColors.brightness] de forma síncrona antes de notificar.
-class ThemeController extends ChangeNotifier {
+class ThemeController extends ChangeNotifier with WidgetsBindingObserver {
   ThemeController._();
 
   static final ThemeController instance = ThemeController._();
@@ -14,25 +14,40 @@ class ThemeController extends ChangeNotifier {
   static const _prefsKey = 'app_theme_mode';
 
   ThemeMode _mode = ThemeMode.light;
+  bool _attached = false;
 
   ThemeMode get mode => _mode;
 
-  bool get isDark => _mode == ThemeMode.dark;
+  bool get isDark => effectiveBrightness == Brightness.dark;
 
-  Brightness get effectiveBrightness =>
-      isDark ? Brightness.dark : Brightness.light;
+  Brightness get effectiveBrightness => switch (_mode) {
+        ThemeMode.light => Brightness.light,
+        ThemeMode.dark => Brightness.dark,
+        ThemeMode.system =>
+          WidgetsBinding.instance.platformDispatcher.platformBrightness,
+      };
 
-  /// Compat: ya no observa el sistema.
   void attach() {
+    if (!_attached) {
+      WidgetsBinding.instance.addObserver(this);
+      _attached = true;
+    }
     _applyBrightness();
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    if (_mode != ThemeMode.system) return;
+    _applyBrightness();
+    notifyListeners();
   }
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_prefsKey);
-    // Migrar "system" → claro; solo se admiten light/dark.
     _mode = switch (raw) {
       'dark' => ThemeMode.dark,
+      'system' => ThemeMode.system,
       _ => ThemeMode.light,
     };
     _applyBrightness();
@@ -40,21 +55,19 @@ class ThemeController extends ChangeNotifier {
   }
 
   Future<void> setMode(ThemeMode mode) async {
-    final next = mode == ThemeMode.dark ? ThemeMode.dark : ThemeMode.light;
-    if (_mode == next) {
+    if (_mode == mode) {
       _applyBrightness();
       notifyListeners();
       return;
     }
-    _mode = next;
+    _mode = mode;
     _applyBrightness();
     notifyListeners();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefsKey, next == ThemeMode.dark ? 'dark' : 'light');
+    await prefs.setString(_prefsKey, mode.name);
   }
 
-  Future<void> toggle() =>
-      setMode(isDark ? ThemeMode.light : ThemeMode.dark);
+  Future<void> toggle() => setMode(isDark ? ThemeMode.light : ThemeMode.dark);
 
   void _applyBrightness() {
     AppColors.brightness = effectiveBrightness;

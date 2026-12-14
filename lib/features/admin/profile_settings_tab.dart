@@ -10,6 +10,7 @@ import 'package:motolink_pro_app/core/utils/document_pick_utils.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_chrome.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
+import 'package:motolink_pro_app/features/profile/profile_appearance_tile.dart';
 import 'package:motolink_pro_app/features/profile/profile_service.dart';
 
 /// Datos de cuenta admin: logo, nombre comercial, correo RO y teléfono.
@@ -268,6 +269,10 @@ class _ProfileSettingsTabState extends State<ProfileSettingsTab>
                       'Nombre comercial, logo y contacto para alertas del sistema.',
                   glyph: LucideGlyph.user,
                 ),
+                if (!mobile) ...[
+                  const ProfileAppearanceTile(),
+                  const SizedBox(height: 16),
+                ],
                 Row(
                   children: [
                     _logoPreview(),

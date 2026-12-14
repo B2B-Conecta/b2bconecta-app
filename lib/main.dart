@@ -116,7 +116,6 @@ class MyApp extends StatelessWidget {
           navigatorKey: rootNavigatorKey,
           theme: buildAppTheme(),
           darkTheme: buildAppDarkTheme(),
-          // Solo claro/oscuro (nunca system).
           themeMode: mode,
           builder: (context, child) {
             // Sincroniza AppColors con el Theme ya resuelto (sin KeyedSubtree:

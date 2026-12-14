@@ -11,6 +11,7 @@ import 'package:motolink_pro_app/core/layout/shell/admin_shell_top_bar.dart';
 import 'package:motolink_pro_app/core/layout/shell/desktop_nav_rail_preference.dart';
 import 'package:motolink_pro_app/core/layout/shell/shell_destination.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
+import 'package:motolink_pro_app/core/widgets/theme_mode_bubble.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 
 void main() {
@@ -23,43 +24,49 @@ void main() {
     await DesktopNavRailPreference.setExpanded(true);
   });
 
-  testWidgets('admin header toggles and saves the theme with one press',
-      (tester) async {
-    final controller = ThemeController.instance;
-    await controller.load();
-    addTearDown(() => controller.setMode(ThemeMode.light));
+  for (final compact in [false, true]) {
+    testWidgets(
+        'theme control toggles and saves with one press (compact=$compact)',
+        (tester) async {
+      final controller = ThemeController.instance;
+      await controller.load();
+      addTearDown(() => controller.setMode(ThemeMode.light));
 
-    await tester.pumpWidget(ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) => MaterialApp(
-        theme: buildAppTheme(),
-        darkTheme: buildAppDarkTheme(),
-        themeMode: controller.mode,
-        home: Scaffold(
-          appBar: AdminShellTopBar(
-            breadcrumbs: const [AdminShellBreadcrumb(label: 'Pedidos')],
-            profile: const ProfileModel(id: 'admin-1', role: 'administrador'),
-            unreadNotifications: 0,
-            onNotificationTap: (_) {},
+      await tester.pumpWidget(ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) => MaterialApp(
+          theme: buildAppTheme(),
+          darkTheme: buildAppDarkTheme(),
+          themeMode: controller.mode,
+          home: Scaffold(
+            appBar: compact
+                ? AppBar(actions: const [ThemeModeBubble(compact: true)])
+                : AdminShellTopBar(
+                    breadcrumbs: const [AdminShellBreadcrumb(label: 'Pedidos')],
+                    profile: const ProfileModel(
+                        id: 'admin-1', role: 'administrador'),
+                    unreadNotifications: 0,
+                    onNotificationTap: (_) {},
+                  ),
           ),
         ),
-      ),
-    ));
+      ));
 
-    final prefs = await SharedPreferences.getInstance();
-    for (final (tooltip, brightness, storedMode) in [
-      ('Activar modo oscuro', Brightness.dark, 'dark'),
-      ('Activar modo claro', Brightness.light, 'light'),
-    ]) {
-      await tester.tap(find.byTooltip(tooltip));
-      await tester.pumpAndSettle();
-      final header = tester.element(find.byType(AdminShellTopBar));
-      expect(Theme.of(header).brightness, brightness);
-      expect(prefs.getString('app_theme_mode'), storedMode);
-      expect(find.byWidgetPredicate((w) => w is PopupMenuItem<ThemeMode>),
-          findsNothing);
-    }
-  });
+      final prefs = await SharedPreferences.getInstance();
+      for (final (tooltip, brightness, storedMode) in [
+        ('Activar modo oscuro', Brightness.dark, 'dark'),
+        ('Activar modo claro', Brightness.light, 'light'),
+      ]) {
+        await tester.tap(find.byTooltip(tooltip));
+        await tester.pumpAndSettle();
+        final header = tester.element(find.byType(ThemeModeBubble));
+        expect(Theme.of(header).brightness, brightness);
+        expect(prefs.getString('app_theme_mode'), storedMode);
+        expect(find.byWidgetPredicate((w) => w is PopupMenuItem<ThemeMode>),
+            findsNothing);
+      }
+    });
+  }
 
   testWidgets('admin dark rail paints selected destination in blue fill',
       (tester) async {

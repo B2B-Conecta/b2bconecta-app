@@ -16,6 +16,7 @@ import 'account_profile_section.dart';
 import 'account_settings_screen.dart';
 import 'importer_commercial_settings.dart';
 import 'profile_model.dart';
+import 'profile_appearance_tile.dart';
 
 /// Portada de las cuentas habilitadas, con el perfil de cuenta editable.
 class ProfileOverview extends StatelessWidget {
@@ -173,11 +174,6 @@ class ProfileOverview extends StatelessWidget {
       );
     }
 
-    final showShortcuts = !accountActionsInShell ||
-        profile.isImportador ||
-        profile.isAliado ||
-        support != null;
-
     Widget shortcutsCard() {
       return _surface(
         context,
@@ -206,6 +202,10 @@ class ProfileOverview extends StatelessWidget {
                 ),
               ),
             ],
+            ProfileAppearanceTile(
+              rowBuilder: (icon, label, onTap) =>
+                  _entry(context, icon, 'Apariencia', label, onTap, lucide: true),
+            ),
             if (profile.isImportador) ...[
               _commercialEntry(context),
               ImporterTourAnchor(
@@ -280,9 +280,6 @@ class ProfileOverview extends StatelessWidget {
         ],
         LayoutBuilder(
           builder: (context, constraints) {
-            if (!showShortcuts) {
-              return businessCard();
-            }
             final twoCol = constraints.maxWidth >= _twoColMin;
             if (!twoCol) {
               return Column(

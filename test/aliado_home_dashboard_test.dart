@@ -419,7 +419,9 @@ void main() {
       if (bannerCount > 0) {
         await tester.tap(find.text('Promoción 0'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Cerrar'));
+        expect(find.byType(Dialog), findsNothing);
+        expect(find.text('Promoción 0'), findsOneWidget);
+        await tester.tap(find.byType(CloseButton));
         await tester.pumpAndSettle();
         final oneLeft = find.byTooltip('Promociones, 1 nueva');
         expect(oneLeft, findsOneWidget);

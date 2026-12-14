@@ -357,11 +357,44 @@ class _HomePromotionCarouselState extends State<_HomePromotionCarousel> {
   final _ratios = <String, double>{};
   ImageStream? _activeImage;
   ImageStreamListener? _activeListener;
+  Timer? _autoplay;
   int _index = 0;
 
   String get _activeUrl =>
       widget.campaigns[_index.clamp(0, widget.campaigns.length - 1)]
           .imageUrlForWidth(400);
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleAutoplay();
+  }
+
+  void _scheduleAutoplay() {
+    _autoplay?.cancel();
+    _autoplay = widget.campaigns.length < 2
+        ? null
+        : Timer.periodic(const Duration(seconds: 5), (_) {
+            if (!_page.hasClients ||
+                _page.position.isScrollingNotifier.value ||
+                !TickerMode.of(context) ||
+                ModalRoute.of(context)?.isCurrent == false ||
+                MediaQuery.disableAnimationsOf(context)) {
+              return;
+            }
+            _goToPage((_index + 1) % widget.campaigns.length);
+          });
+  }
+
+  void _goToPage(int index) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _page.jumpToPage(index);
+    } else {
+      unawaited(_page.animateToPage(index,
+          duration: const Duration(milliseconds: 480),
+          curve: Curves.easeInOutCubic));
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -372,6 +405,9 @@ class _HomePromotionCarouselState extends State<_HomePromotionCarousel> {
   @override
   void didUpdateWidget(covariant _HomePromotionCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.campaigns.length != widget.campaigns.length) {
+      _scheduleAutoplay();
+    }
     _index = _index.clamp(0, widget.campaigns.length - 1);
     _measureActiveImage();
   }
@@ -404,6 +440,7 @@ class _HomePromotionCarouselState extends State<_HomePromotionCarousel> {
 
   @override
   void dispose() {
+    _autoplay?.cancel();
     _stopMeasuring();
     _page.dispose();
     super.dispose();
@@ -454,13 +491,8 @@ class _HomePromotionCarouselState extends State<_HomePromotionCarousel> {
                 selected: index == _index.clamp(0, count - 1),
                 child: InkWell(
                   onTap: () {
-                    if (MediaQuery.disableAnimationsOf(context)) {
-                      _page.jumpToPage(index);
-                    } else {
-                      _page.animateToPage(index,
-                          duration: const Duration(milliseconds: 240),
-                          curve: Curves.easeOutCubic);
-                    }
+                    _scheduleAutoplay();
+                    _goToPage(index);
                   },
                   borderRadius: BorderRadius.circular(12),
                   child: Tooltip(
@@ -870,37 +902,24 @@ extension on _AliadoHomeDashboardState {
       }
     }
     final campaigns = data.promotions
-        .where((promo) => promo.isBanner && promo.hasDisplayCreative)
+        .where((promo) =>
+            promo.isBanner &&
+            promo.isActive &&
+            promo.isScheduleLive &&
+            promo.hasDisplayCreative)
         .toList();
-    final popups = _activeHomePopups(data);
-    final popupAction = popups.isEmpty
-        ? null
-        : IconButton(
-            tooltip: 'Ver pop-ups (${popups.length})',
-            onPressed: () => _openPopupLibrary(data),
-            icon: LucideIcon(
-              LucideGlyph.megaphone,
-              size: 18,
-              color: B2BThemeExtension.of(context).brand,
-            ),
-          );
+    final promotions = _activeHomePromotions(data);
+    final promotionAction = promotions.isEmpty ? null : promotions;
     return [
       if (campaigns.isEmpty && categories.isEmpty)
         _block(
-          _homeHeading('Inicio', showGuide: true, secondaryAction: popupAction),
+          _homeHeading('Inicio', showGuide: true, promotions: promotionAction),
           top: 8,
         ),
       if (campaigns.isNotEmpty) ...[
         _block(
           _homeHeading('Para tu negocio',
-              showGuide: true,
-              secondaryAction: popupAction,
-              action: campaigns.length > 1 ? 'Ver todas' : null,
-              onAction: () => showAliadoActivePromotionsSheet(
-                    context: context,
-                    campaigns: campaigns,
-                    onPromoCampaignSelected: _openHomeCampaign,
-                  )),
+              showGuide: true, promotions: promotionAction),
           top: 10,
         ),
         _block(
@@ -920,7 +939,7 @@ extension on _AliadoHomeDashboardState {
               _homeHeading(
                 'Categorías',
                 showGuide: campaigns.isEmpty,
-                secondaryAction: campaigns.isEmpty ? popupAction : null,
+                promotions: campaigns.isEmpty ? promotionAction : null,
                 action: 'Ver todas',
                 showActionAngle: true,
                 onAction: () => _categories(
@@ -1087,6 +1106,7 @@ extension on _AliadoHomeDashboardState {
   }
 
   void _openHomeCampaign(PromoCampaignModel campaign) {
+    _markHomePromotionSeen(campaign, widget.profile.id);
     if (campaign.opensExternalUrl) {
       launchPromoCampaignExternalUrl(context, campaign);
     } else if (campaign.filtersImporter ||
@@ -1101,11 +1121,70 @@ extension on _AliadoHomeDashboardState {
     }
   }
 
+  Future<void> _openHomePromotions(List<PromoCampaignModel> promotions) async {
+    if (_promoPopupOpen) return;
+    final profileId = widget.profile.id;
+    _promoPopupOpen = true;
+    try {
+      await showAliadoActivePromotionsSheet(
+        context: context,
+        campaigns: promotions,
+        seenCampaignIds: {
+          for (final campaign in promotions)
+            if (_homePromotionWasSeen(campaign)) campaign.id,
+        },
+        onCampaignViewed: (campaign) =>
+            _markHomePromotionSeen(campaign, profileId),
+        onPromoCampaignSelected: _openHomeCampaign,
+      );
+    } finally {
+      _promoPopupOpen = false;
+    }
+  }
+
+  Widget _homePromotionsButton(List<PromoCampaignModel> promotions) {
+    final theme = B2BThemeExtension.of(context);
+    final unread = promotions.where((p) => !_homePromotionWasSeen(p)).length;
+    final description = switch (unread) {
+      0 => 'Promociones',
+      1 => 'Promociones, 1 nueva',
+      _ => 'Promociones, $unread nuevas',
+    };
+    return Tooltip(
+      message: description,
+      child: OutlinedButton(
+        onPressed: () => _openHomePromotions(promotions),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: theme.brand,
+          side: BorderSide(color: theme.borderSubtle),
+          minimumSize: const Size(44, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          LucideIcon(LucideGlyph.megaphone, size: 17, color: theme.brand),
+          const SizedBox(width: 6),
+          const Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('Promociones', style: TextStyle(fontSize: 13)),
+            ),
+          ),
+          if (unread > 0) ...[
+            const SizedBox(width: 6),
+            ExcludeSemantics(
+              child: Badge(label: Text('$unread')),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+
   Widget _homeHeading(String title,
           {String? subtitle,
           String? action,
           bool showGuide = false,
-          Widget? secondaryAction,
+          List<PromoCampaignModel>? promotions,
           bool showActionAngle = false,
           VoidCallback? onAction}) =>
       Padding(
@@ -1140,7 +1219,13 @@ extension on _AliadoHomeDashboardState {
                           color: B2BThemeExtension.of(context).brand,
                         ),
                       ),
-                    if (secondaryAction != null) secondaryAction,
+                    if (promotions != null)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: constraints.maxWidth * .56,
+                        ),
+                        child: _homePromotionsButton(promotions),
+                      ),
                     if (action != null)
                       ConstrainedBox(
                         constraints: BoxConstraints(

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/core/widgets/aliado_home_header.dart';
 import 'package:motolink_pro_app/features/cart/cart_service.dart';
 import 'package:motolink_pro_app/features/cart/mobile_checkout_model.dart';
 import 'package:motolink_pro_app/features/cart/mobile_checkout_screen.dart';
@@ -56,6 +57,15 @@ ImporterCarrierModel carrier(String supplier,
         coversDestination: covers);
 
 void main() {
+  void expectBrandedHeader(WidgetTester tester, String title) {
+    final bar = find.widgetWithText(AppBar, title);
+    expect(bar, findsOneWidget);
+    final appBar = tester.widget<AppBar>(bar);
+    expect(appBar.backgroundColor,
+        AliadoHomeHeader.surfaceColor(tester.element(bar)));
+    expect(appBar.foregroundColor, Colors.white);
+  }
+
   Future<void> press(WidgetTester tester, String text) async {
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
@@ -278,8 +288,8 @@ void main() {
     expect(secondCurrency.hitTestable(), findsOneWidget);
     await tester.tap(secondCurrency);
     await tester.pumpAndSettle();
-    final bolivares = find.widgetWithText(
-        RadioListTile<bool>, 'Bolívares · REF al BCV');
+    final bolivares =
+        find.widgetWithText(RadioListTile<bool>, 'Bolívares · REF al BCV');
     expect(tester.widget<RadioListTile<bool>>(bolivares).onChanged, isNotNull);
     await tester.tap(find.byType(CloseButton));
     await tester.pumpAndSettle();
@@ -319,12 +329,16 @@ void main() {
         sent.add(value);
         return 'order-12345678';
       });
+      expectBrandedHeader(tester, 'Dirección de entrega');
       await press(tester, 'Continuar con la entrega →');
+      expectBrandedHeader(tester, 'Entrega por proveedor');
       await press(tester, 'Revisar pedido →');
+      expectBrandedHeader(tester, 'Revisa tu pedido');
       expect(sent, isEmpty);
       await press(tester, 'Cambiar entrega');
       await press(tester, 'Revisar pedido →');
       await press(tester, 'Confirmar pedido');
+      expectBrandedHeader(tester, 'Pedido creado');
       expect(sent, hasLength(1));
       expect(sent.single.carriers['one']!['carrier_id'], 'carrier-one');
       expect(sent.single.destination.useProfile, isTrue);

@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/widgets/desktop_workflow.dart';
-import 'package:motolink_pro_app/core/widgets/b2b_header_title.dart';
+import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 import '../../app/theme/b2b_theme_extension.dart';
 import '../../core/data/supabase_service.dart';
 import '../../core/utils/ves_amount_format.dart';
@@ -1266,25 +1266,16 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
         },
         child: Scaffold(
           backgroundColor: B2BThemeExtension.of(context).background,
-          appBar: desktop
-              ? desktopWorkflowAppBar(context, title, onBack: _back)
-              : AppBar(
-                  foregroundColor: Colors.white,
-                  surfaceTintColor: Colors.transparent,
-                  toolbarHeight: 72,
-                  shape: const RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.vertical(bottom: Radius.circular(24))),
-                  leading: BackButton(onPressed: _sending ? null : _back),
-                  title: B2bHeaderTitle(
-                    title: Text(title,
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis),
-                  )),
+          appBar: importerWorkflowAppBar(
+            context,
+            title,
+            leading: IconButton(
+              onPressed: _sending ? null : _back,
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              icon: const BackButtonIcon(),
+            ),
+            desktop: () => desktopWorkflowAppBar(context, title, onBack: _back),
+          ),
           body: SafeArea(
               top: false,
               child: desktop && created

@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/core/widgets/aliado_home_header.dart';
 import 'package:motolink_pro_app/features/catalog/catalog_filters.dart';
 import 'package:motolink_pro_app/features/catalog/new_consultation_screen.dart';
 import 'package:motolink_pro_app/features/catalog/store_supplier_chat.dart';
@@ -94,6 +95,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  void expectMobileHeader(WidgetTester tester, String title) {
+    final bar = find.widgetWithText(AppBar, title);
+    expect(tester.widget<AppBar>(bar).backgroundColor,
+        AliadoHomeHeader.surfaceColor(tester.element(bar)));
+  }
+
   final png = base64Decode(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lS8AAAAASUVORK5CYII=');
   testWidgets(
@@ -108,6 +115,7 @@ void main() {
                 fileName: 'foto.png',
                 mime: 'image/png',
                 kind: 'image')));
+    expectMobileHeader(tester, 'Nueva consulta');
     await press(tester, 'Elegir proveedor');
     expect(find.text('Escribe qué repuesto necesitas.'), findsOneWidget);
     await tester.enterText(
@@ -118,6 +126,7 @@ void main() {
     await tester.pumpAndSettle();
     await press(tester, 'Elegir proveedor');
     expect(find.text('Busco pastillas de freno'), findsOneWidget);
+    expectMobileHeader(tester, 'Elegir proveedor');
     expect(find.byType(Image), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Caracas');
     await tester.pumpAndSettle();

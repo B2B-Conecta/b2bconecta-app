@@ -144,6 +144,8 @@ extension _PromoCampaignEditorDesktop on _PromoCampaignEditorSheetState {
           style: TextStyle(color: theme.textPrimary, fontSize: 14),
           decoration: _field(theme, 'Texto visible (opcional)'),
         ),
+        const SizedBox(height: 10),
+        _offerCodeField(_field(theme, 'Código de oferta (opcional)')),
         const SizedBox(height: 16),
         _section(theme, 'Segmentación y acción'),
         Row(

@@ -269,7 +269,7 @@ class _RetailerTourScreenState extends State<RetailerTourScreen> {
   (String, String) _copy() => switch (widget.stop) {
         RetailerTourStop.home => (
             '1 de 9 · Inicio',
-            'Busca por nombre o código, o abre el catálogo para explorar repuestos.',
+            'Busca por nombre o código, o abre el catálogo. Si hay ofertas vigentes, toca el megáfono de Promociones para verlas.',
           ),
         RetailerTourStop.catalog => (
             '2 de 9 · Catálogo y filtros',
@@ -299,7 +299,7 @@ class _RetailerTourScreenState extends State<RetailerTourScreen> {
             RetailerCartTopic.delivery => (
                 '6 de 9 · Continuar con la entrega',
                 widget.minimumsMet
-                    ? 'Al final de tu bolsa, pulsa Continuar con la entrega para elegir dónde y cómo recibir tu compra.'
+                    ? 'Elige la moneda que acepta cada proveedor. Puedes cambiarla en Revisión. Pulsa Continuar con la entrega para seguir.'
                     : 'Completa los mínimos pendientes de cada proveedor para habilitar Continuar con la entrega.',
               ),
           },
@@ -313,7 +313,7 @@ class _RetailerTourScreenState extends State<RetailerTourScreen> {
           ),
         RetailerTourStop.review => (
             '9 de 9 · Revisión',
-            'Verifica cantidades, entrega y totales. En cada proveedor puedes elegir entre las monedas que acepta y ver si ofrece un descuento por pagar en USD. Al cerrar la guía puedes confirmar tu pedido.',
+            'Verifica cantidades, entrega y totales. Comprueba o cambia la moneda de cada proveedor antes de confirmar. Al cerrar la guía puedes confirmar tu pedido.',
           ),
       };
 

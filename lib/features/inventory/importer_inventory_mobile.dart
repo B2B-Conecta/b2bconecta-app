@@ -134,18 +134,27 @@ extension on _ImporterInventoryDashboardState {
                 Expanded(
                   child: FutureBuilder<InventoryMetrics>(
                     future: _metricsFuture,
-                    builder: (_, snapshot) => Text(
-                      inventoryRegisteredLabel(
-                        registered: snapshot.data?.totalProducts,
-                        matching: _matchingTotal,
-                        filtering: _inventoryFiltersActive,
-                      ),
-                      style: TextStyle(
-                        color: theme.textPrimary,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+                    builder: (_, snapshot) {
+                      final label = Text(
+                        inventoryRegisteredLabel(
+                          registered: snapshot.data?.totalProducts,
+                          matching: _matchingTotal,
+                          filtering: _inventoryFiltersActive,
+                        ),
+                        style: TextStyle(
+                          color: theme.textPrimary,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      );
+                      return (snapshot.data?.totalProducts ?? 0) > 0
+                          ? ImporterTourAnchor(
+                              target: ImporterTourTarget.inventoryAvailability,
+                              advanceOnTap: false,
+                              child: label,
+                            )
+                          : label;
+                    },
                   ),
                 ),
                 IconButton(

@@ -4,6 +4,7 @@ class PromoCampaignModel {
     required this.id,
     required this.internalTitle,
     this.displayTitle,
+    this.offerCode,
     required this.campaignType,
     required this.imageStoragePath,
     required this.imagePublicUrl,
@@ -55,6 +56,7 @@ class PromoCampaignModel {
   final String id;
   final String internalTitle;
   final String? displayTitle;
+  final String? offerCode;
   final String campaignType;
   final String imageStoragePath;
   final String imagePublicUrl;
@@ -88,10 +90,13 @@ class PromoCampaignModel {
   /// % de esta valla por producto. Sin clave hereda [discountPercent].
   /// 0 = ese producto queda sin descuento de esta valla.
   final Map<String, double> productDiscountPercents;
+
   /// Cantidad fija por SKU de una oferta tipo combo.
   final Map<String, int> productQuantities;
+
   /// Combos siempre se definen en divisas (USD); se conserva por compatibilidad.
   final String comboCurrencyMode;
+
   /// Monto promocional fijo del combo en divisas (USD).
   final double? comboPriceUsd;
 
@@ -120,6 +125,7 @@ class PromoCampaignModel {
     }
     throw ArgumentError.value(productId, 'productId');
   }
+
   final String actionType;
   final DateTime startsAt;
   final DateTime endsAt;
@@ -346,6 +352,7 @@ class PromoCampaignModel {
     return PromoCampaignModel(
       id: json['id']?.toString() ?? '',
       internalTitle: json['internal_title']?.toString() ?? '',
+      offerCode: json['offer_code']?.toString(),
       displayTitle: json['display_title']?.toString(),
       campaignType: json['campaign_type']?.toString() ?? typeBanner,
       imageStoragePath: json['image_storage_path']?.toString() ?? '',
@@ -402,6 +409,7 @@ class PromoCampaignModel {
     final ids = resolvedProductIds;
     return {
       'internal_title': internalTitle.trim(),
+      if (offerCode?.trim().isNotEmpty == true) 'offer_code': offerCode!.trim(),
       'display_title':
           displayTitle?.trim().isEmpty ?? true ? null : displayTitle!.trim(),
       'campaign_type': campaignType,
@@ -416,10 +424,12 @@ class PromoCampaignModel {
           mobileImageStoragePath?.trim().isNotEmpty == true
               ? mobileImageStoragePath!.trim()
               : null,
-      'mobile_image_width':
-          mobileImagePublicUrl?.trim().isNotEmpty == true ? mobileImageWidth : null,
-      'mobile_image_height':
-          mobileImagePublicUrl?.trim().isNotEmpty == true ? mobileImageHeight : null,
+      'mobile_image_width': mobileImagePublicUrl?.trim().isNotEmpty == true
+          ? mobileImageWidth
+          : null,
+      'mobile_image_height': mobileImagePublicUrl?.trim().isNotEmpty == true
+          ? mobileImageHeight
+          : null,
       'importador_id': importadorId,
       'product_id': ids.isEmpty ? null : ids.first,
       'product_ids': ids,
@@ -428,8 +438,7 @@ class PromoCampaignModel {
       'product_quantities': _productQuantityJson(ids),
       'combo_currency_mode':
           actionType == actionOpenCombo ? comboCurrencyUsd : comboCurrencyMode,
-      'combo_price_usd':
-          actionType == actionOpenCombo ? comboPriceUsd : null,
+      'combo_price_usd': actionType == actionOpenCombo ? comboPriceUsd : null,
       'action_type': actionType,
       'starts_at': startsAt.toUtc().toIso8601String(),
       'ends_at': endsAt.toUtc().toIso8601String(),
@@ -451,6 +460,8 @@ class PromoCampaignModel {
     final ids = resolvedProductIds;
     return {
       'internal_title': internalTitle.trim(),
+      if (offerCode != null)
+        'offer_code': offerCode!.trim().isEmpty ? null : offerCode!.trim(),
       'display_title':
           displayTitle?.trim().isEmpty ?? true ? null : displayTitle!.trim(),
       'campaign_type': campaignType,
@@ -465,10 +476,12 @@ class PromoCampaignModel {
           mobileImageStoragePath?.trim().isNotEmpty == true
               ? mobileImageStoragePath!.trim()
               : null,
-      'mobile_image_width':
-          mobileImagePublicUrl?.trim().isNotEmpty == true ? mobileImageWidth : null,
-      'mobile_image_height':
-          mobileImagePublicUrl?.trim().isNotEmpty == true ? mobileImageHeight : null,
+      'mobile_image_width': mobileImagePublicUrl?.trim().isNotEmpty == true
+          ? mobileImageWidth
+          : null,
+      'mobile_image_height': mobileImagePublicUrl?.trim().isNotEmpty == true
+          ? mobileImageHeight
+          : null,
       'importador_id': importadorId,
       'product_id': ids.isEmpty ? null : ids.first,
       'product_ids': ids,
@@ -477,8 +490,7 @@ class PromoCampaignModel {
       'product_quantities': _productQuantityJson(ids),
       'combo_currency_mode':
           actionType == actionOpenCombo ? comboCurrencyUsd : comboCurrencyMode,
-      'combo_price_usd':
-          actionType == actionOpenCombo ? comboPriceUsd : null,
+      'combo_price_usd': actionType == actionOpenCombo ? comboPriceUsd : null,
       'action_type': actionType,
       'starts_at': startsAt.toUtc().toIso8601String(),
       'ends_at': endsAt.toUtc().toIso8601String(),
@@ -507,6 +519,7 @@ class PromoCampaignModel {
     return PromoCampaignModel(
       id: json['id']?.toString() ?? '',
       internalTitle: '',
+      offerCode: json['offer_code']?.toString(),
       displayTitle: json['display_title']?.toString(),
       campaignType: json['campaign_type']?.toString() ?? typeBanner,
       imageStoragePath: '',

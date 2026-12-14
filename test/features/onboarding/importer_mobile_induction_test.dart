@@ -7,6 +7,51 @@ import 'package:motolink_pro_app/features/onboarding/importer_web_induction.dart
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('Desktop inventory guide blocks product visibility changes',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1280, 820);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var changes = 0;
+    await tester.pumpWidget(MaterialApp(
+      theme: buildAppTheme(),
+      home: Builder(builder: (context) {
+        return ImporterWebTourLayer(
+          child: Scaffold(
+            body: Column(children: [
+              TextButton(
+                onPressed: () =>
+                    unawaited(ImporterWebInduction.showInventory(context)),
+                child: const Text('Guía de inventario'),
+              ),
+              const SizedBox(height: 220),
+              ImporterTourAnchor(
+                target: ImporterTourTarget.inventoryAvailability,
+                child: Switch(value: true, onChanged: (_) => changes++),
+              ),
+            ]),
+          ),
+        );
+      }),
+    ));
+    await tester.tap(find.text('Guía de inventario'));
+    await tester.pumpAndSettle();
+    expect(find.text('Disponibilidad del producto'), findsOneWidget);
+    await tester.tapAt(tester.getCenter(find.byType(Switch)));
+    await tester.pumpAndSettle();
+    expect(changes, 0);
+    expect(find.text('Disponibilidad del producto'), findsOneWidget);
+    await tester.tap(find.text('Siguiente'));
+    await tester.pumpAndSettle();
+    expect(find.text('Carga masiva'), findsOneWidget);
+    await tester.tap(find.text('Listo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Switch));
+    expect(changes, 1);
+  });
+
   for (final size in [const Size(320, 640), const Size(390, 844)]) {
     testWidgets('La guía mayorista deja libre el control a ${size.width}px',
         (tester) async {

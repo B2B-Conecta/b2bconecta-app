@@ -17,14 +17,17 @@ AppBar importerWorkflowAppBar(
   List<Widget>? actions,
   PreferredSizeWidget? bottom,
   bool primary = true,
+  bool automaticallyImplyLeading = true,
   AppBar Function()? desktop,
 }) {
-  final showBack = ModalRoute.of(context)?.impliesAppBarDismissal == true;
+  final showBack = automaticallyImplyLeading &&
+      ModalRoute.of(context)?.impliesAppBarDismissal == true;
   if (MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu) {
     return desktop?.call() ??
         AppBar(
           title: Text(title),
           primary: primary,
+          automaticallyImplyLeading: automaticallyImplyLeading,
           leading: leading,
           actions: actions,
           bottom: bottom,

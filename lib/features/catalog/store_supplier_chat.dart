@@ -669,6 +669,7 @@ class _StoreSupplierChatScreenState extends State<StoreSupplierChatScreen> {
                           ])
                 ])
           : consultationAppBar(
+              context,
               automaticallyImplyLeading: !widget.embedded,
               title: title,
               subtitle: 'Consulta de repuesto',

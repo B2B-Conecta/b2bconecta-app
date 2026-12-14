@@ -56,9 +56,10 @@ class AliadoHeaderSearch extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     final muted =
         dark ? theme.colorScheme.onSurfaceVariant : const Color(0xFF64748B);
+    final fieldHeight = AliadoHeaderMetrics.searchFieldHeight(context);
 
     final outline = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(fieldHeight / 2),
       borderSide: BorderSide.none,
     );
     final field = TextField(
@@ -75,6 +76,10 @@ class AliadoHeaderSearch extends StatelessWidget {
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(color: muted, fontSize: 14),
+        // The decoration sizes its visible surface from the input and icons.
+        // Use the leading icon to give it the same height with or without actions.
+        prefixIconConstraints:
+            BoxConstraints(minWidth: 48, minHeight: fieldHeight),
         prefixIcon: IconButton(
           tooltip: searchLabel,
           onPressed: onSearch,
@@ -98,7 +103,7 @@ class AliadoHeaderSearch extends StatelessWidget {
         alignment: Alignment.topCenter,
         child: SizedBox(
           width: double.infinity,
-          height: AliadoHeaderMetrics.searchFieldHeight(context),
+          height: fieldHeight,
           child: field,
         ),
       ),

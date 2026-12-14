@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_branded_header.dart';
+import 'package:motolink_pro_app/core/widgets/aliado_header_metrics.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_header_search.dart';
 import 'package:motolink_pro_app/core/widgets/bcv_rate_badge.dart';
 import 'package:motolink_pro_app/core/widgets/ios_chrome.dart';
@@ -13,6 +14,12 @@ import 'package:motolink_pro_app/core/widgets/importer_mobile_header.dart';
 import 'package:motolink_pro_app/features/admin/admin_home_mobile.dart';
 import 'package:motolink_pro_app/features/catalog/aliado_catalog_branded_header.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
+
+Rect searchSurfaceRect(WidgetTester tester) {
+  final editable = tester.element(find.byType(EditableText));
+  final surface = InputDecorator.containerOf(editable)!;
+  return surface.localToGlobal(Offset.zero) & surface.size;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -83,6 +90,7 @@ void main() {
       ]));
       final expanded = tester.getSize(find.byType(IosGlass).first).height;
       final searchRect = tester.getRect(find.byType(TextField));
+      final surfaceRect = searchSurfaceRect(tester);
       final bcv = tester.getRect(find.byType(BcvRateBadge));
       expect(searchRect.left, 14);
       expect(searchRect.right, scenario.$1 - 14);
@@ -101,6 +109,7 @@ void main() {
           closeTo(expanded, .1));
       expect(tester.getRect(find.byType(TextField)), searchRect);
       expect(tester.getRect(find.byType(BcvRateBadge)), bcv);
+      expect(searchSurfaceRect(tester), surfaceRect);
       await pump(Column(children: [
         ImporterMobileHeader(
           profile: const ProfileModel(id: 'supplier', role: 'importador'),
@@ -114,6 +123,28 @@ void main() {
         const Expanded(child: SizedBox()),
       ]));
       expect(tester.getRect(find.byType(TextField)), searchRect);
+      expect(searchSurfaceRect(tester), surfaceRect);
+      await pump(Column(children: [
+        ImporterMobileHeader(
+          profile: const ProfileModel(id: 'supplier', role: 'importador'),
+          collapseProgress: 0,
+          search: AliadoHeaderSearch(
+            controller: search,
+            hint: 'Buscar nombre o SKU…',
+            onSearch: () {},
+            onFilters: () {},
+            onClear: search.clear,
+          ),
+        ),
+        const Expanded(child: SizedBox()),
+      ]));
+      expect(searchSurfaceRect(tester), surfaceRect);
+      await tester.enterText(find.byType(TextField), 'Bujía');
+      await tester.pumpAndSettle();
+      expect(searchSurfaceRect(tester), surfaceRect);
+      await tester.tap(find.byTooltip('Borrar búsqueda'));
+      await tester.pumpAndSettle();
+      expect(search.text, isEmpty);
       await pump(Column(children: [
         AdminHomeMobileHeader(
           collapseProgress: 0,
@@ -126,6 +157,13 @@ void main() {
         const Expanded(child: SizedBox()),
       ]));
       expect(tester.getRect(find.byType(TextField)), searchRect);
+      expect(searchSurfaceRect(tester), surfaceRect);
+      expect(
+          surfaceRect.height,
+          closeTo(
+              AliadoHeaderMetrics.searchFieldHeight(
+                  tester.element(find.byType(TextField))),
+              0.01));
       await pump(Column(children: [
         staticHeader(withSearch: true, progress: 1),
         const Expanded(child: SizedBox())

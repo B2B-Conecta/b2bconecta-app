@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/layout/admin_glass_menu.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/notifications/push_lock_screen_copy.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 
 import 'admin_order_alert_service.dart';
 
@@ -30,14 +34,33 @@ Future<void> showAdminOrderAlert({
         final theme = B2BThemeExtension.of(context);
         return Dialog(
           backgroundColor: theme.dialogSurface,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: BorderSide(color: theme.borderSubtle),
           ),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 560, maxHeight: 720),
-            child: sheet,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+                  child: Row(
+                    children: [
+                      const Expanded(child: AdminMobileTitle('Enviar alerta')),
+                      IconButton(
+                        onPressed: () => Navigator.pop(context),
+                        tooltip: 'Cerrar',
+                        icon: const LucideIcon(LucideGlyph.close, size: 20),
+                      ),
+                    ],
+                  ),
+                ),
+                Flexible(child: sheet),
+              ],
+            ),
           ),
         );
       },
@@ -48,17 +71,9 @@ Future<void> showAdminOrderAlert({
       builder: (context) {
         final theme = B2BThemeExtension.of(context);
         return Scaffold(
-          backgroundColor: theme.dialogSurface,
+          backgroundColor: theme.background,
           resizeToAvoidBottomInset: true,
-          appBar: AppBar(
-            backgroundColor: theme.dialogSurface,
-            foregroundColor: theme.textPrimary,
-            elevation: 0,
-            title: Text(
-              'Enviar alerta',
-              style: TextStyle(color: theme.textPrimary, fontWeight: FontWeight.w700),
-            ),
-          ),
+          appBar: adminMobilePageAppBar(context, 'Enviar alerta'),
           body: sheet,
         );
       },
@@ -148,7 +163,8 @@ class AdminOrderAlertSheetState extends State<AdminOrderAlertSheet> {
     setState(() {
       _switches = AdminOrderAlertSwitches(
         manual: mechanism == 'manual_order_alerts' ? enabled : previous.manual,
-        reminders: mechanism == 'message_reminders' ? enabled : previous.reminders,
+        reminders:
+            mechanism == 'message_reminders' ? enabled : previous.reminders,
       );
     });
     try {
@@ -198,130 +214,149 @@ class AdminOrderAlertSheetState extends State<AdminOrderAlertSheet> {
       children: [
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             children: [
-              Text(
-                'Cada mecanismo se activa por separado.',
-                style: TextStyle(color: theme.textSecondary, fontSize: 12, fontWeight: FontWeight.w600),
-              ),
+              const AdminMobileTitle('Configuración de alertas', fontSize: 16),
               const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('Alertas manuales', style: TextStyle(color: theme.textPrimary)),
-                subtitle: Text(
-                  'Enviar alerta desde el pedido.',
-                  style: TextStyle(color: theme.textSecondary, fontSize: 12),
+              AdminMobileGroup(children: [
+                _AlertSwitch(
+                  title: 'Alertas manuales',
+                  description: 'Permite enviar avisos desde los pedidos.',
+                  icon: LucideGlyph.bell,
+                  value: _switches.manual,
+                  onChanged: _loading
+                      ? null
+                      : (value) => _toggle('manual_order_alerts', value),
                 ),
-                value: _switches.manual,
-                activeTrackColor: theme.brand.withOpacity(0.45),
-                onChanged: _loading ? null : (value) => _toggle('manual_order_alerts', value),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('Recordatorios de mensajes', style: TextStyle(color: theme.textPrimary)),
-                subtitle: Text(
-                  'Franjas de 10:30 y 18:30, 72 horas después del primer push aceptado.',
-                  style: TextStyle(color: theme.textSecondary, fontSize: 12),
+                _AlertSwitch(
+                  title: 'Recordatorios de mensajes',
+                  description:
+                      'Franjas de 10:30 y 18:30, 72 horas después del primer push aceptado.',
+                  icon: LucideGlyph.clock,
+                  value: _switches.reminders,
+                  onChanged: _loading
+                      ? null
+                      : (value) => _toggle('message_reminders', value),
                 ),
-                value: _switches.reminders,
-                activeTrackColor: theme.brand.withOpacity(0.45),
-                onChanged: _loading ? null : (value) => _toggle('message_reminders', value),
-              ),
+              ]),
+              const SizedBox(height: 16),
+              const AdminMobileTitle('Redactar aviso', fontSize: 16),
               const SizedBox(height: 8),
-              Text('Destinatarios', style: TextStyle(color: theme.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final item in const [('minorista', 'Minorista'), ('mayorista', 'Mayorista'), ('ambos', 'Ambos')])
-                    ChoiceChip(
-                      label: Text(item.$2),
-                      selected: _audience == item.$1,
-                      selectedColor: theme.brandContainer,
-                      labelStyle: TextStyle(
-                        color: _audience == item.$1 ? theme.textPrimary : theme.textSecondary,
+              AdminMobileGroup(children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('Destinatarios',
+                          style: TextStyle(
+                              color: theme.textSecondary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 6),
+                      AdminMobileChips<String>(
+                        options: const {
+                          'minorista': 'Minorista',
+                          'mayorista': 'Mayorista',
+                          'ambos': 'Ambos',
+                        },
+                        value: _audience,
+                        onChanged: (value) => setState(() => _audience = value),
                       ),
-                      onSelected: (_) => setState(() => _audience = item.$1),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: _reason,
-                decoration: InputDecoration(
-                  labelText: 'Motivo',
-                  filled: true,
-                  fillColor: theme.inputFill,
+                      const SizedBox(height: 14),
+                      AdminGlassSelect<String>(
+                        value: _reason,
+                        decoration: _alertField(theme, 'Motivo'),
+                        items: [
+                          for (final reason in adminOrderAlertReasons)
+                            DropdownMenuItem(
+                                value: reason.$1, child: Text(reason.$2)),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) setState(() => _reason = value);
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _body,
+                        maxLength: 240,
+                        minLines: 2,
+                        maxLines: 5,
+                        textInputAction: TextInputAction.newline,
+                        decoration: _alertField(theme, 'Texto del aviso'),
+                      ),
+                    ],
+                  ),
                 ),
-                items: [
-                  for (final reason in adminOrderAlertReasons)
-                    DropdownMenuItem(value: reason.$1, child: Text(reason.$2)),
-                ],
-                onChanged: (value) {
-                  if (value != null) setState(() => _reason = value);
-                },
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _body,
-                maxLength: 240,
-                minLines: 3,
-                maxLines: 5,
-                textInputAction: TextInputAction.newline,
-                decoration: InputDecoration(
-                  labelText: 'Texto del aviso',
-                  filled: true,
-                  fillColor: theme.inputFill,
-                ),
-              ),
-              const SizedBox(height: 8),
-              _Preview(text: text, theme: theme),
+              ]),
+              const SizedBox(height: 14),
+              _Preview(text: text),
               if (_lastRecipients.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                Text('Resultado por destinatario', style: TextStyle(color: theme.textPrimary, fontWeight: FontWeight.w700)),
+                Text('Resultado por destinatario',
+                    style: TextStyle(
+                        color: theme.textPrimary, fontWeight: FontWeight.w700)),
                 for (final recipient in _lastRecipients)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
                       '${_partyLabel(recipient.party)}: ${recipient.outcomeLabel}',
-                      style: TextStyle(color: theme.textSecondary, fontSize: 13),
+                      style:
+                          TextStyle(color: theme.textSecondary, fontSize: 13),
                     ),
                   ),
               ],
               if (_error != null) ...[
                 const SizedBox(height: 8),
-                Text(_error!, style: TextStyle(color: theme.warningFg, fontSize: 13)),
+                Text(_error!,
+                    style: TextStyle(color: theme.warningFg, fontSize: 13)),
               ],
               const SizedBox(height: 16),
-              Text('Historial', style: TextStyle(color: theme.textPrimary, fontWeight: FontWeight.w700)),
+              const AdminMobileTitle('Historial', fontSize: 16),
               const SizedBox(height: 8),
               if (_loading)
                 const LinearProgressIndicator()
-              else if (_history.isEmpty)
-                Text('Todavía no hay alertas en este pedido.', style: TextStyle(color: theme.textSecondary, fontSize: 13))
               else
-                for (final item in _history)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Text(
-                      '${_when(item.createdAt)} · ${_reasonLabel(item.reason)} · ${_partyLabel(item.audience ?? '')}\n${item.body ?? ''}',
-                      style: TextStyle(color: theme.textSecondary, fontSize: 13, height: 1.35),
-                    ),
-                  ),
+                AdminMobileGroup(children: [
+                  if (_history.isEmpty)
+                    _AlertDetail(
+                      icon: LucideGlyph.clock,
+                      title: 'Todavía no hay alertas en este pedido.',
+                    )
+                  else
+                    for (final item in _history)
+                      _AlertDetail(
+                        icon: LucideGlyph.bell,
+                        label: _when(item.createdAt),
+                        title:
+                            '${_reasonLabel(item.reason)} · ${_partyLabel(item.audience ?? '')}',
+                        description: item.body,
+                      ),
+                ]),
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-          child: FilledButton(
-            onPressed: _switches.manual && text.isNotEmpty && !_sending ? send : null,
-            style: FilledButton.styleFrom(
-              backgroundColor: theme.brand,
-              foregroundColor: Theme.of(context).colorScheme.onPrimary,
-              minimumSize: const Size(48, 48),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: theme.surfaceCard,
+            border: Border(top: BorderSide(color: theme.borderSubtle)),
+          ),
+          child: SafeArea(
+            top: false,
+            minimum: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+            child: FilledButton.icon(
+              onPressed: _switches.manual && text.isNotEmpty && !_sending
+                  ? send
+                  : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primaryAction,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(48, 46),
+              ),
+              icon: const LucideIcon(LucideGlyph.send, size: 18),
+              label: Text(_sending ? 'Enviando…' : 'Enviar alerta'),
             ),
-            child: Text(_sending ? 'Enviando…' : 'Enviar alerta'),
           ),
         ),
       ],
@@ -329,38 +364,157 @@ class AdminOrderAlertSheetState extends State<AdminOrderAlertSheet> {
   }
 }
 
-class _Preview extends StatelessWidget {
-  const _Preview({required this.text, required this.theme});
+InputDecoration _alertField(B2BThemeExtension theme, String label) =>
+    InputDecoration(
+      labelText: label,
+      alignLabelWithHint: true,
+      filled: true,
+      fillColor: theme.inputFill,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: theme.borderStrong),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: theme.brand),
+      ),
+    );
 
-  final String text;
-  final B2BThemeExtension theme;
+class _AlertSwitch extends StatelessWidget {
+  const _AlertSwitch({
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String description;
+  final LucideGlyph icon;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final notice = text.isEmpty ? 'El texto aparecerá aquí.' : text;
-    return DecoratedBox(
+    final theme = B2BThemeExtension.of(context);
+    return SwitchListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      secondary: _AlertIcon(icon),
+      title: Text(title,
+          style: TextStyle(
+              color: theme.textPrimary,
+              fontSize: 14,
+              fontWeight: FontWeight.w700)),
+      subtitle: Text(description,
+          style: TextStyle(color: theme.textSecondary, fontSize: 12)),
+      value: value,
+      activeTrackColor: theme.brand,
+      onChanged: onChanged,
+    );
+  }
+}
+
+class _AlertIcon extends StatelessWidget {
+  const _AlertIcon(this.glyph);
+
+  final LucideGlyph glyph;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    return Container(
+      width: 34,
+      height: 34,
+      alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: theme.surfaceSubtle,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.borderSubtle),
+        color: theme.brandContainer,
+        borderRadius: BorderRadius.circular(9),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      child: LucideIcon(glyph, size: 18, color: theme.brand),
+    );
+  }
+}
+
+class _AlertDetail extends StatelessWidget {
+  const _AlertDetail({
+    required this.icon,
+    required this.title,
+    this.label,
+    this.description,
+  });
+
+  final LucideGlyph icon;
+  final String title;
+  final String? label;
+  final String? description;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _AlertIcon(icon),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (label case final label?)
+                  Text(label,
+                      style:
+                          TextStyle(color: theme.textSecondary, fontSize: 12)),
+                Text(title,
+                    style: TextStyle(
+                        color: theme.textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700)),
+                if (description case final description?)
+                  Text(description,
+                      style:
+                          TextStyle(color: theme.textSecondary, fontSize: 13)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Preview extends StatelessWidget {
+  const _Preview({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const AdminMobileTitle('Vista previa', fontSize: 16),
+        const SizedBox(height: 8),
+        AdminMobileGroup(
           children: [
-            Text('Vista previa', style: TextStyle(color: theme.textPrimary, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            Text('Centro de notificaciones', style: TextStyle(color: theme.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
-            Text('Aviso de Administración', style: TextStyle(color: theme.textPrimary, fontWeight: FontWeight.w600)),
-            Text(notice, style: TextStyle(color: theme.textSecondary, fontSize: 13)),
-            const SizedBox(height: 8),
-            Text('Pantalla bloqueada', style: TextStyle(color: theme.textSecondary, fontSize: 12, fontWeight: FontWeight.w600)),
-            Text(PushLockScreenCopy.brand, style: TextStyle(color: theme.textPrimary, fontWeight: FontWeight.w600)),
-            Text(PushLockScreenCopy.orderAlert, style: TextStyle(color: theme.textSecondary, fontSize: 13)),
+            _AlertDetail(
+              icon: LucideGlyph.bell,
+              label: 'Centro de notificaciones',
+              title: 'Aviso de Administración',
+              description: text.isEmpty ? 'El texto aparecerá aquí.' : text,
+            ),
+            const _AlertDetail(
+              icon: LucideGlyph.lockKeyhole,
+              label: 'Pantalla bloqueada',
+              title: PushLockScreenCopy.brand,
+              description: PushLockScreenCopy.orderAlert,
+            ),
           ],
         ),
-      ),
+      ],
     );
   }
 }

@@ -496,14 +496,6 @@ class MainShellTabController {
     });
   }
 
-  /// Sidebar / badge: filtro «Por atender» en Soporte.
-  static void requestAdminSupportAttentionOnly() {
-    _pendingSupportAttentionOnly = true;
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      _adminSupportNotificationDeepLink?.call();
-    });
-  }
-
   /// Sidebar / badge: «En revisión» en Devoluciones.
   static void requestAdminReturnsOpenOnly() {
     _pendingReturnsOpenOnly = true;

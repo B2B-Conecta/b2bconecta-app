@@ -447,6 +447,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('desktop SKU search opens the entire mixed-status checkout',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1360, 900);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(MainShellTabController.unregister);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: AdminOrdersPanel())),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'ACEITE-003');
+    await tester.pumpAndSettle();
+
+    expect(find.text('#AAAA0001'), findsNothing);
+    expect(find.text('120.00 REF'), findsOneWidget);
+    expect(find.text('Varios estados'), findsOneWidget);
+    await tester.tap(find.text('#GRUPO001'));
+    await tester.pumpAndSettle();
+
+    final detail = find.byType(AdminExpandableOrderCard);
+    expect(
+      tester.widget<AdminExpandableOrderCard>(detail).checkoutGroupLines!
+          .map((line) => line.id),
+      unorderedEquals(['BBBB0002', 'CCCC0003']),
+    );
+    final picker = find.byType(AdminOrderProviderSelector);
+    AdminOrderProviderSelector selector() =>
+        tester.widget<AdminOrderProviderSelector>(picker);
+    expect(selector().providers, hasLength(2));
+    expect(selector().selected.$1, 'segundo proveedor');
+    await tester.tap(
+      find.descendant(of: picker, matching: find.text('mayorista')),
+    );
+    await tester.pumpAndSettle();
+    expect(selector().selected.$1, 'mayorista');
+  });
+
   for (final (width, scale) in [(390.0, 1.0), (320.0, 1.45)]) {
     testWidgets(
         'admin orders keep the whole checkout and mobile actions at $width',
@@ -515,6 +554,8 @@ void main() {
       final card = tester.widget<AdminMobileOrderSummary>(
           find.byType(AdminMobileOrderSummary));
       expect(card.entry.lines, hasLength(2));
+      expect(card.entry.amount, '120.00 REF');
+      expect(card.entry.status, 'Varios estados');
       await tester.tap(find.byType(AdminMobileOrderSummary));
       await tester.pumpAndSettle();
       expect(find.text('Pedido #GRUPO001'), findsOneWidget);
@@ -531,6 +572,8 @@ void main() {
 
       final picker = find.byType(AdminOrderProviderSelector);
       expect(picker, findsOneWidget);
+      expect(tester.widget<AdminOrderProviderSelector>(picker).selected.$1,
+          'segundo proveedor');
       Future<void> selectProvider(String name) async {
         await tapVisible(find.byTooltip('Cambiar proveedor'));
         await tapVisible(find.text(name).last);

@@ -788,7 +788,11 @@ class _ImporterTourController extends ChangeNotifier {
     await startFirstOrder(profileId);
   }
 
-  ImporterTourTarget? focusedTarget() {
+  ImporterTourTarget? focusedTarget({required bool mobile}) {
+    const tools = ImporterTourTarget.inventoryTools;
+    if (mobile && step.targets.contains(tools) && _contextFor(tools) != null) {
+      return tools;
+    }
     for (final target in step.targets) {
       if (_contextFor(target) != null) return target;
     }
@@ -895,9 +899,7 @@ class _ImporterTourController extends ChangeNotifier {
     }
   }
 
-  Rect? targetRect() {
-    final target = focusedTarget();
-    if (target == null) return null;
+  Rect? targetRect(ImporterTourTarget target) {
     final ctx = _contextFor(target);
     if (ctx == null) return null;
     final box = _boxOf(ctx);
@@ -922,11 +924,12 @@ class _ImporterTourOverlay extends StatefulWidget {
 class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
     with WidgetsBindingObserver {
   Rect? _hole;
+  ImporterTourTarget? _focusedTarget;
   int _step = -1;
   bool _measureQueued = false;
   bool _retried = false;
   bool _inventorySelectionOpen = false;
-  ImporterTourTarget? _revealedProfileTarget;
+  ImporterTourTarget? _revealedTarget;
 
   Future<void> _openCommercialSettings() async {
     final profile = await SupabaseService.fetchMyProfile();
@@ -959,8 +962,9 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
     if (step != _step || viewChanged) {
       _step = step;
       _hole = null;
+      _focusedTarget = null;
       _retried = false;
-      _revealedProfileTarget = null;
+      _revealedTarget = null;
     }
     if (viewChanged) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1000,12 +1004,22 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
           tour._contextFor(ImporterTourTarget.inventorySelection,
                   requireVisible: false) !=
               null;
-      if (mobile && !selectionOpen) _revealProfileTarget(tour);
-      final next = selectionOpen ? null : _holeInOverlay();
-      if (selectionOpen != _inventorySelectionOpen || next != _hole) {
+      if (selectionOpen) {
+        _revealedTarget = null;
+      } else if (mobile) {
+        _revealMobileTarget(tour);
+      }
+      final target = selectionOpen ? null : tour.focusedTarget(mobile: mobile);
+      final next =
+          target == null ? null : _holeInOverlay(tour.targetRect(target));
+      final focused = next == null ? null : target;
+      if (selectionOpen != _inventorySelectionOpen ||
+          next != _hole ||
+          focused != _focusedTarget) {
         setState(() {
           _inventorySelectionOpen = selectionOpen;
           _hole = next;
+          _focusedTarget = focused;
         });
       }
       if (!selectionOpen && next == null && !_retried) {
@@ -1018,10 +1032,13 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  void _revealProfileTarget(_ImporterTourController tour) {
-    final target = tour.step.targets.first;
-    if (target == _revealedProfileTarget ||
-        (target != ImporterTourTarget.profileData &&
+  void _revealMobileTarget(_ImporterTourController tour) {
+    const tools = ImporterTourTarget.inventoryTools;
+    final target =
+        tour.step.targets.contains(tools) ? tools : tour.step.targets.first;
+    if (target == _revealedTarget ||
+        (target != tools &&
+            target != ImporterTourTarget.profileData &&
             target != ImporterTourTarget.commercialSettings &&
             target != ImporterTourTarget.shippingSettings &&
             target != ImporterTourTarget.profileAlerts)) {
@@ -1029,18 +1046,18 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
     }
     final targetContext = tour._contextFor(target, requireVisible: false);
     if (targetContext == null) return;
-    _revealedProfileTarget = target;
-    unawaited(Scrollable.ensureVisible(targetContext, alignment: .15));
+    _revealedTarget = target;
+    unawaited(Scrollable.ensureVisible(targetContext,
+        alignment: target == tools ? .25 : .15));
     _measure();
   }
 
-  Rect? _holeInOverlay() {
+  Rect? _holeInOverlay(Rect? global) {
+    if (global == null) return null;
     final overlay = context.findRenderObject();
     if (overlay is! RenderBox || !overlay.attached || !overlay.hasSize) {
       return null;
     }
-    final global = _ImporterTourController.instance.targetRect();
-    if (global == null) return null;
     final topLeft = overlay.globalToLocal(global.topLeft);
     final bottomRight = overlay.globalToLocal(global.bottomRight);
     final local = Rect.fromPoints(topLeft, bottomRight).inflate(6);
@@ -1092,7 +1109,7 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
             ? 16.0
             : math.min(16.0, math.min(hole.width, hole.height) / 2);
         final last = tour.index == tour.steps.length - 1;
-        final focused = hole == null ? null : tour.focusedTarget();
+        final focused = _focusedTarget;
         return Stack(
           children: [
             Positioned.fill(
@@ -1358,7 +1375,12 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
           'pendientes y la salud del inventario.';
     }
     if (targets.contains(ImporterTourTarget.inventoryAvailability)) {
-      if (target == ImporterTourTarget.inventoryAvailability) {
+      if (target == ImporterTourTarget.inventoryAvailability ||
+          (_isMobile &&
+              target == ImporterTourTarget.inventoryTools &&
+              tour._contextFor(ImporterTourTarget.inventoryAvailability,
+                      requireVisible: false) !=
+                  null)) {
         return 'Publicado significa visible en el catálogo y Pausado lo oculta. '
             'En Herramientas puedes gestionar varios productos con Publicar o pausar varios. Pulsa Siguiente.';
       }

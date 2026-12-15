@@ -644,19 +644,7 @@ class _FulfillmentStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    final statuses = group.map((r) => r.status).toSet();
-    final status = statuses.length == 1
-        ? statuses.first
-        : group.map((r) => r.status).fold<String>(
-              TransactionRequestStatus.pendiente,
-              (worst, s) {
-                final phase = orderShippingPhase(s);
-                final worstPhase = orderShippingPhase(worst);
-                if (phase < 0) return worst;
-                if (worstPhase < 0) return s;
-                return phase < worstPhase ? s : worst;
-              },
-            );
+    final status = group.map((r) => r.status).toSet().singleOrNull;
 
     late final String label;
     late final Color fg;

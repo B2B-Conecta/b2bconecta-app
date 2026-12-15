@@ -855,7 +855,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           setState(() => _adminUsersSection = section);
         },
       ),
-      AdminSupportTicketsPanel(onMobileBack: mobileHomeHeader == null ? null : _leaveAdminMoreDestination),
+      AdminSupportTicketsPanel(
+        isActive: _tabIndex == MainShellTabController.adminSupportTabIndex &&
+            !_adminSettingsOpen,
+        onMobileBack:
+            mobileHomeHeader == null ? null : _leaveAdminMoreDestination,
+      ),
     ];
   }
 
@@ -866,11 +871,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (index == MainShellTabController.adminPedidosTabIndex &&
         badges.activeOrders > 0) {
       MainShellTabController.requestAdminPedidosPendingOnly();
-      return;
-    }
-    if (index == MainShellTabController.adminSupportTabIndex &&
-        badges.openSupport > 0) {
-      MainShellTabController.requestAdminSupportAttentionOnly();
       return;
     }
     if (index == MainShellTabController.adminUsersTabIndex &&
@@ -898,10 +898,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _adminSettingsOpen = false;
       MainShellTabController.clearAdminBreadcrumbTrail();
     });
-    if (i != MainShellTabController.adminSupportTabIndex ||
-        MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu) {
-      _seedActionableFilterFromAdminNav(i);
-    }
+    _seedActionableFilterFromAdminNav(i);
   }
 
   void _onAdminNestedDestinationSelected(int parent, Object? nestedId) {

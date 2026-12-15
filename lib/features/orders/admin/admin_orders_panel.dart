@@ -28,6 +28,7 @@ import 'admin_expandable_order_card.dart';
 import 'admin_mobile_order_detail.dart';
 import 'admin_motolink_anula_pedido_dialog.dart';
 import 'admin_order_pre_transit_section.dart';
+import 'admin_order_provider_selector.dart';
 import 'admin_orders_filters_dialog.dart';
 import 'package:motolink_pro_app/features/kyc/admin_aliado_morosidad_actions.dart';
 import 'package:motolink_pro_app/features/payments/admin_pago_revision_section.dart';
@@ -70,7 +71,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
   int _loadGeneration = 0;
   String? _error;
   String? _expandedRequestId;
-  String? _chatOrderLineId;
+  String? _initialOrderLineId;
   late final TextEditingController _searchCtrl;
   String? _statusFilter;
   String? _anularMotolinkBusyId;
@@ -181,7 +182,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       } else {
         setState(() {
           _expandedRequestId = checkoutGroupExpandKey(group);
-          _chatOrderLineId = pending;
+          _initialOrderLineId = pending;
         });
       }
       return;
@@ -192,7 +193,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       MainShellTabController.consumePendingNotificationRelatedId();
       setState(() {
         _expandedRequestId = expandId;
-        _chatOrderLineId = null;
+        _initialOrderLineId = null;
       });
     }
   }
@@ -253,7 +254,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     }
     setState(() {
       _expandedRequestId = expandId;
-      _chatOrderLineId = pending;
+      _initialOrderLineId = pending;
     });
   }
 
@@ -333,7 +334,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     _searchCtrl.clear();
     setState(() {
       _expandedRequestId = null;
-      _chatOrderLineId = null;
+      _initialOrderLineId = null;
       _statusFilter = null;
       _scope = PedidosListScope.todos;
       _morosoOnly = false;
@@ -784,7 +785,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
   List<TransactionRequestModel> get _filteredFlat {
     final list = TransactionRequestFilterUtils.apply(
       _rows,
-      searchQuery: _mobile ? '' : _searchCtrl.text,
+      searchQuery: '',
       statusFilter: _statusFilter,
       dateFrom: _dateFrom,
       dateTo: _dateTo,
@@ -805,12 +806,21 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
 
   List<List<TransactionRequestModel>> _groupsMatchingSearch() {
     final groups = groupAdminOrdersForDisplay(_filteredFlat);
-    if (!_mobile || _searchCtrl.text.trim().isEmpty) return groups;
+    final query = _searchCtrl.text.trim();
+    if (query.isEmpty) return groups;
     return groups
         .where((group) => group.any((line) =>
-            TransactionRequestFilterUtils.matchesSearch(
-                line, _searchCtrl.text)))
+            TransactionRequestFilterUtils.matchesSearch(line, query)))
         .toList();
+  }
+
+  String? _initialLineForSearch(List<TransactionRequestModel> group) {
+    final query = _searchCtrl.text.trim();
+    if (query.isEmpty) return null;
+    final matchingLines = group
+        .where((line) => TransactionRequestFilterUtils.matchesSearch(line, query))
+        .toList();
+    return adminOrderProviders(matchingLines).values.singleOrNull?.first.id;
   }
 
   List<List<TransactionRequestModel>> get _displayGroups {
@@ -1270,9 +1280,10 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       selectedKey: _expandedRequestId,
       onSelect: (key) {
         FocusManager.instance.primaryFocus?.unfocus();
+        final group = groups.firstWhere((g) => checkoutGroupExpandKey(g) == key);
         setState(() {
           _expandedRequestId = key;
-          _chatOrderLineId = null;
+          _initialOrderLineId = _initialLineForSearch(group);
         });
       },
       onClose: () => setState(() => _expandedRequestId = null),
@@ -1359,7 +1370,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
                 onSearchChanged: (_) => setState(() {
                   _expandedRequestId = null;
                 }),
-                hintText: 'Buscar taller, RIF o ID de pedido…',
+                hintText: 'Buscar pedido, taller, RIF o SKU…',
                 padding: const EdgeInsets.only(bottom: 8),
                 onFilters: _openPedidosFiltersSheet,
                 activeFilterCount: filterCount,
@@ -1486,7 +1497,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       workspaceDetail: true,
       request: group.first,
       checkoutGroupLines: group.length > 1 ? group : null,
-      initialOrderLineId: _chatOrderLineId,
+      initialOrderLineId: _initialOrderLineId,
       expanded: true,
       onToggle: () {
         OrderFloatingChat.close();

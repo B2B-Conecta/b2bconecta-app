@@ -366,63 +366,96 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('mobile induction allows bulk selection and resumes on cancel',
-      (tester) async {
-    rows = List.generate(3, product);
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  for (final size in [const Size(390, 844), const Size(320, 640)]) {
+    testWidgets('mobile induction opens tools and resumes at $size',
+        (tester) async {
+      rows = List.generate(16, product);
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(
-      home: ImporterWebTourLayer(
-        viewToken: ImporterShellTabs.inventario,
-        child: ShellBodyNavigator(
-          child: ImporterInventoryDashboard(
-            mobileProfile: ProfileModel(id: 'supplier', role: 'importador'),
+      await tester.pumpWidget(const MaterialApp(
+        home: ImporterWebTourLayer(
+          viewToken: ImporterShellTabs.inventario,
+          child: ShellBodyNavigator(
+            child: ImporterInventoryDashboard(
+              mobileProfile: ProfileModel(id: 'supplier', role: 'importador'),
+            ),
           ),
         ),
-      ),
-    ));
-    await tester.pumpAndSettle();
-    unawaited(ImporterWebInduction.show(
-      context: tester.element(find.byType(ImporterWebTourLayer)),
-      profileId: 'supplier',
-    ));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Siguiente'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Herramientas'));
-    await tester.pumpAndSettle();
-    final bulk = find.text('Publicar o pausar varios');
-    await tester.scrollUntilVisible(
-      bulk,
-      120,
-      scrollable: find.descendant(
-        of: find.byType(BottomSheet),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    await tester.tap(bulk);
-    await tester.pumpAndSettle();
-    expect(find.text('Paso 2 de 10'), findsNothing);
-    final checkbox = find.byType(Checkbox).hitTestable().first;
-    await tester.tap(checkbox);
-    await tester.pumpAndSettle();
-    expect(find.text('1 seleccionados'), findsOneWidget);
-    expect(find.text('Pausar').hitTestable(), findsOneWidget);
-    await tester.tap(find.text('Cancelar'));
-    await tester.pumpAndSettle();
-    expect(find.text('Paso 2 de 10'), findsOneWidget);
-    expect(find.text('Herramientas').hitTestable(), findsOneWidget);
-    await tester.tap(find.text('Siguiente'));
-    await tester.pumpAndSettle();
-    expect(find.text('Paso 3 de 10'), findsOneWidget);
-    expect(find.text('Repuesto 2').hitTestable(), findsNothing);
-    await tester.tap(find.text('Saltar'));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-  });
+      ));
+      await tester.pumpAndSettle();
+      final tools = find.text('Herramientas');
+      Future<void> tapGuideButton(String label) async {
+        final button = find.text(label);
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button.hitTestable());
+        await tester.pumpAndSettle();
+      }
+
+      if (size.width == 320) {
+        final inventoryScroll =
+            tester.widget<CustomScrollView>(find.byType(CustomScrollView));
+        inventoryScroll.controller!.jumpTo(370);
+        await tester.pumpAndSettle();
+        expect(tools.hitTestable(), findsNothing);
+      }
+      final requestCount = requests.length;
+      unawaited(ImporterWebInduction.show(
+        context: tester.element(find.byType(ImporterWebTourLayer)),
+        profileId: 'supplier',
+      ));
+      await tester.pumpAndSettle();
+      await tapGuideButton('Siguiente');
+      expect(find.text('Paso 2 de 10'), findsOneWidget);
+      expect(tools.hitTestable(), findsOneWidget);
+      await tester.tap(tools);
+      await tester.pumpAndSettle();
+      expect(find.text('Herramientas de inventario'), findsOneWidget);
+      expect(find.text('Paso 2 de 10'), findsNothing);
+      await tester.tap(find.byTooltip('Cerrar herramientas'));
+      await tester.pumpAndSettle();
+      expect(find.text('Paso 2 de 10'), findsOneWidget);
+      await tester.tap(tools.hitTestable());
+      await tester.pumpAndSettle();
+      final bulk = find.text('Publicar o pausar varios');
+      await tester.scrollUntilVisible(
+        bulk,
+        120,
+        scrollable: find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.tap(bulk);
+      await tester.pumpAndSettle();
+      expect(find.text('Paso 2 de 10'), findsNothing);
+      final checkbox = find.byType(Checkbox).hitTestable().first;
+      await tester.tap(checkbox);
+      await tester.pumpAndSettle();
+      expect(find.text('1 seleccionados'), findsOneWidget);
+      expect(find.text('Pausar').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Paso 2 de 10'), findsOneWidget);
+      expect(tools.hitTestable(), findsOneWidget);
+      await tapGuideButton('Siguiente');
+      expect(find.text('Paso 3 de 10'), findsOneWidget);
+      expect(find.text('Repuesto 2').hitTestable(), findsNothing);
+      await tester.tap(tools.hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Importar catálogo').hitTestable(), findsOneWidget);
+      await tester.tap(find.byTooltip('Cerrar herramientas'));
+      await tester.pumpAndSettle();
+      expect(find.text('Paso 3 de 10'), findsOneWidget);
+      expect(
+          requests.skip(requestCount).where((r) => r.method != 'GET'), isEmpty);
+      await tapGuideButton('Saltar');
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final (width, scale) in [(390.0, 1.0), (320.0, 1.6)]) {
     testWidgets('mobile inventory keeps its filters and opens tools at $width',

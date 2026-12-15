@@ -246,7 +246,7 @@ class NotificationProvider extends ChangeNotifier {
     _enrichOrderContext();
     notifyListeners();
     final title = display.title.trim().isNotEmpty ? display.title : 'B2B Conecta';
-    final body = display.body.trim().isNotEmpty ? display.body : title
+    final body = display.body.trim().isNotEmpty ? display.body : title;
     final accessApproved = isAliadoAccessApprovedNotification(
       type: n.type,
       title: n.title,

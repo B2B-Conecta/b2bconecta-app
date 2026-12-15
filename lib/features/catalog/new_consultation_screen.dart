@@ -7,7 +7,6 @@ import '../../core/widgets/lucide_icon.dart';
 import '../orders/shared/order_message_pick.dart';
 import 'catalog_filters.dart';
 import 'consultation_media.dart';
-import 'importer_catalog_logo.dart';
 import 'store_supplier_chat.dart';
 
 /// Compose first; selecting a supplier does not create or send anything.
@@ -330,19 +329,15 @@ class _NewConsultationScreenState extends State<NewConsultationScreen> {
                                                     controlAffinity:
                                                         ListTileControlAffinity
                                                             .trailing,
-                                                    secondary:
-                                                        ImporterCatalogLogo(
-                                                            storagePath: supplier
-                                                                .logoStoragePath,
-                                                            size: 44),
+                                                    secondary: const LucideIcon(
+                                                        LucideGlyph.warehouse,
+                                                        size: 28),
                                                     title: Text(
                                                         supplier.displayName,
                                                         style: const TextStyle(
                                                             fontWeight:
                                                                 FontWeight
                                                                     .w700)),
-                                                    subtitle: Text(
-                                                        supplier.ubicacionLine),
                                                     onChanged: _sending
                                                         ? null
                                                         : (_) => setState(() {

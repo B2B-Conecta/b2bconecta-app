@@ -6,7 +6,6 @@ import 'aliado_catalog_categories.dart';
 import 'aliado_catalog_web_panel.dart';
 import 'catalog_category_icon.dart';
 import 'catalog_taxonomy.dart';
-import 'importer_catalog_logo.dart';
 import 'aliado_catalog_filters_draft.dart';
 import 'aliado_catalog_reputation_filter_presets.dart';
 import 'catalog_filters.dart';
@@ -660,7 +659,7 @@ class _AliadoCatalogFiltersSheetState extends State<AliadoCatalogFiltersSheet> {
                   ],
                 ),
                 _sectionHeader(
-                  'Proveedores · $importerSummary',
+                  'Almacenes · $importerSummary',
                   icon: Icons.storefront_outlined,
                   hint:
                       'Solo mayoristas con catálogo publicado. Filtra o abre su vitrina.',
@@ -756,19 +755,11 @@ class _AliadoCatalogFiltersSheetState extends State<AliadoCatalogFiltersSheet> {
                           fontSize: 14,
                         ),
                       ),
-                      subtitle: Text(
-                        o.ubicacionLine,
-                        style: const TextStyle(fontSize: 12),
-                      ),
                       secondary: widget.onOpenImporterStore == null
                           ? null
                           : IconButton(
-                              tooltip: 'Ver perfil',
-                              icon: ImporterCatalogLogo(
-                                storagePath: o.logoStoragePath,
-                                size: 28,
-                                fallback: const LucideIcon(LucideGlyph.store),
-                              ),
+                              tooltip: 'Ver almacén',
+                              icon: const LucideIcon(LucideGlyph.warehouse),
                               onPressed: () =>
                                   widget.onOpenImporterStore!(o.id),
                             ),

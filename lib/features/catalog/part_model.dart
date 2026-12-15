@@ -76,8 +76,16 @@ class PartModel {
   /// Nombre comercial del dueño (join `profiles`). Identidad legal / ops.
   final String? ownerBusinessName;
 
-  /// Nombre público al minorista (`displaySupplier`): B2B Conecta o [ownerBusinessName].
+  /// Nombre público al minorista: `Almacén [Estado]`.
   String get displaySupplierName => CatalogSellerIdentity.displaySupplier(
+        ownerBusinessName: ownerBusinessName,
+        ownerEstado: ownerEstado,
+        publishAsPlatform: ownerCatalogPublishAsPlatform,
+      );
+
+  /// Nombre comercial / marca (Admin y ops).
+  String get operationalSupplierName =>
+      CatalogSellerIdentity.operationalSupplier(
         ownerBusinessName: ownerBusinessName,
         publishAsPlatform: ownerCatalogPublishAsPlatform,
       );

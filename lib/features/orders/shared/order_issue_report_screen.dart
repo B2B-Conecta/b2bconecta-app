@@ -550,8 +550,12 @@ class _OrderIssueReportScreenState extends State<OrderIssueReportScreen> {
                                     style: const TextStyle(
                                         fontWeight: FontWeight.w800)),
                                 const SizedBox(height: 3),
-                                Text(widget.lines.first.ownerBusinessName ??
-                                    'Proveedor'),
+                                Text(
+                                  widget.lines.first.displaySupplierName
+                                          .isNotEmpty
+                                      ? widget.lines.first.displaySupplierName
+                                      : 'Almacén',
+                                ),
                               ])),
                         ])),
                     if (_formError != null) ...[

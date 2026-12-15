@@ -5,7 +5,8 @@ abstract final class OrderSectionHelp {
   static const aliadoCancelPending =
       'Puede cancelar mientras el importador no haya adjuntado su factura. Motivo obligatorio.';
   static const adminAnularPedido =
-      'Cierra el pedido en curso; requiere motivo. El inventario puede revertirse.';
+      'Cierra el pedido en curso (todas las partidas activas del mismo carrito); '
+      'requiere motivo. El inventario puede revertirse.';
   static const carritoMaestroAliado =
       'Un solo pedido en B2B Conecta: destino y productos compartidos. '
       'Elija un importador abajo para ver envío, factura y pago.';

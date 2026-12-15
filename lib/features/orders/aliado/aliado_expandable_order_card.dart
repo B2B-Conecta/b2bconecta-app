@@ -250,8 +250,6 @@ class AliadoExpandableOrderCard extends StatelessWidget {
                                         subtitle: orderCardPartySubtitle(
                                           businessName:
                                               lines.first.displaySupplierName,
-                                          ciudad: lines.first.ownerCiudad,
-                                          estado: lines.first.ownerEstado,
                                         ),
                                         child:
                                             TransactionRequestImporterContactSection(
@@ -333,11 +331,9 @@ class AliadoExpandableOrderCard extends StatelessWidget {
                                 ] else ...[
                                   OrderCardCollapsibleSection(
                                     title: 'Importador',
-                                    subtitle: orderCardPartySubtitle(
-                                      businessName: r.displaySupplierName,
-                                      ciudad: r.ownerCiudad,
-                                      estado: r.ownerEstado,
-                                    ),
+                                      subtitle: orderCardPartySubtitle(
+                                          businessName: r.displaySupplierName,
+                                        ),
                                     child:
                                         TransactionRequestImporterContactSection(
                                       request: r,

@@ -15,8 +15,15 @@ import 'package:motolink_pro_app/features/orders/shared/order_message_pick.dart'
 
 const suppliers = [
   ImporterOption(
-      id: 'supplier', businessName: 'Repuestos Delta', ciudad: 'Caracas'),
-  ImporterOption(id: 'other', businessName: 'Moto Oriente', ciudad: 'Barcelona')
+      id: 'supplier',
+      businessName: 'Repuestos Delta',
+      estado: 'Miranda',
+      ciudad: 'Caracas'),
+  ImporterOption(
+      id: 'other',
+      businessName: 'Moto Oriente',
+      estado: 'Anzoátegui',
+      ciudad: 'Barcelona')
 ];
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -128,12 +135,12 @@ void main() {
     expect(find.text('Busco pastillas de freno'), findsOneWidget);
     expectMobileHeader(tester, 'Elegir proveedor');
     expect(find.byType(Image), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'Caracas');
+    await tester.enterText(find.byType(TextField), 'Miranda');
     await tester.pumpAndSettle();
-    expect(find.text('Moto Oriente'), findsNothing);
-    await tester.tap(find.text('Repuestos Delta'));
+    expect(find.text('Almacén Anzoátegui'), findsNothing);
+    await tester.tap(find.text('Almacén Miranda'));
     await tester.pumpAndSettle();
-    expect(find.text('Se enviará solo a Repuestos Delta.'), findsOneWidget);
+    expect(find.text('Se enviará solo a Almacén Miranda.'), findsOneWidget);
     await tester.ensureVisible(find.text('Editar'));
     await tester.tap(find.text('Editar'));
     await tester.pumpAndSettle();
@@ -160,7 +167,7 @@ void main() {
             }));
     await tester.enterText(find.byType(TextFormField).first, 'Busco un caucho');
     await press(tester, 'Elegir proveedor');
-    await tester.tap(find.text('Repuestos Delta'));
+    await tester.tap(find.text('Almacén Miranda'));
     await tester.pumpAndSettle();
     await press(tester, 'Enviar consulta');
     expect(find.textContaining('Conservamos el texto'), findsOneWidget);
@@ -193,9 +200,9 @@ void main() {
       await press(tester, 'Elegir proveedor');
       expect(tester.getRect(find.text('Enviar consulta')).bottom,
           lessThanOrEqualTo(844));
-      await tester.scrollUntilVisible(find.text('Moto Oriente'), 180,
+      await tester.scrollUntilVisible(find.text('Almacén Anzoátegui'), 180,
           scrollable: find.byType(Scrollable).first);
-      await tester.ensureVisible(find.text('Moto Oriente'));
+      await tester.ensureVisible(find.text('Almacén Anzoátegui'));
       expect(tester.takeException(), isNull);
     });
   }

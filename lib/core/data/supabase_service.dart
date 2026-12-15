@@ -254,8 +254,12 @@ class SupabaseService {
   static Future<void> clearMyProfileLogo() =>
       ProfileService.clearMyProfileLogo();
 
-  static Future<List<ImporterOption>> fetchImporterOptions() =>
-      CatalogService.fetchImporterOptions();
+  static Future<List<ImporterOption>> fetchImporterOptions({
+    bool maskCommercialIdentity = false,
+  }) =>
+      CatalogService.fetchImporterOptions(
+        maskCommercialIdentity: maskCommercialIdentity,
+      );
 
   static Future<Set<String>> fetchPublishedCatalogOwnerIds() =>
       CatalogService.fetchPublishedCatalogOwnerIds();

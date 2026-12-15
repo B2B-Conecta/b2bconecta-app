@@ -65,7 +65,7 @@ void main() {
           width: size.$1,
           scale: size.$2);
       expect(tester.takeException(), isNull);
-      expect(find.text('Repuestos Delta Caracas C.A.'), findsOneWidget);
+      expect(find.text('Almacén'), findsOneWidget);
       expect(find.text('Filtros'), findsOneWidget);
       expect(find.byType(ChatBusinessAvatar),
           size.$1 < 768 ? findsOneWidget : findsNothing);
@@ -91,7 +91,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(OutlinedButton, 'Cancelar'));
       await tester.pumpAndSettle();
-      expect(find.text('Repuestos Delta Caracas C.A.'), findsOneWidget);
+      expect(find.text('Almacén'), findsOneWidget);
 
       await openFilters();
       await tester.tap(find.text('Solo lectura').hitTestable());
@@ -119,7 +119,7 @@ void main() {
       await tester.ensureVisible(find.text('Limpiar filtros'));
       await tester.tap(find.text('Limpiar filtros'));
       await tester.pumpAndSettle();
-      expect(find.text('Repuestos Delta Caracas C.A.'), findsOneWidget);
+      expect(find.text('Almacén'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField), 'no existe');
       await tester.pumpAndSettle();
@@ -186,7 +186,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('Pedidos'));
       await tester.pumpAndSettle();
-      expect(find.text('Repuestos Delta Caracas C.A.'), findsOneWidget);
+      expect(find.text('Almacén'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });

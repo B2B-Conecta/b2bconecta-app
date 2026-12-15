@@ -43,14 +43,16 @@ class InAppNotificationModel {
 
   InAppNotificationModel copyWith({
     bool? isRead,
+    String? title,
+    String? body,
     String? productName,
     String? aliadoBusinessName,
   }) {
     return InAppNotificationModel(
       id: id,
       userId: userId,
-      title: title,
-      body: body,
+      title: title ?? this.title,
+      body: body ?? this.body,
       type: type,
       isRead: isRead ?? this.isRead,
       createdAt: createdAt,

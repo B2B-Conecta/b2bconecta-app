@@ -451,7 +451,7 @@ class _ImporterStoreProfileScreenState
                       onPressed: () => showShareQrSheet(context,
                           title: _profile?.displayName ?? 'Vitrina',
                           url: ImporterStoreShareLink.urlFor(widget.importerId),
-                          subtitle: 'Vitrina del proveedor'),
+                          subtitle: 'Vitrina del almacén'),
                       icon: const MaterialLucideIcon(Icons.qr_code_2))
                 ])
           : AppBar(
@@ -476,14 +476,14 @@ class _ImporterStoreProfileScreenState
                     context,
                     title: _profile?.displayName ?? 'Vitrina',
                     url: ImporterStoreShareLink.urlFor(widget.importerId),
-                    subtitle: 'Vitrina del proveedor',
+                    subtitle: 'Vitrina del almacén',
                   ),
                   icon: const MaterialLucideIcon(Icons.qr_code_2),
                 ),
                 if (_profile != null && _canMessageSupplier)
                   IconButton(
                     key: const Key('store-supplier-chat'),
-                    tooltip: 'Mensaje al proveedor',
+                    tooltip: 'Mensaje al almacén',
                     onPressed: _openSupplierChat,
                     icon: const LucideIcon(LucideGlyph.messageCircle),
                   ),
@@ -709,7 +709,6 @@ class _ImporterStoreProfileScreenState
 
   Widget _header(ImporterStoreProfile profile) {
     final colors = Theme.of(context).colorScheme;
-    final maps = profile.fiscalMapsUrl?.trim() ?? '';
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     final categories = _categories
         .map(categoryFamily)
@@ -717,18 +716,13 @@ class _ImporterStoreProfileScreenState
         .take(3)
         .map(catalogCategoryDisplayLabel)
         .join(' · ');
-    final details = <Widget>[
-      if ((profile.direccion ?? '').trim().isNotEmpty)
-        _StoreDetailRow(
-            icon: Icons.place_outlined, text: profile.direccion!.trim()),
-      if ((profile.rif ?? '').trim().isNotEmpty)
-        _StoreDetailRow(icon: Icons.badge_outlined, text: 'RIF ${profile.rif}'),
-      if ((profile.phone ?? '').trim().isNotEmpty)
-        _StoreDetailRow(
-            icon: Icons.phone_outlined,
-            text: profile.phone!,
-            onTap: () => _openPhone(profile.phone!)),
-    ];
+    // Minorista: título = Almacén [Estado]; sin RIF/tel/dirección ni estado duplicado.
+    final categoryCount = _categories.map(categoryFamily).toSet().length;
+    final catalogSummary = categoryCount <= 0
+        ? null
+        : (categoryCount == 1
+            ? 'Catálogo · 1 categoría'
+            : 'Catálogo · $categoryCount categorías');
     final divider = Divider(height: 15, color: supplierOutlineColor(context));
     final consult = OutlinedButton.icon(
         key: const Key('store-supplier-chat'),
@@ -746,25 +740,14 @@ class _ImporterStoreProfileScreenState
                 fontSize: 15,
                 fontWeight: FontWeight.w700)),
         icon: const LucideIcon(LucideGlyph.messageCircle, size: 20),
-        label: const Text('Consultar proveedor'));
-    final location = TextButton.icon(
-        onPressed: () => _openMaps(maps),
-        style: TextButton.styleFrom(
-            minimumSize: const Size(0, 44),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-            textStyle: TextStyle(
-                fontFamily: Theme.of(context).textTheme.labelLarge?.fontFamily,
-                fontSize: 14,
-                fontWeight: FontWeight.w600)),
-        icon: const MaterialLucideIcon(Icons.place_outlined, size: 21),
-        label: const Text('Ver ubicación'));
+        label: const Text('Consultar almacén'));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Material(
           color: supplierPanelColor(context),
           borderRadius: BorderRadius.circular(16),
           clipBehavior: Clip.antiAlias,
           child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -772,7 +755,7 @@ class _ImporterStoreProfileScreenState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           mobileSupplierLogo(context,
-                              path: profile.logoStoragePath,
+                              path: null,
                               size: scale > 1.3 ? 66 : 80),
                           const SizedBox(width: 12),
                           Expanded(
@@ -785,26 +768,14 @@ class _ImporterStoreProfileScreenState
                                         height: 1.15,
                                         fontWeight: FontWeight.w800,
                                         color: colors.onSurface)),
-                                if (profile.locationLine.isNotEmpty)
+                                if (catalogSummary != null)
                                   Padding(
                                       padding: const EdgeInsets.only(top: 5),
-                                      child: Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            MaterialLucideIcon(Icons.location_on_outlined,
-                                                size: 18,
-                                                color: colors.onSurfaceVariant),
-                                            const SizedBox(width: 3),
-                                            Expanded(
-                                                child: Text(
-                                                    profile.locationLine,
-                                                    style: TextStyle(
-                                                        fontSize: 14,
-                                                        height: 1.2,
-                                                        color:
-                                                            colors.onSurface))),
-                                          ])),
+                                      child: Text(catalogSummary,
+                                          style: TextStyle(
+                                              fontSize: 14,
+                                              height: 1.2,
+                                              color: colors.onSurfaceVariant))),
                                 const SizedBox(height: 5),
                                 SupplierRating(
                                     average: profile.ratingAvg,
@@ -824,7 +795,7 @@ class _ImporterStoreProfileScreenState
                       Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            MaterialLucideIcon(Icons.storefront_outlined,
+                            LucideIcon(LucideGlyph.warehouse,
                                 size: 21, color: colors.onSurfaceVariant),
                             const SizedBox(width: 8),
                             Expanded(
@@ -855,48 +826,11 @@ class _ImporterStoreProfileScreenState
                           SupplierCategoryPill(label: method),
                       ]),
                     ],
-                    if (details.isNotEmpty) ...[
-                      divider,
-                      Theme(
-                          data: Theme.of(context)
-                              .copyWith(dividerColor: Colors.transparent),
-                          child: ExpansionTile(
-                              key: const Key('store-commercial-details'),
-                              tilePadding: EdgeInsets.zero,
-                              childrenPadding:
-                                  const EdgeInsets.only(bottom: 10),
-                              visualDensity: VisualDensity.compact,
-                              title: const Text('Datos y ubicación',
-                                  style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700)),
-                              leading: const MaterialLucideIcon(Icons.info_outline, size: 20),
-                              children: details)),
-                    ] else
-                      const SizedBox(height: 12),
                   ]))),
-      if (_canMessageSupplier || maps.isNotEmpty)
+      if (_canMessageSupplier)
         Padding(
             padding: const EdgeInsets.only(top: 10),
-            child: LayoutBuilder(builder: (context, constraints) {
-              if (_canMessageSupplier &&
-                  maps.isNotEmpty &&
-                  constraints.maxWidth >= 340 &&
-                  scale <= 1.2) {
-                return Row(children: [
-                  Expanded(flex: 6, child: consult),
-                  const SizedBox(width: 8),
-                  Expanded(flex: 4, child: location),
-                ]);
-              }
-              return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (_canMessageSupplier) consult,
-                    if (maps.isNotEmpty)
-                      Align(alignment: Alignment.centerLeft, child: location),
-                  ]);
-            })),
+            child: consult),
     ]);
   }
 
@@ -1008,11 +942,7 @@ class _ImporterStoreProfileScreenState
     final rating = profile.ratingAvg;
     final count = profile.ratingCount ?? 0;
     final metodos = profile.pagoMetodoLabelsEs;
-    final address = profile.direccion?.trim() ?? '';
-    final rif = profile.rif?.trim() ?? '';
-    final phone = profile.phone?.trim() ?? '';
-    final maps = profile.fiscalMapsUrl?.trim() ?? '';
-    final logo = profile.logoStoragePath?.trim() ?? '';
+    // Minorista: sin logo comercial; solo icono de almacén.
     final showRating = rating != null && count > 0;
 
     return DecoratedBox(
@@ -1042,7 +972,26 @@ class _ImporterStoreProfileScreenState
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ImporterCatalogLogo(storagePath: logo, size: 72),
+                      ImporterCatalogLogo(
+                        storagePath: null,
+                        size: 72,
+                        fallback: SizedBox.square(
+                          dimension: 72,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: theme.surfaceSubtle,
+                            ),
+                            child: Center(
+                              child: LucideIcon(
+                                LucideGlyph.warehouse,
+                                size: 34,
+                                color: theme.brand,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                       const SizedBox(width: 16),
                       Expanded(
                         child: Column(
@@ -1057,17 +1006,6 @@ class _ImporterStoreProfileScreenState
                                 color: theme.textPrimary,
                               ),
                             ),
-                            if (profile.locationLine.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Text(
-                                profile.locationLine,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: theme.textSecondary,
-                                ),
-                              ),
-                            ],
                             if (profile.isCatalogVerified ||
                                 profile.isCatalogFeatured) ...[
                               const SizedBox(height: 10),
@@ -1105,29 +1043,6 @@ class _ImporterStoreProfileScreenState
                           ),
                       ],
                     ),
-                  ],
-                  if (address.isNotEmpty ||
-                      rif.isNotEmpty ||
-                      phone.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    Divider(height: 1, thickness: 1, color: theme.borderSubtle),
-                    const SizedBox(height: 14),
-                    if (address.isNotEmpty)
-                      _WebMetaLine(
-                        glyph: LucideGlyph.building2,
-                        text: address,
-                      ),
-                    if (rif.isNotEmpty)
-                      _WebMetaLine(
-                        glyph: LucideGlyph.fileText,
-                        text: 'RIF $rif',
-                      ),
-                    if (phone.isNotEmpty)
-                      _WebMetaLine(
-                        glyph: LucideGlyph.smartphone,
-                        text: phone,
-                        onTap: () => _openPhone(phone),
-                      ),
                   ],
                   if (metodos.isNotEmpty) ...[
                     const SizedBox(height: 14),
@@ -1176,29 +1091,6 @@ class _ImporterStoreProfileScreenState
                             ),
                           ),
                       ],
-                    ),
-                  ],
-                  if (maps.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        style: TextButton.styleFrom(
-                          foregroundColor: theme.brand,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 8,
-                          ),
-                          visualDensity: VisualDensity.compact,
-                        ),
-                        onPressed: () => _openMaps(maps),
-                        icon: LucideIcon(
-                          LucideGlyph.landmark,
-                          size: 16,
-                          color: theme.brand,
-                        ),
-                        label: const Text('Ver ubicación'),
-                      ),
                     ),
                   ],
                 ],
@@ -1318,46 +1210,6 @@ class _MobileStoreCardGrid extends StatelessWidget {
         ])),
       ],
     ]);
-  }
-}
-
-class _StoreDetailRow extends StatelessWidget {
-  const _StoreDetailRow({
-    required this.icon,
-    required this.text,
-    this.onTap,
-  });
-
-  final IconData icon;
-  final String text;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final row = Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          MaterialLucideIcon(icon, size: 16, color: AppColors.brand),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.3,
-                fontWeight: FontWeight.w600,
-                color:
-                    onTap == null ? AppColors.textSecondary : AppColors.brand,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (onTap == null) return row;
-    return InkWell(onTap: onTap, child: row);
   }
 }
 

@@ -244,16 +244,13 @@ void main() {
           lessThan(tester.getBottomLeft(toolbar).dy));
       expect(find.byTooltip('Bolsa').hitTestable(), findsOneWidget);
       expect(find.byTooltip('Compartir QR').hitTestable(), findsOneWidget);
-      expect(find.text('Datos y ubicación'), findsOneWidget);
+      expect(find.text('Datos y ubicación'), findsNothing);
+      expect(find.byKey(const Key('store-commercial-details')), findsNothing);
       expect(tester.getRect(find.byType(CustomScrollView)).bottom,
           greaterThan(tester.getTopLeft(find.byType(AliadoBottomNav)).dy));
       expect(find.text('RIF J-12345678'), findsNothing);
-      await revealDirectory(
-          tester, find.byKey(const Key('store-commercial-details')));
-      await tester.tap(find.text('Datos y ubicación'));
-      await tester.pumpAndSettle();
-      await revealDirectory(tester, find.text('RIF J-12345678'));
-      expect(find.text('RIF J-12345678'), findsOneWidget);
+      expect(find.textContaining('04141234567'), findsNothing);
+      expect(find.textContaining('Francisco de Miranda'), findsNothing);
       await revealDirectory(tester, find.byType(AliadoProductCard));
       expect(find.text('Agregar'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -308,7 +305,7 @@ void main() {
     fail = false;
     await tester.tap(find.text('Reintentar'));
     await tester.pumpAndSettle();
-    expect(find.text('No encontramos proveedores con estos filtros.'),
+    expect(find.text('No encontramos almacenes con estos filtros.'),
         findsOneWidget);
     await tester.tap(find.widgetWithText(ChoiceChip, 'Donde compraste'));
     await tester.pumpAndSettle();
@@ -336,19 +333,19 @@ void main() {
           categories: const ['Frenos / Pastillas']);
     });
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Ver más proveedores'));
+    await tester.ensureVisible(find.text('Ver más almacenes'));
     await tester.pumpAndSettle();
-    expect(tester.getRect(find.text('Ver más proveedores')).bottom,
+    expect(tester.getRect(find.text('Ver más almacenes')).bottom,
         lessThanOrEqualTo(tester.getTopLeft(find.byType(AliadoBottomNav)).dy));
-    await tester.tap(find.text('Ver más proveedores'));
+    await tester.tap(find.text('Ver más almacenes'));
     await tester.pumpAndSettle();
     expect(offsets, [0, 1]);
-    expect(find.text('Motoboxes'), findsOneWidget);
-    if (find.byTooltip('Abrir búsqueda de proveedores').evaluate().isNotEmpty) {
-      await tester.tap(find.byTooltip('Abrir búsqueda de proveedores'));
+    expect(find.text('Almacén Carabobo'), findsOneWidget);
+    if (find.byTooltip('Abrir búsqueda de almacenes').evaluate().isNotEmpty) {
+      await tester.tap(find.byTooltip('Abrir búsqueda de almacenes'));
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.byTooltip('Filtros de proveedores'));
+    await tester.tap(find.byTooltip('Filtros de almacenes'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(GlassDropdownFormField<String>).first);
     await tester.pumpAndSettle();
@@ -560,19 +557,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getSize(header).height, closeTo(56, 1));
       expect(tester.widget<Opacity>(fade).opacity, 0);
-      expect(find.text('Proveedores'), findsOneWidget);
+      expect(find.text('Almacenes'), findsOneWidget);
       expect(find.byTooltip('Bolsa'), findsOneWidget);
       expect(tester.getRect(find.byTooltip('Bolsa')), bagPosition);
       final searchIcon = tester.widget<LucideIcon>(find.descendant(
-          of: find.byTooltip('Abrir búsqueda de proveedores'),
+          of: find.byTooltip('Abrir búsqueda de almacenes'),
           matching: find.byType(LucideIcon)));
       expect(searchIcon.glyph, LucideGlyph.search);
       expect(searchIcon.size, 21);
       expect(
-          tester.getCenter(find.byTooltip('Abrir búsqueda de proveedores')).dx,
+          tester.getCenter(find.byTooltip('Abrir búsqueda de almacenes')).dx,
           lessThan(tester.getCenter(find.byTooltip('Bolsa')).dx));
       final purchasedFilter = find.widgetWithText(ChoiceChip, 'Donde compraste');
-      final count = find.text('20 proveedores');
+      final count = find.text('20 almacenes');
       final filterPosition = tester.getRect(purchasedFilter);
       final countPosition = tester.getRect(count);
       expect(filterPosition.top, greaterThan(tester.getRect(header).bottom));
@@ -585,7 +582,7 @@ void main() {
       expect(tester.getRect(count), countPosition);
       expect(purchasedFilter.hitTestable(), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Abrir búsqueda de proveedores'));
+      await tester.tap(find.byTooltip('Abrir búsqueda de almacenes'));
       await tester.pumpAndSettle();
       expect(tester.getSize(header).height, closeTo(expandedHeight, 1));
       expect(
@@ -605,7 +602,7 @@ void main() {
       expect(
           tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
           isFalse);
-      await tester.tap(find.byTooltip('Abrir búsqueda de proveedores'));
+      await tester.tap(find.byTooltip('Abrir búsqueda de almacenes'));
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
           'Ferodo');

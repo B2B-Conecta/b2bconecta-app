@@ -167,7 +167,7 @@ class StoreSupplierChatService {
         .select(
           'id, aliado_id, importador_id, '
           'aliado:profiles!store_supplier_threads_aliado_id_fkey(business_name,logo_storage_path), '
-          'importador:profiles!store_supplier_threads_importador_id_fkey(business_name,logo_storage_path,catalog_publish_as_platform)',
+          'importador:profiles!store_supplier_threads_importador_id_fkey(business_name,estado,logo_storage_path,catalog_publish_as_platform)',
         )
         .eq('id', id)
         .maybeSingle();
@@ -359,7 +359,7 @@ class StoreSupplierChatService {
             .select(
               'id, aliado_id, importador_id, created_at, '
               'aliado:profiles!store_supplier_threads_aliado_id_fkey(business_name,logo_storage_path), '
-              'importador:profiles!store_supplier_threads_importador_id_fkey(business_name,logo_storage_path,catalog_publish_as_platform), '
+              'importador:profiles!store_supplier_threads_importador_id_fkey(business_name,estado,logo_storage_path,catalog_publish_as_platform), '
               '$relation($messageColumns)',
             )
             .order('id')
@@ -412,7 +412,7 @@ class StoreSupplierChatService {
     return null;
   }
 
-  /// Cara minorista: B2B Conecta si el mayorista publica bajo la marca.
+  /// Cara minorista: solo `Almacén [Estado]`.
   static String? _embeddedImporterDisplayName(dynamic raw) {
     Map<String, dynamic>? map;
     if (raw is Map) {
@@ -425,6 +425,7 @@ class StoreSupplierChatService {
         map['catalog_publish_as_platform']?.toString().toLowerCase() == 'true';
     final name = CatalogSellerIdentity.displaySupplier(
       ownerBusinessName: map['business_name']?.toString(),
+      ownerEstado: map['estado']?.toString(),
       publishAsPlatform: publish,
       fallback: '',
     );

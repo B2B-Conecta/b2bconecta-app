@@ -584,7 +584,10 @@ class _MobileSupplierPaymentScreenState
         Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(_ref.ownerBusinessName ?? 'Proveedor',
+          Text(
+              _ref.displaySupplierName.isNotEmpty
+                  ? _ref.displaySupplierName
+                  : 'Almacén',
               style: const TextStyle(fontWeight: FontWeight.w700)),
           Text(
               'Pedido #${(_ref.checkoutGroupId ?? _ref.id).replaceAll('-', '').substring(0, min(8, (_ref.checkoutGroupId ?? _ref.id).replaceAll('-', '').length)).toUpperCase()}',
@@ -739,7 +742,7 @@ class _MobileSupplierPaymentScreenState
       else if (_ref.customerPickup)
         _notice('Retiro en tienda sin costo de transporte.'),
       _notice(
-          'Este pago corresponde únicamente a ${_supplierSentenceName(_ref.ownerBusinessName)}. Revisa que el importe coincida con su factura.'),
+          'Este pago corresponde únicamente a ${_supplierSentenceName(_ref.displaySupplierName)}. Revisa que el importe coincida con su factura.'),
       if (_hasSubmission) _registeredPayment(),
       if (_quote.methods.isEmpty)
         _notice(

@@ -175,7 +175,7 @@ class _AliadoCatalogWebSidebarState extends State<AliadoCatalogWebSidebar> {
             ),
           ),
           _Section(
-            title: 'Proveedores',
+            title: 'Almacenes',
             child: _SupplierList(
               importers: widget.importers,
               selected: widget.selectedImporterIds,
@@ -1006,7 +1006,7 @@ class _SupplierListState extends State<_SupplierList> {
           onChanged: (_) => setState(() => _page = 0),
           style: TextStyle(fontSize: 13, color: theme.textPrimary),
           decoration: InputDecoration(
-            hintText: 'Buscar proveedor',
+            hintText: 'Buscar almacén',
             isDense: true,
             filled: true,
             fillColor: theme.inputFill,
@@ -1045,7 +1045,7 @@ class _SupplierListState extends State<_SupplierList> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              'Ningún proveedor coincide',
+              'Ningún almacén coincide',
               style: TextStyle(fontSize: 12, color: theme.textSecondary),
             ),
           )

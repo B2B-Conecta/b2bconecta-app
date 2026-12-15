@@ -111,7 +111,7 @@ void main() {
     expect(find.textContaining('Mín. 5 uds'), findsOneWidget);
     expect(find.text('Envío incluido'), findsOneWidget);
     expect(find.text('4.8'), findsOneWidget);
-    expect(find.text('Repuestos Delta'), findsOneWidget);
+    expect(find.text('Almacén'), findsOneWidget);
     expect(find.text('Foto no disponible'), findsOneWidget);
     await tester.tap(find.text(part.nombre));
     expect(opened, isTrue);
@@ -295,6 +295,7 @@ void main() {
           ownerId: 'supplier',
           category: 'Frenos',
           ownerBusinessName: 'Distribuidora de Repuestos del Centro C.A.',
+          ownerEstado: 'Distrito Capital',
           ownerRatingAvg: 4.8,
           ownerRatingCount: 12,
           ownerEnvioTipo: EnvioPolitica.incluido,
@@ -342,7 +343,7 @@ void main() {
           greaterThanOrEqualTo(44));
       await tester.tap(find.text(part.nombre));
       expect(productOpened, isTrue);
-      await tester.tap(find.text(part.ownerBusinessName!));
+      await tester.tap(find.text(part.displaySupplierName));
       expect(supplierOpened, isTrue);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
@@ -437,7 +438,7 @@ void main() {
       expect(tester.getTopLeft(firstPrice).dy,
           closeTo(tester.getTopLeft(secondPrice).dy, 24));
       final minimum = tester.getRect(find.text('Mín. 5 uds').first);
-      final supplier = tester.getRect(find.text('Proveedor').first);
+      final supplier = tester.getRect(find.text('Almacén').first);
       expect(supplier.top - minimum.bottom, lessThan(120));
       expect(tester.takeException(), isNull);
     });

@@ -2,6 +2,32 @@ part of 'aliado_home_dashboard.dart';
 
 const _homeNavy = Color(0xFF08234C);
 
+/// Icono fijo de almacén para el minorista (nunca logo comercial del proveedor).
+class _WarehouseMark extends StatelessWidget {
+  const _WarehouseMark({required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    return SizedBox.square(
+      dimension: size,
+      child: ClipOval(
+        child: ColoredBox(
+          color: theme.surfaceCard,
+          child: Center(
+            child: LucideIcon(
+              LucideGlyph.warehouse,
+              size: size * .52,
+              color: theme.brand,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _HomeLogo extends StatefulWidget {
   const _HomeLogo({required this.path, required this.size});
   final String? path;
@@ -1065,8 +1091,8 @@ extension on _AliadoHomeDashboardState {
         _block(_homePanel(
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _homeHeading(
-            'Tus proveedores',
-            action: 'Ver tiendas',
+            'Tus Almacenes',
+            action: 'Ver almacenes',
             showActionAngle: true,
             onAction: () => _supplierPicker(data.suppliers, consult: false),
           ),
@@ -1082,7 +1108,7 @@ extension on _AliadoHomeDashboardState {
         _block(_homeStrip(
             icon: LucideGlyph.messageCircle,
             title: '¿No encuentras un repuesto?',
-            subtitle: 'Consulta con un proveedor',
+            subtitle: 'Consulta con un almacén',
             action: 'Consultar',
             onTap: () => _supplierPicker(data.suppliers, consult: true))),
       ],
@@ -1347,7 +1373,7 @@ extension on _AliadoHomeDashboardState {
                     color: AppColors.card, shape: BoxShape.circle),
                 child: ExcludeSemantics(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  _HomeLogo(path: supplier.logoStoragePath, size: 40),
+                  const _WarehouseMark(size: 40),
                   Text(supplier.displayName,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -1472,8 +1498,8 @@ extension on _AliadoHomeDashboardState {
               overflow: TextOverflow.ellipsis,
               style:
                   const TextStyle(fontWeight: FontWeight.w800, height: 1.15)),
-          if (part.ownerBusinessName?.isNotEmpty == true)
-            Text(part.ownerBusinessName!,
+          if (part.displaySupplierName.isNotEmpty)
+            Text(part.displaySupplierName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),

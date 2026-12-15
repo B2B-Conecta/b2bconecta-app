@@ -245,19 +245,20 @@ class TransactionRequestImporterContactSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = request;
+    // Vista aliado: solo Almacén [Estado], sin identidad comercial ni contacto.
     final profile = TransactionRequestCounterpartyProfileSection(
       profileId: r.ownerId,
-      partyLabel: 'Importador',
-      businessName: r.ownerBusinessName,
-      rif: r.ownerRif,
-      phone: r.ownerPhone,
+      partyLabel: 'Proveedor',
+      businessName: r.displaySupplierName,
+      rif: null,
+      phone: null,
       estado: r.ownerEstado,
-      ciudad: r.ownerCiudad,
-      direccion: r.ownerDireccion,
-      fiscalMapsUrl: r.ownerFiscalMapsUrl,
-      logoStoragePath: r.ownerLogoStoragePath,
-      kycStatus: r.ownerKycStatus,
-      catalogVerifiedAt: r.ownerCatalogVerifiedAt,
+      ciudad: null,
+      direccion: null,
+      fiscalMapsUrl: null,
+      logoStoragePath: null,
+      kycStatus: null,
+      catalogVerifiedAt: null,
       loadApprovedDocuments: false,
     );
 
@@ -267,7 +268,7 @@ class TransactionRequestImporterContactSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Datos del importador',
+          'Proveedor',
           style: TextStyle(
             fontWeight: FontWeight.w800,
             fontSize: 13,

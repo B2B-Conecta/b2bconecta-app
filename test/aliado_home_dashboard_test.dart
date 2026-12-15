@@ -168,14 +168,14 @@ void main() {
               .brandField
               ?.value,
           'Prueba');
-      await tester.scrollUntilVisible(find.text('Tus proveedores'), 150,
+      await tester.scrollUntilVisible(find.text('Tus Almacenes'), 150,
           scrollable: find
               .descendant(
                   of: find.byType(CustomScrollView),
                   matching: find.byType(Scrollable))
               .first);
-      final suppliersHeading = find.text('Tus proveedores');
-      final storeLink = find.widgetWithText(TextButton, 'Ver tiendas');
+      final suppliersHeading = find.text('Tus Almacenes');
+      final storeLink = find.widgetWithText(TextButton, 'Ver almacenes');
       await Scrollable.ensureVisible(tester.element(storeLink), alignment: .45);
       await tester.pumpAndSettle();
       expect(tester.getCenter(storeLink).dy,
@@ -770,8 +770,6 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      const longName =
-          'Distribuidora de repuestos para motocicletas del centro';
       await tester.pumpWidget(MaterialApp(
         builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context)
@@ -781,28 +779,29 @@ void main() {
           profile: profile,
           embedInDesktopShell: true,
           loader: () async => const AliadoHomeData(suppliers: [
-            ImporterOption(id: 'a', businessName: 'Moto', ciudad: 'Caracas'),
-            ImporterOption(id: 'b', businessName: longName, ciudad: 'Maracay'),
-            ImporterOption(id: 'c', businessName: 'Delta', ciudad: 'Valencia'),
+            ImporterOption(id: 'a', businessName: 'Moto', estado: 'Miranda'),
+            ImporterOption(
+                id: 'b',
+                businessName: 'Centro',
+                estado: 'Distrito Capital'),
+            ImporterOption(id: 'c', businessName: 'Delta', estado: 'Carabobo'),
           ]),
         ),
       ));
       await tester.pumpAndSettle();
       final names = [
-        find.text('Moto'),
-        find.text(longName),
-        find.text('Delta')
+        find.text('Almacén Miranda'),
+        find.text('Almacén Distrito Capital'),
+        find.text('Almacén Carabobo'),
       ];
-      expect(tester.getSize(names[1]).height,
-          greaterThan(tester.getSize(names[0]).height));
+      for (final name in names) {
+        expect(name, findsOneWidget);
+      }
       expect(names.map((name) => tester.getTopLeft(name).dy).toSet(),
           hasLength(1));
-      final cities = ['Caracas', 'Maracay', 'Valencia'];
-      expect(
-          cities
-              .map((city) => tester.getBottomLeft(find.text(city)).dy)
-              .toSet(),
-          hasLength(1));
+      // Sin línea de estado duplicada bajo «Almacén [Estado]».
+      expect(find.text('Miranda'), findsNothing);
+      expect(find.text('Carabobo'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

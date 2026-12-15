@@ -1,5 +1,5 @@
-import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/widgets/b2b_header_title.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/core/utils/bcv_base_price.dart';
@@ -12,29 +12,35 @@ const supplierBlue = Color(0xFF004BDD);
 const supplierHeaderTitleSize = 19.0;
 
 Widget mobileSupplierLogo(BuildContext context,
-    {String? path, double size = 64}) {
+    {String? path, double size = 64, bool hideCommercialLogo = true}) {
   final colors = Theme.of(context).colorScheme;
+  final theme = Theme.of(context).extension<B2BThemeExtension>();
+  final brand = theme?.brand ?? colors.primary;
+  final surface = theme?.surfaceCard ?? colors.surface;
+  // Minorista: nunca logo comercial; solo icono de almacén.
+  final storagePath = hideCommercialLogo ? null : path;
   return DecoratedBox(
       decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: colors.surface,
+          color: surface,
           boxShadow: [
             BoxShadow(
-                color: Colors.black.withOpacity(.08),
+                color: (theme?.textPrimary ?? colors.onSurface).withOpacity(.08),
                 blurRadius: 10,
                 offset: const Offset(0, 3))
           ]),
       child: ClipOval(
           child: ImporterCatalogLogo(
-              storagePath: path,
+              storagePath: storagePath,
               size: size,
               fallback: SizedBox.square(
                   dimension: size,
                   child: DecoratedBox(
                       decoration: BoxDecoration(
-                          shape: BoxShape.circle, color: colors.surface),
-                      child: MaterialLucideIcon(Icons.storefront_outlined,
-                          color: colors.primary, size: size * .45))))));
+                          shape: BoxShape.circle, color: surface),
+                      child: Center(
+                          child: LucideIcon(LucideGlyph.warehouse,
+                              color: brand, size: size * .45)))))));
 }
 
 AppBar mobileSupplierAppBar(

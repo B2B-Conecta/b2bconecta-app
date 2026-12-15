@@ -519,8 +519,6 @@ class _AliadoImporterUnifiedPanel extends StatelessWidget {
                   title: 'Importador',
                   subtitle: orderCardPartySubtitle(
                     businessName: ref.displaySupplierName,
-                    ciudad: ref.ownerCiudad,
-                    estado: ref.ownerEstado,
                   ),
                   child: TransactionRequestImporterContactSection(
                     request: ref,

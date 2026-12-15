@@ -223,7 +223,7 @@ void main() {
     expect(find.text('Completa tu compra'), findsOneWidget);
     expect(find.text('También te puede interesar.'), findsOneWidget);
     expect(find.text('Válvula metálica'), findsOneWidget);
-    expect(find.text('Mayorista líder'), findsOneWidget);
+    expect(find.text('Almacén'), findsOneWidget);
     expect(find.text('Agregar'), findsWidgets);
     expect(find.textContaining('Continuar con la entrega'), findsOneWidget);
 

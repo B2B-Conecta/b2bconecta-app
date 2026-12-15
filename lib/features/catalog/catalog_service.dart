@@ -5,6 +5,7 @@ import 'package:motolink_pro_app/core/data/jwt_clock_skew.dart';
 import 'package:motolink_pro_app/core/data/supabase_access.dart';
 import 'package:motolink_pro_app/features/catalog/aliado_catalog_categories.dart';
 import 'package:motolink_pro_app/features/catalog/catalog_filters.dart';
+import 'package:motolink_pro_app/features/catalog/catalog_seller_identity.dart';
 import 'package:motolink_pro_app/features/logistics/envio_politica.dart';
 import 'package:motolink_pro_app/features/catalog/part_model.dart';
 import 'package:motolink_pro_app/features/catalog/promo_campaign_model.dart';
@@ -80,7 +81,11 @@ class CatalogService {
     });
   }
 
-  static Future<List<ImporterOption>> fetchImporterOptions() async {
+  /// [maskCommercialIdentity]: cara minorista — `businessName` = Almacén [Estado],
+  /// sin ciudad/logo comerciales. Admin/ops dejan `false` (nombre real).
+  static Future<List<ImporterOption>> fetchImporterOptions({
+    bool maskCommercialIdentity = false,
+  }) async {
     return retryOnJwtIssuedAtFuture(() async {
       final response = await SupabaseAccess.client
           .from('profiles')
@@ -96,19 +101,25 @@ class CatalogService {
           .map((row) {
             final m = Map<String, dynamic>.from(row as Map);
             final id = m['id']?.toString() ?? '';
-            final name = m['business_name']?.toString().trim() ?? '';
+            final estado = m['estado']?.toString();
+            final rawName = m['business_name']?.toString().trim() ?? '';
             final publish = m['catalog_publish_as_platform'] == true ||
                 m['catalog_publish_as_platform']?.toString().toLowerCase() ==
                     'true';
+            final name = maskCommercialIdentity
+                ? CatalogSellerIdentity.warehouseLabel(estado: estado)
+                : rawName;
             return ImporterOption(
               id: id,
               businessName: name,
-              estado: m['estado']?.toString(),
-              ciudad: m['ciudad']?.toString(),
+              estado: estado,
+              ciudad: maskCommercialIdentity ? null : m['ciudad']?.toString(),
               catalogFeaturedUntil: m['catalog_featured_until'] != null
                   ? DateTime.tryParse(m['catalog_featured_until'].toString())
                   : null,
-              logoStoragePath: publish ? null : m['logo_storage_path']?.toString(),
+              logoStoragePath: maskCommercialIdentity || publish
+                  ? null
+                  : m['logo_storage_path']?.toString(),
               catalogPublishAsPlatform: publish,
             );
           })
@@ -284,7 +295,7 @@ class CatalogService {
     return '$embed(business_name, logo_storage_path, estado, ciudad, latitude, longitude, pago_solo_divisas, envio_tipo, monto_minimo_envio_gratis, envio_gratis_todos, envio_gratis_estados, transportistas_habilitados, $rep)';
   }
 
-  /// Evita filtrar `source_supplier_name` / origen interno al minorista en vitrina.
+  /// Evita filtrar origen interno y nombre comercial al minorista en vitrina.
   static Map<String, dynamic> _sanitizeCatalogProductRow(Map<String, dynamic> row) {
     final m = Map<String, dynamic>.from(row);
     m.remove('source_supplier_name');
@@ -297,11 +308,12 @@ class CatalogService {
     final profiles = m['profiles'];
     if (profiles is Map) {
       final p = Map<String, dynamic>.from(profiles);
-      if (p['catalog_publish_as_platform'] == true ||
-          p['catalog_publish_as_platform']?.toString().toLowerCase() == 'true') {
-        p['business_name'] = 'B2B Conecta';
-        p['logo_storage_path'] = null;
-      }
+      final estado = p['estado']?.toString();
+      p['business_name'] = CatalogSellerIdentity.warehouseLabel(estado: estado);
+      p['logo_storage_path'] = null;
+      p.remove('latitude');
+      p.remove('longitude');
+      p.remove('ciudad');
       m['profiles'] = p;
     }
     return m;

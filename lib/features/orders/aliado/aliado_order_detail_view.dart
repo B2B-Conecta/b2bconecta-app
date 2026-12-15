@@ -573,37 +573,11 @@ class _SupplierContact extends StatelessWidget {
   final ProfileModel? viewerProfile;
   final VoidCallback? onMessage;
 
-  Future<void> _launch(BuildContext context, Uri uri, String error) async {
-    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error)));
-    }
-  }
-
-  Widget _contactActions(String address, Uri? map) => OrderContactActions(
-        businessName: request.displaySupplierName,
-        rif: request.ownerRif,
-        phone: request.ownerPhone,
-        fiscalAddress: address,
-        mapsUri: map,
-      );
-
-  Widget _compactContact(BuildContext context, String address, Uri? map) {
+  Widget _compactContact(BuildContext context) {
     final colors = OrderListColors.of(context);
     final name = request.displaySupplierName;
-    final rif = request.ownerRif?.trim() ?? '';
-    final phone = request.ownerPhone?.trim() ?? '';
     final profile = viewerProfile;
     final meta = TextStyle(fontSize: 12, color: colors.secondary);
-    Widget detail(IconData icon, Widget value) => Column(children: [
-          Divider(height: 12, color: colors.border),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            MaterialLucideIcon(icon, size: 17, color: colors.ink),
-            const SizedBox(width: 9),
-            Expanded(child: value),
-          ]),
-        ]);
     return _DetailInset(
         child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -611,55 +585,32 @@ class _SupplierContact extends StatelessWidget {
         Row(children: [
           ClipOval(
               child: ImporterCatalogLogo(
-                  storagePath: request.ownerLogoStoragePath, size: 54)),
+                  storagePath: null, size: 54)),
           const SizedBox(width: 10),
           Expanded(
               child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(name.isEmpty ? 'Proveedor' : name,
+              Text(name.isEmpty ? 'Almacén' : name,
                   style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
                       color: colors.ink)),
-              if (name.isNotEmpty) Text('Proveedor', style: meta),
+              Text('Proveedor', style: meta),
             ],
           )),
         ]),
-        if (rif.isNotEmpty)
-          detail(Icons.badge_outlined, Text('RIF · $rif', style: meta)),
-        if (phone.isNotEmpty)
-          detail(Icons.phone_outlined, SelectableText(phone, style: meta)),
-        if (address.isNotEmpty)
-          detail(
-              Icons.location_on_outlined,
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Dirección fiscal',
-                      style: meta.copyWith(fontWeight: FontWeight.w700)),
-                  Text(address, style: meta),
-                ],
-              )),
-        if (onMessage != null || map != null) ...[
+        if (onMessage != null) ...[
           const SizedBox(height: 7),
-          Wrap(spacing: 7, runSpacing: 4, children: [
-            if (onMessage != null)
-              OutlinedButton.icon(
-                onPressed: onMessage,
-                icon: const LucideIcon(LucideGlyph.messageCircle, size: 17),
-                label: const Text('Mensaje'),
-              ),
-            if (map != null)
-              TextButton.icon(
-                onPressed: () =>
-                    _launch(context, map, 'No se pudo abrir la ubicación.'),
-                icon: const MaterialLucideIcon(Icons.location_on_outlined, size: 16),
-                label: const Text('Ver ubicación'),
-              ),
-          ]),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: onMessage,
+              icon: const LucideIcon(LucideGlyph.messageCircle, size: 17),
+              label: const Text('Mensaje'),
+            ),
+          ),
         ],
-        _contactActions(address, map),
         if (profile != null && request.ownerId.trim().isNotEmpty) ...[
           Divider(height: 10, color: colors.border),
           Center(
@@ -682,69 +633,28 @@ class _SupplierContact extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = OrderListColors.of(context);
-    final address = [
-      request.ownerDireccion,
-      request.ownerCiudad,
-      request.ownerEstado
-    ]
-        .whereType<String>()
-        .map((v) => v.trim())
-        .where((v) => v.isNotEmpty)
-        .join(', ');
-    final map = orderContactMapsUri(request.ownerFiscalMapsUrl);
-    if (compact) return _compactContact(context, address, map);
+    if (compact) return _compactContact(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(
-          request.displaySupplierName.isNotEmpty == true
+          request.displaySupplierName.isNotEmpty
               ? request.displaySupplierName.trim()
-              : 'Proveedor',
+              : 'Almacén',
           style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
               height: 1.4,
               color: colors.ink)),
-      if (request.ownerRif?.trim().isNotEmpty == true) ...[
-        const SizedBox(height: 5),
-        Text('RIF ${request.ownerRif}',
-            style: TextStyle(fontSize: 12, color: colors.secondary)),
-      ],
-      if (request.ownerPhone?.trim().isNotEmpty == true) ...[
-        const SizedBox(height: 12),
-        Row(children: [
-          MaterialLucideIcon(Icons.phone_outlined, size: 16, color: colors.accent),
-          const SizedBox(width: 8),
-          Expanded(
-              child: SelectableText(request.ownerPhone!,
-                  style: TextStyle(fontSize: 13, color: colors.ink)))
-        ]),
-      ],
-      if (address.isNotEmpty) ...[
-        const SizedBox(height: 12),
-        Text('Dirección fiscal',
-            style: TextStyle(fontSize: 12, color: colors.secondary)),
-        const SizedBox(height: 4),
-        Text(address,
-            style: TextStyle(fontSize: 13, height: 1.5, color: colors.ink)),
-      ],
-      if (map != null) ...[
-        const SizedBox(height: 8),
+      if (onMessage != null) ...[
+        const SizedBox(height: 10),
         Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-                onPressed: () async {
-                  final ok = await launchUrl(map,
-                      mode: LaunchMode.externalApplication);
-                  if (!ok && context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('No se pudo abrir la ubicación.')));
-                  }
-                },
-                icon: const MaterialLucideIcon(Icons.map_outlined, size: 18),
-                label: const Text('Ver ubicación'),
-                style: TextButton.styleFrom(
-                    foregroundColor: colors.accent, padding: EdgeInsets.zero))),
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: onMessage,
+            icon: const LucideIcon(LucideGlyph.messageCircle, size: 17),
+            label: const Text('Mensaje'),
+          ),
+        ),
       ],
-      _contactActions(address, map),
     ]);
   }
 }

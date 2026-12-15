@@ -715,7 +715,7 @@ class _HomeScreenState extends State<HomeScreen>
   /// en el filtro ni en el acceso a la vitrina del catálogo del aliado.
   Future<List<ImporterOption>> _publishedCatalogImporters() async {
     final results = await Future.wait<Object>([
-      SupabaseService.fetchImporterOptions(),
+      SupabaseService.fetchImporterOptions(maskCommercialIdentity: true),
       SupabaseService.fetchPublishedCatalogOwnerIds(),
     ]);
     return splitImportersByPublishedCatalog(

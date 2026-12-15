@@ -56,17 +56,15 @@ class ImporterStoreProfile {
 
   String get displayName => CatalogSellerIdentity.displaySupplier(
         ownerBusinessName: businessName,
+        ownerEstado: estado,
         publishAsPlatform: catalogPublishAsPlatform,
       );
 
+  /// Solo estado (sin ciudad/dirección exacta) para el minorista.
   String get locationLine {
     final e = estado?.trim();
-    final c = ciudad?.trim();
-    if ((e == null || e.isEmpty) && (c == null || c.isEmpty)) return '';
-    if (e != null && e.isNotEmpty && c != null && c.isNotEmpty) {
-      return '$e · $c';
-    }
-    return e ?? c ?? '';
+    if (e == null || e.isEmpty) return '';
+    return e;
   }
 
   bool get hasMinOrder => minOrderAmountRef > 0;

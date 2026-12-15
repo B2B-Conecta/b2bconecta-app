@@ -482,13 +482,26 @@ class _OrderMotolinkThreadSectionState
     return null;
   }
 
+  bool get _retailerViewer =>
+      widget.allowReplyAsAliado &&
+      !widget.allowReplyAsAdmin &&
+      !widget.allowReplyAsImportador;
+
+  String _importerAuthorName(TransactionRequestModel line) {
+    if (_retailerViewer) {
+      final name = line.displaySupplierName.trim();
+      return name.isNotEmpty ? name : 'Almacén';
+    }
+    final name = line.operationalSupplierName.trim();
+    return name.isNotEmpty ? name : 'Importador';
+  }
+
   /// En escritorio el autor es la parte del pedido. «B2B Conecta» queda para la plataforma.
   String? _desktopAuthorLabel(TransactionRequestMessageModel m) {
     final authorId = m.authorId.trim();
     for (final line in widget.orderLines) {
       if (authorId.isNotEmpty && authorId == line.ownerId.trim()) {
-        final name = line.ownerBusinessName?.trim();
-        return (name != null && name.isNotEmpty) ? name : 'Importador';
+        return _importerAuthorName(line);
       }
       if (authorId.isNotEmpty && authorId == line.aliadoId.trim()) {
         final name = line.aliadoBusinessName?.trim();
@@ -496,8 +509,7 @@ class _OrderMotolinkThreadSectionState
       }
     }
     if (m.isFromImportador && widget.orderLines.isNotEmpty) {
-      final name = widget.orderLines.first.ownerBusinessName?.trim();
-      return (name != null && name.isNotEmpty) ? name : 'Importador';
+      return _importerAuthorName(widget.orderLines.first);
     }
     if (m.isFromAliado && widget.orderLines.isNotEmpty) {
       final name = widget.orderLines.first.aliadoBusinessName?.trim();

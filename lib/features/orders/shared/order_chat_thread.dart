@@ -99,15 +99,18 @@ OrderChatThread _threadFromLines(
       .toList();
   final title = _chatProductTitle(names);
 
-  final importer = (primary.ownerBusinessName ?? '').trim();
+  final importerOperational =
+      primary.operationalSupplierName.trim();
+  final importerPublic = primary.displaySupplierName.trim();
   final aliado = (primary.aliadoBusinessName ?? '').trim();
   final counterpart = switch (role) {
-    AppHomeRole.aliado => importer.isNotEmpty ? importer : 'Mayorista',
+    AppHomeRole.aliado =>
+      importerPublic.isNotEmpty ? importerPublic : 'Almacén',
     AppHomeRole.importador => aliado.isNotEmpty ? aliado : 'Tienda minorista',
     AppHomeRole.administrador => () {
         final joined = [
           if (aliado.isNotEmpty) aliado,
-          if (importer.isNotEmpty) importer,
+          if (importerOperational.isNotEmpty) importerOperational,
         ].join(' · ');
         return joined.isEmpty ? 'Pedido' : joined;
       }(),
@@ -144,7 +147,9 @@ OrderChatThread _threadFromLines(
     updatedAt: latest,
     productSku: sku.isEmpty ? null : sku,
     aliadoName: aliado.isEmpty ? null : aliado,
-    importerName: importer.isEmpty ? null : importer,
+    importerName: role == AppHomeRole.aliado
+        ? (importerPublic.isEmpty ? null : importerPublic)
+        : (importerOperational.isEmpty ? null : importerOperational),
     lines: lines,
   );
 }

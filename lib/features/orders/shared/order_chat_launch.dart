@@ -458,7 +458,7 @@ void openOrderChatForNotification({
   }
   final lines = chunk ?? <TransactionRequestModel>[line];
   final counterpart = asAliado
-      ? lines.first.ownerBusinessName?.trim()
+      ? lines.first.displaySupplierName.trim()
       : lines.first.aliadoBusinessName?.trim();
   showOrderChatSheet(
     context: context,

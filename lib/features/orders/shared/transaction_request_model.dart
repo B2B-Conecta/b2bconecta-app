@@ -307,8 +307,16 @@ class TransactionRequestModel {
   bool get aliadoCatalogVerified => aliadoCatalogVerifiedAt != null;
   bool get ownerCatalogVerified => ownerCatalogVerifiedAt != null;
 
-  /// Nombre público al minorista (`displaySupplier`).
+  /// Nombre público al minorista: `Almacén [Estado]`.
   String get displaySupplierName => CatalogSellerIdentity.displaySupplier(
+        ownerBusinessName: ownerBusinessName,
+        ownerEstado: ownerEstado,
+        publishAsPlatform: ownerCatalogPublishAsPlatform,
+      );
+
+  /// Nombre comercial / marca (Admin y ops).
+  String get operationalSupplierName =>
+      CatalogSellerIdentity.operationalSupplier(
         ownerBusinessName: ownerBusinessName,
         publishAsPlatform: ownerCatalogPublishAsPlatform,
         fallback: 'Importador',

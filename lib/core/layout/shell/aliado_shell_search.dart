@@ -321,7 +321,7 @@ class _AliadoShellSearchState extends State<AliadoShellSearch> {
     _metaLoading = true;
     try {
       final results = await Future.wait<Object>([
-        CatalogService.fetchImporterOptions(),
+        CatalogService.fetchImporterOptions(maskCommercialIdentity: true),
         CatalogService.fetchPublishedCatalogOwnerIds(),
         CatalogService.fetchAliadoCatalogCategories(),
       ]);

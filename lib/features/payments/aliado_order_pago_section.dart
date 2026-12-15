@@ -442,7 +442,7 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
               ImporterPagoTransferDetailsCard(
                 metodo: metodoPreview,
                 instrucciones: r.pagoInstruccionesImportadorFor(metodoPreview),
-                importadorNombre: r.ownerBusinessName,
+                importadorNombre: r.displaySupplierName,
               ),
             ],
           ],

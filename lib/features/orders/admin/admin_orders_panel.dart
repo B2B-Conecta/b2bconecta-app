@@ -931,8 +931,12 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       await _cancelSuspendedGroup(context, group);
       return;
     }
-    if (!_canCancelSingleOrder(group)) return;
-    await _anularPedidoPorMotolink(context, group.single);
+    if (!_canCancelOrder(group)) return;
+    final anchor = group.firstWhere(
+      (line) => line.motolinkPuedeAnularComoAdmin,
+      orElse: () => group.first,
+    );
+    await _anularPedidoPorMotolink(context, anchor, groupLines: group);
   }
 
   bool _groupHasOperational(List<TransactionRequestModel> g) => g.any(
@@ -940,33 +944,55 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       );
 
   bool _groupCanAnular(List<TransactionRequestModel> group) =>
-      _pendingSuspendedLines(group).isNotEmpty || _canCancelSingleOrder(group);
+      _pendingSuspendedLines(group).isNotEmpty || _canCancelOrder(group);
 
-  bool _canCancelSingleOrder(List<TransactionRequestModel> group) {
-    if (group.length != 1) return false;
-    final line = group.single;
-    if (!line.motolinkPuedeAnularComoAdmin) return false;
-    final checkoutIds = {line.checkoutGroupId, line.originalCheckoutGroupId}
-        .whereType<String>()
-        .toSet();
-    return checkoutIds.isEmpty ||
-        !_rows.any((other) =>
-            other.id != line.id &&
-            (checkoutIds.contains(other.checkoutGroupId) ||
-                checkoutIds.contains(other.originalCheckoutGroupId)));
+  /// Pedido (una o varias partidas) anulable por Admin vía RPC de grupo.
+  bool _canCancelOrder(List<TransactionRequestModel> group) {
+    final anulables =
+        group.where((line) => line.motolinkPuedeAnularComoAdmin).toList();
+    return anulables.isNotEmpty;
+  }
+
+  String _adminAnulaErrorMessage(Object error) {
+    final raw = error.toString();
+    if (raw.contains('varias partidas') ||
+        raw.contains('anulación individual')) {
+      return 'Este pedido tiene varias partidas. Actualiza la app o aplica la '
+          'migración de anulación por carrito; luego anula de nuevo el pedido completo.';
+    }
+    if (raw.contains('no entregado') ||
+        raw.contains('en este estado') ||
+        raw.contains('en curso')) {
+      return 'No se puede anular este pedido en su estado actual.';
+    }
+    final match = RegExp(r'message:\s*([^,\)]+)').firstMatch(raw);
+    if (match != null) {
+      final extracted = match.group(1)?.trim();
+      if (extracted != null && extracted.isNotEmpty) return extracted;
+    }
+    return raw;
   }
 
   Future<void> _anularPedidoPorMotolink(
     BuildContext context,
-    TransactionRequestModel r,
-  ) async {
+    TransactionRequestModel r, {
+    List<TransactionRequestModel>? groupLines,
+  }) async {
     if (_anularMotolinkBusyId != null) return;
+    final lines = groupLines ?? [r];
+    final anulables =
+        lines.where((line) => line.motolinkPuedeAnularComoAdmin).length;
+    final multi = anulables > 1 ||
+        ((r.checkoutGroupId ?? r.originalCheckoutGroupId)?.isNotEmpty ?? false);
     final m = await showAdminMotolinkAnulaPedidoDialog(
       context,
-      description:
-          'El pedido «${r.productName ?? 'Producto'}» pasará a cerrado '
-          'y se notificará a la tienda minorista e importador. '
-          'Si ya se había descontado inventario, se reintegra la cantidad.',
+      description: multi
+          ? 'Se anularán todas las partidas activas de este pedido '
+              '(mismo carrito). Se notificará a la tienda minorista e importador. '
+              'Si ya se había descontado inventario, se reintegra la cantidad.'
+          : 'El pedido «${r.productName ?? 'Producto'}» pasará a cerrado '
+              'y se notificará a la tienda minorista e importador. '
+              'Si ya se había descontado inventario, se reintegra la cantidad.',
     );
     if (m == null || !context.mounted || _anularMotolinkBusyId != null) return;
     setState(() => _anularMotolinkBusyId = r.id);
@@ -977,21 +1003,20 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       );
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-              'Pedido anulado. Se notificó a la tienda minorista e importador.'),
+            multi
+                ? 'Pedido anulado (todas las partidas activas). Se notificó a las partes.'
+                : 'Pedido anulado. Se notificó a la tienda minorista e importador.',
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
       await _load();
     } catch (e) {
       if (!context.mounted) return;
-      var msg = e.toString();
-      if (msg.contains('no entregado') || msg.contains('en este estado')) {
-        msg = 'No se puede anular este pedido en su estado actual.';
-      }
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo anular: $msg')),
+        SnackBar(content: Text('No se pudo anular: ${_adminAnulaErrorMessage(e)}')),
       );
     } finally {
       if (mounted) setState(() => _anularMotolinkBusyId = null);
@@ -1159,13 +1184,61 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
               onChanged: _load,
             )
           : null;
-      return AdminCheckoutGroupExpandedSection(
-        lines: lines,
-        onRefresh: _load,
-        onMarcarEnTransito: _groupHasOperational(lines)
-            ? (r) => _marcarEnTransito(context, r)
-            : null,
-        morosidadFooter: morosoFooter,
+      final showCancel = !_mobile && _canCancelOrder(lines);
+      final anchor = lines.firstWhere(
+        (line) => line.motolinkPuedeAnularComoAdmin,
+        orElse: () => lines.first,
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (showCancel) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _anularMotolinkBusyId != null
+                        ? null
+                        : () => _anularPedidoPorMotolink(
+                              context,
+                              anchor,
+                              groupLines: lines,
+                            ),
+                    icon: _anularMotolinkBusyId == anchor.id
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(Icons.gpp_bad_outlined,
+                            size: 20, color: Colors.red.shade800),
+                    label: Text(
+                      _anularMotolinkBusyId == anchor.id
+                          ? 'Anulando…'
+                          : 'Anular pedido (B2B Conecta)',
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red.shade800,
+                    ),
+                  ),
+                ),
+                const ProfileInfoIcon(
+                  title: 'Anular pedido',
+                  message: OrderSectionHelp.adminAnularPedido,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
+          AdminCheckoutGroupExpandedSection(
+            lines: lines,
+            onRefresh: _load,
+            onMarcarEnTransito: _groupHasOperational(lines)
+                ? (r) => _marcarEnTransito(context, r)
+                : null,
+            morosidadFooter: morosoFooter,
+          ),
+        ],
       );
     }
 
@@ -1176,7 +1249,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     return _buildOperationalSingleFooter(
       context,
       r,
-      showCancel: !_mobile && _canCancelSingleOrder(lines),
+      showCancel: !_mobile && _canCancelOrder(lines),
     );
   }
 
@@ -1506,7 +1579,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       statusLabel: adminCheckoutGroupStatusLabel(group),
       mobileWorkspace: _mobile,
       onMobileCancel: _mobile &&
-              _canCancelSingleOrder(group) &&
+              _canCancelOrder(group) &&
               _anularMotolinkBusyId == null
           ? () => _cancelGroup(context, group)
           : null,

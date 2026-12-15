@@ -246,7 +246,7 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
         _webBlock(
           _WebHomeRail(
             title: 'Novedades',
-            subtitle: 'Repuestos recién publicados por tus proveedores.',
+            subtitle: 'Repuestos recién publicados por tus almacenes.',
             products: data.newArrivals.take(8).toList(growable: false),
             cardBuilder: (part) => _webPartCard(part, theme, favorite: true),
           ),
@@ -297,7 +297,7 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
             theme,
             icon: LucideGlyph.messageCircle,
             title: '¿No encuentras un repuesto?',
-            subtitle: 'Consulta con un proveedor',
+            subtitle: 'Consulta con un almacén',
             action: 'Consultar',
             onTap: () => CatalogRouteLock.push(
                 context,
@@ -452,9 +452,9 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
                             color: theme.textPrimary,
                           ),
                         ),
-                        if (part.ownerBusinessName?.trim().isNotEmpty == true)
+                        if (part.displaySupplierName.trim().isNotEmpty)
                           Text(
-                            part.ownerBusinessName!.trim(),
+                            part.displaySupplierName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -502,8 +502,8 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _webHeading(
-              'Tus proveedores',
-              action: 'Ver tiendas',
+              'Tus Almacenes',
+              action: 'Ver almacenes',
               onAction: () => CatalogRouteLock.push(
                   context,
                   MaterialPageRoute<void>(
@@ -527,7 +527,7 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         child: Column(children: [
-          _HomeLogo(path: supplier.logoStoragePath, size: 40),
+          const _WarehouseMark(size: 40),
           const SizedBox(height: 6),
           Text(
             supplier.displayName,
@@ -540,14 +540,6 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
               fontWeight: FontWeight.w700,
               color: theme.textPrimary,
             ),
-          ),
-          const Spacer(),
-          Text(
-            supplier.ubicacionLine,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11, color: theme.textSecondary),
           ),
         ]),
       ),

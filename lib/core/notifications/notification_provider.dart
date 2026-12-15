@@ -9,6 +9,7 @@ import 'notification_deep_link.dart';
 import 'push_notification_service.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'kyc_notification_match.dart';
+import 'retailer_notification_copy.dart';
 
 class NotificationProvider extends ChangeNotifier {
   NotificationProvider({
@@ -31,6 +32,19 @@ class NotificationProvider extends ChangeNotifier {
   bool get isLoading => _loading;
   bool get isReady => _ready;
   int get unreadCount => _items.where((n) => !n.isRead).length;
+
+  bool get _maskSupplierIdentity => homeRole == AppHomeRole.aliado;
+
+  InAppNotificationModel _forDisplay(InAppNotificationModel n) {
+    if (!_maskSupplierIdentity) return n;
+    final pair = RetailerNotificationCopy.sanitizePair(
+      title: n.title,
+      body: n.body,
+      forRetailer: true,
+    );
+    if (pair.$1 == n.title && pair.$2 == n.body) return n;
+    return n.copyWith(title: pair.$1, body: pair.$2);
+  }
 
   /// El recordatorio y la alerta manual no suman al badge de mensajes reales.
   static bool countsTowardMessageBadge(String type) {
@@ -106,7 +120,7 @@ class NotificationProvider extends ChangeNotifier {
       final list = await SupabaseService.fetchMyNotifications(limit: 120);
       _items
         ..clear()
-        ..addAll(list);
+        ..addAll(list.map(_forDisplay));
       await _refreshPrivateUnread();
       await _enrichOrderContext();
       _channel = SupabaseService.subscribeToMyNotifications(
@@ -227,11 +241,12 @@ class NotificationProvider extends ChangeNotifier {
       await _refreshPrivateUnread();
       if (!identical(active, this)) return;
     }
-    _items.insert(0, n);
+    final display = _forDisplay(n);
+    _items.insert(0, display);
     _enrichOrderContext();
     notifyListeners();
-    final title = n.title.trim().isNotEmpty ? n.title : 'B2B Conecta';
-    final body = n.body.trim().isNotEmpty ? n.body : title;
+    final title = display.title.trim().isNotEmpty ? display.title : 'B2B Conecta';
+    final body = display.body.trim().isNotEmpty ? display.body : title
     final accessApproved = isAliadoAccessApprovedNotification(
       type: n.type,
       title: n.title,

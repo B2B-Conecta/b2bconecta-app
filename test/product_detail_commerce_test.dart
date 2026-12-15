@@ -75,11 +75,11 @@ void main() {
               ownerRatingAvg: 4.5,
               ownerRatingCount: 12)),
     ))));
-    expect(find.text('Repuestos del Centro'), findsOneWidget);
-    expect(find.text('Lara · Barquisimeto'), findsOneWidget);
+    expect(find.text('Almacén Lara'), findsOneWidget);
+    expect(find.text('Lara · Barquisimeto'), findsNothing);
     expect(find.text('4.5'), findsOneWidget);
     expect(find.text(' (12)'), findsOneWidget);
-    await tester.tap(find.text('Repuestos del Centro'));
+    await tester.tap(find.text('Almacén Lara'));
     expect(opened, isTrue);
     expect(tester.takeException(), isNull);
   });
@@ -99,7 +99,7 @@ void main() {
               ownerBusinessName: 'Proveedor')),
     ))));
     expect(find.byIcon(Icons.star_rounded), findsNothing);
-    expect(find.text('Proveedor'), findsOneWidget);
+    expect(find.text('Almacén'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

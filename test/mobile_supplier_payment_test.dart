@@ -53,6 +53,7 @@ TransactionRequestModel paymentFixture(
       'products': {'name': 'Disco EBC 245 mm'},
       'importador': {
         'business_name': businessName,
+        'estado': 'Carabobo',
         'accepted_pago_metodos': [
           'pago_movil',
           'transferencia',
@@ -124,10 +125,10 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text('Método de pago'), findsOneWidget);
-    expect(tester.getTopLeft(find.text('Importadora Valencia')).dy,
+    expect(tester.getTopLeft(find.text('Almacén Carabobo')).dy,
         greaterThanOrEqualTo(72));
     expect(
-        tester.getTopLeft(find.text('Importadora Valencia')).dy, lessThan(160));
+        tester.getTopLeft(find.text('Almacén Carabobo')).dy, lessThan(160));
     expect(FocusManager.instance.primaryFocus?.context?.widget,
         isNot(isA<EditableText>()));
   });
@@ -333,10 +334,8 @@ void main() {
     expect(find.text('Se habilita cuando el proveedor adjunte la factura.'),
         findsOneWidget);
     expect(
-        find.textContaining(
-            'únicamente a Repuestos Delta Caracas C.A. Revisa'),
+        find.textContaining('únicamente a Almacén Carabobo. Revisa'),
         findsOneWidget);
-    expect(find.textContaining('C.A..'), findsNothing);
     final phone = tester.widget<FilledButton>(
         find.widgetWithText(FilledButton, 'Esperando la factura'));
     expect(phone.style?.backgroundColor?.resolve({WidgetState.disabled}),

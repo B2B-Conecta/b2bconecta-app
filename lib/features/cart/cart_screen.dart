@@ -40,6 +40,7 @@ import 'mobile_checkout_model.dart';
 import 'mobile_checkout_screen.dart';
 import 'checkout_attempt.dart';
 import 'checkout_delivery_data.dart';
+import 'product_line_order_qty.dart';
 
 part 'cart_screen_web.dart';
 
@@ -361,7 +362,8 @@ class _CartScreenState extends State<CartScreen> {
         _cart.isEmpty ||
         _submitting ||
         _choosingDelivery ||
-        !_meetsSupplierMinimums) {
+        !_meetsSupplierMinimums ||
+        _cart.hasUnavailableStock) {
       return;
     }
 
@@ -968,6 +970,7 @@ class _CartScreenState extends State<CartScreen> {
         !_choosingDelivery &&
         (mobileCheckout || !currencyBlocked) &&
         _meetsSupplierMinimums &&
+        !_cart.hasUnavailableStock &&
         (mobileCheckout || !pagaBolivares || totalBs != null);
 
     return Scaffold(
@@ -1199,7 +1202,20 @@ class _CartScreenState extends State<CartScreen> {
                       Text(
                           !_meetsCombinedMinimums
                               ? 'Completa los mínimos combinables para continuar.'
-                              : 'Completa el mínimo de cada proveedor para continuar.',
+                              : !_meetsSupplierMinimumUnits
+                                  ? 'Faltan unidades para el mínimo del proveedor. Suma productos del mismo proveedor.'
+                                  : !_meetsSupplierMinimumAmounts
+                                      ? 'Completa el monto mínimo de cada proveedor para continuar.'
+                                      : 'Completa el mínimo de cada proveedor para continuar.',
+                          style: TextStyle(
+                              fontSize: 12,
+                              height: 1.4,
+                              color: AppColors.textPrimary)),
+                    ],
+                    if (_cart.hasUnavailableStock) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                          'Hay productos sin stock suficiente. Quítalos o ajusta la cantidad para continuar.',
                           style: TextStyle(
                               fontSize: 12,
                               height: 1.4,
@@ -1661,8 +1677,8 @@ class _CartQuantityControl extends StatelessWidget {
     if (line.isCombo) {
       return Text('${line.quantity} uds. · Combo');
     }
-    final canDec =
-        onChanged != null && line.quantity > line.part.minOrderQtyEffective;
+    final minimum = ProductLineOrderQty.lineFloor(line.part);
+    final canDec = onChanged != null && line.quantity > minimum;
     final canInc = onChanged != null && line.quantity < line.part.stockForSale;
     return FittedBox(
       fit: BoxFit.scaleDown,
@@ -1679,7 +1695,7 @@ class _CartQuantityControl extends StatelessWidget {
                 onTap: canDec ? () => onChanged!(line.quantity - 1) : null),
             CartQuantityField(
                 quantity: line.quantity,
-                minimum: line.part.minOrderQtyEffective,
+                minimum: minimum,
                 maximum: line.part.stockForSale,
                 onChanged: onChanged,
                 embedded: true),

@@ -32,7 +32,6 @@ class CatalogService {
             .eq('owner_id', ownerId)
             .eq('minimum_group_id', groupId)
             .eq('is_active', true)
-            .eq('stock_covers_min_order', true)
             .order('name')
             .order('id')
             .range(offset, offset + limit - 1);
@@ -46,7 +45,6 @@ class CatalogService {
         .from('products')
         .select('*, ${_catalogProfileSelect(CatalogFilters.empty)}')
         .eq('is_active', true)
-        .eq('stock_covers_min_order', true)
         .order('created_at', ascending: false)
         .order('id')
         .limit(40));
@@ -68,8 +66,7 @@ class CatalogService {
           .from('products')
           .select('*, ${_catalogProfileSelect(CatalogFilters.empty)}')
           .inFilter('id', ids)
-          .eq('is_active', true)
-          .eq('stock_covers_min_order', true);
+          .eq('is_active', true);
       final parts = {
         for (final row in rows)
           row['id'].toString(): _partFromCatalogRow(row),
@@ -1202,8 +1199,7 @@ class CatalogService {
     if (filters.onlyEnvioIncluido) {
       q = q.eq('$_ownerProfileFilter.envio_tipo', EnvioPolitica.incluido);
     }
-    // Catálogo B2B (aliados): ocultar sin inventario o por debajo del mínimo de pedido.
-    q = q.eq('stock_covers_min_order', true);
+    // Catálogo B2B: el stock bajo o en cero sigue publicado; la compra se bloquea aparte.
     return q;
   }
 
@@ -1230,8 +1226,8 @@ class CatalogService {
     });
   }
 
-  /// Productos activos con stock, para contar familias en la web.
-  /// Misma visibilidad que el listado: activos, stock > 0 y cubren el mínimo.
+  /// Productos publicados, para contar familias en la web.
+  /// Misma visibilidad que el listado: activos, incluido stock bajo o en cero.
   static Future<List<WebCatalogStockItem>> fetchWebCatalogStockIndex() {
     return retryOnJwtIssuedAtFuture(() async {
       const page = 400;
@@ -1241,8 +1237,6 @@ class CatalogService {
             .from('products')
             .select('id, name, description, sku, category')
             .eq('is_active', true)
-            .gt('stock', 0)
-            .eq('stock_covers_min_order', true)
             .order('id')
             .range(from, from + page - 1);
         final list = rows as List<dynamic>;
@@ -1422,15 +1416,14 @@ class CatalogService {
     return retryOnJwtIssuedAtFuture(() async {
       final embed = _catalogProfileSelect(CatalogFilters.empty);
       final profileFuture = fetchImporterStoreProfile(owner);
-      var query = SupabaseAccess.client
+      final query = SupabaseAccess.client
           .from('products')
           .select('*, $embed')
           .inFilter('id', ids)
           .eq('owner_id', owner)
           .eq('is_active', true);
-      if (!includeBelowIndividualMinimum) {
-        query = query.eq('stock_covers_min_order', true);
-      }
+      // includeBelowIndividualMinimum se conserva por compatibilidad de llamada.
+      // La vitrina muestra publicados aunque el stock no alcance el mínimo.
       final rowsFuture = query.then((rows) => rows);
       final profile = await profileFuture;
       final rows = await rowsFuture;

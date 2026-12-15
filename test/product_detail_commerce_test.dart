@@ -49,9 +49,7 @@ void main() {
               minOrderQty: 5)),
     ))));
     await tester.pump();
-    expect(find.text('3 disponibles'), findsOneWidget);
-    expect(tester.widget<Text>(find.text('3 disponibles')).style?.color,
-        AppColors.warningAmber);
+    expect(find.text('Bajo stock · 3'), findsOneWidget);
     expect(find.text('Mín. 5 unidades'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

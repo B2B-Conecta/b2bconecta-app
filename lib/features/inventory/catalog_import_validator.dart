@@ -77,7 +77,9 @@ class CatalogImportNormalizedRow {
       'stock': stock,
       'has_warranty': hasWarranty,
     };
-    if (minOrderQty != null) payload['min_order_qty'] = minOrderQty;
+    if (minOrderQty != null) {
+      payload['min_order_qty'] = ProductMinOrderQty.resolve(minOrderQty);
+    }
     if (description != null) payload['description'] = description;
     if (category != null) payload['category'] = category;
     if (compatibility != null) payload['compatibility'] = compatibility;
@@ -200,7 +202,7 @@ class CatalogImportValidator {
       }
 
       if (row.minOrderQty != null &&
-          row.minOrderQty! < ProductMinOrderQty.absoluteFloor) {
+          !ProductMinOrderQty.acceptsEntered(row.minOrderQty)) {
         errors.add(CatalogImportRowError(
           rowIndex: row.rowIndex,
           sku: sku,
@@ -494,7 +496,7 @@ class CatalogImportValidator {
   static int? _parseMinOrderQty(String? raw) {
     if (raw == null || raw.trim().isEmpty) return null;
     final n = parseImportNumber(raw);
-    if (n == null || n.isNaN) return 0;
+    if (n == null || n.isNaN) return -1;
     return n.round();
   }
 

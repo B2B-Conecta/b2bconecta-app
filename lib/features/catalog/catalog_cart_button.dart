@@ -4,6 +4,7 @@ import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/cart/cart_product_actions.dart';
 import 'package:motolink_pro_app/features/cart/cart_service.dart';
 import 'package:motolink_pro_app/features/cart/cart_quantity_field.dart';
+import 'package:motolink_pro_app/features/cart/product_line_order_qty.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'part_model.dart';
@@ -106,24 +107,36 @@ class CatalogCartButton extends StatelessWidget {
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800));
           if (part.variantChoices.isNotEmpty) {
+            final canChoose = part.variantChoices.any(
+              (option) => option.isActive && option.canPurchase,
+            );
+            final allOut =
+                part.variantChoices.every((option) => option.isOutOfStock);
             return FilledButton.icon(
-                onPressed: () => _openVariantPicker(context, service),
+                onPressed: canChoose
+                    ? () => _openVariantPicker(context, service)
+                    : null,
                 style: ctaStyle,
                 icon: const LucideIcon(LucideGlyph.handbag, size: 17),
-                label: const Text('Agregar'));
+                label: Text(canChoose
+                    ? 'Agregar'
+                    : allOut
+                        ? 'Stock agotado'
+                        : 'No disponible'));
           }
           final line = CartProductActions.lineFor(part, service);
           final blocked = CartProductActions.blockReason(
               part: part, profile: profile, cart: service);
           if (line != null) {
+            final stock = service.individualStock(part);
+            final floorPart =
+                ProductLineOrderQty.lineFloor(part, availableStock: stock);
+            final floorLine = ProductLineOrderQty.lineFloor(line.part,
+                availableStock: service.individualStock(line.part));
             final minimum =
-                part.minOrderQtyEffective > line.part.minOrderQtyEffective
-                    ? part.minOrderQtyEffective
-                    : line.part.minOrderQtyEffective;
-            final maximum = part.stockForSale < line.part.stockForSale
-                ? part.stockForSale
-                : line.part.stockForSale;
-            final editable = blocked == null && maximum >= minimum;
+                floorPart > floorLine ? floorPart : floorLine;
+            final maximum = stock;
+            final editable = blocked == null && maximum >= 1;
             void update(int value) => CartProductActions.setQuantity(
                 part: part, profile: profile, cart: service, quantity: value);
             final stepStyle = IconButton.styleFrom(
@@ -173,29 +186,31 @@ class CatalogCartButton extends StatelessWidget {
                         ]))));
             return _animateControl(context, picker);
           }
+          final preferred = ProductLineOrderQty.preferredAdd(
+            part,
+            availableStock: service.individualStock(part),
+          );
           final label = service.restoring
               ? 'Recuperando…'
               : !part.isActive
                   ? 'Producto pausado'
-                  : part.stockForSale < 1
-                      ? 'Sin stock'
-                      : part.stockForSale < part.minOrderQtyEffective
-                          ? 'Stock insuficiente'
-                          : profile.pedidosSuspendidosMorosidad
-                              ? 'Pedidos suspendidos'
-                              : blocked != null
-                                  ? 'No disponible'
-                                  : 'Agregar';
+                  : part.isOutOfStock
+                      ? 'Stock agotado'
+                      : profile.pedidosSuspendidosMorosidad
+                          ? 'Pedidos suspendidos'
+                          : blocked != null
+                              ? 'No disponible'
+                              : 'Agregar';
           final button = Tooltip(
               key: const ValueKey('catalog-add'),
               message: blocked ??
-                  'Agregar el mínimo de ${part.minOrderQtyEffective} unidades',
+                  'Agregar $preferred unidad${preferred == 1 ? '' : 'es'}',
               child: FilledButton(
                 onPressed: blocked == null ? () => _activate(service) : null,
                 style: ctaStyle,
                 child: Semantics(
                     label: blocked == null
-                        ? '$label: ${part.nombre}, ${part.minOrderQtyEffective} unidades'
+                        ? '$label: ${part.nombre}, $preferred unidades'
                         : '$label: ${part.nombre}',
                     child: ExcludeSemantics(
                         child: Row(mainAxisSize: MainAxisSize.min, children: [

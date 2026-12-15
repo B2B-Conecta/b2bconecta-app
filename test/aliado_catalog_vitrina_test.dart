@@ -230,9 +230,9 @@ void main() {
             widget is Text && (widget.data?.endsWith(' USD') ?? false));
         expect(
             usdAmounts, scenario.usd == null ? findsNothing : findsOneWidget);
-          if (scenario.usd != null) {
+        if (scenario.usd != null) {
           expect(find.text(scenario.usd!), findsOneWidget);
-          }
+        }
         expect(find.text('Bs 520,00'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
@@ -367,7 +367,7 @@ void main() {
                     compact: true,
                     onTap: () {})))));
     await tester.pump();
-    expect(find.text('Sin stock'), findsWidgets);
+    expect(find.text('Stock agotado'), findsWidgets);
     expect(find.text('Mín. 5 uds'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -433,8 +433,7 @@ void main() {
           matching: find.text('12.00 REF'));
       final secondPrice = find.descendant(
           of: find.byKey(const ValueKey('natural-1')),
-          matching:
-              find.text(withPromotion ? '10.00 USD' : '12.00 REF'));
+          matching: find.text(withPromotion ? '10.00 USD' : '12.00 REF'));
       expect(tester.getTopLeft(firstPrice).dy,
           closeTo(tester.getTopLeft(secondPrice).dy, 24));
       final minimum = tester.getRect(find.text('Mín. 5 uds').first);

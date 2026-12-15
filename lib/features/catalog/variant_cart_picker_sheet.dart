@@ -449,10 +449,12 @@ class _VariantQuantityRow extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         available
-                            ? 'REF ${unit.toStringAsFixed(2)} · Stock $stock'
+                            ? option.isLowStock
+                                ? 'REF ${unit.toStringAsFixed(2)} · Bajo stock · $stock'
+                                : 'REF ${unit.toStringAsFixed(2)} · Stock $stock'
                             : !option.isActive
                                 ? 'Pausado por el proveedor'
-                                : 'Sin stock disponible',
+                                : 'Stock agotado',
                         style: TextStyle(
                           fontSize: 12,
                           color: available

@@ -172,14 +172,14 @@ class _FavoriteRow extends StatelessWidget {
 
   final PartModel part;
 
-  bool get _purchasable =>
-      part.isActive && part.stockForSale >= part.minOrderQtyEffective;
+  bool get _purchasable => part.canPurchase;
 
   String get _availability {
     if (!part.isActive) return 'Pausado por el proveedor';
-    if (part.stockForSale < 1) return 'Sin stock';
+    if (part.isOutOfStock) return 'Stock agotado';
+    if (part.isLowStock) return 'Bajo stock · ${part.stockForSale}';
     if (part.stockForSale < part.minOrderQtyEffective) {
-      return 'Stock insuficiente para el mínimo';
+      return '${part.stockForSale} disponibles · aportan al mínimo del proveedor';
     }
     final stock = '${part.stockForSale} en stock';
     return part.hasSupplierMinOrderQty

@@ -153,7 +153,7 @@ List<CartSuggestion> rankCartSuggestions({
         cartSkus.contains('$owner::$sku')) {
       continue;
     }
-    if (!part.isActive || !part.stockCoversMinOrder) continue;
+    if (!part.isActive || !part.canPurchase) continue;
     final complementary = targets.isNotEmpty && _matchesTarget(part, targets);
     final leading = cartSupplierIsLeading(part);
     if (!complementary && !leading) continue;

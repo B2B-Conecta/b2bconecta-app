@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:motolink_pro_app/features/cart/cart_service.dart';
+import 'package:motolink_pro_app/features/cart/importer_min_order.dart';
+import 'package:motolink_pro_app/features/cart/product_line_order_qty.dart';
 import 'package:motolink_pro_app/features/catalog/part_model.dart';
 import 'package:motolink_pro_app/features/inventory/catalog_import/catalog_import_field.dart';
 import 'package:motolink_pro_app/features/inventory/catalog_import_header_guess.dart';
@@ -10,6 +12,10 @@ void main() {
     test('sin valor del proveedor queda en 1; si lo define, ese manda', () {
       expect(ProductMinOrderQty.resolve(null), 1);
       expect(ProductMinOrderQty.resolve(0), 1);
+      expect(ProductMinOrderQty.acceptsEntered(0), isTrue);
+      expect(ProductMinOrderQty.acceptsEntered(null), isTrue);
+      expect(ProductMinOrderQty.acceptsEntered(1), isTrue);
+      expect(ProductMinOrderQty.acceptsEntered(-1), isFalse);
       expect(ProductMinOrderQty.resolve(1), 1);
       expect(ProductMinOrderQty.resolve(4), 4);
       expect(ProductMinOrderQty.resolve(5), 5);
@@ -135,7 +141,7 @@ void main() {
     cart.clear();
   });
 
-  test('carrito no agrega si el stock no cubre el mínimo', () {
+  test('carrito agrega remanente bajo el MOQ del SKU (piso 1)', () {
     final part = PartModel(
       id: 'p2',
       nombre: 'Aceite',
@@ -146,7 +152,43 @@ void main() {
     final cart = CartService.instance;
     cart.clear();
     cart.addOrIncrement(part, precioUnitarioAliadoRef: 4, delta: 6);
-    expect(cart.lines, isEmpty);
+    expect(cart.lines, hasLength(1));
+    expect(cart.lines.first.quantity, 3);
+    cart.clear();
+  });
+
+  test('mínimo padre del proveedor permite combinar SKUs con stock bajo', () {
+    final low = PartModel(
+      id: 'low',
+      nombre: 'Junta',
+      precio: 2,
+      stock: 1,
+      minOrderQty: 5,
+      ownerId: 'sup-1',
+      ownerMinOrderUnits: 5,
+    );
+    final other = PartModel(
+      id: 'other',
+      nombre: 'Filtro',
+      precio: 3,
+      stock: 10,
+      minOrderQty: 2,
+      ownerId: 'sup-1',
+      ownerMinOrderUnits: 5,
+    );
+    final cart = CartService.instance;
+    cart.clear();
+    cart.addOrIncrement(low, precioUnitarioAliadoRef: 2, delta: 1);
+    cart.addOrIncrement(other, precioUnitarioAliadoRef: 3, delta: 1);
+    expect(cart.lines, hasLength(2));
+    expect(cart.lines.firstWhere((l) => l.part.id == 'low').quantity, 1);
+    expect(cart.lines.firstWhere((l) => l.part.id == 'other').quantity, 1);
+    expect(SupplierOrderMinUnits.selected(cart.lines), 2);
+    expect(SupplierOrderMinUnits.meets(cart.lines), isFalse);
+    expect(SupplierOrderMinUnits.missing(cart.lines), 3);
+    cart.addOrIncrement(other, precioUnitarioAliadoRef: 3, delta: 3);
+    expect(SupplierOrderMinUnits.selected(cart.lines), 5);
+    expect(SupplierOrderMinUnits.meets(cart.lines), isTrue);
     cart.clear();
   });
 }

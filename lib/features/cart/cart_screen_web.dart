@@ -13,7 +13,8 @@ Widget _buildDesktopCartScreen(_CartScreenState state) {
   final canConfirm = cart.canEdit &&
       !state._submitting &&
       !state._choosingDelivery &&
-      state._meetsSupplierMinimums;
+      state._meetsSupplierMinimums &&
+      !cart.hasUnavailableStock;
   return Scaffold(
     backgroundColor: theme.background,
     body: cart.restoring || (cart.isEmpty && !cart.canEdit)
@@ -870,8 +871,8 @@ class _DesktopQuantity extends StatelessWidget {
       return Text('${line.quantity} uds. · Combo');
     }
     final theme = B2BThemeExtension.of(context);
-    final canDec =
-        onChanged != null && line.quantity > line.part.minOrderQtyEffective;
+    final minimum = ProductLineOrderQty.lineFloor(line.part);
+    final canDec = onChanged != null && line.quantity > minimum;
     final canInc = onChanged != null && line.quantity < line.part.stockForSale;
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -890,7 +891,7 @@ class _DesktopQuantity extends StatelessWidget {
           ),
           CartQuantityField(
             quantity: line.quantity,
-            minimum: line.part.minOrderQtyEffective,
+            minimum: minimum,
             maximum: line.part.stockForSale,
             onChanged: onChanged,
             embedded: true,
@@ -1055,7 +1056,15 @@ class _DesktopCartSummary extends StatelessWidget {
             if (!unitsReady) ...[
               const SizedBox(height: 12),
               Text(
-                'Completa las unidades mínimas que definió cada proveedor.',
+                'Faltan unidades para el mínimo del proveedor. Suma productos del mismo proveedor.',
+                style: TextStyle(
+                    fontSize: 12, height: 1.4, color: theme.textPrimary),
+              ),
+            ],
+            if (state._cart.hasUnavailableStock) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Hay productos sin stock suficiente. Quítalos o ajusta la cantidad para continuar.',
                 style: TextStyle(
                     fontSize: 12, height: 1.4, color: theme.textPrimary),
               ),

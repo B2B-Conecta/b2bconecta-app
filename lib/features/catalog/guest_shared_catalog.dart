@@ -533,9 +533,13 @@ class _GuestStoreProductCard extends StatelessWidget {
                 if (EnvioPolitica.muestraBadge(part.ownerEnvioTipo))
                   const SizedBox(height: 6),
                 Text(
-                  part.hasSupplierMinOrderQty
-                      ? '${part.stockForSale} en stock · ${part.minOrderQtyLabelEs}'
-                      : '${part.stockForSale} en stock',
+                  part.isOutOfStock
+                      ? 'Stock agotado'
+                      : part.isLowStock
+                          ? 'Bajo stock · ${part.stockForSale}'
+                          : part.hasSupplierMinOrderQty
+                              ? '${part.stockForSale} en stock · ${part.minOrderQtyLabelEs}'
+                              : '${part.stockForSale} en stock',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

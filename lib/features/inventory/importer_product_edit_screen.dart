@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:motolink_pro_app/features/catalog/part_model.dart';
+import 'package:motolink_pro_app/features/catalog/product_stock_rules.dart';
 import 'package:motolink_pro_app/features/catalog/catalog_taxonomy.dart';
 import 'package:motolink_pro_app/features/catalog/product_share_sheet.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
@@ -434,7 +435,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
       );
       return;
     }
-    if (stock == null || stock < 0) {
+    if (stock == null || !ProductStockRules.isValidPublicationStock(stock)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Stock inválido.')),
       );
@@ -443,7 +444,7 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
     final minRaw = _minOrderQtyController.text.trim();
     final minParsed = minRaw.isEmpty ? null : int.tryParse(minRaw);
     if (minRaw.isNotEmpty &&
-        (minParsed == null || minParsed < ProductMinOrderQty.absoluteFloor)) {
+        (minParsed == null || !ProductMinOrderQty.acceptsEntered(minParsed))) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -790,22 +791,18 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
     );
     final combined = widget.initial?.combinedMinimum;
-    final minimumHelp = combined == null
-        ? 'Vacío = desde ${ProductMinOrderQty.platformDefault} unidad.'
-        : 'Se aplica si quitas la referencia del grupo.';
     final minimum = TextFormField(
       controller: _minOrderQtyController,
       decoration: _dec(
         compact ? 'Mínimo' : 'Mínimo individual por referencia',
-        hint: compact ? null : 'Vacío = 1',
-      ).copyWith(helperText: compact ? null : minimumHelp),
+      ),
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       validator: (v) {
         final raw = v?.trim() ?? '';
         if (raw.isEmpty) return null;
         final n = int.tryParse(raw);
-        if (n == null || n < ProductMinOrderQty.absoluteFloor) {
+        if (n == null || !ProductMinOrderQty.acceptsEntered(n)) {
           return 'Mínimo ${ProductMinOrderQty.absoluteFloor}';
         }
         return null;
@@ -910,14 +907,6 @@ class _ImporterProductEditScreenState extends State<ImporterProductEditScreen> {
           gap,
           minimum,
         ],
-        if (compact)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              'Mínimo individual. $minimumHelp',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
         if (combined != null)
           Padding(
             padding: const EdgeInsets.only(top: 6),

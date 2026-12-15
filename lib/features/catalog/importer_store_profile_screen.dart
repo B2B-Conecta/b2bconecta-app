@@ -26,6 +26,7 @@ import 'package:motolink_pro_app/features/catalog/importer_store_profile.dart';
 import 'package:motolink_pro_app/features/catalog/importer_store_share_link.dart';
 import 'package:motolink_pro_app/features/catalog/share_qr_sheet.dart';
 import 'package:motolink_pro_app/features/catalog/part_model.dart';
+import 'package:motolink_pro_app/features/catalog/product_stock_summary.dart';
 import 'package:motolink_pro_app/features/catalog/product_detail_screen.dart';
 import 'package:motolink_pro_app/features/catalog/product_warranty_seal.dart';
 import 'package:motolink_pro_app/features/logistics/envio_politica.dart';
@@ -34,6 +35,7 @@ import 'package:motolink_pro_app/features/inventory/product_custom_fields.dart';
 import 'package:motolink_pro_app/features/inventory/product_custom_fields_section.dart';
 import 'package:motolink_pro_app/features/cart/cart_product_actions.dart';
 import 'package:motolink_pro_app/features/cart/cart_service.dart';
+import 'package:motolink_pro_app/features/cart/product_line_order_qty.dart';
 import 'package:motolink_pro_app/features/catalog/store_supplier_chat.dart';
 import 'package:motolink_pro_app/features/catalog/variant_cart_picker_sheet.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
@@ -1659,27 +1661,9 @@ class _WebStoreProductCardState extends State<_WebStoreProductCard> {
                       ),
                       if (EnvioPolitica.muestraBadge(part.ownerEnvioTipo))
                         const SizedBox(height: 8),
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: '${part.stockForSale} en stock',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: theme.successFg,
-                              ),
-                            ),
-                            TextSpan(
-                              text: ' · ${part.minOrderQtyLabelEs}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: theme.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
+                      ProductStockSummary(
+                        part: part,
+                        minimumColor: theme.textSecondary,
                       ),
                       if (productCustomFieldsDisplayEntries(
                         part.customFields,
@@ -1756,23 +1740,43 @@ class _WebStoreCartButton extends StatelessWidget {
         );
         final line = CartProductActions.lineFor(part, cart);
         final inCart = line != null;
-        final minimum = part.minOrderQtyEffective;
+        final preferred = ProductLineOrderQty.preferredAdd(
+          part,
+          availableStock: cart.individualStock(part),
+        );
+        final family = part.variantChoices;
+        final familyOpen = family.any((option) => option.canPurchase);
+        final familyOut =
+            family.isNotEmpty && family.every((option) => option.isOutOfStock);
+        final stockOnlyBlock = blocked == 'Stock agotado.' ||
+            (blocked?.startsWith('Stock insuficiente') ?? false) ||
+            blocked == 'Este producto está pausado por el proveedor.';
+        final canAdd = inCart
+            ? false
+            : family.isNotEmpty
+                ? familyOpen && (blocked == null || stockOnlyBlock)
+                : blocked == null;
         final label = inCart
             ? 'En el carrito · ${line.quantity}'
-            : blocked != null
-                ? 'No disponible'
-                : 'Agregar al carrito';
+            : familyOpen
+                ? 'Agregar al carrito'
+                : familyOut || part.isOutOfStock
+                    ? 'Stock agotado'
+                    : blocked != null
+                        ? 'No disponible'
+                        : 'Agregar al carrito';
         final background = inCart ? theme.successBg : theme.brand;
         final foreground = inCart ? theme.successFg : onBrand;
         final hint = blocked ??
             (inCart
-                ? '${line.quantity} uds. en el carrito. Mínimo $minimum.'
-                : 'Agrega $minimum uds., el mínimo de este producto.');
+                ? '${line.quantity} uds. en el carrito.'
+                : preferred > 1
+                    ? 'Agrega $preferred uds. (mínimo sugerido de este producto).'
+                    : 'Agrega 1 unidad; suma con otros productos del proveedor si aplica.');
         return Tooltip(
           message: hint,
           child: FilledButton.icon(
-            onPressed:
-                blocked != null || inCart ? null : () => _add(context, cart),
+            onPressed: canAdd ? () => _add(context, cart) : null,
             style: FilledButton.styleFrom(
               backgroundColor: background,
               foregroundColor: foreground,

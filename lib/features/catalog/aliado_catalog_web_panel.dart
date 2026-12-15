@@ -421,29 +421,41 @@ class AliadoCatalogWebAddButton extends StatelessWidget {
         );
         final variants =
             part.hasVariantFamily || part.variantChoices.isNotEmpty;
+        final variantPurchasable = part.variantChoices.any(
+          (option) => option.canPurchase,
+        );
         final unavailable = !part.isActive ||
-            part.stockForSale < 1 ||
-            part.stockForSale < part.minOrderQtyEffective ||
             profile.pedidosSuspendidosMorosidad ||
-            cart.restoring;
+            cart.restoring ||
+            (variants
+                ? !variantPurchasable && part.variantChoices.isNotEmpty
+                : part.isOutOfStock);
         final label = added
             ? 'En carrito'
             : cart.restoring
                 ? 'Recuperando…'
-                : variants
+                : variants &&
+                        (variantPurchasable || part.variantChoices.isEmpty)
                     ? 'Ver opciones'
                     : !part.isActive
                         ? 'Producto pausado'
-                        : part.stockForSale < 1
-                            ? 'Sin stock'
-                            : part.stockForSale < part.minOrderQtyEffective
-                                ? 'Stock insuficiente'
+                        : part.isOutOfStock ||
+                                (variants &&
+                                    part.variantChoices
+                                        .every((option) => option.isOutOfStock))
+                            ? 'Stock agotado'
+                            : variants
+                                ? 'No disponible'
                                 : profile.pedidosSuspendidosMorosidad
                                     ? 'Pedidos suspendidos'
                                     : blocked != null
                                         ? 'No disponible'
                                         : 'Agregar';
-        final enabled = !added && !unavailable && blocked == null;
+        final enabled = !added &&
+            !unavailable &&
+            (variants
+                ? variantPurchasable || part.variantChoices.isEmpty
+                : blocked == null);
         return SizedBox(
           width: double.infinity,
           child: FilledButton.icon(

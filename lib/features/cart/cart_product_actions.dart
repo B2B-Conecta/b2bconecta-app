@@ -1,6 +1,7 @@
 import 'package:motolink_pro_app/features/catalog/part_model.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'cart_service.dart';
+import 'product_line_order_qty.dart';
 
 /// Shared by the detail and catalog so quick add keeps purchase restrictions.
 abstract final class CartProductActions {
@@ -20,13 +21,14 @@ abstract final class CartProductActions {
     final line = lineFor(part, cart);
     if (line == null ||
         blockReason(part: part, profile: profile, cart: cart) != null) return;
-    final minimum = part.minOrderQtyEffective > line.part.minOrderQtyEffective
-        ? part.minOrderQtyEffective
-        : line.part.minOrderQtyEffective;
-    final maximum = part.stockForSale < line.part.stockForSale
-        ? part.stockForSale
-        : line.part.stockForSale;
-    if (maximum < minimum) return;
+    final stock = cart.individualStock(part);
+    final lineStock = cart.individualStock(line.part);
+    final maximum = stock < lineStock ? stock : lineStock;
+    final floorPart = ProductLineOrderQty.lineFloor(part, availableStock: stock);
+    final floorLine =
+        ProductLineOrderQty.lineFloor(line.part, availableStock: lineStock);
+    final minimum = floorPart > floorLine ? floorPart : floorLine;
+    if (maximum < 1) return;
     cart.setQuantity(part.id, quantity.clamp(minimum, maximum));
   }
 
@@ -51,10 +53,8 @@ abstract final class CartProductActions {
     }
     if (!part.isActive) return 'Este producto está pausado por el proveedor.';
     final stock = cart.individualStock(part);
-    if (stock < 1) return 'Sin stock disponible.';
-    if (stock < part.minOrderQtyEffective) {
-      return 'Stock insuficiente para el mínimo de pedido (${part.minOrderQtyLabelEs}).';
-    }
+    if (stock < 1) return 'Stock agotado.';
+    if (!part.canPurchase) return 'Stock agotado.';
     return null;
   }
 
@@ -67,7 +67,10 @@ abstract final class CartProductActions {
           part: part,
           profile: profile,
           cart: cart,
-          quantity: part.minOrderQtyEffective);
+          quantity: ProductLineOrderQty.preferredAdd(
+            part,
+            availableStock: cart.individualStock(part),
+          ));
 
   /// Adds an explicitly selected quantity once, using the usual buying guards.
   static int addQuantity(
@@ -77,8 +80,9 @@ abstract final class CartProductActions {
       required int quantity}) {
     if (blockReason(part: part, profile: profile, cart: cart) != null ||
         lineFor(part, cart) != null) return 0;
-    final selected =
-        quantity.clamp(part.minOrderQtyEffective, cart.individualStock(part));
+    final stock = cart.individualStock(part);
+    final minimum = ProductLineOrderQty.lineFloor(part, availableStock: stock);
+    final selected = quantity.clamp(minimum, stock);
     cart.addOrIncrement(part,
         delta: selected,
         precioUnitarioAliadoRef:
@@ -112,10 +116,10 @@ abstract final class CartProductActions {
       return 0;
     }
 
-    final minimum =
-        enforceLineMinOrder ? part.minOrderQtyEffective : 1;
-    if (enforceLineMinOrder &&
-        (maximum < minimum || quantity < minimum)) {
+    final minimum = enforceLineMinOrder
+        ? ProductLineOrderQty.lineFloor(part, availableStock: maximum)
+        : 1;
+    if (enforceLineMinOrder && quantity < minimum && maximum < minimum) {
       return 0;
     }
     final selected = quantity.clamp(minimum, maximum);
@@ -158,7 +162,7 @@ abstract final class CartProductActions {
       return 'No se pudo identificar al importador.';
     }
     if (!part.isActive) return 'Este producto está pausado por el proveedor.';
-    if (part.stockForSale < 1) return 'Sin stock disponible.';
+    if (part.stockForSale < 1) return 'Stock agotado.';
     return null;
   }
 }

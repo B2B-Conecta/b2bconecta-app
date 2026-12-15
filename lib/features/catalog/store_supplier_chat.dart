@@ -9,8 +9,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:motolink_pro_app/app/app_scaffold_messenger.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_access.dart';
 import 'package:motolink_pro_app/core/notifications/notifications_service.dart';
+import 'package:motolink_pro_app/core/widgets/b2b_header_title.dart';
 import 'package:motolink_pro_app/core/widgets/chat_conversation_widgets.dart';
 import '../../core/layout/app_breakpoints.dart';
 import '../orders/shared/mobile_chat_widgets.dart';
@@ -646,11 +648,25 @@ class _StoreSupplierChatScreenState extends State<StoreSupplierChatScreen> {
   Widget build(BuildContext context) {
     final uid = SupabaseAccess.currentUserId;
     final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
+    final theme = B2BThemeExtension.of(context);
     final title = _thread?.titleFor(uid) ?? 'Mensajes';
     final product = _aboutProduct;
     final latestProduct = _items.lastOrNull?.productLabel ?? '';
     final reference = _items.where((m) => m.authorRole == 'aliado').lastOrNull;
+    final chatActions = <Widget>[
+      GlassPopupMenuButton<void>(
+        tooltip: 'Opciones del chat',
+        itemBuilder: (_) => [
+          PopupMenuItem<void>(
+            onTap: _load,
+            enabled: !_loading,
+            child: const Text('Actualizar mensajes'),
+          ),
+        ],
+      ),
+    ];
     return Scaffold(
+      backgroundColor: mobile ? null : theme.surfaceCard,
       appBar: mobile
           ? MobileChatAppBar(
               title: title,
@@ -658,43 +674,30 @@ class _StoreSupplierChatScreenState extends State<StoreSupplierChatScreen> {
               showAvatar: _thread != null,
               logoPath: _thread?.logoFor(uid),
               automaticallyImplyLeading: !widget.embedded,
-              actions: [
-                  GlassPopupMenuButton<void>(
-                      tooltip: 'Opciones del chat',
-                      itemBuilder: (_) => [
-                            PopupMenuItem<void>(
-                                onTap: _load,
-                                enabled: !_loading,
-                                child: const Text('Actualizar mensajes'))
-                          ])
-                ])
+              actions: chatActions,
+            )
           : consultationAppBar(
               context,
               automaticallyImplyLeading: !widget.embedded,
               title: title,
               subtitle: 'Consulta de repuesto',
-              actions: [
-                  GlassPopupMenuButton<void>(
-                      tooltip: 'Opciones del chat',
-                      itemBuilder: (_) => [
-                            PopupMenuItem<void>(
-                                onTap: _load,
-                                enabled: !_loading,
-                                child: const Text('Actualizar mensajes'))
-                          ])
-                ]),
+              actions: chatActions,
+            ),
       body: SafeArea(
         top: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Divider(height: 1),
-            Padding(
+            Divider(height: 1, color: theme.borderSubtle),
+            if (!widget.embedded)
+              Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Text('Disponible en Chats → Consultas',
-                    style:
-                        TextStyle(fontSize: 12, color: AppColors.brandLink))),
+                child: Text(
+                  'Disponible en Chats → Consultas',
+                  style: TextStyle(fontSize: 12, color: theme.brand),
+                ),
+              ),
             if (latestProduct.isNotEmpty)
               Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),

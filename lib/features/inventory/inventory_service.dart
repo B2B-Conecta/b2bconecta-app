@@ -12,6 +12,7 @@ import 'package:motolink_pro_app/features/inventory/inventory_search.dart';
 import 'package:motolink_pro_app/features/inventory/product_delete_result.dart';
 import 'package:motolink_pro_app/features/inventory/product_image_bulk_result.dart';
 import 'package:motolink_pro_app/features/inventory/product_images.dart';
+import 'package:motolink_pro_app/features/catalog/product_stock_rules.dart';
 import 'package:motolink_pro_app/features/inventory/product_min_order_qty.dart';
 import 'package:motolink_pro_app/features/inventory/importer_sales_snapshot.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
@@ -701,6 +702,9 @@ class InventoryService {
   }) async {
     final uid = SupabaseAccess.currentUserId;
     if (uid == null) throw StateError('No hay sesión activa.');
+    if (!ProductStockRules.isValidPublicationStock(stock)) {
+      throw ArgumentError('Stock inválido.');
+    }
 
     final payload = <String, dynamic>{
       'owner_id': uid,
@@ -772,6 +776,9 @@ class InventoryService {
     String? sourceSupplierName,
     bool clearSourceSupplierName = false,
   }) async {
+    if (!ProductStockRules.isValidPublicationStock(stock)) {
+      throw ArgumentError('Stock inválido.');
+    }
     final upd = <String, dynamic>{
       'sku': sku.trim(),
       'name': name.trim(),

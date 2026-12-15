@@ -17,6 +17,10 @@ abstract final class ProductMinOrderQty {
     return raw;
   }
 
+  /// Vacío o 0 usa el mínimo de plataforma. Un valor negativo no se acepta.
+  static bool acceptsEntered(int? raw) =>
+      raw == null || raw == 0 || raw >= absoluteFloor;
+
   static int? tryParse(String? raw) {
     final t = raw?.trim() ?? '';
     if (t.isEmpty) return null;

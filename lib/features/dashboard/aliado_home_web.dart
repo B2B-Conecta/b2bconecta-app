@@ -1825,26 +1825,38 @@ class _WebAddButton extends StatelessWidget {
         );
         final chooseVariant =
             part.hasVariantFamily || part.variantChoices.isNotEmpty;
+        final variantPurchasable =
+            part.variantChoices.any((option) => option.canPurchase);
+        final outOfStock = chooseVariant
+            ? part.variantChoices.isNotEmpty &&
+                part.variantChoices.every((option) => option.isOutOfStock)
+            : part.isOutOfStock;
         final opensDetails = chooseVariant || blocked != null;
         final label = added
             ? 'En carrito'
-            : chooseVariant
-                ? 'Ver opciones'
-                : opensDetails
-                    ? 'Ver detalle'
-                    : 'Agregar';
-        final action = added
+            : outOfStock
+                ? 'Stock agotado'
+                : chooseVariant
+                    ? 'Ver opciones'
+                    : opensDetails
+                        ? 'Ver detalle'
+                        : 'Agregar';
+        final action = added || outOfStock
             ? null
-            : opensDetails
-                ? onDetails
-                : () => onAdded(
-                      context,
-                      CartProductActions.addMinimum(
-                        part: part,
-                        profile: profile,
-                        cart: cart,
-                      ),
-                    );
+            : chooseVariant &&
+                    !variantPurchasable &&
+                    part.variantChoices.isNotEmpty
+                ? null
+                : opensDetails
+                    ? onDetails
+                    : () => onAdded(
+                          context,
+                          CartProductActions.addMinimum(
+                            part: part,
+                            profile: profile,
+                            cart: cart,
+                          ),
+                        );
         final radius = RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
         );

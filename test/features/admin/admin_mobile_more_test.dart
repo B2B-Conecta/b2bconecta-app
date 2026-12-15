@@ -27,6 +27,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  late List<Map<String, Object>> supportTickets;
+  setUp(() {
+    supportTickets = [
+      _ticket('t1', 'Consulta de factura', 'abierto'),
+      _ticket('t2', 'Actualizar datos', 'en_revision'),
+      _ticket('t3', 'Pago verificado', 'cerrado'),
+      for (var index = 0; index < 8; index++)
+        _ticket('extra-$index', 'Reclamo de prueba $index', 'abierto'),
+    ];
+  });
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
@@ -53,13 +63,7 @@ void main() {
               _review('r1', 'D9B21ABA-1111', 'Taller Uno', 5),
               _review('r2', 'FA6B6E4C-2222', 'Taller Dos', 4),
             ],
-          'support_tickets' => [
-              _ticket('t1', 'Consulta de factura', 'abierto'),
-              _ticket('t2', 'Actualizar datos', 'en_revision'),
-              _ticket('t3', 'Pago verificado', 'cerrado'),
-              for (var index = 0; index < 8; index++)
-                _ticket('extra-$index', 'Reclamo de prueba $index', 'abierto'),
-            ],
+          'support_tickets' => supportTickets,
           _ => const [],
         };
         return http.Response(jsonEncode(payload), 200,
@@ -68,6 +72,86 @@ void main() {
     );
   });
   tearDownAll(() => Supabase.instance.dispose());
+
+  for (final width in [390.0, 1360.0]) {
+    testWidgets('Soporte elige el filtro al entrar a $width', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 900);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(MainShellTabController.unregister);
+      final mobile = width == 390;
+      supportTickets = supportTickets.take(3).toList();
+
+      final showingSupport = ValueNotifier(false);
+      addTearDown(showingSupport.dispose);
+      await tester.pumpWidget(MaterialApp(
+        theme: buildAppTheme(),
+        home: Scaffold(
+          body: ValueListenableBuilder<bool>(
+            valueListenable: showingSupport,
+            builder: (context, showing, _) => IndexedStack(
+              index: showing ? 1 : 0,
+              children: [
+                const SizedBox.shrink(),
+                AdminSupportTicketsPanel(
+                  isActive: showing,
+                  onMobileBack:
+                      mobile ? () => showingSupport.value = false : null,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ));
+      showingSupport.value = true;
+      await tester.pumpAndSettle();
+      expect(find.text('Consulta de factura'), findsOneWidget);
+      expect(find.text('Actualizar datos'), findsOneWidget);
+      expect(find.text('Pago verificado'), findsNothing);
+      expect(
+          find.text(mobile ? 'Por atender' : 'Por atender (2)'), findsOneWidget);
+
+      Future<void> selectFilter(String label) async {
+        final filter = mobile
+            ? find.descendant(
+                of: find.byWidgetPredicate((widget) => widget is AdminMobileChips),
+                matching: find.text(label),
+              )
+            : find.text(label);
+        await tester.ensureVisible(filter);
+        await tester.pumpAndSettle();
+        await tester.tap(filter.hitTestable());
+        await tester.pumpAndSettle();
+      }
+
+      await selectFilter('Todos');
+      expect(find.text('Pago verificado'), findsOneWidget);
+      supportTickets.removeAt(0);
+      if (mobile) {
+        unawaited(tester
+            .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+            .onRefresh());
+      } else {
+        await tester.tap(find.byTooltip('Actualizar').hitTestable());
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Consulta de factura'), findsNothing);
+      expect(find.text('Actualizar datos'), findsOneWidget);
+      expect(find.text('Pago verificado'), findsOneWidget);
+
+      await selectFilter(mobile ? 'En revisión' : 'En revisión (1)');
+      expect(find.text('Pago verificado'), findsNothing);
+      showingSupport.value = false;
+      await tester.pumpAndSettle();
+      supportTickets.removeAt(0);
+      showingSupport.value = true;
+      await tester.pumpAndSettle();
+      expect(find.text('Pago verificado'), findsOneWidget);
+      expect(find.text('Actualizar datos'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final (width, scale) in [(390.0, 1.0), (320.0, 1.45)]) {
     testWidgets('Más navega a sus cuatro destinos y conserva filtros a $width',
@@ -102,6 +186,8 @@ void main() {
 
       await open('Soporte');
       expect(find.text('Consulta de factura'), findsOneWidget);
+      expect(find.text('Por atender'), findsOneWidget);
+      expect(find.text('Pago verificado'), findsNothing);
       await tester.tap(find.byTooltip('Más opciones de soporte').hitTestable());
       await tester.pumpAndSettle();
       expect(find.widgetWithText(MenuItemButton, 'Por atender').hitTestable(),

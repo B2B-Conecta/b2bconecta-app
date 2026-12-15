@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:excel/excel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -11,9 +12,13 @@ import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/layout/aliado_bottom_nav.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/admin/admin_home_mobile.dart';
+import 'package:motolink_pro_app/features/admin/admin_mobile_reports_widgets.dart';
 import 'package:motolink_pro_app/features/admin/admin_reports_hub_panel.dart';
 import 'package:motolink_pro_app/features/admin/admin_reports_hub_section.dart';
 import 'package:motolink_pro_app/features/admin/encomiendas_filters_bar.dart';
+import 'package:motolink_pro_app/features/admin/encomiendas_orders_table.dart';
+import 'package:motolink_pro_app/features/admin/encomiendas_report_excel_service.dart';
+import 'package:motolink_pro_app/features/admin/executive_summary_cards.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -22,9 +27,12 @@ void main() {
 
   final now = DateTime.now();
   String date(int days) => now.add(Duration(days: days)).toIso8601String();
+  DateTime day(int offset) => DateTime(now.year, now.month, now.day + offset);
   final shippingRequests = <Uri>[];
+  late List<Map<String, Object?>> shipments;
 
-  Map<String, Object?> shipment(String id, String status) => {
+  Map<String, Object?> shipment(String id, String status, {DateTime? created}) =>
+      {
         'id': id,
         'product_id': id,
         'aliado_id': 'retailer',
@@ -32,9 +40,31 @@ void main() {
         'status': status,
         'cantidad': 2,
         'precio_total_usd': 10,
-        'created_at': date(-2),
+        'created_at': created?.toIso8601String() ?? date(-2),
         'aliado': {'business_name': 'Taller de prueba', 'ciudad': 'Caracas'},
       };
+
+  setUp(() {
+    shippingRequests.clear();
+    shipments = [
+      shipment('SHIP0001', 'en_transito'),
+      shipment('SHIP0002', 'entregado'),
+    ];
+  });
+
+  List<Map<String, Object?>> shipmentsFor(Uri url) {
+    final bounds = url.queryParametersAll['created_at'] ?? [];
+    return shipments.where((shipment) {
+      final created = DateTime.parse(shipment['created_at'] as String);
+      return bounds.every((bound) {
+        final timestamp =
+            DateTime.parse(bound.substring(bound.indexOf('.') + 1));
+        return bound.startsWith('gte.')
+            ? !created.isBefore(timestamp)
+            : created.isBefore(timestamp);
+      });
+    }).toList();
+  }
 
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
@@ -50,10 +80,7 @@ void main() {
           shippingRequests.add(request.url);
         }
         final Object response = switch (endpoint) {
-          'transaction_requests' => [
-              shipment('SHIP0001', 'en_transito'),
-              shipment('SHIP0002', 'entregado'),
-            ],
+          'transaction_requests' => shipmentsFor(request.url),
           'promo_campaigns' => [
               {
                 'id': 'promo-1',
@@ -119,6 +146,95 @@ void main() {
     );
   });
   tearDownAll(() => Supabase.instance.dispose());
+
+  for (final (width, mobile) in [(1440.0, false), (390.0, true)]) {
+    testWidgets('Encomiendas uses inclusive calendar days at $width',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 1000);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(MainShellTabController.unregister);
+
+      shipments = [
+        shipment('ONCUTOFF', 'entregado', created: day(-29)),
+        shipment('DAYBEFOR', 'entregado', created: day(-30)),
+        shipment('ENDOFNOW', 'en_transito',
+            created: day(1).subtract(const Duration(microseconds: 1))),
+        shipment('TOMORROW', 'en_transito', created: day(1)),
+      ];
+      await tester.pumpWidget(MaterialApp(
+        theme: buildAppTheme(),
+        home: const Scaffold(body: AdminReportsHubPanel()),
+      ));
+      await tester.pumpAndSettle();
+
+      void expectPeriod(int days) {
+        expect(
+          shippingRequests.last.queryParametersAll['created_at'],
+          unorderedEquals([
+            'gte.${day(1 - days).toUtc().toIso8601String()}',
+            'lt.${day(1).toUtc().toIso8601String()}',
+          ]),
+        );
+      }
+
+      Future<void> selectPeriod(int current, int next) async {
+        if (mobile) {
+          await tester.tap(find.text('Últimos $current días').hitTestable());
+        } else {
+          final menu = find.byType(PopupMenuButton<EncomiendasPeriodPreset>);
+          expect(tester.widget<PopupMenuButton<EncomiendasPeriodPreset>>(menu).enabled,
+              isTrue);
+          tester.state<PopupMenuButtonState<EncomiendasPeriodPreset>>(menu)
+              .showButtonMenu();
+        }
+        await tester.pumpAndSettle();
+        expect(find.text('Rango personalizado'), findsOneWidget);
+        final label = 'Últimos $next días';
+        await tester.tap(mobile
+            ? find.widgetWithText(MenuItemButton, label)
+            : find.widgetWithText(CheckedPopupMenuItem<EncomiendasPeriodPreset>, label));
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.text('Últimos 30 días'), findsOneWidget);
+      expectPeriod(30);
+      await selectPeriod(30, 7);
+      expectPeriod(7);
+      await selectPeriod(7, 90);
+      expectPeriod(90);
+      await selectPeriod(90, 30);
+      expectPeriod(30);
+
+      if (mobile) {
+        final metrics = tester.widget<AdminReportMetrics>(
+            find.byType(AdminReportMetrics));
+        expect(metrics.metrics.map((metric) => metric.value), ['2', '1', '1']);
+      } else {
+        final summary = tester.widget<ExecutiveSummaryStaticCards>(
+            find.byType(ExecutiveSummaryStaticCards));
+        expect(summary.orders.map((row) => row.id),
+            unorderedEquals(['ONCUTOFF', 'ENDOFNOW']));
+      }
+
+      final table = find.byType(EncomiendasOrdersTable);
+      await tester.scrollUntilVisible(table, 160,
+          scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      final orders = tester.widget<EncomiendasOrdersTable>(table).orders;
+      expect(orders.map((row) => row.id),
+          unorderedEquals(['ONCUTOFF', 'ENDOFNOW']));
+      final workbook = Excel.decodeBytes(
+          EncomiendasReportExcelService.buildReportBytes(orders));
+      final ids = workbook.tables['Encomiendas']!.rows
+          .where((row) => row.isNotEmpty)
+          .map((row) => row.first?.value?.toString())
+          .skipWhile((value) => value != 'ID pedido')
+          .skip(1);
+      expect(ids, unorderedEquals(['ONCUTOFF', 'ENDOFNOW']));
+    });
+  }
 
   testWidgets('desktop reports raise independent cards', (tester) async {
     tester.view.devicePixelRatio = 1;
@@ -257,19 +373,6 @@ void main() {
       await tester.pumpAndSettle();
       tester.state<ScrollableState>(reportScroll).position.jumpTo(0);
       await tester.pumpAndSettle();
-      final range = shippingRequests
-          .lastWhere(
-              (request) => request.queryParametersAll.containsKey('created_at'))
-          .queryParametersAll['created_at']!;
-      final from = DateTime.parse(range
-              .singleWhere((value) => value.startsWith('gte.'))
-              .substring(4))
-          .toLocal();
-      final to = DateTime.parse(range
-              .singleWhere((value) => value.startsWith('lte.'))
-              .substring(4))
-          .toLocal();
-      expect(DateTime(to.year, to.month, to.day).difference(from).inDays, 29);
 
       final expandSearch = find.text('Buscar y filtrar por estado');
       final shipmentSearch =

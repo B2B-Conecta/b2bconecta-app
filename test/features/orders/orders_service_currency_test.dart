@@ -136,8 +136,10 @@ void main() {
       final initial = {...requests.first.queryParametersAll}..remove('select');
       final last = {...requests.last.queryParametersAll}..remove('select');
       expect(last, initial);
-      expect(last['created_at'],
-          unorderedEquals([startsWith('gte.'), startsWith('lte.')]));
+      expect(last['created_at'], unorderedEquals([
+        'gte.${DateTime(2026, 11, 1).toUtc().toIso8601String()}',
+        'lt.${DateTime(2026, 12, 1).toUtc().toIso8601String()}',
+      ]));
       expect(last['status'], ['in.("pendiente")']);
       expect(last['importador_id'], ['eq.supplier']);
       expect(last['order'], [startsWith('created_at.desc')]);

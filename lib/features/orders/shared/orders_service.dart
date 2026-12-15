@@ -523,14 +523,10 @@ class OrdersService {
       createdFromLocal.month,
       createdFromLocal.day,
     ).toUtc();
-    final toUtc = DateTime(
+    final endExclusiveUtc = DateTime(
       createdToLocal.year,
       createdToLocal.month,
-      createdToLocal.day,
-      23,
-      59,
-      59,
-      999,
+      createdToLocal.day + 1,
     ).toUtc();
 
     final owner = ownerId?.trim();
@@ -539,7 +535,7 @@ class OrdersService {
           .from('transaction_requests')
           .select(fields)
           .gte('created_at', fromUtc.toIso8601String())
-          .lte('created_at', toUtc.toIso8601String());
+          .lt('created_at', endExclusiveUtc.toIso8601String());
 
       if (statuses != null && statuses.isNotEmpty) {
         query = query.inFilter('status', statuses);

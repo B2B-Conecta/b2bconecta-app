@@ -216,6 +216,50 @@ class AdminService {
         .toList();
   }
 
+  /// Proveedores del listado de catálogos, con su identidad fiscal.
+  static Future<List<ProfileModel>> listCatalogExportSuppliers() async {
+    final rows = await _readCatalogExportPages((afterId, limit) async {
+      var query = SupabaseAccess.client
+          .rpc<PostgrestList>('owner_list_profiles')
+          .eq('role', 'importador')
+          .isFilter('deactivated_at', null);
+      if (afterId != null) query = query.gt('id', afterId);
+      return query
+          .select('id,business_name,rif')
+          .order('id', ascending: true)
+          .limit(limit);
+    });
+    return rows.map(ProfileModel.fromJson).toList();
+  }
+
+  static Future<List<PartModel>> listCatalogExportProducts(
+    String supplierId,
+  ) async {
+    final rows = await _readCatalogExportPages((afterId, limit) async {
+      var query = SupabaseAccess.client.rpc<PostgrestList>(
+        'owner_list_importer_catalog',
+        params: {'p_importador_id': supplierId},
+      );
+      if (afterId != null) query = query.gt('id', afterId);
+      return query.order('id', ascending: true).limit(limit);
+    });
+    return rows.map(PartModel.fromJson).toList();
+  }
+
+  static Future<PostgrestList> _readCatalogExportPages(
+    Future<PostgrestList> Function(String? afterId, int limit) fetchPage,
+  ) async {
+    const pageSize = 500;
+    final rows = <PostgrestMap>[];
+    String? afterId;
+    while (true) {
+      final page = await fetchPage(afterId, pageSize);
+      rows.addAll(page);
+      if (page.length < pageSize) return rows;
+      afterId = page.last['id'] as String;
+    }
+  }
+
   static Future<int> ownerSetImporterProductsActive({
     required List<String> productIds,
     required bool isActive,

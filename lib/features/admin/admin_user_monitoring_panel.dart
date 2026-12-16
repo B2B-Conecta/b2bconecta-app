@@ -1,6 +1,6 @@
 import 'dart:async' show Timer, unawaited;
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:motolink_pro_app/core/widgets/admin_copy_notice.dart';
@@ -9,6 +9,8 @@ import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 
 import 'activity_metrics_grid.dart';
 import 'admin_catalog_coverage.dart';
+import 'admin_catalog_excel.dart';
+import 'admin_service.dart';
 import 'admin_user_presence_section.dart';
 import 'user_presence.dart';
 import 'admin_published_catalogs_section.dart';
@@ -22,6 +24,7 @@ import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/layout/b2b_data_table_shell.dart';
 import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
+import 'package:motolink_pro_app/core/utils/excel_file_export.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_header_search.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'admin_mobile_reports_widgets.dart';
@@ -40,6 +43,7 @@ class AdminUserMonitoringPanel extends StatefulWidget {
     super.key,
     this.loadRows,
     this.loadCatalogCoverage,
+    this.loadCatalogExport,
     this.loadPresence,
     this.presenceRequest = 0,
     this.showCatalogCoverage = true,
@@ -65,6 +69,7 @@ class AdminUserMonitoringPanel extends StatefulWidget {
     required String period,
   })? loadRows;
   final Future<AdminCatalogCoverage> Function()? loadCatalogCoverage;
+  final Future<List<AdminCatalog>> Function()? loadCatalogExport;
   final Future<List<AdminUserPresenceRow>> Function()? loadPresence;
 
   @override
@@ -85,6 +90,7 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
   ActivityMetricFocus _metricFocus = ActivityMetricFocus.none;
   AdminCatalogCoverage? _coverage;
   bool _coverageLoading = true;
+  bool _exportingCatalogs = false;
   bool _showingCatalogs = false;
   bool _presenceOpen = false;
   _CatalogListFilter _catalogFilter = _CatalogListFilter.todos;
@@ -303,6 +309,73 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
       publishedOwnerIds: results[1] as Set<String>,
     );
   }
+
+  Future<List<AdminCatalog>> _loadCatalogExport() async {
+    final suppliers = await AdminService.listCatalogExportSuppliers();
+    final catalogs = <AdminCatalog>[];
+    for (final supplier in suppliers) {
+      if (!mounted) break;
+      final name = supplier.businessName?.trim() ?? '';
+      final rif = supplier.rif?.trim() ?? '';
+      catalogs.add((
+        supplierId: supplier.id,
+        businessName: name.isEmpty ? 'Proveedor sin nombre' : name,
+        rif: rif.isEmpty ? 'Sin RIF' : rif,
+        products: await AdminService.listCatalogExportProducts(supplier.id),
+      ));
+    }
+    return catalogs;
+  }
+
+  Future<void> _exportCatalogs() async {
+    if (_exportingCatalogs) return;
+    setState(() => _exportingCatalogs = true);
+    try {
+      final catalogs = await (widget.loadCatalogExport ?? _loadCatalogExport)();
+      if (!mounted) return;
+      if (catalogs.isEmpty) {
+        _catalogExportNotice('No hay proveedores para exportar.');
+        return;
+      }
+      final bytes = await compute(buildAdminCatalogExcel, catalogs);
+      if (!mounted) return;
+      final result = await saveExcelForExport(
+        name: 'b2bconecta_catalogos_proveedores',
+        bytes: bytes,
+      );
+      if (!mounted) return;
+      final count = catalogs.length;
+      _catalogExportNotice(result == ExcelExportResult.cancelled
+          ? 'Descarga de catálogos cancelada.'
+          : excelExportSavedMessage(
+              'Excel exportado con $count ${count == 1 ? 'proveedor' : 'proveedores'}.',
+            ));
+    } catch (error) {
+      debugPrint('Error al exportar catálogos: $error');
+      if (mounted) {
+        _catalogExportNotice('No se pudo exportar el Excel. Intenta de nuevo.');
+      }
+    } finally {
+      if (mounted) setState(() => _exportingCatalogs = false);
+    }
+  }
+
+  void _catalogExportNotice(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
+  }
+
+  Widget _catalogExportButton() => OutlinedButton.icon(
+        onPressed: _exportingCatalogs ? null : _exportCatalogs,
+        icon: _exportingCatalogs
+            ? const SizedBox.square(
+                dimension: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const LucideIcon(LucideGlyph.download, size: 17),
+        label: Text(_exportingCatalogs ? 'Exportando…' : 'Exportar catálogos'),
+      );
 
   void _setPeriod(_ActivityPeriod period) {
     if (_period == period) return;
@@ -675,6 +748,8 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
                 padding: EdgeInsets.fromLTRB(
                     12, 10, 12, MediaQuery.paddingOf(context).bottom + 14),
                 children: [
+                  _catalogExportButton(),
+                  const SizedBox(height: 8),
                   AdminMobileChips(
                     options: {
                       _CatalogListFilter.todos: 'Todos',
@@ -1085,6 +1160,7 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
                       ),
                     ),
                   ),
+                  _catalogExportButton(),
                 ],
               ),
             ),

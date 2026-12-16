@@ -149,6 +149,7 @@ void main() {
       await tester.tap(catalogs);
       await tester.pumpAndSettle();
       expect(catalogs, findsOneWidget);
+      expect(find.text('Exportar catálogos').hitTestable(), findsOneWidget);
       expect(find.text('Delta'), findsOneWidget);
       await tester.tap(find.text('Todos'));
       await tester.pumpAndSettle();

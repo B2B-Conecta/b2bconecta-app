@@ -7,6 +7,7 @@ import 'aliado_pending_review_screen.dart';
 import 'package:motolink_pro_app/app/main_shell.dart';
 import 'package:motolink_pro_app/features/catalog/product_share_host.dart';
 import 'profile_setup_screen.dart';
+import 'legal_acceptance_section.dart';
 import 'account_locked_screen.dart';
 import 'package:motolink_pro_app/core/data/jwt_clock_skew.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
@@ -32,6 +33,9 @@ class ProfileGate extends StatefulWidget {
 class _ProfileGateState extends State<ProfileGate> {
   late Future<ProfileModel?> _profileFuture;
   ProfileModel? _lastProfile;
+  bool _termsChecked = false;
+  bool _savingTerms = false;
+  bool _termsSaveFailed = false;
 
   @override
   void initState() {
@@ -62,6 +66,22 @@ class _ProfileGateState extends State<ProfileGate> {
     setState(() {
       _profileFuture = _loadProfile();
     });
+  }
+
+  Future<void> _acceptCurrentTerms() async {
+    if (!_termsChecked || _savingTerms) return;
+    setState(() {
+      _savingTerms = true;
+      _termsSaveFailed = false;
+    });
+    try {
+      await SupabaseService.acceptTerms(version: TermsConfig.currentVersion);
+      if (mounted) _reloadProfile();
+    } catch (_) {
+      if (mounted) setState(() => _termsSaveFailed = true);
+    } finally {
+      if (mounted) setState(() => _savingTerms = false);
+    }
   }
 
   void _maybeTrackCompleteRegistration(ProfileModel? profile) {
@@ -157,6 +177,44 @@ class _ProfileGateState extends State<ProfileGate> {
         }
 
         if (profile.requiresTermsAcceptance && !profile.hasAcceptedCurrentTerms) {
+          if (profile.hasActiveAccountAccess) {
+            return _gateScaffold(
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('Términos y privacidad',
+                          style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(height: 16),
+                      LegalAcceptanceSection(
+                        accepted: _termsChecked,
+                        onAcceptedChanged: (value) {
+                          if (!_savingTerms) {
+                            setState(() => _termsChecked = value);
+                          }
+                        },
+                        pendingMessage: 'Pulsa Continuar para registrar tu aceptación.',
+                      ),
+                      if (_termsSaveFailed)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 12),
+                          child: Text('No se pudo registrar la aceptación. Intenta de nuevo.'),
+                        ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: _termsChecked && !_savingTerms
+                            ? _acceptCurrentTerms
+                            : null,
+                        child: Text(_savingTerms ? 'Guardando…' : 'Continuar'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          }
           return ProfileSetupScreen(
             initial: profile,
             onProfileComplete: _reloadProfile,

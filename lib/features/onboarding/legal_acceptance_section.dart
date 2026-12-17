@@ -15,6 +15,7 @@ class LegalAcceptanceSection extends StatelessWidget {
     required this.accepted,
     required this.onAcceptedChanged,
     this.locked = false,
+    this.pendingMessage = 'Marcado. Se registrará al guardar el perfil.',
   });
 
   /// Marcada en UI (local y/o persistida).
@@ -24,6 +25,7 @@ class LegalAcceptanceSection extends StatelessWidget {
   final bool locked;
 
   final ValueChanged<bool> onAcceptedChanged;
+  final String pendingMessage;
 
   Future<void> _showLegalSheet(
     BuildContext context, {
@@ -173,7 +175,7 @@ class LegalAcceptanceSection extends StatelessWidget {
                   ] else if (accepted) ...[
                     const SizedBox(height: 4),
                     Text(
-                      'Marcado. Se registrará al guardar el perfil.',
+                      pendingMessage,
                       style: TextStyle(
                         fontSize: 11.5,
                         height: 1.3,

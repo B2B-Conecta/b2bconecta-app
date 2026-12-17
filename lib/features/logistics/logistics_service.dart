@@ -14,6 +14,15 @@ import 'package:motolink_pro_app/features/orders/shared/transaction_request_stat
 class LogisticsService {
   LogisticsService._();
 
+  /// Cuando Administración gestiona logística de un proveedor (pantalla abierta).
+  static String? managedImportadorId;
+
+  static String? get _scopedImportadorId {
+    final id = managedImportadorId?.trim();
+    if (id == null || id.isEmpty) return null;
+    return id;
+  }
+
   static List<ImporterCarrierModel> _mapImporterCarriers(dynamic response) {
     final list = response as List<dynamic>? ?? [];
     return list
@@ -26,6 +35,14 @@ class LogisticsService {
   }
 
   static Future<List<ImporterCarrierModel>> listMyImporterCarriers() async {
+    final scoped = _scopedImportadorId;
+    if (scoped != null) {
+      final response = await SupabaseAccess.client.rpc(
+        'admin_list_importer_carriers',
+        params: {'p_importador_id': scoped},
+      );
+      return _mapImporterCarriers(response);
+    }
     final response =
         await SupabaseAccess.client.rpc('list_my_importer_carriers');
     return _mapImporterCarriers(response);
@@ -69,6 +86,15 @@ class LogisticsService {
     return _mapImporterCarriers(response);
   }
 
+  static Future<List<ImporterCarrierModel>>
+      adminListImporterCarriersForPedido(String requestId) async {
+    final response = await SupabaseAccess.client.rpc(
+      'admin_list_importer_carriers_for_pedido',
+      params: {'p_request_id': requestId.trim()},
+    );
+    return _mapImporterCarriers(response);
+  }
+
   static Future<void> aliadoSelectCarrierForPedido({
     required String requestId,
     required String carrierId,
@@ -97,8 +123,13 @@ class LogisticsService {
 
   static Future<List<ImporterPickupLocationModel>>
       listMyImporterPickupLocations() async {
-    final response =
-        await SupabaseAccess.client.rpc('list_importer_pickup_locations');
+    final scoped = _scopedImportadorId;
+    final response = scoped != null
+        ? await SupabaseAccess.client.rpc(
+            'admin_list_importer_pickup_locations',
+            params: {'p_importador_id': scoped},
+          )
+        : await SupabaseAccess.client.rpc('list_importer_pickup_locations');
     final list = response as List<dynamic>? ?? const [];
     return list
         .map(
@@ -124,9 +155,13 @@ class LogisticsService {
     bool isDefault = false,
     int sortOrder = 0,
   }) async {
+    final scoped = _scopedImportadorId;
     final res = await SupabaseAccess.client.rpc(
-      'upsert_importer_pickup_location',
+      scoped != null
+          ? 'admin_upsert_importer_pickup_location'
+          : 'upsert_importer_pickup_location',
       params: <String, dynamic>{
+        if (scoped != null) 'p_importador_id': scoped,
         'p_id': id,
         'p_label': label.trim(),
         'p_estado': estado?.trim(),
@@ -149,9 +184,13 @@ class LogisticsService {
     required String mode,
     String? pickupLocationId,
   }) async {
+    final scoped = _scopedImportadorId;
     await SupabaseAccess.client.rpc(
-      'set_importer_default_pickup_preferences',
+      scoped != null
+          ? 'admin_set_importer_default_pickup_preferences'
+          : 'set_importer_default_pickup_preferences',
       params: <String, dynamic>{
+        if (scoped != null) 'p_importador_id': scoped,
         'p_mode': mode,
         'p_pickup_location_id': pickupLocationId,
       },
@@ -399,9 +438,11 @@ class LogisticsService {
     String? notes,
     int sortOrder = 0,
   }) async {
+    final scoped = _scopedImportadorId;
     final res = await SupabaseAccess.client.rpc(
-      'create_importer_carrier',
+      scoped != null ? 'admin_create_importer_carrier' : 'create_importer_carrier',
       params: <String, dynamic>{
+        if (scoped != null) 'p_importador_id': scoped,
         'p_company_name': companyName,
         'p_contact_phone': contactPhone,
         'p_contact_name': contactName,
@@ -458,9 +499,11 @@ class LogisticsService {
     bool isActive = true,
     int sortOrder = 0,
   }) async {
+    final scoped = _scopedImportadorId;
     await SupabaseAccess.client.rpc(
-      'update_importer_carrier',
+      scoped != null ? 'admin_update_importer_carrier' : 'update_importer_carrier',
       params: <String, dynamic>{
+        if (scoped != null) 'p_importador_id': scoped,
         'p_carrier_id': carrierId,
         'p_company_name': companyName,
         'p_contact_phone': contactPhone,
@@ -492,18 +535,28 @@ class LogisticsService {
   }
 
   static Future<void> deleteImporterCarrier(String carrierId) async {
+    final scoped = _scopedImportadorId;
     await SupabaseAccess.client.rpc(
-      'delete_importer_carrier',
-      params: {'p_carrier_id': carrierId.trim()},
+      scoped != null ? 'admin_delete_importer_carrier' : 'delete_importer_carrier',
+      params: {
+        if (scoped != null) 'p_importador_id': scoped,
+        'p_carrier_id': carrierId.trim(),
+      },
     );
   }
 
   static Future<List<ImporterCarrierDriverModel>> listImporterCarrierDrivers(
     String carrierId,
   ) async {
+    final scoped = _scopedImportadorId;
     final response = await SupabaseAccess.client.rpc(
-      'list_importer_carrier_drivers',
-      params: {'p_carrier_id': carrierId.trim()},
+      scoped != null
+          ? 'admin_list_importer_carrier_drivers'
+          : 'list_importer_carrier_drivers',
+      params: {
+        if (scoped != null) 'p_importador_id': scoped,
+        'p_carrier_id': carrierId.trim(),
+      },
     );
     final list = response as List<dynamic>? ?? [];
     return list
@@ -523,9 +576,13 @@ class LogisticsService {
     String? notes,
     int sortOrder = 0,
   }) async {
+    final scoped = _scopedImportadorId;
     final res = await SupabaseAccess.client.rpc(
-      'create_importer_carrier_driver',
+      scoped != null
+          ? 'admin_create_importer_carrier_driver'
+          : 'create_importer_carrier_driver',
       params: <String, dynamic>{
+        if (scoped != null) 'p_importador_id': scoped,
         'p_carrier_id': carrierId,
         'p_driver_name': driverName,
         'p_contact_phone': contactPhone,
@@ -546,9 +603,13 @@ class LogisticsService {
     bool isActive = true,
     int sortOrder = 0,
   }) async {
+    final scoped = _scopedImportadorId;
     await SupabaseAccess.client.rpc(
-      'update_importer_carrier_driver',
+      scoped != null
+          ? 'admin_update_importer_carrier_driver'
+          : 'update_importer_carrier_driver',
       params: <String, dynamic>{
+        if (scoped != null) 'p_importador_id': scoped,
         'p_driver_id': driverId,
         'p_driver_name': driverName,
         'p_contact_phone': contactPhone,
@@ -561,9 +622,15 @@ class LogisticsService {
   }
 
   static Future<void> deleteImporterCarrierDriver(String driverId) async {
+    final scoped = _scopedImportadorId;
     await SupabaseAccess.client.rpc(
-      'delete_importer_carrier_driver',
-      params: {'p_driver_id': driverId.trim()},
+      scoped != null
+          ? 'admin_delete_importer_carrier_driver'
+          : 'delete_importer_carrier_driver',
+      params: {
+        if (scoped != null) 'p_importador_id': scoped,
+        'p_driver_id': driverId.trim(),
+      },
     );
   }
 
@@ -573,9 +640,13 @@ class LogisticsService {
     required bool gratisTodos,
     required List<String> gratisEstados,
   }) async {
+    final scoped = _scopedImportadorId;
     await SupabaseAccess.client.rpc(
-      'importador_set_envio_politica_web',
+      scoped != null
+          ? 'admin_set_envio_politica_web'
+          : 'importador_set_envio_politica_web',
       params: <String, dynamic>{
+        if (scoped != null) 'p_importador_id': scoped,
         'p_tipo': tipo,
         'p_monto_minimo': montoMinimo,
         'p_gratis_todos': gratisTodos,
@@ -589,6 +660,16 @@ class LogisticsService {
     double? montoMinimo,
     required List<String> transportistas,
   }) async {
+    final scoped = _scopedImportadorId;
+    if (scoped != null) {
+      await importadorSetEnvioPoliticaWeb(
+        tipo: tipo,
+        montoMinimo: montoMinimo,
+        gratisTodos: false,
+        gratisEstados: const [],
+      );
+      return;
+    }
     await SupabaseAccess.client.rpc(
       'importador_set_envio_politica',
       params: <String, dynamic>{

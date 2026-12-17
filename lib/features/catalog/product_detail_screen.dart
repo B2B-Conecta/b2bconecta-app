@@ -11,6 +11,7 @@ import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/cart/cart_screen.dart';
 import 'package:motolink_pro_app/features/cart/cart_product_actions.dart';
 import 'package:motolink_pro_app/features/cart/cart_service.dart';
+import 'package:motolink_pro_app/features/cart/product_line_order_qty.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -168,28 +169,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   Future<void> _askAboutProduct() async {
     if (!_canAskAboutProduct) return;
-    final owner = part.ownerId!.trim();
     try {
-      final threadId = await StoreSupplierChatService.openOrCreate(
-        importadorId: owner,
-      );
-      if (!mounted) return;
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) => StoreSupplierChatScreen(
-            threadId: threadId,
-            aboutProduct: StoreSupplierProductContext(
-              id: part.id,
-              name: part.nombre,
-              sku: part.sku,
-            ),
-          ),
+      await openB2bCatalogConsultation(
+        context,
+        warehouseLabel: part.displaySupplierName,
+        aboutProduct: StoreSupplierProductContext(
+          id: part.id,
+          name: part.nombre,
+          sku: part.sku,
         ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo abrir la pregunta: $e')),
+        SnackBar(content: Text('No se pudo abrir la consulta: $e')),
       );
     }
   }
@@ -523,17 +516,25 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (part.stockForSale < 1)
+        if (part.isOutOfStock)
           _AlertBanner(
-            text: 'Sin stock disponible',
-            color: AppColors.textSecondary,
-            background: AppColors.surfaceTinted,
-            border: AppColors.borderSubtle,
+            text: 'Stock agotado',
+            color: B2BThemeExtension.of(context).textSecondary,
+            background: B2BThemeExtension.of(context).surfaceSubtle,
+            border: B2BThemeExtension.of(context).borderSubtle,
           )
-        else if (part.stockForSale < part.minOrderQtyEffective)
+        else if (part.isLowStock)
           _AlertBanner(
-            text:
-                'Stock insuficiente para el mínimo de pedido (${part.minOrderQtyLabelEs}).',
+            text: 'Bajo stock · quedan ${part.stockForSale} unidades',
+            color: B2BThemeExtension.of(context).warningFg,
+            background: B2BThemeExtension.of(context).warningBg,
+            border:
+                B2BThemeExtension.of(context).warningFg.withOpacity(0.28),
+          ),
+        if (!part.isOutOfStock &&
+            ProductLineOrderQty.underSkuMinimumHint(part) != null)
+          _AlertBanner(
+            text: ProductLineOrderQty.underSkuMinimumHint(part)!,
             color: warning,
             background:
                 Color.alphaBlend(warning.withOpacity(0.08), AppColors.card),
@@ -622,7 +623,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildActionAlerts(),
-            if (part.stockForSale < part.minOrderQtyEffective ||
+            if (part.isOutOfStock ||
+                part.isLowStock ||
+                ProductLineOrderQty.underSkuMinimumHint(part) != null ||
                 _pedidosSuspendidosMorosidad)
               const SizedBox(height: 8),
             _buildActionButtons(compact: true),
@@ -641,7 +644,16 @@ class _RetailerSupplierMinimumNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    final defined = part.hasOwnerMinOrderAmount;
+    final amountDefined = part.hasOwnerMinOrderAmount;
+    final units = part.ownerMinOrderUnits;
+    final unitsDefined = units != null && units >= 1;
+    final defined = amountDefined || unitsDefined;
+    final message = [
+      if (unitsDefined)
+        'Mínimo de $units unidades por pedido (puedes combinar productos).',
+      if (amountDefined) '${part.ownerMinOrderAmountLabelEs} para pedir a este proveedor.',
+      if (!defined) 'Este proveedor aún no definió un monto mínimo.',
+    ].join(' ');
     return DecoratedBox(
       decoration: BoxDecoration(
         color: defined ? theme.successBg : theme.surfaceSubtle,
@@ -654,9 +666,7 @@ class _RetailerSupplierMinimumNotice extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Text(
-          defined
-              ? '${part.ownerMinOrderAmountLabelEs} para pedir a este proveedor.'
-              : 'Este proveedor aún no definió un monto mínimo.',
+          message,
           style: TextStyle(
             fontSize: 13,
             height: 1.35,

@@ -1,6 +1,8 @@
 import 'package:motolink_pro_app/features/direct_admin/direct_admin_chat.dart';
 import 'package:motolink_pro_app/features/catalog/store_supplier_chat.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_hub_section.dart';
+import 'package:motolink_pro_app/core/notifications/order_notification_section.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_chat_thread.dart';
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 
@@ -10,14 +12,33 @@ void navigateFromNotificationPayload({
   required String type,
   String? relatedId,
   String? title,
+  String? channelAudience,
 }) {
-  MainShellTabController.setPendingOpenOrderChat(false);
-  MainShellTabController.setPendingNotificationRelatedId(relatedId);
-  MainShellTabController.setPendingNotificationType(type);
   final t0 = type.trim();
+  final targetSection = orderNotificationSectionFor(
+    homeRole: homeRole,
+    type: t0,
+    title: title,
+  );
+  MainShellTabController.setPendingOpenOrderChat(false);
+  MainShellTabController.setPendingOpenImporterPagoRevision(false);
+  MainShellTabController.setPendingNotificationRelatedId(relatedId);
+  MainShellTabController.setPendingNotificationType(t0);
+  MainShellTabController.setPendingNotificationSection(targetSection);
+  MainShellTabController.setPendingNotificationChannelAudience(channelAudience);
 
   if (t0 == 'admin_directo') {
-    openDirectNotification((relatedId ?? '').trim());
+    final threadId = (relatedId ?? '').trim();
+    if (homeRole == AppHomeRole.administrador && threadId.isNotEmpty) {
+      MainShellTabController.openMessagesInboxWithTarget(
+        OrderChatLaunchTarget(
+          adminAudience: channelAudience,
+          directThreadId: threadId,
+        ),
+      );
+      return;
+    }
+    openDirectNotification(threadId);
     return;
   }
   if (t0 == 'soporte') {
@@ -102,13 +123,32 @@ void navigateFromNotificationPayload({
     final raw = (relatedId ?? '').trim();
     if (raw.startsWith('pedido:')) {
       final orderId = raw.substring('pedido:'.length).trim();
+      if (homeRole == AppHomeRole.administrador && orderId.isNotEmpty) {
+        MainShellTabController.openMessagesInboxWithTarget(
+          OrderChatLaunchTarget(
+            adminAudience: channelAudience,
+            orderRequestId: orderId,
+          ),
+        );
+        return;
+      }
       MainShellTabController.setPendingNotificationRelatedId(orderId);
       MainShellTabController.setPendingOpenOrderChat(true);
       MainShellTabController.navigateToPedidosForNotification();
       return;
     }
     if (raw.startsWith('directo:')) {
-      openDirectNotification(raw.substring('directo:'.length).trim());
+      final threadId = raw.substring('directo:'.length).trim();
+      if (homeRole == AppHomeRole.administrador && threadId.isNotEmpty) {
+        MainShellTabController.openMessagesInboxWithTarget(
+          OrderChatLaunchTarget(
+            adminAudience: channelAudience,
+            directThreadId: threadId,
+          ),
+        );
+        return;
+      }
+      openDirectNotification(threadId);
       return;
     }
     if (raw.startsWith('consulta:')) {
@@ -137,23 +177,83 @@ void navigateFromNotificationPayload({
         MainShellTabController.navigateToPedidosForNotification();
         return;
       case AppHomeRole.administrador:
+        final reqId = (relatedId ?? '').trim();
+        if (reqId.isNotEmpty) {
+          MainShellTabController.openMessagesInboxWithTarget(
+            OrderChatLaunchTarget(
+              adminAudience: channelAudience,
+              orderRequestId: reqId,
+            ),
+          );
+          return;
+        }
         MainShellTabController.navigateToAdminActivosForNotification();
         return;
     }
   }
-  if (t0 == 'comision') {
-    MainShellTabController.setPendingCommissionSettlementId(relatedId);
+  if (t0 == 'comision' || t0.startsWith('comision_')) {
+    // Módulo Comisiones retirado de la UI: rutas antiguas → Pedidos.
     switch (homeRole) {
       case AppHomeRole.administrador:
-        MainShellTabController.navigateToAdminComisionesForNotification();
+        MainShellTabController.navigateToAdminActivosForNotification();
         return;
       case AppHomeRole.importador:
-        MainShellTabController
-            .navigateToImporterCommissionSettlementsForNotification();
+        MainShellTabController.navigateToPedidosForNotification();
         return;
       case AppHomeRole.aliado:
         return;
     }
+  }
+  if (t0 == 'reserva_propuesta') {
+    switch (homeRole) {
+      case AppHomeRole.importador:
+        MainShellTabController.navigateToPedidosForNotification();
+        return;
+      case AppHomeRole.administrador:
+        MainShellTabController.navigateToAdminActivosForNotification();
+        return;
+      case AppHomeRole.aliado:
+        return;
+    }
+  }
+  if (t0 == 'reserva_respuesta' ||
+      t0 == 'factura_proveedor_recibida' ||
+      t0 == 'pago_proveedor_confirmado') {
+    if (homeRole == AppHomeRole.administrador) {
+      MainShellTabController.navigateToAdminActivosForNotification();
+      return;
+    }
+  }
+  if (t0 == 'factura_proveedor_revisada') {
+    switch (homeRole) {
+      case AppHomeRole.importador:
+        MainShellTabController.setPendingOpenImporterPagoRevision(true);
+        MainShellTabController.navigateToPedidosForNotification();
+        return;
+      case AppHomeRole.administrador:
+        MainShellTabController.navigateToAdminActivosForNotification();
+        return;
+      case AppHomeRole.aliado:
+        return;
+    }
+  }
+  if (t0 == 'pago_proveedor_revision') {
+    switch (homeRole) {
+      case AppHomeRole.importador:
+        MainShellTabController.setPendingOpenImporterPagoRevision(true);
+        MainShellTabController.navigateToPedidosForNotification();
+        return;
+      case AppHomeRole.administrador:
+        MainShellTabController.navigateToAdminActivosForNotification();
+        return;
+      case AppHomeRole.aliado:
+        return;
+    }
+  }
+  if (t0 == 'pago_proveedor_diferencia' &&
+      homeRole == AppHomeRole.administrador) {
+    MainShellTabController.navigateToAdminActivosForNotification();
+    return;
   }
   if (t0 == 'catalogo' && homeRole == AppHomeRole.aliado) {
     MainShellTabController.navigateToAliadoCatalog();
@@ -194,13 +294,21 @@ void navigateFromNotificationPayload({
         return;
     }
   }
+  if (t0 == 'incidencia_pedido') {
+    switch (homeRole) {
+      case AppHomeRole.administrador:
+        MainShellTabController.navigateToAdminActivosForNotification();
+        return;
+      case AppHomeRole.aliado:
+      case AppHomeRole.importador:
+        MainShellTabController.navigateToPedidosForNotification();
+        return;
+    }
+  }
   if (t0 == 'envio') {
     switch (homeRole) {
       case AppHomeRole.aliado:
-        MainShellTabController.navigateToPedidosForNotification();
-        return;
       case AppHomeRole.importador:
-        MainShellTabController.setImporterPedidosPreferNuevosFilter(true);
         MainShellTabController.navigateToPedidosForNotification();
         return;
       case AppHomeRole.administrador:
@@ -215,21 +323,18 @@ void navigateFromNotificationPayload({
         MainShellTabController.navigateToPedidosForNotification();
         return;
       case AppHomeRole.administrador:
-        MainShellTabController.navigateToAdminPedidosPendingConfirmation();
+        MainShellTabController.navigateToAdminActivosForNotification();
         return;
     }
   }
   if (t0 == 'pago') {
     switch (homeRole) {
       case AppHomeRole.aliado:
-        MainShellTabController.navigateToPedidosForNotification();
-        return;
       case AppHomeRole.importador:
-        MainShellTabController.setImporterPedidosPreferEnProcesoFilter();
         MainShellTabController.navigateToPedidosForNotification();
         return;
       case AppHomeRole.administrador:
-        MainShellTabController.navigateToAdminPedidosPendingConfirmation();
+        MainShellTabController.navigateToAdminActivosForNotification();
         return;
     }
   }
@@ -239,7 +344,7 @@ void navigateFromNotificationPayload({
       (title?.trim() == 'Nueva solicitud por validar');
   if (homeRole == AppHomeRole.administrador &&
       (t0 == 'validacion' || legacyOrderAsActive)) {
-    MainShellTabController.navigateToAdminPedidosPendingConfirmation();
+    MainShellTabController.navigateToAdminActivosForNotification();
     return;
   }
 

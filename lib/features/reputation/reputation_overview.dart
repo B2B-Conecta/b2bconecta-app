@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/layout/equal_height_card_row.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/features/onboarding/importer_web_induction.dart';
@@ -16,6 +17,7 @@ import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'order_rating_form.dart';
 import 'rating_dimension_summary.dart';
 import 'rating_dimension_stat_model.dart';
+import 'rating_privacy_copy.dart';
 import 'rating_questionnaire_model.dart';
 import 'reputation_weekly_snapshot_model.dart';
 
@@ -106,7 +108,7 @@ class _ReputationOverviewState extends State<ReputationOverview> {
         reviews: [
           for (final rating in ratings)
             (
-              author: rating.aliadoLabel,
+              author: RatingPrivacyCopy.anonymousAuthorLabel,
               comment: rating.comment,
               stars: rating.overallStars,
               date: rating.submittedAt,
@@ -126,7 +128,7 @@ class _ReputationOverviewState extends State<ReputationOverview> {
       reviews: [
         for (final rating in ratings)
           (
-            author: rating.importerLabel,
+            author: RatingPrivacyCopy.anonymousAuthorLabel,
             comment: rating.comment,
             stars: rating.overallStars,
             date: rating.submittedAt,
@@ -567,8 +569,7 @@ class _ReputationOverviewState extends State<ReputationOverview> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           if (wide)
-                            Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                            EqualHeightCardRow(
                                 children: [
                                   Expanded(flex: 3, child: _criteria(snapshot)),
                                   const SizedBox(width: 14),

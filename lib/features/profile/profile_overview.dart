@@ -6,9 +6,7 @@ import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
-import 'package:motolink_pro_app/features/commissions/importer_commission_settlements_section.dart';
 import 'package:motolink_pro_app/features/kyc/authorization_status_section.dart';
-import 'package:motolink_pro_app/features/logistics/importer_carriers_screen.dart';
 import 'package:motolink_pro_app/features/onboarding/importer_web_induction.dart';
 import 'package:motolink_pro_app/features/onboarding/retailer_induction.dart';
 
@@ -16,6 +14,7 @@ import 'account_profile_section.dart';
 import 'account_settings_screen.dart';
 import 'importer_commercial_settings.dart';
 import 'profile_model.dart';
+import 'profile_appearance_tile.dart';
 
 /// Portada de las cuentas habilitadas, con el perfil de cuenta editable.
 class ProfileOverview extends StatelessWidget {
@@ -173,11 +172,6 @@ class ProfileOverview extends StatelessWidget {
       );
     }
 
-    final showShortcuts = !accountActionsInShell ||
-        profile.isImportador ||
-        profile.isAliado ||
-        support != null;
-
     Widget shortcutsCard() {
       return _surface(
         context,
@@ -206,26 +200,12 @@ class ProfileOverview extends StatelessWidget {
                 ),
               ),
             ],
+            ProfileAppearanceTile(
+              rowBuilder: (icon, label, onTap) =>
+                  _entry(context, icon, 'Apariencia', label, onTap, lucide: true),
+            ),
             if (profile.isImportador) ...[
               _commercialEntry(context),
-              ImporterTourAnchor(
-                target: ImporterTourTarget.shippingSettings,
-                child: _entry(
-                  context,
-                  LucideGlyph.truck,
-                  'Envíos y retiro',
-                  'Transportistas, puntos de retiro y política de envío',
-                  () async {
-                    await Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const ImporterCarriersScreen(),
-                      ),
-                    );
-                    if (context.mounted) onChanged?.call();
-                  },
-                  lucide: true,
-                ),
-              ),
             ],
             if (profile.isAliado) ...[
               _entry(
@@ -280,9 +260,6 @@ class ProfileOverview extends StatelessWidget {
         ],
         LayoutBuilder(
           builder: (context, constraints) {
-            if (!showShortcuts) {
-              return businessCard();
-            }
             final twoCol = constraints.maxWidth >= _twoColMin;
             if (!twoCol) {
               return Column(
@@ -322,10 +299,6 @@ class ProfileOverview extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           documents!,
-        ],
-        if (profile.isImportador) ...[
-          const SizedBox(height: 16),
-          const ImporterCommissionSettlementsSection(grouped: true),
         ],
         if (!accountActionsInShell && support != null) ...[
           const SizedBox(height: 16),

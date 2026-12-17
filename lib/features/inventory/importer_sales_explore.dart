@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/layout/equal_height_card_row.dart';
 import 'package:motolink_pro_app/core/layout/modal_panel_title.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'importer_sales_product_sheet.dart';
@@ -110,7 +111,7 @@ class _SalesMetricSheet extends StatelessWidget {
             onClose: () => Navigator.maybePop(context),
           ),
           const SizedBox(height: 4),
-          Row(
+          _salesFacts(context,
             children: [
               for (var i = 0; i < spec.stats.length; i++) ...[
                 if (i > 0) const SizedBox(width: 8),
@@ -320,7 +321,7 @@ class _SalesSkuSheet extends StatelessWidget {
             onClose: () => Navigator.maybePop(context),
           ),
           const SizedBox(height: 4),
-          Row(
+          _salesFacts(context,
             children: [
               Expanded(
                 child: _FactChip(
@@ -462,6 +463,11 @@ class _SheetAction {
   final IconData icon;
   final void Function(BuildContext context) onPressed;
 }
+
+Widget _salesFacts(BuildContext context, {required List<Widget> children}) =>
+    MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu
+        ? EqualHeightCardRow(children: children)
+        : Row(children: children);
 
 class _FactChip extends StatelessWidget {
   const _FactChip({required this.label, required this.value});

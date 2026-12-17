@@ -5,7 +5,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:motolink_pro_app/features/logistics/importer_carriers_screen.dart';
 import 'package:flutter/rendering.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
@@ -36,14 +35,13 @@ enum ImporterTourTarget {
   profileAlerts,
   profileData,
   commercialSettings,
-  shippingSettings,
   navProfile,
 }
 
 /// Bienvenida del mayorista y guías de escritorio por sección.
 abstract final class ImporterWebInduction {
   static String _key(String profileId) =>
-      'importer_web_induction_v5_${profileId.trim()}';
+      'importer_web_induction_v6_${profileId.trim()}';
 
   static String _firstOrderKey(String profileId) =>
       'importer_web_first_order_v2_${profileId.trim()}';
@@ -65,8 +63,8 @@ abstract final class ImporterWebInduction {
   static int? get profileSubTab {
     if (!_tour.active || _tour._script != _TourScript.welcome) return null;
     return switch (_tour.index) {
-      6 || 7 || 8 => 0,
-      9 => 1,
+      6 || 7 => 0,
+      8 => 1,
       _ => null,
     };
   }
@@ -296,7 +294,13 @@ class ImporterWebTourLayer extends StatelessWidget {
           },
           child: Stack(
             children: [
-              child!,
+              ExcludeFocus(
+                excluding: showOverlay &&
+                    tour.step.targets.contains(
+                      ImporterTourTarget.inventoryAvailability,
+                    ),
+                child: child!,
+              ),
               if (showOverlay)
                 Positioned.fill(
                   child: _ImporterTourOverlay(viewToken: viewToken),
@@ -348,19 +352,19 @@ class _ImporterTourController extends ChangeNotifier {
         ImporterTourTarget.navHome,
       ],
       body:
-          'En Inicio está lo urgente: pedidos por confirmar, comisiones por pagar '
+          'En Inicio está lo urgente: pedidos por confirmar '
           'y la salud del inventario. Toca una tarjeta para abrir esa sección.',
     ),
     _TourStep(
       title: 'Disponibilidad del producto',
+      advanceOnTarget: false,
       targets: [
         ImporterTourTarget.inventoryAvailability,
         ImporterTourTarget.inventoryTools,
         ImporterTourTarget.navInventory,
       ],
-      body:
-          'Toca el interruptor Publicado o Pausado para decidir si la tienda ve ese producto. '
-          'Si todavía no hay productos, abre Herramientas y elige Publicar o pausar varios.',
+      body: 'Publicado significa visible en el catálogo y Pausado lo oculta. '
+          'Usa la selección múltiple para gestionar varios productos. Pulsa Siguiente.',
     ),
     _TourStep(
       title: 'Carga masiva',
@@ -369,7 +373,7 @@ class _ImporterTourController extends ChangeNotifier {
         ImporterTourTarget.inventoryTools,
         ImporterTourTarget.navInventory,
       ],
-      body: 'Abre Herramientas y elige Importar Excel, CSV o PDF. '
+      body: 'Abre Herramientas y elige Importar catálogo (Excel, CSV o PDF). '
           'Ahí cargas el catálogo de una vez. Este paso espera a que pulses Siguiente.',
     ),
     _TourStep(
@@ -422,18 +426,8 @@ class _ImporterTourController extends ChangeNotifier {
       ],
       body:
           'En Perfil, Configuración comercial es donde defines el monto y las '
-          'unidades mínimas de cada pedido.',
-    ),
-    _TourStep(
-      title: 'Envíos y retiro',
-      advanceOnTarget: false,
-      targets: [
-        ImporterTourTarget.shippingSettings,
-        ImporterTourTarget.navProfile,
-      ],
-      body:
-          'Define cómo recibirá el pedido la tienda. Aquí configuras el flete, '
-          'los transportistas y los puntos de retiro que puedes ofrecer.',
+          'unidades mínimas de cada pedido. El despacho y los retiros los '
+          'coordina B2B Conecta.',
     ),
     _TourStep(
       title: 'Alertas y notificaciones',
@@ -441,9 +435,8 @@ class _ImporterTourController extends ChangeNotifier {
       targets: [
         ImporterTourTarget.profileAlerts,
       ],
-      body: 'En Alertas hay dos grupos. En la plataforma: pedidos de tiendas, '
-          'recordatorios de documentos y mensajes en el chat. '
-          'Fuera de la página: Activar en este navegador, para avisos aunque la pestaña esté atrás.',
+      body: 'En Alertas revisas avisos de pedidos, documentos y mensajes. '
+          'Si está disponible, usa Activar en este navegador para recibirlos fuera de la página.',
     ),
   ];
 
@@ -496,14 +489,14 @@ class _ImporterTourController extends ChangeNotifier {
   static const _inventorySteps = <_TourStep>[
     _TourStep(
       title: 'Disponibilidad del producto',
+      advanceOnTarget: false,
       targets: [
         ImporterTourTarget.inventoryAvailability,
         ImporterTourTarget.inventoryTools,
         ImporterTourTarget.navInventory,
       ],
-      body:
-          'Toca el interruptor Publicado o Pausado para decidir si la tienda ve ese producto. '
-          'Si todavía no hay productos, abre Herramientas y elige Publicar o pausar varios.',
+      body: 'Publicado significa visible en el catálogo y Pausado lo oculta. '
+          'Usa la selección múltiple para gestionar varios productos. Pulsa Siguiente.',
     ),
     _TourStep(
       title: 'Carga masiva',
@@ -512,7 +505,7 @@ class _ImporterTourController extends ChangeNotifier {
         ImporterTourTarget.inventoryTools,
         ImporterTourTarget.navInventory,
       ],
-      body: 'Abre Herramientas y elige Importar Excel, CSV o PDF. '
+      body: 'Abre Herramientas y elige Importar catálogo (Excel, CSV o PDF). '
           'Ahí cargas el catálogo de una vez. Este paso espera a que pulses Siguiente.',
     ),
   ];
@@ -741,10 +734,9 @@ class _ImporterTourController extends ChangeNotifier {
         MainShellTabController.navigateToReputationTab();
       case 6:
       case 7:
-      case 8:
         MainShellTabController.navigateToAliadoProfileSubTab(0);
         if (index == 7) unawaited(refreshCommercialState());
-      case 9:
+      case 8:
         MainShellTabController.navigateToAliadoProfileSubTab(1);
       default:
         MainShellTabController.navigateToPedidosTab();
@@ -783,7 +775,11 @@ class _ImporterTourController extends ChangeNotifier {
     await startFirstOrder(profileId);
   }
 
-  ImporterTourTarget? focusedTarget() {
+  ImporterTourTarget? focusedTarget({required bool mobile}) {
+    const tools = ImporterTourTarget.inventoryTools;
+    if (mobile && step.targets.contains(tools) && _contextFor(tools) != null) {
+      return tools;
+    }
     for (final target in step.targets) {
       if (_contextFor(target) != null) return target;
     }
@@ -890,9 +886,7 @@ class _ImporterTourController extends ChangeNotifier {
     }
   }
 
-  Rect? targetRect() {
-    final target = focusedTarget();
-    if (target == null) return null;
+  Rect? targetRect(ImporterTourTarget target) {
     final ctx = _contextFor(target);
     if (ctx == null) return null;
     final box = _boxOf(ctx);
@@ -917,11 +911,12 @@ class _ImporterTourOverlay extends StatefulWidget {
 class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
     with WidgetsBindingObserver {
   Rect? _hole;
+  ImporterTourTarget? _focusedTarget;
   int _step = -1;
   bool _measureQueued = false;
   bool _retried = false;
   bool _inventorySelectionOpen = false;
-  ImporterTourTarget? _revealedProfileTarget;
+  ImporterTourTarget? _revealedTarget;
 
   Future<void> _openCommercialSettings() async {
     final profile = await SupabaseService.fetchMyProfile();
@@ -954,8 +949,9 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
     if (step != _step || viewChanged) {
       _step = step;
       _hole = null;
+      _focusedTarget = null;
       _retried = false;
-      _revealedProfileTarget = null;
+      _revealedTarget = null;
     }
     if (viewChanged) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -995,12 +991,22 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
           tour._contextFor(ImporterTourTarget.inventorySelection,
                   requireVisible: false) !=
               null;
-      if (mobile && !selectionOpen) _revealProfileTarget(tour);
-      final next = selectionOpen ? null : _holeInOverlay();
-      if (selectionOpen != _inventorySelectionOpen || next != _hole) {
+      if (selectionOpen) {
+        _revealedTarget = null;
+      } else if (mobile) {
+        _revealMobileTarget(tour);
+      }
+      final target = selectionOpen ? null : tour.focusedTarget(mobile: mobile);
+      final next =
+          target == null ? null : _holeInOverlay(tour.targetRect(target));
+      final focused = next == null ? null : target;
+      if (selectionOpen != _inventorySelectionOpen ||
+          next != _hole ||
+          focused != _focusedTarget) {
         setState(() {
           _inventorySelectionOpen = selectionOpen;
           _hole = next;
+          _focusedTarget = focused;
         });
       }
       if (!selectionOpen && next == null && !_retried) {
@@ -1013,28 +1019,31 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  void _revealProfileTarget(_ImporterTourController tour) {
-    final target = tour.step.targets.first;
-    if (target == _revealedProfileTarget ||
-        (target != ImporterTourTarget.profileData &&
+  void _revealMobileTarget(_ImporterTourController tour) {
+    const tools = ImporterTourTarget.inventoryTools;
+    final target =
+        tour.step.targets.contains(tools) ? tools : tour.step.targets.first;
+    if (target == _revealedTarget ||
+        (target != tools &&
+            target != ImporterTourTarget.profileData &&
             target != ImporterTourTarget.commercialSettings &&
-            target != ImporterTourTarget.shippingSettings)) {
+            target != ImporterTourTarget.profileAlerts)) {
       return;
     }
     final targetContext = tour._contextFor(target, requireVisible: false);
     if (targetContext == null) return;
-    _revealedProfileTarget = target;
-    unawaited(Scrollable.ensureVisible(targetContext, alignment: .15));
+    _revealedTarget = target;
+    unawaited(Scrollable.ensureVisible(targetContext,
+        alignment: target == tools ? .25 : .15));
     _measure();
   }
 
-  Rect? _holeInOverlay() {
+  Rect? _holeInOverlay(Rect? global) {
+    if (global == null) return null;
     final overlay = context.findRenderObject();
     if (overlay is! RenderBox || !overlay.attached || !overlay.hasSize) {
       return null;
     }
-    final global = _ImporterTourController.instance.targetRect();
-    if (global == null) return null;
     final topLeft = overlay.globalToLocal(global.topLeft);
     final bottomRight = overlay.globalToLocal(global.bottomRight);
     final local = Rect.fromPoints(topLeft, bottomRight).inflate(6);
@@ -1086,11 +1095,17 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
             ? 16.0
             : math.min(16.0, math.min(hole.width, hole.height) / 2);
         final last = tour.index == tour.steps.length - 1;
-        final focused = hole == null ? null : tour.focusedTarget();
+        final focused = _focusedTarget;
         return Stack(
           children: [
             Positioned.fill(
-              child: _TourScrim(hole: hole, color: scrim, radius: radius),
+              child: _TourScrim(
+                hole: hole,
+                color: scrim,
+                radius: radius,
+                allowTargetTap:
+                    focused != ImporterTourTarget.inventoryAvailability,
+              ),
             ),
             if (hole != null && !mobile)
               Positioned.fill(
@@ -1244,7 +1259,13 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
                             ),
                         ] else
                           Text(
-                            mobile
+                            mobile ||
+                                    (tour.step.targets.contains(
+                                            ImporterTourTarget
+                                                .inventoryAvailability) &&
+                                        focused !=
+                                            ImporterTourTarget
+                                                .inventoryAvailability)
                                 ? _mobileBody(tour, focused)
                                 : tour.step.body,
                             style: TextStyle(
@@ -1253,24 +1274,7 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
                               color: theme.textSecondary,
                             ),
                           ),
-                        if (!mobile &&
-                            tour.step.targets
-                                .contains(ImporterTourTarget.shippingSettings))
-                          Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: TextButton(
-                              onPressed: () => Navigator.of(context).push<void>(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => const ImporterCarriersScreen(
-                                    openShippingPolicy: true,
-                                  ),
-                                ),
-                              ),
-                              child: const Text('Abrir política de envío'),
-                            ),
-                          ),
-                        if (!mobile || focused == null) ...[
-                          const SizedBox(height: 6),
+                        if (!mobile || focused == null) ...[                          const SizedBox(height: 6),
                           Text(
                             mobile
                                 ? (last
@@ -1336,12 +1340,21 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
   ) {
     final targets = tour.step.targets;
     if (targets.contains(ImporterTourTarget.homePriorities)) {
-      return 'En Inicio ves los pedidos por confirmar, las comisiones '
-          'pendientes y la salud del inventario.';
+      return 'En Inicio ves los pedidos por confirmar '
+          'y la salud del inventario.';
     }
     if (targets.contains(ImporterTourTarget.inventoryAvailability)) {
-      return 'Abre Herramientas y elige Publicar o pausar varios. '
-          'También puedes cambiar la visibilidad al editar un producto.';
+      if (target == ImporterTourTarget.inventoryAvailability ||
+          (_isMobile &&
+              target == ImporterTourTarget.inventoryTools &&
+              tour._contextFor(ImporterTourTarget.inventoryAvailability,
+                      requireVisible: false) !=
+                  null)) {
+        return 'Publicado significa visible en el catálogo y Pausado lo oculta. '
+            'En Herramientas puedes gestionar varios productos con Publicar o pausar varios. Pulsa Siguiente.';
+      }
+      return 'Si aún no tienes productos, abre Herramientas y elige Importar catálogo. '
+          'Si ya tienes inventario, revisa si está Publicado o Pausado. Pulsa Siguiente para continuar.';
     }
     if (targets.contains(ImporterTourTarget.inventoryTools)) {
       final formats = kIsWeb ? 'Excel, CSV o PDF' : 'Excel o CSV';
@@ -1407,10 +1420,10 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
         'La flecha señala Pedidos en el menú. Ábrelo o pulsa Siguiente.',
       ImporterTourTarget.navReputation =>
         'La flecha señala Reputación en el menú. Ábrela o pulsa Siguiente.',
-      ImporterTourTarget.inventoryTools => _ImporterTourController
-              .instance.step.advanceOnTarget
-          ? 'La flecha señala Herramientas. Ahí publicas o pausas varios productos.'
-          : 'La flecha señala Herramientas. Ahí está Importar Excel, CSV o PDF.',
+      ImporterTourTarget.inventoryTools =>
+        'La flecha señala Herramientas. Ahí está Importar catálogo.',
+      ImporterTourTarget.inventoryAvailability =>
+        'La guía señala el estado del producto. Pulsa Siguiente.',
       ImporterTourTarget.profileData =>
         'Aquí están los datos que ven las tiendas. El paso sigue hasta Siguiente.',
       ImporterTourTarget.profileAlerts =>
@@ -1492,15 +1505,18 @@ class _TourScrim extends LeafRenderObjectWidget {
     required this.hole,
     required this.color,
     required this.radius,
+    required this.allowTargetTap,
   });
 
   final Rect? hole;
   final Color color;
   final double radius;
+  final bool allowTargetTap;
 
   @override
   RenderObject createRenderObject(BuildContext context) {
-    return _RenderTourScrim(hole: hole, color: color, radius: radius);
+    return _RenderTourScrim(hole: hole, color: color, radius: radius)
+      ..allowTargetTap = allowTargetTap;
   }
 
   @override
@@ -1508,7 +1524,8 @@ class _TourScrim extends LeafRenderObjectWidget {
     renderObject
       ..hole = hole
       ..color = color
-      ..radius = radius;
+      ..radius = radius
+      ..allowTargetTap = allowTargetTap;
   }
 }
 
@@ -1524,6 +1541,7 @@ class _RenderTourScrim extends RenderBox {
   Rect? _hole;
   Color _color;
   double _radius;
+  bool allowTargetTap = true;
 
   set hole(Rect? value) {
     if (_hole == value) return;
@@ -1560,7 +1578,8 @@ class _RenderTourScrim extends RenderBox {
   bool hitTest(BoxHitTestResult result, {required Offset position}) {
     if (!size.contains(position)) return false;
     final shape = _holeShape;
-    if (shape != null && shape.contains(position)) return false;
+    if (allowTargetTap && shape != null && shape.contains(position))
+      return false;
     result.add(BoxHitTestEntry(this, position));
     return true;
   }

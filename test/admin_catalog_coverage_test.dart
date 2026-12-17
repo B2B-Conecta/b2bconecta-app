@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:motolink_pro_app/features/admin/admin_catalog_coverage.dart';
+import 'package:motolink_pro_app/features/admin/admin_catalog_excel.dart';
 import 'package:motolink_pro_app/features/admin/admin_user_monitoring_panel.dart';
 import 'package:motolink_pro_app/features/catalog/catalog_filters.dart';
 
@@ -25,11 +28,17 @@ void main() {
   });
 
   testWidgets('el total de catálogos abre los proveedores', (tester) async {
+    final pending = Completer<List<AdminCatalog>>();
+    var exports = 0;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: AdminUserMonitoringPanel(
             loadRows: ({role, required period}) async => const [],
+            loadCatalogExport: () {
+              exports++;
+              return pending.future;
+            },
             loadCatalogCoverage: () async => const AdminCatalogCoverage(
               published: [_published],
               withoutCatalog: [_without],
@@ -59,5 +68,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Repuestos Delta'), findsNothing);
     expect(find.text('Accesorios Punto Fijo'), findsOneWidget);
+
+    await tester.tap(find.text('Exportar catálogos'));
+    await tester.pump();
+    final exporting = find.ancestor(
+      of: find.text('Exportando…'),
+      matching: find.byWidgetPredicate((widget) => widget is OutlinedButton),
+    );
+    expect(tester.widget<OutlinedButton>(exporting).onPressed, isNull);
+    await tester.tap(exporting);
+    expect(exports, 1);
+    pending.complete([]);
+    await tester.pumpAndSettle();
+    expect(find.text('No hay proveedores para exportar.'), findsOneWidget);
+    expect(find.text('Exportar catálogos'), findsOneWidget);
   });
 }

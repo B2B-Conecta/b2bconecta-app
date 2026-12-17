@@ -33,9 +33,14 @@ const double _kMasterListFlex = 35;
 
 /// Admin: bandeja de reclamos / Centro de Resolución B2B.
 class AdminSupportTicketsPanel extends StatefulWidget {
-  const AdminSupportTicketsPanel({super.key, this.onMobileBack});
+  const AdminSupportTicketsPanel({
+    super.key,
+    this.onMobileBack,
+    this.isActive = true,
+  });
 
   final VoidCallback? onMobileBack;
+  final bool isActive;
 
   @override
   State<AdminSupportTicketsPanel> createState() =>
@@ -48,20 +53,42 @@ class _AdminSupportTicketsPanelState extends State<AdminSupportTicketsPanel> {
   String? _error;
   String? _selectedTicketId;
   bool _masterDetail = false;
-  _AdminSupportFilter _filter = _AdminSupportFilter.atencion;
+  _AdminSupportFilter _filter = _AdminSupportFilter.todos;
+  bool _entryFilterPending = false;
+  int _loadVersion = 0;
   final _searchCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    if (widget.onMobileBack != null) _filter = _AdminSupportFilter.todos;
     MainShellTabController.registerAdminSupportNotificationDeepLink(
       _onSupportNotificationDeepLink,
     );
-    if (MainShellTabController.consumePendingSupportAttentionOnly()) {
-      _filter = _AdminSupportFilter.atencion;
-    }
+    if (widget.isActive) _enter();
+  }
+
+  @override
+  void didUpdateWidget(covariant AdminSupportTicketsPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) _enter();
+  }
+
+  _AdminSupportFilter get _defaultFilter => _countAtencion > 0
+      ? _AdminSupportFilter.atencion
+      : _AdminSupportFilter.todos;
+
+  void _enter() {
+    // La primera carga de esta entrada ajusta el filtro con los datos actuales.
+    _entryFilterPending =
+        !MainShellTabController.consumePendingSupportAttentionOnly();
+    _filter =
+        _entryFilterPending ? _defaultFilter : _AdminSupportFilter.atencion;
     _load();
+  }
+
+  void _selectFilter(_AdminSupportFilter filter) {
+    _entryFilterPending = false;
+    setState(() => _filter = filter);
   }
 
   @override
@@ -72,8 +99,9 @@ class _AdminSupportTicketsPanelState extends State<AdminSupportTicketsPanel> {
   }
 
   void _onSupportNotificationDeepLink({bool allowReload = true}) {
+    if (!widget.isActive) return;
     if (MainShellTabController.consumePendingSupportAttentionOnly()) {
-      setState(() => _filter = _AdminSupportFilter.atencion);
+      _selectFilter(_AdminSupportFilter.atencion);
     }
     final pending = MainShellTabController.peekPendingSupportTicketId() ??
         MainShellTabController.peekPendingNotificationRelatedId();
@@ -95,6 +123,7 @@ class _AdminSupportTicketsPanelState extends State<AdminSupportTicketsPanel> {
   }
 
   Future<void> _load({bool silent = false}) async {
+    final version = ++_loadVersion;
     if (!silent) {
       setState(() {
         _loading = true;
@@ -106,10 +135,14 @@ class _AdminSupportTicketsPanelState extends State<AdminSupportTicketsPanel> {
       final rows = await SupabaseService.listSupportTicketsForAdmin(
         openOnly: false,
       );
-      if (!mounted) return;
+      if (!mounted || version != _loadVersion) return;
       setState(() {
         _rows = rows;
         _loading = false;
+        if (widget.isActive && _entryFilterPending) {
+          _filter = _defaultFilter;
+          _entryFilterPending = false;
+        }
         if (_selectedTicketId != null &&
             !_rows.any((t) => t.id == _selectedTicketId)) {
           _selectedTicketId = null;
@@ -117,7 +150,7 @@ class _AdminSupportTicketsPanelState extends State<AdminSupportTicketsPanel> {
       });
       _onSupportNotificationDeepLink(allowReload: false);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || version != _loadVersion) return;
       setState(() {
         _error = e.toString();
         _loading = false;
@@ -246,8 +279,7 @@ class _AdminSupportTicketsPanelState extends State<AdminSupportTicketsPanel> {
                             _AdminSupportFilter.cerrados: 'Resueltos',
                         },
                         value: _filter,
-                        onChanged: (filter) =>
-                            setState(() => _filter = filter)),
+                        onChanged: _selectFilter),
                     Row(children: [
                       const Expanded(child: AdminMobileTitle('Reclamos')),
                       AdminGlassMenu.icon(
@@ -255,13 +287,13 @@ class _AdminSupportTicketsPanelState extends State<AdminSupportTicketsPanel> {
                         icon: const LucideIcon(LucideGlyph.ellipsis, size: 22),
                         menuChildren: [
                           MenuItemButton(
-                            onPressed: () => setState(
-                                () => _filter = _AdminSupportFilter.atencion),
+                            onPressed: () =>
+                                _selectFilter(_AdminSupportFilter.atencion),
                             child: const Text('Por atender'),
                           ),
                           MenuItemButton(
-                            onPressed: () => setState(
-                                () => _filter = _AdminSupportFilter.cerrados),
+                            onPressed: () =>
+                                _selectFilter(_AdminSupportFilter.cerrados),
                             child: const Text('Resueltos'),
                           ),
                         ],
@@ -476,11 +508,8 @@ class _AdminSupportTicketsPanelState extends State<AdminSupportTicketsPanel> {
                       'Todos',
                     ],
                     selectedIndex: _filter.index,
-                    onSelected: (index) {
-                      setState(
-                        () => _filter = _AdminSupportFilter.values[index],
-                      );
-                    },
+                    onSelected: (index) =>
+                        _selectFilter(_AdminSupportFilter.values[index]),
                   )
                 : SegmentedFilterBar(
                     labels: [
@@ -491,11 +520,8 @@ class _AdminSupportTicketsPanelState extends State<AdminSupportTicketsPanel> {
                       'Todos',
                     ],
                     selectedIndex: _filter.index,
-                    onSelected: (index) {
-                      setState(
-                        () => _filter = _AdminSupportFilter.values[index],
-                      );
-                    },
+                    onSelected: (index) =>
+                        _selectFilter(_AdminSupportFilter.values[index]),
                   ),
           ),
           Expanded(

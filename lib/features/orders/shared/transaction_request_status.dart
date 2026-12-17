@@ -14,6 +14,17 @@ abstract final class TransactionRequestStatus {
   /// Aliado: pedidos en curso (excluye cerrados).
   static const List<String> aliadoPedidosEnCurso = [
     pendiente,
+    aprobadoAdmin,
+    enPreparacion,
+    pedidoListo,
+    enTransito,
+    enviado,
+  ];
+
+  /// Importador: en curso (incluye `aprobado_admin` tras gestión Admin).
+  static const List<String> importerPedidosEnCurso = [
+    pendiente,
+    aprobadoAdmin,
     enPreparacion,
     pedidoListo,
     enTransito,
@@ -63,6 +74,7 @@ abstract final class TransactionRequestStatus {
   /// Importador: listado unificado.
   static const List<String> motoconectaImporterOrdersUnifiedStatuses = [
     pendiente,
+    aprobadoAdmin,
     enPreparacion,
     pedidoListo,
     enTransito,
@@ -92,6 +104,7 @@ abstract final class TransactionRequestStatus {
   /// Listado unificado importador: operación + cerrados (`rechazado`).
   static const List<String> importerOrdersUnifiedStatuses = [
     pendiente,
+    aprobadoAdmin,
     enPreparacion,
     pedidoListo,
     enTransito,
@@ -167,11 +180,16 @@ abstract final class TransactionRequestStatus {
         canonicalFilterStatus(filter.trim());
   }
 
-  /// Siguiente estado que puede aplicar el importador, o null si es terminal.
-  /// Ciclo: pendiente → en preparación → listo para despacho → en tránsito.
-  static String? nextForImporter(String current) {
+  /// Siguiente estado que podía aplicar el importador (legado / solo lectura).
+  /// El avance lo gestiona Administración ([nextForAdmin]).
+  static String? nextForImporter(String current) => null;
+
+  /// Siguiente estado que puede aplicar B2B Conecta (Administración).
+  /// Ciclo: pendiente → en preparación → listo → en tránsito.
+  static String? nextForAdmin(String current) {
     switch (current) {
       case pendiente:
+      case aprobadoAdmin:
         return enPreparacion;
       case enPreparacion:
         return pedidoListo;

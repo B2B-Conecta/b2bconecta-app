@@ -7,6 +7,7 @@ import '../catalog/promo_campaign_model.dart';
 import 'importer_min_order.dart';
 import 'cart_draft_storage.dart';
 import 'checkout_attempt.dart';
+import 'product_line_order_qty.dart';
 
 /// Línea del carrito. Sus precios y disponibilidad se actualizan al restaurar.
 class CartLine {
@@ -164,7 +165,7 @@ class CartService extends ChangeNotifier {
               !part.isActive ||
               part.ownerId == null ||
               (combo == null
-                  ? part.stockForSale < part.minOrderQtyEffective
+                  ? part.stockForSale < 1
                   : perProduct == null ||
                       perProduct < 1 ||
                       quantity % perProduct != 0 ||
@@ -174,7 +175,10 @@ class CartService extends ChangeNotifier {
             continue;
           }
           final qty = combo == null
-              ? quantity.clamp(part.minOrderQtyEffective, part.stockForSale)
+              ? quantity.clamp(
+                  ProductLineOrderQty.lineFloor(part),
+                  part.stockForSale,
+                )
               : quantity;
           adjusted = adjusted || qty != quantity;
           restored.add(campaign == null
@@ -506,16 +510,17 @@ class CartService extends ChangeNotifier {
   }) {
     if (!canEdit || !part.isActive || delta < 1) return;
     final maxStock = individualStock(part);
-    final minQty = part.minOrderQtyEffective;
+    final minQty = enforceLineMinOrder
+        ? ProductLineOrderQty.lineFloor(part, availableStock: maxStock)
+        : 1;
     if (maxStock < 1) return;
-    if (enforceLineMinOrder && maxStock < minQty) return;
     final idx = _lines.indexWhere((l) => !l.isCombo && l.part.id == part.id);
     if (idx >= 0) {
       final existing = _lines[idx];
       final next = existing.quantity + delta;
       existing.quantity = next > maxStock ? maxStock : next;
       if (enforceLineMinOrder && existing.quantity < minQty) {
-        existing.quantity = minQty;
+        existing.quantity = minQty > maxStock ? maxStock : minQty;
       }
       existing.precioUnitarioAliadoRef =
           existing.part.precioUnitarioParaAliado(quantity: existing.quantity);
@@ -543,8 +548,9 @@ class CartService extends ChangeNotifier {
         _lines.indexWhere((line) => !line.isCombo && line.part.id == part.id);
     final stock = individualStock(part);
     final current = existing < 0 ? 0 : _lines[existing].quantity;
-    if (stock < part.minOrderQtyEffective || current + delta > stock) return;
-    final quantity = (current + delta).clamp(part.minOrderQtyEffective, stock);
+    final minimum = ProductLineOrderQty.lineFloor(part, availableStock: stock);
+    if (stock < 1 || current + delta > stock) return;
+    final quantity = (current + delta).clamp(minimum, stock);
     final line = CartLine(
       part: part,
       quantity: quantity,
@@ -580,13 +586,19 @@ class CartService extends ChangeNotifier {
       final existing =
           _lines.indexWhere((line) => !line.isCombo && line.part.id == part.id);
       final existingQty = existing < 0 ? 0 : _lines[existing].quantity;
-      final minimum = part.minOrderQtyEffective;
-      final quantity = existingQty >= minimum ? existingQty : minimum;
+      final stock = individualStock(part);
+      final minimum =
+          ProductLineOrderQty.lineFloor(part, availableStock: stock);
+      final preferred =
+          ProductLineOrderQty.preferredAdd(part, availableStock: stock);
+      final quantity =
+          existingQty >= minimum ? existingQty : preferred;
       if (part.id.isEmpty ||
           selections.containsKey(part.id) ||
           !part.isActive ||
           part.ownerId?.trim() != importerId ||
-          quantity > individualStock(part)) {
+          quantity > stock ||
+          quantity < 1) {
         return false;
       }
 
@@ -608,6 +620,23 @@ class CartService extends ChangeNotifier {
     _promoCampaignByImportadorId[importerId] = campaignId;
     _changed();
     return true;
+  }
+
+  /// Impide confirmar si alguna línea quedó sin stock o supera lo disponible.
+  bool get hasUnavailableStock {
+    final totals = <String, int>{};
+    for (final line in _lines) {
+      if (!line.part.isActive || line.part.stockForSale < 1) return true;
+      totals.update(
+        line.part.id,
+        (quantity) => quantity + line.quantity,
+        ifAbsent: () => line.quantity,
+      );
+    }
+    for (final line in _lines) {
+      if ((totals[line.part.id] ?? 0) > line.part.stockForSale) return true;
+    }
+    return false;
   }
 
   int individualStock(PartModel part) =>
@@ -696,15 +725,19 @@ class CartService extends ChangeNotifier {
     if (idx < 0) return;
     final line = _lines[idx];
     final maxStock = individualStock(line.part);
-    final minQty = line.part.minOrderQtyEffective;
+    final minQty = enforceLineMinOrder
+        ? ProductLineOrderQty.lineFloor(line.part, availableStock: maxStock)
+        : 1;
     if (qty < 1) {
       _lines.removeAt(idx);
       _changed();
       return;
     }
-    if (maxStock < (enforceLineMinOrder ? minQty : 1)) return;
+    if (maxStock < 1) return;
     var next = enforceLineMinOrder && qty < minQty ? minQty : qty;
-    line.quantity = next > maxStock ? maxStock : next;
+    if (next > maxStock) next = maxStock;
+    if (next < 1) return;
+    line.quantity = next;
     line.precioUnitarioAliadoRef =
         line.part.precioUnitarioParaAliado(quantity: line.quantity);
     _changed();

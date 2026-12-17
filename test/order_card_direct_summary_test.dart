@@ -19,6 +19,7 @@ TransactionRequestModel _line({
   String? sku,
   List<String> imageUrls = const [],
   String? importerName,
+  String? ownerEstado,
   String? aliadoName,
   String? aliadoCiudad,
   String? ownerCiudad,
@@ -41,6 +42,7 @@ TransactionRequestModel _line({
     productSku: sku,
     productImageUrls: imageUrls,
     ownerBusinessName: importerName,
+    ownerEstado: ownerEstado,
     aliadoBusinessName: aliadoName,
     aliadoCiudad: aliadoCiudad,
     ownerCiudad: ownerCiudad,
@@ -70,16 +72,24 @@ void main() {
       viewerRole: AppHomeRole.aliado,
     );
     expect(asAliado, hasLength(1));
-    expect(asAliado.single.roleLabel, ProfileRoleLabels.labelEs('importador'));
-    expect(asAliado.single.displayName, 'Delta Mayorista');
+    expect(asAliado.single.roleLabel, 'Almacén');
+    expect(asAliado.single.displayName, 'Almacén');
+    expect(asAliado.single.logoStoragePath, isNull);
+    expect(asAliado.single.displayName, isNot(contains('Delta Mayorista')));
 
     final asImporter = orderCardRelatedParties(
       lines: lines,
       viewerRole: AppHomeRole.importador,
     );
     expect(asImporter, hasLength(1));
-    expect(asImporter.single.roleLabel, ProfileRoleLabels.aliadoEs);
-    expect(asImporter.single.displayName, 'Taller Ruices');
+    expect(asImporter.single.roleLabel, 'Intermediario');
+    expect(asImporter.single.displayName, 'B2B Conecta');
+    expect(asImporter.single.logoStoragePath, isNull);
+    expect(asImporter.single.locationLine, isNull);
+    expect(
+      asImporter.map((p) => p.displayName),
+      isNot(contains('Taller Ruices')),
+    );
     expect(
       asImporter.map((p) => p.displayName),
       isNot(contains('Delta Mayorista')),
@@ -111,14 +121,16 @@ void main() {
       _line(
         id: 'a',
         ownerId: 'imp-a',
-        importerName: 'Delta',
+        importerName: 'Delta Comercial C.A.',
+        ownerEstado: 'Delta',
         productName: 'Cadena',
         cantidad: 1,
       ),
       _line(
         id: 'b',
         ownerId: 'imp-b',
-        importerName: 'Cúcuta',
+        importerName: 'Norte Parts C.A.',
+        ownerEstado: 'Cúcuta',
         productName: 'Aceite',
         cantidad: 4,
       ),
@@ -127,7 +139,8 @@ void main() {
       lines: lines,
       viewerRole: AppHomeRole.aliado,
     );
-    expect(parties.map((p) => p.displayName), ['Delta', 'Cúcuta']);
+    expect(parties.map((p) => p.displayName),
+        ['Almacén Delta', 'Almacén Cúcuta']);
 
     final products = orderCardProductPeeks(lines: lines);
     expect(products, hasLength(2));
@@ -141,7 +154,7 @@ void main() {
       lines: lines,
       viewerRole: AppHomeRole.aliado,
     );
-    expect(parties.single.displayName, ProfileRoleLabels.labelEs('importador'));
+    expect(parties.single.displayName, 'Almacén');
 
     final products = orderCardProductPeeks(lines: lines);
     expect(products.single.name, 'Producto');
@@ -221,6 +234,7 @@ void main() {
         cantidad: 5,
         precioTotal: 52,
         importerName: 'Importadora Delta',
+        ownerEstado: 'Delta',
         aliadoName: 'Taller Los Ruices',
         aliadoPhone: '0412-5555555',
       ),
@@ -231,6 +245,7 @@ void main() {
         cantidad: 1,
         precioTotal: 8,
         importerName: 'Mayorista Cúcuta',
+        ownerEstado: 'Cúcuta',
         aliadoName: 'Taller Los Ruices',
       ),
     ];
@@ -249,8 +264,10 @@ void main() {
       ),
     );
 
-    expect(find.text('Importadora Delta'), findsOneWidget);
-    expect(find.text('Mayorista Cúcuta'), findsOneWidget);
+    expect(find.text('Almacén Delta'), findsOneWidget);
+    expect(find.text('Almacén Cúcuta'), findsOneWidget);
+    expect(find.text('Importadora Delta'), findsNothing);
+    expect(find.text('Mayorista Cúcuta'), findsNothing);
     expect(find.text('Cadena DID'), findsOneWidget);
     expect(find.text('Aceite 20W50'), findsOneWidget);
     expect(find.textContaining('×5'), findsOneWidget);
@@ -271,6 +288,7 @@ void main() {
       cantidad: 6,
       precioTotal: 90,
       importerName: 'Ruedas del Este',
+      ownerEstado: 'Miranda',
       aliadoName: 'Moto Center',
       status: TransactionRequestStatus.enPreparacion,
     );
@@ -288,7 +306,8 @@ void main() {
       ),
     );
 
-    expect(find.text('Ruedas del Este'), findsWidgets);
+    expect(find.text('Almacén Miranda'), findsWidgets);
+    expect(find.text('Ruedas del Este'), findsNothing);
     expect(find.text('Pastillas freno'), findsWidgets);
     expect(find.text('6 unidades'), findsOneWidget);
     expect(find.text('Preparando'), findsOneWidget);

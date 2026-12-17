@@ -5,6 +5,7 @@ import 'package:motolink_pro_app/features/payments/broker_pricing.dart';
 import 'package:motolink_pro_app/features/catalog/catalog_seller_identity.dart';
 import 'product_catalog_pricing.dart';
 import 'combined_minimum.dart';
+import 'package:motolink_pro_app/features/catalog/product_stock_rules.dart';
 import 'package:motolink_pro_app/features/inventory/product_min_order_qty.dart';
 import 'package:motolink_pro_app/features/inventory/product_volume_tiers.dart';
 import 'package:motolink_pro_app/features/cart/min_order_currency.dart';
@@ -75,8 +76,16 @@ class PartModel {
   /// Nombre comercial del dueño (join `profiles`). Identidad legal / ops.
   final String? ownerBusinessName;
 
-  /// Nombre público al minorista (`displaySupplier`): B2B Conecta o [ownerBusinessName].
+  /// Nombre público al minorista: `Almacén [Estado]`.
   String get displaySupplierName => CatalogSellerIdentity.displaySupplier(
+        ownerBusinessName: ownerBusinessName,
+        ownerEstado: ownerEstado,
+        publishAsPlatform: ownerCatalogPublishAsPlatform,
+      );
+
+  /// Nombre comercial / marca (Admin y ops).
+  String get operationalSupplierName =>
+      CatalogSellerIdentity.operationalSupplier(
         ownerBusinessName: ownerBusinessName,
         publishAsPlatform: ownerCatalogPublishAsPlatform,
       );
@@ -279,6 +288,16 @@ class PartModel {
 
   bool get stockCoversMinOrder => ProductMinOrderQty.stockCovers(
         stock: stockForSale,
+        minOrderQty: minOrderQtyEffective,
+      );
+
+  bool get isOutOfStock => ProductStockRules.isOutOfStock(stockForSale);
+
+  bool get isLowStock => ProductStockRules.isLowStock(stockForSale);
+
+  bool get canPurchase => ProductStockRules.canPurchase(
+        isActive: isActive,
+        stockForSale: stockForSale,
         minOrderQty: minOrderQtyEffective,
       );
 

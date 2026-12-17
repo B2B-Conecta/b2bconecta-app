@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/layout/equal_height_card_row.dart';
 
 /// Visibilidad de productos **nuevos** al importar (no afecta códigos ya registrados).
 enum ImporterNewProductsVisibility {
@@ -162,8 +163,7 @@ class ImporterNewProductsVisibilitySection extends StatelessWidget {
     }).toList();
 
     if (horizontal) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      return EqualHeightCardRow(
         children: [
           for (var i = 0; i < tiles.length; i++) ...[
             if (i > 0) const SizedBox(width: 10),

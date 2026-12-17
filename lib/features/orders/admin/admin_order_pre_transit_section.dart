@@ -1,203 +1,114 @@
 import 'package:flutter/material.dart';
 
-import 'package:motolink_pro_app/core/utils/stored_file_page.dart';
-
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_financial_summary.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_flow_copy/order_section_help.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
-import 'package:motolink_pro_app/core/data/supabase_service.dart';
-import 'package:motolink_pro_app/app/theme/app_theme.dart';
-import 'package:motolink_pro_app/features/payments/admin_pago_revision_section.dart';
 import 'package:motolink_pro_app/features/payments/efectivo_respaldo_registrar.dart';
-import 'package:motolink_pro_app/features/orders/shared/order_card_collapsible_layout.dart';
 import 'package:motolink_pro_app/features/profile/profile_section_helpers.dart';
 
-/// En preparación: factura del importador al aliado, pago y paso a tránsito.
-class AdminOrderPreTransitSection extends StatefulWidget {
+/// Notas de pago pre-tránsito (sin duplicar el avance ni el bloque de
+/// comprobante: viven en Seguimiento y en Confirmación de cobro).
+class AdminOrderPreTransitSection extends StatelessWidget {
   const AdminOrderPreTransitSection({
     super.key,
     required this.request,
     required this.onRefresh,
     required this.onMarcarEnTransito,
+    this.siblingLines = const [],
   });
 
   final TransactionRequestModel request;
+  final List<TransactionRequestModel> siblingLines;
   final VoidCallback onRefresh;
   final VoidCallback onMarcarEnTransito;
 
   @override
-  State<AdminOrderPreTransitSection> createState() =>
-      _AdminOrderPreTransitSectionState();
-}
-
-class _AdminOrderPreTransitSectionState extends State<AdminOrderPreTransitSection> {
-  Future<void> _openUrl(
-    BuildContext context,
-    Future<String> Function() signed, {
-    String? fileName,
-  }) {
-    return openStoredFile(
-      context,
-      signedUrl: signed,
-      fileName: fileName,
-    );
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final r = widget.request;
+    final theme = B2BThemeExtension.of(context);
+    final r = request;
     final st = r.status;
-    if (st != TransactionRequestStatus.aprobadoAdmin &&
-        st != TransactionRequestStatus.enPreparacion &&
-        st != TransactionRequestStatus.pedidoListo) {
+    final showFulfillment = st == TransactionRequestStatus.pendiente ||
+        st == TransactionRequestStatus.aprobadoAdmin ||
+        st == TransactionRequestStatus.enPreparacion ||
+        st == TransactionRequestStatus.pedidoListo;
+    if (!showFulfillment) {
       return const SizedBox.shrink();
     }
 
-    final hasFacturaImportador = r.hasProveedorFactura;
-    final puedeTransito =
-        st == TransactionRequestStatus.pedidoListo && hasFacturaImportador;
-
-    String? bloqueoTransito;
-    if (st == TransactionRequestStatus.enPreparacion) {
-      bloqueoTransito =
-          'El importador debe marcar «Pedido listo» cuando la mercancía esté lista en despacho.';
-    } else if (st == TransactionRequestStatus.aprobadoAdmin) {
-      bloqueoTransito =
-          'Falta que los importadores avancen a preparación/listo para habilitar el tránsito.';
-    } else if (!hasFacturaImportador) {
-      bloqueoTransito =
-          'Falta la factura del importador a la tienda minorista (pestaña Pedidos del importador).';
-    }
+    final paymentScopeLines =
+        siblingLines.isEmpty ? <TransactionRequestModel>[r] : siblingLines;
+    final paymentSummary = orderRetailerPaymentSummary(paymentScopeLines);
+    final hasFacturaB2b =
+        paymentScopeLines.any((l) => l.hasFacturaB2bParaMinorista);
+    final hasFacturaImportador =
+        paymentScopeLines.any((l) => l.hasProveedorFactura);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Divider(height: 20),
         const ProfileSectionHeader(
-          label: 'FACTURACIÓN Y PAGO',
+          label: 'PAGO DE LA TIENDA',
           infoMessage: OrderSectionHelp.adminPreTransit,
-          infoTitle: 'Facturación y pago',
+          infoTitle: 'Pago de la tienda',
           padding: EdgeInsets.only(bottom: 12, top: 0),
         ),
-        if (st == TransactionRequestStatus.enPreparacion) ...[
-          Material(
-            color: Colors.amber.shade50,
-            borderRadius: BorderRadius.circular(10),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.inventory_2_outlined, color: Colors.amber.shade900),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Espere «Pedido listo» del importador antes de retirar la carga.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.35,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.amber.shade900,
-                      ),
-                    ),
-                  ),
-                ],
+        Text(
+          'El avance del estado está al inicio de Seguimiento. '
+          'La revisión del comprobante está en «Venta al minorista → Confirmación de cobro».',
+          style: TextStyle(
+            fontSize: 11.5,
+            height: 1.35,
+            color: theme.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (r.esPagoContraEntrega)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              'Cobro contra entrega: la tienda paga al recibir. '
+              'Confirme el cobro en Confirmación de cobro tras la entrega.',
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.3,
+                fontWeight: FontWeight.w600,
+                color: theme.successFg,
               ),
             ),
           ),
-          const SizedBox(height: 12),
-        ],
-        Text(
-          'Factura del importador a la tienda minorista',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 12,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 4),
-        if (hasFacturaImportador)
-          OutlinedButton.icon(
-            onPressed: () => _openUrl(
-              context,
-              () => SupabaseService.createSignedUrlForOrderInvoice(
-                r.proveedorFacturaStoragePath!.trim(),
-              ),
-              fileName: r.proveedorFacturaFileName,
-            ),
-            icon: const Icon(Icons.open_in_new, size: 18),
-            label: Text(r.proveedorFacturaFileName ?? 'Abrir factura'),
-          )
-        else
-          Text(
-            'Pendiente: el importador la adjunta en su pestaña Pedidos.',
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-          ),
-        const SizedBox(height: 14),
-        Text(
-          'Pago de la tienda minorista',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 12,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 4),
-        if (!hasFacturaImportador)
+        if (!hasFacturaB2b)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(
-              'Sin factura del importador la tienda minorista aún no puede enviar comprobante.',
+              hasFacturaImportador
+                  ? 'Hay factura del mayorista, pero falta adjuntar y liberar la factura de B2B Conecta para la tienda.'
+                  : 'Falta la factura de B2B Conecta liberada; la tienda aún no puede pagar.',
               style: TextStyle(
                 fontSize: 11,
-                color: AppColors.textSecondary,
+                color: theme.textSecondary,
                 height: 1.25,
               ),
             ),
-          ),
-        if (!hasFacturaImportador)
-          Text(
-            'Estado: ${AdminPagoRevisionSection.estadoPagoLabelEs(r)}',
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.brandBlue,
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              'Estado pago del grupo: ${paymentSummary.detailLabel}',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: paymentSummary.isMixed ? theme.warningFg : theme.brand,
+              ),
             ),
-          ),
-        if (hasFacturaImportador)
-          AdminPagoRevisionSection(
-            request: r,
-            onRefresh: widget.onRefresh,
-            includeSectionTitle: false,
           ),
         EfectivoRespaldoRegistrar(
           request: r,
-          onRegistered: widget.onRefresh,
+          onRegistered: onRefresh,
         ),
-        const SizedBox(height: 14),
-        Text(
-          'Envío en tránsito',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 12,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 6),
-        if (puedeTransito)
-          FilledButton.icon(
-            onPressed: widget.onMarcarEnTransito,
-            icon: const Icon(Icons.local_shipping_outlined, size: 18),
-            label: const Text('Marcar en tránsito'),
-          )
-        else
-          Text(
-            bloqueoTransito ?? 'Complete los pasos anteriores.',
-            style: TextStyle(
-              fontSize: 11,
-              color: AppColors.textSecondary,
-              height: 1.25,
-            ),
-          ),
         const SizedBox(height: 12),
       ],
     );

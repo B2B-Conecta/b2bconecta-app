@@ -49,7 +49,7 @@ class _AdminEncomiendasReportPanelState
   late DateTime _hasta;
   final _searchCtrl = TextEditingController();
 
-  EncomiendasPeriodPreset _periodPreset = EncomiendasPeriodPreset.d90;
+  late EncomiendasPeriodPreset _periodPreset;
   EncomiendasStatusPill _statusPill = EncomiendasStatusPill.todos;
 
   String? _ownerId;
@@ -69,7 +69,7 @@ class _AdminEncomiendasReportPanelState
   void initState() {
     super.initState();
     _loading = widget.mobile;
-    _resetPeriod();
+    _setPeriodPreset(EncomiendasPeriodPreset.d30);
     _searchCtrl.addListener(_applyLocalFilters);
     _bootstrap();
   }
@@ -79,11 +79,18 @@ class _AdminEncomiendasReportPanelState
     if (mounted && _loadGeneration == 0) await _load();
   }
 
-  void _resetPeriod() {
-    final now = DateTime.now();
-    _hasta = DateTime(now.year, now.month, now.day);
-    _desde = _hasta.subtract(Duration(days: widget.mobile ? 29 : 90));
-    _periodPreset = widget.mobile ? EncomiendasPeriodPreset.d30 : EncomiendasPeriodPreset.d90;
+  void _setPeriodPreset(EncomiendasPeriodPreset preset) {
+    final days = switch (preset) {
+      EncomiendasPeriodPreset.d7 => 7,
+      EncomiendasPeriodPreset.d30 => 30,
+      EncomiendasPeriodPreset.d90 => 90,
+      EncomiendasPeriodPreset.custom => null,
+    };
+    if (days == null) return;
+    final today = DateTime.now();
+    _periodPreset = preset;
+    _hasta = DateTime(today.year, today.month, today.day);
+    _desde = DateTime(today.year, today.month, today.day - (days - 1));
   }
 
   Future<void> _reloadImporters() async {
@@ -175,7 +182,7 @@ class _AdminEncomiendasReportPanelState
       _docPrefFilter = 'all';
       _topSoldLimit = null;
       _searchCtrl.clear();
-      _resetPeriod();
+      _setPeriodPreset(EncomiendasPeriodPreset.d30);
     });
     _load();
   }
@@ -189,20 +196,8 @@ class _AdminEncomiendasReportPanelState
   }
 
   void _applyPeriodPreset(EncomiendasPeriodPreset preset) {
-    final now = DateTime.now();
-    final end = DateTime(now.year, now.month, now.day);
-    final days = switch (preset) {
-      EncomiendasPeriodPreset.d7 => 7,
-      EncomiendasPeriodPreset.d30 => 30,
-      EncomiendasPeriodPreset.d90 => 90,
-      EncomiendasPeriodPreset.custom => null,
-    };
-    if (days == null) return;
-    setState(() {
-      _periodPreset = preset;
-      _hasta = end;
-      _desde = end.subtract(Duration(days: widget.mobile ? days - 1 : days));
-    });
+    if (preset == EncomiendasPeriodPreset.custom) return;
+    setState(() => _setPeriodPreset(preset));
     _load();
   }
 
@@ -464,7 +459,10 @@ class _AdminEncomiendasReportPanelState
   }
 
   Widget _summary() {
-    return ExecutiveSummaryStaticCards(orders: _applyLocalFiltersCore());
+    return ExecutiveSummaryStaticCards(
+      orders: _applyLocalFiltersCore(),
+      mobile: widget.mobile,
+    );
   }
 
   Widget _buildEncomiendasBody() {

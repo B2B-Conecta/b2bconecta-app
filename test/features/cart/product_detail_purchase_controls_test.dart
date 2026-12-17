@@ -340,8 +340,7 @@ void main() {
     final contrast = (enough.computeLuminance() + .05) /
         (background.computeLuminance() + .05);
     expect(contrast, greaterThanOrEqualTo(4.5));
-    expect(tester.widget<Text>(find.text('3 disponibles')).style?.color,
-        AppColors.warningAmberOnDark);
+    expect(find.text('Bajo stock · 3'), findsOneWidget);
     expect(find.text('Mín. 5 uds'), findsNWidgets(2));
   });
 }

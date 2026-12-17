@@ -8,14 +8,14 @@ import 'package:motolink_pro_app/features/admin/stats_cards_row.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  AdminDashboardStats seededStats() {
+  AdminDashboardStats seededStats({double revenueUsd = 48293}) {
     return AdminDashboardStats(
-      seed: const AdminDashboardStatsSnapshot(
+      seed: AdminDashboardStatsSnapshot(
         activeUsers: 12847,
         activeUsersDeltaPct: 12,
         activeOrders: 342,
         activeOrdersDeltaPct: -3,
-        revenueUsd: 48293,
+        revenueUsd: revenueUsd,
         revenueDeltaPct: 8,
         bcvRate: 36.5,
         conversionPct: 3.2,
@@ -96,6 +96,40 @@ void main() {
     expect(lefts[1] < lefts[2], isTrue);
     expect(lefts[2] < lefts[3], isTrue);
   });
+
+  for (final (width, revenue, inline) in [
+    (1440.0, 0.0, true),
+    (1120.0, 48293.0, false),
+    (2400.0, 48293.0, true),
+  ]) {
+    testWidgets('desktop aligns amounts and card bottoms at $width',
+        (tester) async {
+      final stats = seededStats(revenueUsd: revenue);
+      addTearDown(stats.dispose);
+      await pumpRow(tester, size: Size(width, 800), stats: stats);
+
+      final usd = tester.getRect(find.textContaining(' USD'));
+      final bs = tester.getRect(find.textContaining('Bs '));
+      if (inline) {
+        final divider = tester.getRect(find.byType(VerticalDivider));
+        expect(usd.right, lessThanOrEqualTo(divider.left));
+        expect(bs.left, greaterThanOrEqualTo(divider.right));
+        expect(bs.center.dy, closeTo(usd.center.dy, 0.5));
+      } else {
+        expect(find.byType(VerticalDivider), findsNothing);
+        expect(bs.top, greaterThan(usd.bottom));
+      }
+      final cards = find.byType(AdminStatCard);
+      final trends = find.text('vs. mes ant.');
+      for (var i = 1; i < 4; i++) {
+        expect(tester.getRect(cards.at(i)).bottom,
+            closeTo(tester.getRect(cards.first).bottom, 0.5));
+        expect(tester.getCenter(trends.at(i)).dy,
+            closeTo(tester.getCenter(trends.first).dy, 0.5));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('tablet width uses two columns', (tester) async {
     final stats = seededStats();

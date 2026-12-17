@@ -12,6 +12,7 @@ import 'package:motolink_pro_app/features/admin/owner_account_kyc_dossier_sectio
 import 'package:motolink_pro_app/features/admin/owner_entrepreneur_control_panel.dart';
 import 'package:motolink_pro_app/features/catalog/catalog_filters.dart';
 import 'package:motolink_pro_app/features/kyc/account_access_status.dart';
+import 'package:motolink_pro_app/features/logistics/importer_carriers_screen.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/profile/profile_role_labels.dart';
 
@@ -319,6 +320,13 @@ class AdminAccountDossierRailWeb extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   _CatalogLink(onPressed: () => _openCatalog(context)),
+                  const SizedBox(height: 8),
+                  _LogisticsLink(
+                    onPressed: () => ImporterCarriersScreen.openForAdmin(
+                      context,
+                      importador: profile,
+                    ),
+                  ),
                 ],
                 if (showRole)
                   _RoleSelector(
@@ -528,6 +536,39 @@ class _CatalogLink extends StatelessWidget {
         color: B2BBrandHero.start,
       ),
       label: const Text('Ver catálogo del proveedor'),
+    );
+  }
+}
+
+class _LogisticsLink extends StatelessWidget {
+  const _LogisticsLink({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: theme.brand,
+        backgroundColor: theme.inputFill,
+        minimumSize: const Size.fromHeight(40),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        side: BorderSide(color: theme.borderStrong),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+      ).copyWith(
+        overlayColor: WidgetStatePropertyAll(theme.brandContainer),
+      ),
+      icon: LucideIcon(
+        LucideGlyph.truck,
+        size: 15,
+        color: theme.brand,
+      ),
+      label: const Text('Envíos y retiro'),
     );
   }
 }

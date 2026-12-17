@@ -9,7 +9,6 @@ import 'package:motolink_pro_app/core/layout/b2b_card_shadow.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
-import 'package:motolink_pro_app/features/commissions/order_commission_summary.dart';
 import 'package:motolink_pro_app/features/orders/aliado/aliado_transit_eta_banner.dart';
 import 'package:motolink_pro_app/features/orders/shared/courier_timeline_widget.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
@@ -227,10 +226,6 @@ class _OrderDetailBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final eligible = orderLinesEligibleForCommission(lines);
-    final commissionUsd = chunkCommissionUsd(eligible);
-    final commissionDevengada =
-        eligible.isNotEmpty && eligible.every((r) => r.comisionDevengada);
     final aliado = (primary.aliadoBusinessName ?? '').trim().isEmpty
         ? 'Tienda minorista'
         : primary.aliadoBusinessName!.trim();
@@ -278,21 +273,15 @@ class _OrderDetailBody extends StatelessWidget {
           surface(_ProductLineCard(theme: theme, line: line)),
           const SizedBox(height: 8),
         ],
-        if (eligible.isNotEmpty || rated != null) ...[
+        if (rated != null ||
+            importerRated == true ||
+            (importerRated == false &&
+                lineaElegibleValoracionImportador(primary))) ...[
           const SizedBox(height: 4),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (eligible.isNotEmpty)
-                _MetaPill(
-                  theme: theme,
-                  icon: LucideGlyph.badgeDollarSign,
-                  label: commissionDevengada
-                      ? 'USD ${commissionUsd.toStringAsFixed(2)} · devengada'
-                      : 'USD ${commissionUsd.toStringAsFixed(2)} · estimada',
-                  accent: commissionDevengada,
-                ),
               if (rated?.aliadoExperienceStars != null)
                 _MetaPill(
                   theme: theme,
@@ -617,28 +606,18 @@ class _MetaPill extends StatelessWidget {
     required this.theme,
     required this.icon,
     required this.label,
-    this.accent = false,
     this.muted = false,
   });
 
   final B2BThemeExtension theme;
   final LucideGlyph icon;
   final String label;
-  final bool accent;
   final bool muted;
 
   @override
   Widget build(BuildContext context) {
-    final bg = accent
-        ? theme.successBg
-        : muted
-            ? theme.surfaceSubtle
-            : theme.brandContainer;
-    final fg = accent
-        ? theme.successFg
-        : muted
-            ? theme.textMuted
-            : theme.brand;
+    final bg = muted ? theme.surfaceSubtle : theme.brandContainer;
+    final fg = muted ? theme.textMuted : theme.brand;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(

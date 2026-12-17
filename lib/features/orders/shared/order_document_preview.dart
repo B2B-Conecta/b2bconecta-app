@@ -22,7 +22,7 @@ class OrderDocumentDetail {
   final String value;
 }
 
-/// Factura del mayorista, si el pedido ya tiene archivo.
+/// Factura del mayorista (proveedor → B2B), si el pedido ya tiene archivo.
 Future<void> showOrderInvoicePreview(
   BuildContext context,
   TransactionRequestModel line,
@@ -38,6 +38,30 @@ Future<void> showOrderInvoicePreview(
     details: [
       if (received != null)
         OrderDocumentDetail('Recibida', formatEsShortDateTime(received)),
+    ],
+  );
+}
+
+/// Factura B2B liberada para la tienda (archivo propio, no el del proveedor).
+Future<void> showOrderFacturaB2bPreview(
+  BuildContext context,
+  TransactionRequestModel line,
+) {
+  final path = line.facturaB2bStoragePath?.trim();
+  if (path == null ||
+      path.isEmpty ||
+      !line.hasFacturaB2bParaMinorista) {
+    return Future.value();
+  }
+  final liberated = line.facturaB2bLiberadaAt;
+  return showOrderDocumentPreview(
+    context,
+    title: 'Factura B2B',
+    signedUrl: () => SupabaseService.createSignedUrlForOrderInvoice(path),
+    fileName: line.facturaB2bFileName,
+    details: [
+      if (liberated != null)
+        OrderDocumentDetail('Disponible', formatEsShortDateTime(liberated)),
     ],
   );
 }
@@ -67,7 +91,7 @@ Future<void> showOrderPaymentProofPreview(
 
 TransactionRequestModel? orderInvoiceLine(Iterable<TransactionRequestModel> lines) {
   for (final line in lines) {
-    if (line.hasProveedorFactura) return line;
+    if (line.hasFacturaB2bParaMinorista) return line;
   }
   return null;
 }

@@ -108,13 +108,88 @@ class _ImporterOrderShippingSectionState
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
+  Widget _b2bManagedShipping(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    final carrier = _primary.carrierCompanyNameSnapshot?.trim();
+    final note = _primary.transporteAsignacionNota?.trim();
+    final pickup = _primary.pickupLabel?.trim() ??
+        _primary.pickupDireccion?.trim();
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.surfaceSubtle,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Despacho gestionado por B2B Conecta',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: theme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'B2B Conecta coordina el retiro o envío. No corresponde '
+            'definir ni guardar flete desde su panel.',
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.35,
+              color: theme.textSecondary,
+            ),
+          ),
+          if (carrier != null && carrier.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Transportista: $carrier',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: theme.textPrimary,
+              ),
+            ),
+          ],
+          if (pickup != null && pickup.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Punto de retiro / despacho: $pickup',
+              style: TextStyle(fontSize: 12, color: theme.textSecondary),
+            ),
+          ],
+          if (note != null && note.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              note,
+              style: TextStyle(fontSize: 12, color: theme.textMuted),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    // En pedidos intermediados, el despacho y el flete los gestiona B2B Conecta:
+    // nunca se muestran controles de «Envío incluido» ni «Cobro adicional de flete».
+    if (_primary.esPedidoIntermediado) {
+      return _b2bManagedShipping(context);
+    }
     if (_primary.customerPickup) {
       return Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Text(
               'Retiro en tienda · Sin costo\n${_primary.checkoutDeliveryAddress}'));
+    }
+    if (_primary.tieneTransporteAsignadoPorAdmin ||
+        (_primary.importerCarrierId?.trim().isNotEmpty ?? false) ||
+        (_primary.carrierCompanyNameSnapshot?.trim().isNotEmpty ?? false)) {
+      return _b2bManagedShipping(context);
     }
     final rate = _primary.tasaBcvAplicada;
     final previewUsd = !_included ? parseVesOrEnDecimal(_costCtrl.text) : null;

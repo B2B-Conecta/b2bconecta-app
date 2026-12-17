@@ -8,10 +8,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'order_chat_access.dart';
 import 'order_postventa_chat_card.dart';
+import 'order_reservation_proposal.dart';
+import 'order_reservation_proposal_chat_card.dart';
 import 'mobile_postventa_context.dart';
 import 'mobile_order_action_widgets.dart';
 import 'order_return_rules.dart';
 import 'order_message_attachment.dart';
+import 'order_message_audience.dart';
 import 'orders_service.dart';
 import 'transaction_request_model.dart';
 import 'order_message_media.dart';
@@ -24,14 +27,198 @@ import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/widgets/chat_conversation_widgets.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
+import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'order_card_collapsible_layout.dart';
 import 'package:motolink_pro_app/features/inventory/product_images.dart';
 
-enum _ChatAction { refresh, help }
+enum _ChatAction { refresh, help, toggleInboxVisibility }
 
 enum _ChatAttachment { photoCamera, photoGallery, videoCamera, videoGallery }
 
-/// Hilo de mensajes del pedido: aliado ↔ importador, con supervisión B2B Conecta.
+/// Filtra las líneas de un mismo carrito/pedido para conservar únicamente las
+/// partidas autorizadas para el hilo `(pedido, canal, contraparte)`:
+/// - Admin + `admin_aliado`: todas las líneas del pedido de ese minorista.
+/// - Admin + `admin_importador`: todas las líneas del pedido de ese proveedor.
+/// - Aliado / Importador: todas las líneas del pedido de ese proveedor.
+List<TransactionRequestModel> scopeAuthorizedOrderLinesForThread({
+  required List<TransactionRequestModel> allOrderLines,
+  required List<TransactionRequestModel> anchorLines,
+  required AppHomeRole viewerRole,
+  String? audience,
+  String? counterpartId,
+}) {
+  if (allOrderLines.isEmpty) return anchorLines;
+  final aud = audience?.trim();
+  final cid = counterpartId?.trim();
+
+  if (viewerRole == AppHomeRole.administrador) {
+    if (aud == OrderMessageAudience.adminImportador) {
+      final targetOwner = (cid != null && cid.isNotEmpty)
+          ? cid
+          : anchorLines
+              .map((l) => l.ownerId.trim())
+              .where((id) => id.isNotEmpty)
+              .firstOrNull;
+      if (targetOwner == null || targetOwner.isEmpty) return allOrderLines;
+      final scoped = allOrderLines
+          .where((l) => l.ownerId.trim() == targetOwner)
+          .toList();
+      return scoped.isNotEmpty ? scoped : anchorLines;
+    }
+    // Canal Admin ↔ Minorista (`admin_aliado`): incluye todas las partidas del
+    // pedido pertenecientes al mismo minorista aunque provengan de varios proveedores.
+    final targetAliado = (cid != null && cid.isNotEmpty)
+        ? cid
+        : anchorLines
+            .map((l) => l.aliadoId.trim())
+            .where((id) => id.isNotEmpty)
+            .firstOrNull;
+    if (targetAliado == null || targetAliado.isEmpty) return allOrderLines;
+    final scoped = allOrderLines
+        .where((l) => l.aliadoId.trim() == targetAliado)
+        .toList();
+    return scoped.isNotEmpty ? scoped : anchorLines;
+  }
+
+  // Aliado e Importador: un hilo por proveedor dentro del pedido.
+  final targetOwner = anchorLines
+      .map((l) => l.ownerId.trim())
+      .where((id) => id.isNotEmpty)
+      .firstOrNull;
+  if (targetOwner == null || targetOwner.isEmpty) return allOrderLines;
+  final scoped =
+      allOrderLines.where((l) => l.ownerId.trim() == targetOwner).toList();
+  return scoped.isNotEmpty ? scoped : anchorLines;
+}
+
+/// Resuelve el autor visible de una burbuja de chat usando todos los datos
+/// disponibles del mensaje (`authorRole`, `authorId`, `transactionRequestId`,
+/// `audience`) y las líneas del pedido, preservando la privacidad en Aliado/Importador.
+String? resolveOrderChatBubbleAuthor({
+  required TransactionRequestMessageModel message,
+  required List<TransactionRequestModel> orderLines,
+  required AppHomeRole viewerRole,
+  required bool mine,
+  required bool desktop,
+  String? counterpartLabel,
+}) {
+  final authorId = message.authorId.trim();
+  final msgRequestId = message.transactionRequestId.trim();
+
+  TransactionRequestModel? exactLine;
+  TransactionRequestModel? authorOwnerLine;
+  TransactionRequestModel? authorAliadoLine;
+  for (final line in orderLines) {
+    if (exactLine == null &&
+        msgRequestId.isNotEmpty &&
+        line.id.trim() == msgRequestId) {
+      exactLine = line;
+    }
+    if (authorOwnerLine == null &&
+        authorId.isNotEmpty &&
+        line.ownerId.trim() == authorId) {
+      authorOwnerLine = line;
+    }
+    if (authorAliadoLine == null &&
+        authorId.isNotEmpty &&
+        line.aliadoId.trim() == authorId) {
+      authorAliadoLine = line;
+    }
+  }
+
+  // 1. Determinar rol canónico del remitente combinando role, authorId y canal.
+  String? senderRole;
+  if (message.isFromAdmin) {
+    senderRole = 'administrador';
+  } else if (message.isFromImportador) {
+    senderRole = 'importador';
+  } else if (message.isFromAliado) {
+    senderRole = 'aliado';
+  } else if (authorOwnerLine != null) {
+    senderRole = 'importador';
+  } else if (authorAliadoLine != null) {
+    senderRole = 'aliado';
+  } else if (!mine &&
+      message.audience == OrderMessageAudience.adminImportador) {
+    senderRole = 'importador';
+  } else if (!mine && message.audience == OrderMessageAudience.adminAliado) {
+    senderRole = 'aliado';
+  }
+
+  String supplierOperationalName() {
+    final candidateLine = authorOwnerLine ??
+        exactLine ??
+        (orderLines.isNotEmpty ? orderLines.first : null);
+    final raw = candidateLine?.operationalSupplierName.trim() ?? '';
+    if (raw.isNotEmpty) return raw;
+    if (message.audience == OrderMessageAudience.adminImportador) {
+      final cp = counterpartLabel?.trim() ?? '';
+      if (cp.isNotEmpty) return cp;
+    }
+    return '';
+  }
+
+  String retailerBusinessName() {
+    final candidateLine = authorAliadoLine ??
+        exactLine ??
+        (orderLines.isNotEmpty ? orderLines.first : null);
+    final raw = candidateLine?.aliadoBusinessName?.trim() ?? '';
+    if (raw.isNotEmpty) return raw;
+    if (message.audience == OrderMessageAudience.adminAliado) {
+      final cp = counterpartLabel?.trim() ?? '';
+      if (cp.isNotEmpty) return cp;
+    }
+    return '';
+  }
+
+  switch (viewerRole) {
+    case AppHomeRole.administrador:
+      if (senderRole == 'administrador') return 'B2B Conecta';
+      if (senderRole == 'importador') {
+        final name = supplierOperationalName();
+        if (name.isEmpty || name.toLowerCase() == 'importador') {
+          return 'Importador';
+        }
+        return '$name · Importador';
+      }
+      if (senderRole == 'aliado') {
+        final name = retailerBusinessName();
+        if (name.isEmpty || name.toLowerCase() == 'tienda minorista') {
+          return 'Tienda minorista';
+        }
+        return '$name · Minorista';
+      }
+      return 'B2B Conecta';
+
+    case AppHomeRole.aliado:
+      if (senderRole == 'administrador') return 'B2B Conecta';
+      if (senderRole == 'aliado') {
+        if (!desktop) return null;
+        final name = retailerBusinessName();
+        return name.isNotEmpty ? name : 'Tienda minorista';
+      }
+      if (senderRole == 'importador') {
+        // Privacidad del mayorista frente al minorista: solo almacén/estado.
+        final candidateLine = authorOwnerLine ??
+            exactLine ??
+            (orderLines.isNotEmpty ? orderLines.first : null);
+        final warehouse = candidateLine?.displaySupplierName.trim() ?? '';
+        return warehouse.isNotEmpty ? warehouse : 'Almacén';
+      }
+      return 'B2B Conecta';
+
+    case AppHomeRole.importador:
+      if (senderRole == 'importador') {
+        if (!desktop) return null;
+        final name = supplierOperationalName();
+        return name.isNotEmpty ? name : 'Importador';
+      }
+      // Privacidad del minorista frente al mayorista: siempre B2B Conecta.
+      return 'B2B Conecta';
+  }
+}
+
+/// Hilo de pedido intermediado: canales privados Admin↔parte + compartido opcional.
 class OrderMotolinkThreadSection extends StatefulWidget {
   const OrderMotolinkThreadSection({
     super.key,
@@ -45,6 +232,7 @@ class OrderMotolinkThreadSection extends StatefulWidget {
     this.suppressInlineHelp = false,
     this.expandMessages = false,
     this.conversationContext,
+    this.conversationSubheader,
     this.mobileAppBarBuilder,
     this.emptyHint,
     this.closedEmptyTitle,
@@ -53,6 +241,36 @@ class OrderMotolinkThreadSection extends StatefulWidget {
     /// Varias líneas del mismo importador: vista única; inserción en [transactionRequestId].
     this.mergedThreadRequestIds,
     this.orderLines = const [],
+
+    /// Canal privado bloqueado desde Centro de Mensajes Admin (`admin_aliado` | `admin_importador`).
+    /// Cuando se define, lectura, Realtime, envío y lectura de avisos quedan acotados a ese canal.
+    this.lockedAudience,
+
+    /// Nombre visible de la contraparte para la etiqueta de destino en el compositor.
+    this.counterpartLabel,
+
+    /// Identidad estable de la contraparte (`aliado_id` o `importador_id`) para hidratar
+    /// todas las partidas autorizadas del hilo sin cruzar proveedores.
+    this.counterpartId,
+
+    /// Clave estable del hilo para aislar borradores y adjuntos por conversación.
+    this.threadDraftKey,
+
+    /// Cargador inyectable opcional (p. ej. pruebas de aislamiento por canal).
+    this.messageLoader,
+
+    /// Cargador inyectable opcional de líneas hermanas del pedido (pruebas / hidratación).
+    this.siblingLinesLoader,
+
+    /// Cargador inyectable opcional de propuestas de reserva (pruebas).
+    this.reservationProposalLoader,
+
+    /// Manejador inyectable opcional de respuesta a propuesta de reserva (pruebas).
+    this.onRespondReservationProposal,
+
+    /// Visibilidad por usuario en el Centro de Mensajes («Quitar de mi bandeja» / «Restaurar»).
+    this.isHiddenFromInbox = false,
+    this.onToggleInboxVisibility,
   });
 
   final String transactionRequestId;
@@ -69,6 +287,51 @@ class OrderMotolinkThreadSection extends StatefulWidget {
   /// Líneas del pedido, para la foto y la decisión del reporte en el chat.
   final List<TransactionRequestModel> orderLines;
 
+  /// Canal privado bloqueado para Admin (lectura + envío en el mismo canal).
+  final String? lockedAudience;
+
+  /// Negocio destino para mostrar «Mensaje privado a …».
+  final String? counterpartLabel;
+
+  /// Identidad de contraparte (`aliado_id` / `importador_id`) del hilo activo.
+  final String? counterpartId;
+
+  /// Clave estable para aislar el borrador de texto y adjuntos del hilo activo.
+  final String? threadDraftKey;
+
+  /// Cargador inyectable opcional (solo pruebas).
+  final Future<List<TransactionRequestMessageModel>> Function(
+    List<String> requestIds,
+    String? audience,
+  )? messageLoader;
+
+  /// Cargador inyectable opcional de líneas hermanas del pedido.
+  final Future<List<TransactionRequestModel>> Function(
+    String transactionRequestId,
+  )? siblingLinesLoader;
+
+  /// Cargador inyectable opcional de propuestas de reserva (solo pruebas).
+  final Future<List<OrderReservationProposal>> Function(
+    List<String> proposalIds,
+    List<String> requestIds,
+  )? reservationProposalLoader;
+
+  /// Manejador inyectable opcional de respuesta de reserva (solo pruebas).
+  final Future<void> Function(
+    String proposalId,
+    String decision,
+    String? motivo,
+  )? onRespondReservationProposal;
+
+  /// Limpia borradores en memoria (útil en pruebas).
+  @visibleForTesting
+  static void clearSavedDrafts() => _OrderMotolinkThreadSectionState._drafts.clear();
+
+  /// Limpia adjuntos preparados en memoria (útil en pruebas).
+  @visibleForTesting
+  static void clearSavedAttachments() =>
+      _OrderMotolinkThreadSectionState._attachments.clear();
+
   /// Nuevo mensaje (Realtime) u operaciones en el hilo: refresca la ficha del pedido.
   final VoidCallback? onThreadChanged;
 
@@ -82,6 +345,9 @@ class OrderMotolinkThreadSection extends StatefulWidget {
   final bool expandMessages;
   final Widget? conversationContext;
 
+  /// Bloque opcional debajo del contexto/«Ver pedido» y antes del historial (p. ej. pastillas Admin).
+  final Widget? conversationSubheader;
+
   /// Full-screen mobile chat places its existing actions in the app bar.
   final PreferredSizeWidget Function(List<Widget> actions)? mobileAppBarBuilder;
 
@@ -94,6 +360,9 @@ class OrderMotolinkThreadSection extends StatefulWidget {
   /// Descripción del estado vacío cuando el hilo ya no admite respuesta.
   final String? closedEmptyDescription;
 
+  final bool isHiddenFromInbox;
+  final Future<void> Function()? onToggleInboxVisibility;
+
   @override
   State<OrderMotolinkThreadSection> createState() =>
       _OrderMotolinkThreadSectionState();
@@ -101,24 +370,130 @@ class OrderMotolinkThreadSection extends StatefulWidget {
 
 class _OrderMotolinkThreadSectionState
     extends State<OrderMotolinkThreadSection> {
+  static final Map<String, String> _drafts = <String, String>{};
+  static final Map<String, PreparedOrderAttachment> _attachments =
+      <String, PreparedOrderAttachment>{};
+
   final _ctrl = TextEditingController();
   List<TransactionRequestMessageModel> _items = [];
   bool _loading = true;
   bool _sending = false;
   bool _pickingAttachment = false;
-  PreparedOrderAttachment? _attachment;
   String? _error;
   final List<RealtimeChannel> _messageChannels = [];
   final Set<String> _resolvedRequestIds = {};
   String? _resolvingRequestId;
+  Map<String, OrderReservationProposal> _reservationProposalsById = const {};
+  String? _activeReservationProposalId;
+  String? _respondingProposalId;
   int _postventaRevision = 0;
+  int _loadGeneration = 0;
+  bool _restoringDraft = false;
 
-  bool get _usaHiloFusionado =>
-      widget.mergedThreadRequestIds != null &&
-      widget.mergedThreadRequestIds!.length > 1;
+  /// Líneas e IDs autorizados efectivos del hilo (se hidratan automáticamente
+  /// con todas las partidas del pedido/contraparte para no perder historial si
+  /// la ficha se abrió desde una pestaña con solo un subconjunto de líneas).
+  late List<TransactionRequestModel> _effectiveOrderLines =
+      List<TransactionRequestModel>.of(widget.orderLines);
+  late List<String> _effectiveRequestIds = _initialRequestIds();
+  bool _hydratedSiblings = false;
+
+  /// Solo admin cuando no viene [lockedAudience] (chat embebido en ficha).
+  late String _adminAudience = _initialAudience();
+
+  PreparedOrderAttachment? get _attachment => _attachments[_draftKey];
+
+  set _attachment(PreparedOrderAttachment? value) {
+    final key = _draftKey;
+    if (value == null) {
+      _attachments.remove(key);
+    } else {
+      _attachments[key] = value;
+    }
+  }
+
+  AppHomeRole get _viewerRole {
+    if (widget.allowReplyAsAdmin) return AppHomeRole.administrador;
+    if (widget.allowReplyAsImportador) return AppHomeRole.importador;
+    return AppHomeRole.aliado;
+  }
+
+  List<String> _initialRequestIds() {
+    final out = <String>[];
+    final seen = <String>{};
+    void add(String id) {
+      final t = id.trim();
+      if (t.isNotEmpty && seen.add(t)) out.add(t);
+    }
+
+    if (widget.mergedThreadRequestIds != null) {
+      for (final id in widget.mergedThreadRequestIds!) {
+        add(id);
+      }
+    }
+    for (final line in widget.orderLines) {
+      add(line.id);
+    }
+    add(widget.transactionRequestId);
+    return out;
+  }
+
+  void _resetEffectiveThreadLines() {
+    _effectiveOrderLines = List<TransactionRequestModel>.of(widget.orderLines);
+    _effectiveRequestIds = _initialRequestIds();
+    _hydratedSiblings = false;
+  }
+
+  String _initialAudience() {
+    final locked = widget.lockedAudience?.trim();
+    if (locked != null && OrderMessageAudience.isSelectableForCompose(locked)) {
+      return locked;
+    }
+    return OrderMessageAudience.adminAliado;
+  }
+
+  /// Canal activo que filtra consulta, Realtime, lectura y envío.
+  String? get _effectiveAudience {
+    final locked = widget.lockedAudience?.trim();
+    if (locked != null && locked.isNotEmpty) return locked;
+    if (widget.allowReplyAsAdmin) return _adminAudience;
+    return null;
+  }
+
+  String get _draftKey {
+    final explicit = widget.threadDraftKey?.trim();
+    if (explicit != null && explicit.isNotEmpty) return explicit;
+    return '${widget.transactionRequestId}|${_effectiveAudience ?? 'default'}';
+  }
+
+  void _onDraftChanged() {
+    if (_restoringDraft) return;
+    final key = _draftKey;
+    if (_ctrl.text.isEmpty) {
+      _drafts.remove(key);
+    } else {
+      _drafts[key] = _ctrl.text;
+    }
+  }
+
+  void _restoreDraftForCurrentKey() {
+    _restoringDraft = true;
+    try {
+      final saved = _drafts[_draftKey] ?? '';
+      _ctrl.value = TextEditingValue(
+        text: saved,
+        selection: TextSelection.collapsed(offset: saved.length),
+      );
+    } finally {
+      _restoringDraft = false;
+    }
+  }
+
+  bool get _usaHiloFusionado => _effectiveRequestIds.length > 1;
 
   @override
   void dispose() {
+    _ctrl.removeListener(_onDraftChanged);
     for (final c in _messageChannels) {
       SupabaseService.unsubscribeChannel(c);
     }
@@ -136,9 +511,11 @@ class _OrderMotolinkThreadSectionState
 
   void _subscribeChannels() {
     _unsubscribeAll();
+    final subscribedGeneration = _loadGeneration;
+    final audience = _effectiveAudience;
     void onInsert() {
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
+        if (mounted && subscribedGeneration == _loadGeneration) {
           _load();
           if (widget.expandMessages &&
               ModalRoute.of(context)?.isCurrent == true) {
@@ -150,33 +527,45 @@ class _OrderMotolinkThreadSectionState
       SchedulerBinding.instance.ensureVisualUpdate();
     }
 
-    final merge = widget.mergedThreadRequestIds;
-    if (merge != null && merge.length > 1) {
-      _messageChannels.addAll(
-        SupabaseService.subscribeToTransactionRequestMessagesMany(
-          transactionRequestIds: merge,
-          onInsert: onInsert,
-        ),
-      );
-    } else {
-      _messageChannels.add(
-        SupabaseService.subscribeToTransactionRequestMessages(
-          transactionRequestId: widget.transactionRequestId,
-          onInsert: onInsert,
-        ),
-      );
+    try {
+      final ids = _effectiveRequestIds;
+      if (ids.length > 1) {
+        _messageChannels.addAll(
+          SupabaseService.subscribeToTransactionRequestMessagesMany(
+            transactionRequestIds: ids,
+            onInsert: onInsert,
+            audience: audience,
+          ),
+        );
+      } else {
+        _messageChannels.add(
+          SupabaseService.subscribeToTransactionRequestMessages(
+            transactionRequestId:
+                ids.isNotEmpty ? ids.first : widget.transactionRequestId,
+            onInsert: onInsert,
+            audience: audience,
+          ),
+        );
+      }
+    } catch (_) {
+      // Realtime unavailable (e.g. uninitialized client in widget tests).
     }
   }
 
   Future<void> _markNotificationsReadAsync() async {
-    final merge = widget.mergedThreadRequestIds;
-    if (merge != null && merge.length > 1) {
-      for (final id in merge) {
-        await SupabaseService.markNotificationsReadForRelatedOrder(id);
+    final audience = _effectiveAudience;
+    final ids = _effectiveRequestIds;
+    if (ids.length > 1) {
+      for (final id in ids) {
+        await SupabaseService.markNotificationsReadForRelatedOrder(
+          id,
+          audience: audience,
+        );
       }
     } else {
       await SupabaseService.markNotificationsReadForRelatedOrder(
-        widget.transactionRequestId,
+        ids.isNotEmpty ? ids.first : widget.transactionRequestId,
+        audience: audience,
       );
     }
   }
@@ -193,6 +582,8 @@ class _OrderMotolinkThreadSectionState
   @override
   void initState() {
     super.initState();
+    _restoreDraftForCurrentKey();
+    _ctrl.addListener(_onDraftChanged);
     unawaited(_refreshReadReceipt());
     _subscribeChannels();
     _load();
@@ -201,18 +592,48 @@ class _OrderMotolinkThreadSectionState
   @override
   void didUpdateWidget(covariant OrderMotolinkThreadSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.transactionRequestId != widget.transactionRequestId ||
-        _listEq(
+    final oldAudience = oldWidget.lockedAudience?.trim();
+    final newAudience = widget.lockedAudience?.trim();
+    final threadChanged =
+        oldWidget.transactionRequestId != widget.transactionRequestId ||
+            !_listEq(
               oldWidget.mergedThreadRequestIds,
               widget.mergedThreadRequestIds,
-            ) ==
-            false) {
+            ) ||
+            oldAudience != newAudience ||
+            oldWidget.counterpartId != widget.counterpartId ||
+            oldWidget.threadDraftKey != widget.threadDraftKey;
+    if (threadChanged) {
+      if (newAudience != null &&
+          OrderMessageAudience.isSelectableForCompose(newAudience)) {
+        _adminAudience = newAudience;
+      }
+      _loadGeneration++;
+      _items = [];
+      _error = null;
+      _resetEffectiveThreadLines();
+      _restoreDraftForCurrentKey();
       _unsubscribeAll();
       _subscribeChannels();
-      _attachment = null;
       unawaited(_refreshReadReceipt());
       _load();
     }
+  }
+
+  void _switchInlineAdminAudience(String channel) {
+    if (channel == _adminAudience || widget.lockedAudience != null) return;
+    setState(() {
+      _adminAudience = channel;
+      _loadGeneration++;
+      _items = [];
+      _error = null;
+      _resetEffectiveThreadLines();
+    });
+    _restoreDraftForCurrentKey();
+    _unsubscribeAll();
+    _subscribeChannels();
+    unawaited(_refreshReadReceipt());
+    _load();
   }
 
   static bool _listEq(List<String>? a, List<String>? b) {
@@ -225,31 +646,164 @@ class _OrderMotolinkThreadSectionState
     return true;
   }
 
+  Future<bool> _hydrateAuthorizedSiblingsIfNeeded(
+    int gen,
+    String? audience,
+  ) async {
+    if (_hydratedSiblings) return false;
+    final loader = widget.siblingLinesLoader ??
+        (widget.messageLoader == null
+            ? SupabaseService.fetchCheckoutGroupLinesForTransactionRequest
+            : null);
+    if (loader == null) {
+      _hydratedSiblings = true;
+      return false;
+    }
+    final anchorId = widget.transactionRequestId.trim();
+    if (anchorId.isEmpty) {
+      _hydratedSiblings = true;
+      return false;
+    }
+    try {
+      final fetched = await loader(anchorId);
+      if (!mounted || gen != _loadGeneration) return false;
+      _hydratedSiblings = true;
+      if (fetched.isEmpty) return false;
+
+      final scoped = scopeAuthorizedOrderLinesForThread(
+        allOrderLines: fetched,
+        anchorLines: _effectiveOrderLines,
+        viewerRole: _viewerRole,
+        audience: audience,
+        counterpartId: widget.counterpartId,
+      );
+      if (scoped.isEmpty) return false;
+
+      final byId = <String, TransactionRequestModel>{
+        for (final line in _effectiveOrderLines) line.id: line,
+      };
+      for (final line in scoped) {
+        byId[line.id] = line;
+      }
+
+      final nextIds = <String>[];
+      final seen = <String>{};
+      for (final id in _effectiveRequestIds) {
+        final t = id.trim();
+        if (t.isNotEmpty && seen.add(t)) nextIds.add(t);
+      }
+      var discoveredNew = false;
+      for (final line in scoped) {
+        final t = line.id.trim();
+        if (t.isNotEmpty && seen.add(t)) {
+          nextIds.add(t);
+          discoveredNew = true;
+        }
+      }
+
+      _effectiveOrderLines = byId.values.toList();
+      if (discoveredNew) {
+        _effectiveRequestIds = nextIds;
+      }
+      return discoveredNew;
+    } catch (_) {
+      // Si falla la hidratación auxiliar (sin sesión o red), conservamos los IDs iniciales.
+      return false;
+    }
+  }
+
   Future<void> _load() async {
     if (!mounted) return;
+    final gen = ++_loadGeneration;
+    final audience = _effectiveAudience;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
+      final discoveredNew =
+          await _hydrateAuthorizedSiblingsIfNeeded(gen, audience);
+      if (!mounted || gen != _loadGeneration) return;
+      if (discoveredNew) {
+        _subscribeChannels();
+        unawaited(_refreshReadReceipt());
+      }
+
+      final ids = _effectiveRequestIds;
       final List<TransactionRequestMessageModel> list;
-      if (_usaHiloFusionado) {
+      if (widget.messageLoader != null) {
+        list = await widget.messageLoader!(ids, audience);
+      } else if (ids.length > 1) {
         list = await SupabaseService.fetchTransactionRequestMessagesForRequests(
-          widget.mergedThreadRequestIds!,
+          ids,
+          audience: audience,
         );
       } else {
         list = await SupabaseService.fetchTransactionRequestMessages(
-          widget.transactionRequestId,
+          ids.isNotEmpty ? ids.first : widget.transactionRequestId,
+          audience: audience,
         );
       }
-      if (!mounted) return;
+      if (!mounted || gen != _loadGeneration) return;
+      final filtered = (audience != null && audience.isNotEmpty)
+          ? list
+              .where((m) =>
+                  m.audience == audience ||
+                  m.audience == OrderMessageAudience.shared)
+              .toList()
+          : list;
+      final proposalIds = <String>[];
+      for (final msg in filtered) {
+        final parsed = OrderReservationProposalCodec.parse(msg.body);
+        if (parsed != null) proposalIds.add(parsed.proposalId);
+      }
+      var proposalsMap = <String, OrderReservationProposal>{};
+      String? activeProposalId;
+      if (proposalIds.isNotEmpty ||
+          audience == OrderMessageAudience.adminImportador) {
+        try {
+          final List<OrderReservationProposal> fetchedProposals;
+          if (widget.reservationProposalLoader != null) {
+            fetchedProposals = await widget.reservationProposalLoader!(
+              proposalIds,
+              ids,
+            );
+          } else {
+            final firstLine = _effectiveOrderLines.isNotEmpty
+                ? _effectiveOrderLines.first
+                : null;
+            fetchedProposals =
+                await OrdersService.fetchOrderReservationProposals(
+              proposalIds: proposalIds,
+              anchorRequestIds: ids,
+              checkoutGroupId: firstLine?.checkoutGroupId ??
+                  firstLine?.originalCheckoutGroupId,
+              importadorId: firstLine?.ownerId,
+            );
+          }
+          for (final p in fetchedProposals) {
+            proposalsMap[p.id] = p;
+          }
+          for (final p in fetchedProposals) {
+            if (p.isPending) {
+              activeProposalId = p.id;
+              break;
+            }
+          }
+        } catch (_) {
+          // Conserva el chat funcional aunque no se puedan leer propuestas.
+        }
+      }
+      if (!mounted || gen != _loadGeneration) return;
       setState(() {
-        _items = list;
+        _items = filtered;
+        _reservationProposalsById = proposalsMap;
+        _activeReservationProposalId = activeProposalId;
         _postventaRevision++;
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || gen != _loadGeneration) return;
       setState(() {
         _error = isJwtIssuedAtFutureError(e)
             ? 'El reloj local y Supabase no coinciden. Cierra el chat y ábrelo de nuevo en unos segundos.'
@@ -257,6 +811,19 @@ class _OrderMotolinkThreadSectionState
         _loading = false;
       });
     }
+  }
+
+  /// Línea destino al enviar: en hilos Admin fusionados responde en la última
+  /// línea activa del hilo (si pertenece al conjunto autorizado) para que la
+  /// contraparte reciba en su mismo chat.
+  String get _targetRequestIdForSend {
+    if (widget.allowReplyAsAdmin && _usaHiloFusionado && _items.isNotEmpty) {
+      final lastId = _items.last.transactionRequestId.trim();
+      if (lastId.isNotEmpty && _effectiveRequestIds.contains(lastId)) {
+        return lastId;
+      }
+    }
+    return widget.transactionRequestId;
   }
 
   String? get _replyRole {
@@ -287,39 +854,54 @@ class _OrderMotolinkThreadSectionState
       return;
     }
 
+    final sendGen = _loadGeneration;
+    final draftKeyAtSend = _draftKey;
+    final targetRequestId = _targetRequestIdForSend;
     setState(() => _sending = true);
     try {
+      final audience = OrderMessageAudience.normalizeForCompose(
+        _effectiveAudience,
+        role,
+      );
       if (attachment != null) {
         await SupabaseService.sendOrderChatAttachment(
-          transactionRequestId: widget.transactionRequestId,
+          transactionRequestId: targetRequestId,
           authorRole: role,
           body: text,
           bytes: attachment.bytes,
           fileName: attachment.fileName,
           mime: attachment.mime,
           kind: attachment.kind,
+          audience: audience,
         );
       } else if (widget.allowReplyAsAliado) {
         await SupabaseService.insertTransactionRequestMessageAsAliado(
-          transactionRequestId: widget.transactionRequestId,
+          transactionRequestId: targetRequestId,
           body: text,
         );
       } else if (widget.allowReplyAsAdmin) {
         await SupabaseService.insertTransactionRequestMessageAsAdmin(
-          transactionRequestId: widget.transactionRequestId,
+          transactionRequestId: targetRequestId,
           body: text,
+          audience: audience,
         );
       } else if (widget.allowReplyAsImportador) {
         await SupabaseService.insertTransactionRequestMessageAsImportador(
-          transactionRequestId: widget.transactionRequestId,
+          transactionRequestId: targetRequestId,
           body: text,
         );
       }
-      if (!mounted) return;
+      _drafts.remove(draftKeyAtSend);
+      _attachments.remove(draftKeyAtSend);
+      if (!mounted || sendGen != _loadGeneration) return;
+      _restoringDraft = true;
       _ctrl.clear();
-      setState(() => _attachment = null);
+      _restoringDraft = false;
+      setState(() {});
       await _load();
-      if (mounted) widget.onThreadChanged?.call();
+      if (mounted && sendGen == _loadGeneration) {
+        widget.onThreadChanged?.call();
+      }
     } on OrderMessageLimitException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -341,6 +923,8 @@ class _OrderMotolinkThreadSectionState
   }) async {
     if (_sending || _pickingAttachment || _replyRole == null) return;
     final requestId = widget.transactionRequestId;
+    final pickDraftKey = _draftKey;
+    final pickGen = _loadGeneration;
     setState(() => _pickingAttachment = true);
     try {
       final prepared = video
@@ -348,6 +932,8 @@ class _OrderMotolinkThreadSectionState
           : await prepareOrderChatImage(fromCamera: camera);
       if (mounted &&
           prepared != null &&
+          pickGen == _loadGeneration &&
+          pickDraftKey == _draftKey &&
           requestId == widget.transactionRequestId) {
         setState(() => _attachment = prepared);
       }
@@ -370,12 +956,12 @@ class _OrderMotolinkThreadSectionState
     TransactionRequestMessageModel message,
     ParsedReturnRequest data,
   ) {
-    for (final line in widget.orderLines) {
+    for (final line in _effectiveOrderLines) {
       if (line.id == message.transactionRequestId) return line;
     }
     final name = data.productName.trim().toLowerCase();
     if (name.isEmpty) return null;
-    for (final line in widget.orderLines) {
+    for (final line in _effectiveOrderLines) {
       final product = (line.productName ?? '').trim().toLowerCase();
       if (product == name) return line;
     }
@@ -416,99 +1002,163 @@ class _OrderMotolinkThreadSectionState
     }
   }
 
+  Future<void> _respondReservationProposal(
+    String proposalId,
+    String decision,
+    String? motivo,
+  ) async {
+    if (_respondingProposalId != null) return;
+    setState(() => _respondingProposalId = proposalId);
+    try {
+      if (widget.onRespondReservationProposal != null) {
+        await widget.onRespondReservationProposal!(proposalId, decision, motivo);
+      } else {
+        await SupabaseService.importadorRespondeReservaPropuesta(
+          proposalId: proposalId,
+          decision: decision,
+          motivo: motivo,
+        );
+      }
+      await _load();
+      widget.onThreadChanged?.call();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            decision == OrderReservationProposalStatus.aceptada
+                ? 'Reserva aceptada. La fecha quedó bloqueada.'
+                : 'Propuesta rechazada. B2B Conecta podrá proponer otra fecha.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      final raw = e.toString();
+      final message =
+          RegExp(r'message:\s*([^,\n]+)').firstMatch(raw)?.group(1)?.trim() ??
+              RegExp(r'Exception:\s*(.+)').firstMatch(raw)?.group(1)?.trim() ??
+              'No se pudo registrar la respuesta de la reserva.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+      await _load();
+    } finally {
+      if (mounted) setState(() => _respondingProposalId = null);
+    }
+  }
+
   Widget _messageTile(String? uid, int i) {
     final m = _items[i];
     final request = OrderReturnRules.parseReturnRequestMessage(m.body);
+    final reservationCard = request == null
+        ? OrderReservationProposalCodec.parse(m.body)
+        : null;
     final line = request == null ? null : _lineForMessage(m, request);
-    final mine = uid != null && m.authorId == uid;
+    final isCurrentUser = uid != null && m.authorId == uid;
+    final mine = widget.allowReplyAsAdmin
+        ? (m.isFromAdmin ||
+            (isCurrentUser && !m.isFromImportador && !m.isFromAliado))
+        : isCurrentUser;
     final desktop =
         MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
-    final author = desktop ? _desktopAuthorLabel(m) : _narrowAuthorLabel(m, mine);
+    final author = resolveOrderChatBubbleAuthor(
+      message: m,
+      orderLines: _effectiveOrderLines,
+      viewerRole: _viewerRole,
+      mine: mine,
+      desktop: desktop,
+      counterpartLabel: widget.counterpartLabel,
+    );
+    final hasLockedChannel = widget.lockedAudience != null &&
+        widget.lockedAudience!.trim().isNotEmpty;
+    final String? channelLabel;
+    if (m.audience == OrderMessageAudience.shared) {
+      channelLabel = OrderMessageAudience.label(m.audience);
+    } else if (widget.allowReplyAsAdmin &&
+        !hasLockedChannel &&
+        m.isPrivateAdminChannel) {
+      channelLabel = OrderMessageAudience.label(m.audience);
+    } else {
+      channelLabel = null;
+    }
+    final isSpecialCard = request != null || reservationCard != null;
+    final proposal = reservationCard == null
+        ? null
+        : _reservationProposalsById[reservationCard.proposalId];
     return ChatMessageBubble(
       mobileStyle: MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu,
       key: ValueKey(m.id),
       mine: mine,
       at: m.createdAt,
       author: author,
-      isAction: request != null,
-      highlightAction: request != null,
+      channelLabel: channelLabel,
+      isAction: isSpecialCard,
+      highlightAction: isSpecialCard,
       showDate: !widget.expandMessages,
-      child: request == null
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (m.body.trim().isNotEmpty)
-                  Text(m.body, style: const TextStyle(height: 1.35)),
-                OrderMessageMediaStrip(attachments: m.attachments),
-              ],
+      child: reservationCard != null
+          ? OrderReservationProposalChatCard(
+              proposalId: reservationCard.proposalId,
+              proposal: proposal,
+              fallbackDateLabel: reservationCard.fallbackDateLabel,
+              canRespondAsImporter: widget.allowReplyAsImportador,
+              isActiveProposal: proposal != null &&
+                  proposal.id == _activeReservationProposalId,
+              busy: _respondingProposalId == reservationCard.proposalId,
+              onRespond: (decision, reason) => _respondReservationProposal(
+                reservationCard.proposalId,
+                decision,
+                reason,
+              ),
             )
-          : OrderPostventaChatCard(
-              outgoing: mine,
-              orderReference: widget.orderLines.isEmpty
-                  ? null
-                  : mobileOrderReference(
-                      line == null ? widget.orderLines : [line]),
-              data: request,
-              attachments: m.attachments,
-              imageUrl: line == null
-                  ? null
-                  : productCoverImageUrl(line.productImageUrls),
-              creditAmount: line == null
-                  ? 0
-                  : OrderReturnRules.creditAmount(
-                      unitPrice: line.precioUnitarioAliado,
-                      lineTotal: line.precioTotal,
-                      lineQty: line.cantidad,
-                      affectedQty:
-                          request.units > 0 ? request.units : line.cantidad,
-                    ),
-              canDecide: widget.allowReplyAsImportador &&
-                  line != null &&
-                  line.postventaDevolucionAt != null &&
-                  line.postventaResolucion == null &&
-                  !_resolvedRequestIds.contains(line.id),
-              busy: _resolvingRequestId == line?.id,
-              onResolve: (resolution, note) =>
-                  _resolveReturn(line!, resolution, note),
-            ),
+          : request == null
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (m.body.trim().isNotEmpty)
+                      Text(m.body, style: const TextStyle(height: 1.35)),
+                    OrderMessageMediaStrip(attachments: m.attachments),
+                  ],
+                )
+              : OrderPostventaChatCard(
+                  outgoing: mine,
+                  orderReference: _effectiveOrderLines.isEmpty
+                      ? null
+                      : mobileOrderReference(
+                          line == null ? _effectiveOrderLines : [line]),
+                  data: request,
+                  attachments: m.attachments,
+                  imageUrl: line == null
+                      ? null
+                      : productCoverImageUrl(line.productImageUrls),
+                  creditAmount: line == null
+                      ? 0
+                      : OrderReturnRules.creditAmount(
+                          unitPrice: line.precioUnitarioAliado,
+                          lineTotal: line.precioTotal,
+                          lineQty: line.cantidad,
+                          affectedQty:
+                              request.units > 0 ? request.units : line.cantidad,
+                        ),
+                  canDecide: widget.allowReplyAsImportador &&
+                      line != null &&
+                      line.postventaDevolucionAt != null &&
+                      line.postventaResolucion == null &&
+                      !_resolvedRequestIds.contains(line.id),
+                  busy: _resolvingRequestId == line?.id,
+                  onResolve: (resolution, note) =>
+                      _resolveReturn(line!, resolution, note),
+                ),
     );
-  }
-
-  String? _narrowAuthorLabel(TransactionRequestMessageModel m, bool mine) {
-    if (m.isFromAdmin) return 'B2B Conecta';
-    if (widget.allowReplyAsAdmin && !mine) {
-      return m.isFromImportador ? 'Importador' : 'Tienda minorista';
-    }
-    return null;
-  }
-
-  /// En escritorio el autor es la parte del pedido. «B2B Conecta» queda para la plataforma.
-  String? _desktopAuthorLabel(TransactionRequestMessageModel m) {
-    final authorId = m.authorId.trim();
-    for (final line in widget.orderLines) {
-      if (authorId.isNotEmpty && authorId == line.ownerId.trim()) {
-        final name = line.ownerBusinessName?.trim();
-        return (name != null && name.isNotEmpty) ? name : 'Importador';
-      }
-      if (authorId.isNotEmpty && authorId == line.aliadoId.trim()) {
-        final name = line.aliadoBusinessName?.trim();
-        return (name != null && name.isNotEmpty) ? name : 'Tienda minorista';
-      }
-    }
-    if (m.isFromImportador && widget.orderLines.isNotEmpty) {
-      final name = widget.orderLines.first.ownerBusinessName?.trim();
-      return (name != null && name.isNotEmpty) ? name : 'Importador';
-    }
-    if (m.isFromAliado && widget.orderLines.isNotEmpty) {
-      final name = widget.orderLines.first.aliadoBusinessName?.trim();
-      return (name != null && name.isNotEmpty) ? name : 'Tienda minorista';
-    }
-    return 'B2B Conecta';
   }
 
   void _handleChatAction(_ChatAction action) {
     if (action == _ChatAction.refresh) {
       _load();
+      return;
+    }
+    if (action == _ChatAction.toggleInboxVisibility) {
+      final cb = widget.onToggleInboxVisibility;
+      if (cb != null) unawaited(cb());
       return;
     }
     showDialog<void>(
@@ -523,6 +1173,154 @@ class _OrderMotolinkThreadSectionState
           ),
         ],
       ),
+    );
+  }
+
+  String get _adminComposerHint {
+    final target = widget.counterpartLabel?.trim();
+    if (widget.lockedAudience != null && target != null && target.isNotEmpty) {
+      return 'Mensaje privado a $target…';
+    }
+    switch (_effectiveAudience) {
+      case OrderMessageAudience.adminImportador:
+        return 'Mensaje privado al mayorista…';
+      default:
+        return 'Mensaje privado al minorista…';
+    }
+  }
+
+  Widget? _composerContextNote(PreparedOrderAttachment? attachment) {
+    final showAdminChannels = widget.allowReplyAsAdmin;
+    final locked = widget.lockedAudience?.trim();
+    final hasLockedChannel = locked != null && locked.isNotEmpty;
+    final showGrace = widget.deliveryGrace;
+    final showAttachment = attachment != null;
+    if (!showAdminChannels && !showGrace && !showAttachment) return null;
+    final theme = B2BThemeExtension.of(context);
+    final isMayorista = locked == OrderMessageAudience.adminImportador;
+    final targetName = widget.counterpartLabel?.trim();
+    final destinationLabel = (targetName != null && targetName.isNotEmpty)
+        ? 'Mensaje privado a $targetName'
+        : (isMayorista
+            ? 'Mensaje privado al mayorista'
+            : 'Mensaje privado al minorista');
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (showAdminChannels && hasLockedChannel) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: theme.surfaceSubtle,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: theme.borderSubtle),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                MaterialLucideIcon(
+                  Icons.lock_outline,
+                  size: 13,
+                  color: theme.textSecondary,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    destinationLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: theme.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (showGrace || showAttachment) const SizedBox(height: 8),
+        ] else if (showAdminChannels) ...[
+          Text(
+            'Canal intermediado',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: theme.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final channel in OrderMessageAudience.selectableForCompose)
+                ChoiceChip(
+                  label: Text(
+                    OrderMessageAudience.label(channel),
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  selected: _adminAudience == channel,
+                  onSelected: _sending
+                      ? null
+                      : (_) => _switchInlineAdminAudience(channel),
+                  selectedColor: theme.brandContainer,
+                  labelStyle: TextStyle(
+                    color: _adminAudience == channel
+                        ? theme.brand
+                        : theme.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  side: BorderSide(
+                    color: _adminAudience == channel
+                        ? theme.brand.withOpacity(0.45)
+                        : theme.borderSubtle,
+                  ),
+                  backgroundColor: theme.surfaceCard,
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+            ],
+          ),
+          if (showGrace || showAttachment) const SizedBox(height: 8),
+        ],
+        if (showGrace)
+          Text(
+            orderChatDeliveryGraceHint,
+            style: TextStyle(fontSize: 12, color: theme.textSecondary),
+          ),
+        if (showAttachment)
+          Row(
+            children: [
+              MaterialLucideIcon(
+                Icons.attach_file_rounded,
+                size: 18,
+                color: theme.textSecondary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  attachment.fileName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: theme.textPrimary),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Quitar adjunto',
+                onPressed: _sending || _pickingAttachment
+                    ? null
+                    : () => setState(() => _attachment = null),
+                icon: MaterialLucideIcon(
+                  Icons.close,
+                  size: 18,
+                  color: theme.textSecondary,
+                ),
+              ),
+            ],
+          ),
+      ],
     );
   }
 
@@ -560,6 +1358,15 @@ class _OrderMotolinkThreadSectionState
                 value: _ChatAction.refresh,
                 enabled: !_loading,
                 child: const Text('Actualizar mensajes')),
+            if (widget.onToggleInboxVisibility != null)
+              PopupMenuItem(
+                value: _ChatAction.toggleInboxVisibility,
+                child: Text(
+                  widget.isHiddenFromInbox
+                      ? 'Restaurar conversación'
+                      : 'Quitar de mi bandeja',
+                ),
+              ),
             if (!widget.suppressInlineHelp)
               const PopupMenuItem(
                   value: _ChatAction.help, child: Text('Ayuda del chat')),
@@ -567,7 +1374,12 @@ class _OrderMotolinkThreadSectionState
 
   @override
   Widget build(BuildContext context) {
-    final uid = SupabaseService.currentUserId;
+    String? uid;
+    try {
+      uid = SupabaseService.currentUserId;
+    } catch (_) {
+      uid = null;
+    }
     final canReply = _replyRole != null;
     final attachment = _attachment;
     final Widget messages;
@@ -619,6 +1431,8 @@ class _OrderMotolinkThreadSectionState
       children: [
         if (mobileAppBar != null && widget.conversationContext != null)
           widget.conversationContext!,
+        if (mobileAppBar != null && widget.conversationSubheader != null)
+          widget.conversationSubheader!,
         if ((mobileAppBar != null ||
                 (widget.expandMessages &&
                     (widget.allowReplyAsAliado ||
@@ -647,6 +1461,8 @@ class _OrderMotolinkThreadSectionState
               ],
             ),
           ),
+          if (widget.conversationSubheader != null)
+            widget.conversationSubheader!,
           const Divider(height: 1),
         ],
         if (_loading && _items.isNotEmpty)
@@ -667,43 +1483,10 @@ class _OrderMotolinkThreadSectionState
             sending: _sending || _pickingAttachment,
             hasAttachment: attachment != null,
             hint: widget.allowReplyAsAdmin
-                ? 'Respuesta a la tienda minorista…'
+                ? _adminComposerHint
                 : 'Escribe un mensaje…',
             leading: _attachmentMenu(),
-            contextNote: !widget.deliveryGrace && attachment == null
-                ? null
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (widget.deliveryGrace)
-                        Text(
-                          orderChatDeliveryGraceHint,
-                          style: TextStyle(
-                              fontSize: 12, color: AppColors.textSecondary),
-                        ),
-                      if (attachment != null)
-                        Row(
-                          children: [
-                            const MaterialLucideIcon(Icons.attach_file_rounded, size: 18),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                attachment.fileName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'Quitar adjunto',
-                              onPressed: _sending || _pickingAttachment
-                                  ? null
-                                  : () => setState(() => _attachment = null),
-                              icon: const MaterialLucideIcon(Icons.close, size: 18),
-                            ),
-                          ],
-                        ),
-                    ],
-                  ),
+            contextNote: _composerContextNote(attachment),
           )
         else
           Padding(

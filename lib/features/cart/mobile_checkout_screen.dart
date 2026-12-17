@@ -1,15 +1,11 @@
-import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/widgets/desktop_workflow.dart';
-import 'package:motolink_pro_app/core/widgets/b2b_header_title.dart';
+import 'package:motolink_pro_app/core/widgets/importer_workflow_app_bar.dart';
 import '../../app/theme/b2b_theme_extension.dart';
-import '../../core/data/supabase_service.dart';
 import '../../core/utils/ves_amount_format.dart';
-import '../logistics/carrier_eta_format.dart';
-import '../logistics/carrier_flete_pago_modo.dart';
 import '../logistics/envio_politica.dart';
 import '../logistics/importer_carrier_model.dart';
 import '../onboarding/retailer_induction.dart';
@@ -27,14 +23,10 @@ typedef CheckoutCarrierLoader = Future<List<ImporterCarrierModel>> Function(
     double? latitude,
     double? longitude});
 
+/// Compat: el checkout intermediado ya no carga transportistas.
 Future<List<ImporterCarrierModel>> loadMobileCheckoutCarriers(String supplierId,
-        {String? state, String? city, double? latitude, double? longitude}) =>
-    SupabaseService.listImporterCarriersForCheckout(
-        importadorId: supplierId,
-        destEstado: state,
-        destCiudad: city,
-        destLatitude: latitude,
-        destLongitude: longitude);
+        {String? state, String? city, double? latitude, double? longitude}) async =>
+    const <ImporterCarrierModel>[];
 
 class MobileCheckoutExit {
   const MobileCheckoutExit({required this.orderId, this.viewOrder = false});
@@ -154,13 +146,8 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
   bool get _currencyValid => _groups.entries.every((entry) =>
       _supplierPaysUsd(entry.key) ||
       checkoutBolivaresUnavailable(entry.value, widget.rate) == null);
-  bool get _deliveryValid =>
-      !_loading &&
-      _failed.isEmpty &&
-      _groups.keys.every((id) =>
-          _pickups.containsKey(id) ||
-          (_options[id]?.isEmpty ?? false) ||
-          _chosen.containsKey(id));
+  /// Entrega a domicilio la asigna B2B; solo bloquea si falló la carga o falta retiro elegido.
+  bool get _deliveryValid => !_loading && _failed.isEmpty;
 
   @override
   void initState() {
@@ -320,10 +307,6 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
     final key = _destinationKey;
     if (_loadedDestination == key && _failed.isEmpty) return;
     final ticket = ++_loadTicket;
-    final previous = _loadedDestination == key
-        ? Map<String, ImporterCarrierModel>.from(_chosen)
-        : <String, ImporterCarrierModel>{};
-    final previousDrivers = Map<String, String?>.from(_drivers);
     final previousPickups = Map<String, CheckoutPickupOption>.from(_pickups);
     setState(() {
       _loading = true;
@@ -337,35 +320,16 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
     });
     await Future.wait(_groups.keys.map((id) async {
       try {
-        final results = await Future.wait<dynamic>([
-          _queryDeliveryOptions(
-            'list_importer_carriers_for_checkout',
-            () => widget.loadCarriers(id,
-                state: _profileAddress
-                    ? widget.profile.estado
-                    : _state.text.trim(),
-                city:
-                    _profileAddress ? widget.profile.ciudad : _city.text.trim(),
-                latitude: _profileAddress ? widget.profile.latitude : null,
-                longitude: _profileAddress ? widget.profile.longitude : null),
-          ),
-          _queryDeliveryOptions(
-            'list_customer_pickup_for_checkout',
-            () async =>
-                await widget.loadPickups?.call(id) ?? <CheckoutPickupOption>[],
-          ),
-        ]);
-        final options = results[0] as List<ImporterCarrierModel>;
-        final pickupOptions = results[1] as List<CheckoutPickupOption>;
+        // Transporte intermediado: B2B asigna el carrier; checkout solo carga retiros.
+        final pickupOptions = await _queryDeliveryOptions(
+          'list_customer_pickup_for_checkout',
+          () async =>
+              await widget.loadPickups?.call(id) ?? <CheckoutPickupOption>[],
+        );
         if (!mounted || ticket != _loadTicket) return;
-        final available = options
-            .where((c) =>
-                c.importadorId == id &&
-                c.isActive &&
-                c.coversDestination &&
-                (c.feeUsd == null || (c.feeUsd!.isFinite && c.feeUsd! >= 0)))
-            .toList();
-        _options[id] = available;
+        _options[id] = const <ImporterCarrierModel>[];
+        _chosen.remove(id);
+        _drivers.remove(id);
         _pickupOptions[id] =
             pickupOptions.where((p) => p.supplierId == id).toList();
         final retainedPickup = _pickupOptions[id]!
@@ -373,17 +337,6 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
             .firstOrNull;
         if (retainedPickup != null) {
           _pickups[id] = retainedPickup;
-          return;
-        }
-        final retained =
-            available.where((c) => c.id == previous[id]?.id).firstOrNull;
-        if (retained != null) {
-          _chosen[id] = retained;
-          if (retained.drivers.any((d) => d.id == previousDrivers[id])) {
-            _drivers[id] = previousDrivers[id];
-          }
-        } else if (available.length == 1) {
-          _chosen[id] = available.first;
         }
       } catch (_) {
         if (mounted && ticket == _loadTicket) _failed.add(id);
@@ -464,7 +417,7 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
     } else if (_step == 1) {
       if (!_deliveryValid) {
         setState(() => _error =
-            'Elige el transporte de cada proveedor o reintenta la carga.');
+            'Revisa las opciones de entrega o retiro, o reintenta la carga.');
         return;
       }
       _go(2);
@@ -488,10 +441,8 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
             pickups: {
               for (final entry in _pickups.entries) entry.key: entry.value.id
             },
-            carriers: {
-              for (final e in _chosen.entries)
-                e.key: {'carrier_id': e.value.id, 'driver_id': _drivers[e.key]}
-            }));
+            // Transporte lo asigna Administración tras pedido listo.
+            carriers: const {}));
         if (!mounted) return;
         setState(() => _orderId = id);
         if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -568,19 +519,10 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
   String _supplierAmount(String id, double amount) =>
       '${formatRefAmount(amount)} ${_supplierPaysUsd(id) ? 'USD' : 'REF'}';
   String get _shippingLabel {
-    final totals = _totals;
     if (_loading) return 'Consultando…';
     if (_pickups.length == _groups.length) return 'Retiro sin costo';
-    if (_options.entries.any((entry) =>
-        entry.value.isNotEmpty &&
-        !_chosen.containsKey(entry.key) &&
-        !_pickups.containsKey(entry.key))) {
-      return 'Selecciona el transporte';
-    }
-    if (totals.shippingPending && totals.quotedShippingUsd == 0) {
-      return 'Por confirmar';
-    }
-    return '${formatRefAmount(totals.quotedShippingUsd)} USD${totals.shippingPending ? ' + por confirmar' : ' estimados'}';
+    if (_pickups.isNotEmpty) return 'Mixto · costo por confirmar';
+    return 'Por confirmar (B2B Conecta)';
   }
 
   String get _payableLabel {
@@ -848,73 +790,34 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
               const SizedBox(height: 6),
               if (_failed.contains(id)) ...[
                 const Text(
-                    'No pudimos cargar las opciones de entrega o retiro de este proveedor.'),
+                    'No pudimos cargar las opciones de entrega o retiro de este almacén.'),
                 TextButton(
                     onPressed: _loadDelivery,
-                    child: const Text('Reintentar transporte'))
-              ] else if (_options[id]?.isEmpty ?? true) ...[
-                if (_pickupOptions[id]?.isNotEmpty ?? false)
-                  RadioListTile<String>(
-                      contentPadding: EdgeInsets.zero,
-                      value: 'delivery',
-                      groupValue: _pickups[id] == null
-                          ? 'delivery'
-                          : 'pickup:${_pickups[id]!.id}',
-                      title: const Text('Entrega a coordinar con el proveedor'),
-                      subtitle: const Text('Costo por confirmar.'),
-                      onChanged: (_) => setState(() => _pickups.remove(id)))
-                else ...[
-                  const Text('Entrega a coordinar con el proveedor',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
-                  const Text(
-                      'Costo por confirmar. El proveedor indicará la disponibilidad y las condiciones.'),
-                  if (EnvioPolitica.notaConfirmacion(
-                          tipo: _groups[id]!.first.part.ownerEnvioTipo,
-                          proveedor: _supplier(id),
-                          minimoGratis:
-                              _groups[id]!.first.part.ownerEnvioGratisMinimo)
-                      case final String note)
-                    Text(note),
-                ],
-              ] else
-                for (final carrier in _options[id]!) ...[
-                  RadioListTile<String>(
-                      value: carrier.id,
-                      groupValue: _pickups[id] == null
-                          ? _chosen[id]?.id
-                          : 'pickup:${_pickups[id]!.id}',
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(carrier.companyName,
-                          style: const TextStyle(fontWeight: FontWeight.w600)),
-                      subtitle: Text(
-                          '${carrier.feeUsd == null ? 'Costo por confirmar' : '${formatRefAmount(carrier.feeUsd!)} USD estimados'}\n${CarrierFletePagoModo.labelEs(carrier.fletePagoModo)}'
-                          '${carrier.etaHours == null ? '' : '\n${CarrierEtaFormat.etaLabel(carrier.etaHours)}'}'),
-                      onChanged: (_) => setState(() {
-                            _chosen[id] = carrier;
-                            _pickups.remove(id);
-                            _drivers.remove(id);
-                            _error = null;
-                          })),
-                  if (_chosen[id]?.id == carrier.id &&
-                      carrier.drivers.isNotEmpty)
-                    GlassDropdownFormField<String>(
-                        key: ValueKey('driver-$id-${carrier.id}'),
-                        value: _drivers[id],
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                            labelText: 'Conductor (opcional)'),
-                        items: [
-                          const DropdownMenuItem(
-                              value: '', child: Text('Sin preferencia')),
-                          for (final driver in carrier.drivers)
-                            DropdownMenuItem(
-                                value: driver.id,
-                                child: Text(driver.driverName))
-                        ],
-                        onChanged: (value) => setState(() => _drivers[id] =
-                            value?.isEmpty == true ? null : value)),
-                ],
-              if (!_failed.contains(id))
+                    child: const Text('Reintentar entrega'))
+              ] else ...[
+                RadioListTile<String>(
+                    contentPadding: EdgeInsets.zero,
+                    value: 'delivery',
+                    groupValue: _pickups[id] == null
+                        ? 'delivery'
+                        : 'pickup:${_pickups[id]!.id}',
+                    title: const Text('Entrega a domicilio'),
+                    subtitle: const Text(
+                        'B2B Conecta asignará el transporte. Costo por confirmar.'),
+                    onChanged: (_) => setState(() {
+                          _pickups.remove(id);
+                          _error = null;
+                        })),
+                if (EnvioPolitica.notaConfirmacion(
+                        tipo: _groups[id]!.first.part.ownerEnvioTipo,
+                        proveedor: _supplier(id),
+                        minimoGratis:
+                            _groups[id]!.first.part.ownerEnvioGratisMinimo)
+                    case final String note)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 12, bottom: 4),
+                    child: Text(note, style: const TextStyle(fontSize: 12)),
+                  ),
                 for (final pickup
                     in _pickupOptions[id] ?? <CheckoutPickupOption>[])
                   RadioListTile<String>(
@@ -923,20 +826,19 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
                       value: 'pickup:${pickup.id}',
                       groupValue: _pickups[id] != null
                           ? 'pickup:${_pickups[id]!.id}'
-                          : _chosen[id]?.id,
+                          : 'delivery',
                       title: Text('Retiro en tienda · ${pickup.label}',
                           style: const TextStyle(fontWeight: FontWeight.w600)),
                       subtitle: Text(
                           '${pickup.summary}\nSin costo${pickup.instructions.isEmpty ? '' : '\n${pickup.instructions}'}'),
                       onChanged: (_) => setState(() {
                             _pickups[id] = pickup;
-                            _chosen.remove(id);
-                            _drivers.remove(id);
                             _error = null;
                           })),
+              ],
             ]),
         _notice(
-            'Las tarifas de transporte son estimadas. Cada proveedor confirma disponibilidad, envío y factura.'),
+            'B2B Conecta gestiona el envío a tu dirección. El retiro en punto, si está disponible, no tiene costo de transporte.'),
       ];
 
   Future<void> _changeCurrency(String supplierId) async {
@@ -1084,9 +986,8 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
               if (pickup.instructions.isNotEmpty)
                 Text(pickup.instructions, style: const TextStyle(fontSize: 12)),
             ] else
-              Text(_chosen[id] == null
-                  ? 'Entrega y costo por confirmar'
-                  : 'Transporte: ${_chosen[id]!.companyName}'),
+              const Text(
+                  'Entrega a domicilio · B2B Conecta asignará el transporte'),
             const Divider(height: 24),
             RetailerTourTarget(child: _supplierCurrency(id)),
           ]),
@@ -1098,11 +999,11 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
         const Padding(
             padding: EdgeInsets.only(bottom: 12),
             child: Text(
-                'Cada proveedor confirma su factura y recibe su pago en la moneda que elegiste para él.',
+                'B2B Conecta intermedia factura y cobro. Elige la moneda de cada almacén.',
                 style: TextStyle(fontSize: 12))),
         _summary(),
         _notice(
-            'El pedido quedará pendiente de confirmación de los proveedores.',
+            'El pedido quedará pendiente de gestión por B2B Conecta.',
             warning: true),
       ];
 
@@ -1121,7 +1022,7 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
             style: const TextStyle(fontSize: 12)),
         _row('Envíos estimados', _shippingLabel),
         const Text(
-            'Los importes en distintas monedas se pagan por separado. El transporte se confirma con cada proveedor.',
+            'Los importes en distintas monedas se pagan por separado. B2B Conecta confirma el transporte.',
             style: TextStyle(fontSize: 12)),
       ]);
     }
@@ -1156,7 +1057,7 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
             style: TextStyle(fontSize: 12)),
       if (!compact)
         const Text(
-            'El proveedor confirma el flete. El pago al transportista puede ser separado.',
+            'B2B Conecta confirma el flete. El pago al transportista puede ser separado.',
             style: TextStyle(fontSize: 12)),
     ]);
   }
@@ -1266,25 +1167,16 @@ class _MobileCheckoutScreenState extends State<MobileCheckoutScreen> {
         },
         child: Scaffold(
           backgroundColor: B2BThemeExtension.of(context).background,
-          appBar: desktop
-              ? desktopWorkflowAppBar(context, title, onBack: _back)
-              : AppBar(
-                  foregroundColor: Colors.white,
-                  surfaceTintColor: Colors.transparent,
-                  toolbarHeight: 72,
-                  shape: const RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.vertical(bottom: Radius.circular(24))),
-                  leading: BackButton(onPressed: _sending ? null : _back),
-                  title: B2bHeaderTitle(
-                    title: Text(title,
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis),
-                  )),
+          appBar: importerWorkflowAppBar(
+            context,
+            title,
+            leading: IconButton(
+              onPressed: _sending ? null : _back,
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              icon: const BackButtonIcon(),
+            ),
+            desktop: () => desktopWorkflowAppBar(context, title, onBack: _back),
+          ),
           body: SafeArea(
               top: false,
               child: desktop && created

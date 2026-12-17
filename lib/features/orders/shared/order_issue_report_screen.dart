@@ -309,7 +309,7 @@ class _OrderIssueReportScreenState extends State<OrderIssueReportScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Observación enviada. El proveedor la ve en el chat y acuerda la solución.',
+            'Observación enviada. B2B Conecta la ve en el chat y acuerda la solución.',
           ),
         ),
       );
@@ -477,8 +477,8 @@ class _OrderIssueReportScreenState extends State<OrderIssueReportScreen> {
           children: [
             Text(
               showForm
-                  ? 'Seleccione los productos y describa el inconveniente. El proveedor acuerda con usted la solución en el chat.'
-                  : 'Así quedó la observación enviada a su proveedor.',
+                  ? 'Seleccione los productos y describa el inconveniente. B2B Conecta acuerda con usted la solución en el chat.'
+                  : 'Así quedó la observación enviada a B2B Conecta.',
               style: TextStyle(
                 fontSize: 13,
                 height: 1.35,
@@ -550,8 +550,12 @@ class _OrderIssueReportScreenState extends State<OrderIssueReportScreen> {
                                     style: const TextStyle(
                                         fontWeight: FontWeight.w800)),
                                 const SizedBox(height: 3),
-                                Text(widget.lines.first.ownerBusinessName ??
-                                    'Proveedor'),
+                                Text(
+                                  widget.lines.first.displaySupplierName
+                                          .isNotEmpty
+                                      ? widget.lines.first.displaySupplierName
+                                      : 'Almacén',
+                                ),
                               ])),
                         ])),
                     if (_formError != null) ...[
@@ -572,7 +576,7 @@ class _OrderIssueReportScreenState extends State<OrderIssueReportScreen> {
                               fontSize: 23, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 8),
                       const Text(
-                          'Continúa en el chat para acordar la solución con el proveedor.',
+                          'Continúa en el chat para acordar la solución con B2B Conecta.',
                           textAlign: TextAlign.center),
                     ] else if (showForm) ...[
                       MobileOrderActionNotice(
@@ -585,7 +589,7 @@ class _OrderIssueReportScreenState extends State<OrderIssueReportScreen> {
                       ..._form(eligible),
                       const SizedBox(height: 12),
                       const MobileOrderActionNotice(
-                          'La solución se acuerda con el proveedor. Puede ser un cambio de producto o crédito a favor.'),
+                          'La solución se acuerda con B2B Conecta. Puede ser un cambio de producto o crédito a favor.'),
                     ] else if (!widget.viewOnly &&
                         _saved.isEmpty &&
                         !_loadingSaved)

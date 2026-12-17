@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/desktop_workflow.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_header_search.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_header_metrics.dart';
 import 'package:motolink_pro_app/core/widgets/b2b_header_title.dart';
@@ -118,7 +119,7 @@ class _SupplierDirectoryScreenState extends State<SupplierDirectoryScreen> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text('Filtrar proveedores',
+                          Text('Filtrar almacenes',
                               style: Theme.of(context).textTheme.titleLarge),
                           const SizedBox(height: 20),
                           GlassDropdownFormField<String>(
@@ -198,13 +199,13 @@ class _SupplierDirectoryScreenState extends State<SupplierDirectoryScreen> {
         ? (compact ? 0.0 : 1.0)
         : 1 - Curves.easeOut.transform((progress / .7).clamp(0.0, 1.0));
     return mobileSupplierAppBar(context,
-        title: 'Proveedores',
+        title: 'Almacenes',
         viewer: widget.viewer,
         brandedToolbarHeight: brandedToolbarHeight,
         leadingActions: [
           if (compact)
             IconButton(
-                tooltip: 'Abrir búsqueda de proveedores',
+                tooltip: 'Abrir búsqueda de almacenes',
                 onPressed: _openSearch,
                 icon: const LucideIcon(LucideGlyph.search,
                     size: 21, color: Colors.white))
@@ -229,10 +230,10 @@ class _SupplierDirectoryScreenState extends State<SupplierDirectoryScreen> {
                                         child: AliadoHeaderSearch(
                                             controller: _search,
                                             focusNode: _searchFocus,
-                                            hint: 'Nombre, marca o repuesto…',
-                                            searchLabel: 'Buscar proveedores',
-                                            filterLabel:
-                                                'Filtros de proveedores',
+                                            hint:
+                                                'Almacén, categoría, marca o SKU…',
+                                            searchLabel: 'Buscar almacenes',
+                                            filterLabel: 'Filtros de almacenes',
                                             onSearch: () => _load(),
                                             onFilters: _filters,
                                             filterCount:
@@ -256,10 +257,10 @@ class _SupplierDirectoryScreenState extends State<SupplierDirectoryScreen> {
       backgroundColor: AppColors.background,
       appBar: mobile
           ? null
-          : desktopWorkflowAppBar(context, 'Proveedores', actions: [
+          : desktopWorkflowAppBar(context, 'Almacenes', actions: [
               IconButton(
                   onPressed: _filters,
-                  tooltip: 'Filtros de proveedores',
+                  tooltip: 'Filtros de almacenes',
                   icon: const LucideIcon(LucideGlyph.slidersHorizontal)),
             ]),
       extendBody: showNavigation,
@@ -307,7 +308,8 @@ class _SupplierDirectoryScreenState extends State<SupplierDirectoryScreen> {
                       focusNode: _searchFocus,
                       onSubmitted: (_) => _load(),
                       decoration: const InputDecoration(
-                          hintText: 'Busca por negocio, marca, SKU o repuesto…',
+                          hintText:
+                              'Busca por almacén, categoría, marca o SKU…',
                           prefixIcon: MaterialLucideIcon(Icons.search)),
                     )),
                 Expanded(child: _directoryBody()),
@@ -361,7 +363,7 @@ class _SupplierDirectoryScreenState extends State<SupplierDirectoryScreen> {
   Widget _directoryCount() => Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
         child: Text(
-          '$_total ${_total == 1 ? 'proveedor' : 'proveedores'}',
+          '$_total ${_total == 1 ? 'almacén' : 'almacenes'}',
           style: TextStyle(
             color: Theme.of(context).colorScheme.onSurfaceVariant,
             fontSize: 13,
@@ -405,7 +407,7 @@ class _SupplierDirectoryScreenState extends State<SupplierDirectoryScreen> {
                                         child: Text(
                                             entry.purchased
                                                 ? 'Donde ya compraste'
-                                                : 'Explora otros proveedores',
+                                                : 'Explora otros almacenes',
                                             style: const TextStyle(
                                                 fontSize: 21,
                                                 fontWeight: FontWeight.w800))),
@@ -433,7 +435,7 @@ class _SupplierDirectoryScreenState extends State<SupplierDirectoryScreen> {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           const Text(
-                                              'No pudimos cargar los proveedores.',
+                                              'No pudimos cargar los almacenes.',
                                               textAlign: TextAlign.center),
                                           const SizedBox(height: 12),
                                           FilledButton(
@@ -454,8 +456,8 @@ class _SupplierDirectoryScreenState extends State<SupplierDirectoryScreen> {
                                                 _search.text.trim().isEmpty &&
                                                 _state == null &&
                                                 _category == null
-                                            ? 'Aquí aparecerán los proveedores de tus compras confirmadas.'
-                                            : 'No encontramos proveedores con estos filtros.',
+                                            ? 'Aquí aparecerán los almacenes de tus compras confirmadas.'
+                                            : 'No encontramos almacenes con estos filtros.',
                                         textAlign: TextAlign.center)))),
                       if (!_loading && !_failed && _items.length < _total)
                         SliverToBoxAdapter(
@@ -463,7 +465,7 @@ class _SupplierDirectoryScreenState extends State<SupplierDirectoryScreen> {
                                 padding: const EdgeInsets.all(16),
                                 child: OutlinedButton(
                                     onPressed: () => _load(more: true),
-                                    child: const Text('Ver más proveedores')))),
+                                    child: const Text('Ver más almacenes')))),
                       SliverToBoxAdapter(
                           child: SizedBox(height: 24 + navigationInset)),
                     ]))),
@@ -499,6 +501,7 @@ class _SupplierCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final profile = entry.profile;
+    final theme = B2BThemeExtension.of(context);
     final colors = Theme.of(context).colorScheme;
     final categories = entry.categories.map(categoryFamily).toSet().toList();
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
@@ -537,7 +540,7 @@ class _SupplierCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           mobileSupplierLogo(context,
-                              path: profile.logoStoragePath,
+                              path: null,
                               size: scale > 1.3 ? 62 : 78),
                           const SizedBox(width: 12),
                           Expanded(
@@ -549,28 +552,8 @@ class _SupplierCard extends StatelessWidget {
                                         fontSize: 20,
                                         height: 1.15,
                                         fontWeight: FontWeight.w800,
-                                        color: colors.onSurface)),
-                                if (profile.locationLine.isNotEmpty)
-                                  Padding(
-                                      padding: const EdgeInsets.only(top: 5),
-                                      child: Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            MaterialLucideIcon(Icons.location_on_outlined,
-                                                size: 17,
-                                                color: colors.onSurfaceVariant),
-                                            const SizedBox(width: 3),
-                                            Expanded(
-                                                child: Text(
-                                                    profile.locationLine,
-                                                    style: TextStyle(
-                                                        fontSize: 14,
-                                                        height: 1.2,
-                                                        color: colors
-                                                            .onSurfaceVariant))),
-                                          ])),
-                                const SizedBox(height: 5),
+                                        color: theme.textPrimary)),
+                                const SizedBox(height: 6),
                                 SupplierRating(
                                     average: profile.ratingAvg,
                                     count: profile.ratingCount),
@@ -584,7 +567,7 @@ class _SupplierCard extends StatelessWidget {
                                           compact: true)),
                               ])),
                         ]),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     LayoutBuilder(builder: (context, constraints) {
                       if (categories.isEmpty) {
                         return Align(

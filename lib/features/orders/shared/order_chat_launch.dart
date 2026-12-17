@@ -9,11 +9,13 @@ import 'package:motolink_pro_app/core/notifications/notification_provider.dart';
 import 'package:motolink_pro_app/core/notifications/notification_related_order_match.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/orders/shared/aliado_order_grouping.dart';
+import 'package:motolink_pro_app/features/orders/shared/admin_order_conversation_view.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_chat_access.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_chat_thread.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_chat_widget.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_list_entry.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_motolink_thread_section.dart';
+import 'package:motolink_pro_app/features/orders/shared/transaction_request_message_model.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'mobile_chat_widgets.dart';
@@ -40,9 +42,13 @@ String orderChatDestinationId({
   required AppHomeRole role,
   required TransactionRequestModel order,
   required List<String> requestIds,
+  bool preferLineId = false,
 }) {
-  final checkout = order.checkoutGroupId?.trim() ?? '';
-  if (role == AppHomeRole.administrador &&
+  final checkout = order.checkoutGroupId?.trim().isNotEmpty == true
+      ? order.checkoutGroupId!.trim()
+      : (order.originalCheckoutGroupId?.trim() ?? '');
+  if (!preferLineId &&
+      role == AppHomeRole.administrador &&
       requestIds.length > 1 &&
       checkout.isNotEmpty) {
     return checkout;
@@ -184,6 +190,8 @@ Future<void> openLinkedOrderFromChat({
     role: role,
     order: order,
     requestIds: thread.requestIds,
+    preferLineId: role == AppHomeRole.administrador &&
+        thread.counterpartRole == 'importador',
   );
   if (relatedId.isEmpty) {
     showOrderChatNotice(orderChatUnavailableMessage);
@@ -251,6 +259,10 @@ void openOrderChatFromInbox({
     transactionRequestId: thread.primaryRequestId,
     mergedThreadRequestIds: merged,
     orderLines: thread.lines,
+    initialAdminAudience: thread.audience,
+    initialSupplierId: thread.counterpartRole == 'importador'
+        ? thread.counterpartId
+        : null,
     allowReplyAsAliado: flags.aliado,
     allowReplyAsAdmin: flags.admin,
     allowReplyAsImportador: flags.importador,
@@ -288,6 +300,8 @@ Future<void> showOrderChatSheet({
   List<TransactionRequestModel> orderLines = const [],
   List<List<TransactionRequestModel>>? supplierThreads,
   int initialSupplierIndex = 0,
+  String? initialAdminAudience,
+  String? initialSupplierId,
   required bool allowReplyAsAliado,
   required bool allowReplyAsAdmin,
   bool allowReplyAsImportador = false,
@@ -296,6 +310,13 @@ Future<void> showOrderChatSheet({
   VoidCallback? onThreadChanged,
   bool openedFromOrderDetail = true,
   AppHomeRole? viewerRole,
+  Future<List<TransactionRequestMessageModel>> Function(
+    List<String> requestIds,
+    String? audience,
+  )? messageLoader,
+  Future<List<TransactionRequestModel>> Function(
+    String transactionRequestId,
+  )? siblingLinesLoader,
 }) {
   final resolvedTitle =
       orderLines.isNotEmpty ? orderChatTitleForLines(orderLines) : title;
@@ -307,6 +328,9 @@ Future<void> showOrderChatSheet({
     viewerRole: viewerRole,
   );
   final thread = orderChatThreadsFromOrders(orderLines, role: role).firstOrNull;
+  final adminRow = role == AppHomeRole.administrador
+      ? adminOrderChatRowForLines(orderLines)
+      : null;
   final hostNavigator = Navigator.of(context);
   final canOpenLinkedOrder = thread != null &&
       thread.requestIds.any((id) => id.trim().isNotEmpty) &&
@@ -314,9 +338,13 @@ Future<void> showOrderChatSheet({
           role == AppHomeRole.administrador ||
           role == AppHomeRole.importador);
 
-  void openOrderFromSheet(
-      BuildContext sheetContext, OrderChatPresentation presentation) {
-    if (thread == null) {
+  void openOrderForThread(
+    BuildContext sheetContext,
+    OrderChatThread? activeThread,
+    OrderChatPresentation presentation,
+  ) {
+    final target = activeThread ?? thread;
+    if (target == null) {
       if (presentation == OrderChatPresentation.page) {
         Navigator.pop(sheetContext);
       } else {
@@ -342,8 +370,8 @@ Future<void> showOrderChatSheet({
       MainShellTabController.navigateToOrderFromChat(
         relatedId: orderChatDestinationId(
           role: role,
-          order: thread.lines.first,
-          requestIds: thread.requestIds,
+          order: target.lines.first,
+          requestIds: target.requestIds,
         ),
         admin: false,
       );
@@ -352,7 +380,7 @@ Future<void> showOrderChatSheet({
     openLinkedOrderFromChat(
       context: sheetContext,
       role: role,
-      thread: thread,
+      thread: target,
       presentation: presentation,
       navigator: hostNavigator,
     );
@@ -368,15 +396,20 @@ Future<void> showOrderChatSheet({
       orderLines: orderLines,
       supplierThreads: supplierThreads ?? const [],
       initialSupplierIndex: initialSupplierIndex,
+      initialAdminAudience: initialAdminAudience,
+      initialSupplierId: initialSupplierId,
       allowReplyAsAliado: allowReplyAsAliado,
       allowReplyAsAdmin: allowReplyAsAdmin,
       allowReplyAsImportador: allowReplyAsImportador,
       deliveryGrace: deliveryGrace,
       title: resolvedTitle,
       onThreadChanged: onThreadChanged,
+      messageLoader: messageLoader,
+      siblingLinesLoader: siblingLinesLoader,
       onOpenOrder: showOpenOrder
-          ? (sheetContext) => openOrderFromSheet(
+          ? (sheetContext, activeThread) => openOrderForThread(
                 sheetContext,
+                activeThread,
                 OrderChatPresentation.floating,
               )
           : null,
@@ -384,6 +417,48 @@ Future<void> showOrderChatSheet({
   }
 
   final admin = role == AppHomeRole.administrador;
+  if (admin && adminRow != null) {
+    final initialPill = AdminChatAudiencePill.fromAudience(
+          initialAdminAudience,
+        ) ??
+        AdminChatAudiencePill.minoristas;
+    final provider = NotificationProvider.active;
+    return Navigator.of(context)
+        .push<void>(MaterialPageRoute(
+          settings: const RouteSettings(name: orderChatPageRouteName),
+          builder: (routeContext) => AdminOrderConversationView(
+            orderRow: adminRow,
+            initialPill: initialPill,
+            initialSupplierId: initialSupplierId,
+            embedded: false,
+            notifications: provider,
+            unreadForThread: (t) =>
+                provider?.unreadMensajeCountFor(
+                  t.requestIds,
+                  audience: t.audience,
+                ) ??
+                0,
+            logoForThread: adminOrderChatLogoForThread,
+            onThreadChanged: onThreadChanged,
+            messageLoader: messageLoader,
+            siblingLinesLoader: siblingLinesLoader,
+            onOpenOrder: (activeThread) {
+              final show = openedFromOrderDetail ||
+                  activeThread.requestIds.any((id) => id.trim().isNotEmpty);
+              if (!show) return null;
+              return () => openOrderForThread(
+                    routeContext,
+                    activeThread,
+                    OrderChatPresentation.page,
+                  );
+            },
+          ),
+        ))
+        .whenComplete(() {
+      NotificationProvider.active?.reload();
+    });
+  }
+
   final contextLabel =
       orderLines.any((line) => line.postventaDevolucionAt != null)
           ? 'Posventa · ${mobileOrderReference(orderLines)}'
@@ -402,8 +477,10 @@ Future<void> showOrderChatSheet({
                     subtitle: admin && thread != null ? null : contextLabel,
                     showSignatureWithSubtitle: admin,
                     showAvatar: thread != null,
-                    logoPath: role == AppHomeRole.aliado
-                        ? orderLines.firstOrNull?.ownerLogoStoragePath
+                    // Minorista e importador en pedido intermediado: sin logo de la contraparte comercial.
+                    logoPath: role == AppHomeRole.aliado ||
+                            role == AppHomeRole.importador
+                        ? null
                         : orderLines.firstOrNull?.aliadoLogoStoragePath,
                     actions: actions),
                 transactionRequestId: transactionRequestId,
@@ -414,6 +491,8 @@ Future<void> showOrderChatSheet({
                 allowReplyAsImportador: allowReplyAsImportador,
                 deliveryGrace: deliveryGrace,
                 onThreadChanged: onThreadChanged,
+                messageLoader: messageLoader,
+                siblingLinesLoader: siblingLinesLoader,
                 suppressBuiltinTitle: true,
                 expandMessages: true,
                 conversationContext: thread == null
@@ -422,8 +501,9 @@ Future<void> showOrderChatSheet({
                         thread: thread,
                         contextLabel: admin ? contextLabel : null,
                         onOpenOrder: showOpenOrder
-                            ? () => openOrderFromSheet(
+                            ? () => openOrderForThread(
                                   routeContext,
+                                  thread,
                                   OrderChatPresentation.page,
                                 )
                             : null),
@@ -458,8 +538,8 @@ void openOrderChatForNotification({
   }
   final lines = chunk ?? <TransactionRequestModel>[line];
   final counterpart = asAliado
-      ? lines.first.ownerBusinessName?.trim()
-      : lines.first.aliadoBusinessName?.trim();
+      ? lines.first.displaySupplierName.trim()
+      : 'B2B Conecta';
   showOrderChatSheet(
     context: context,
     transactionRequestId: lines.first.id,

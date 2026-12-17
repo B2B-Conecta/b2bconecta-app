@@ -1,6 +1,10 @@
+import 'package:motolink_pro_app/features/profile/app_home_role.dart';
+
 import 'transaction_request_model.dart';
 import 'transaction_request_status.dart';
 import 'aliado_order_grouping.dart';
+import 'order_financial_summary.dart';
+import 'order_logistic_summary.dart';
 
 /// Agrupa filas del mismo carrito (`checkout_group_id`) para listas admin.
 List<List<TransactionRequestModel>> groupAdminOrdersForDisplay(
@@ -24,15 +28,23 @@ String adminCheckoutGroupTitle(List<TransactionRequestModel> lines) {
 
 String adminCheckoutGroupStatusLabel(List<TransactionRequestModel> lines) {
   if (lines.isEmpty) return '';
-  final st0 = lines.first.status;
-  if (lines.every((r) => r.status == st0)) {
-    return TransactionRequestStatus.labelEs(st0);
-  }
-  return 'Varios estados';
+  final base = orderLogisticStatusLabelCompact(
+    lines,
+    role: AppHomeRole.administrador,
+  );
+  final fallida = lines.any((r) => r.incidenciaEntregaFallidaAbierta);
+  final sinCobro = lines.any((r) => r.incidenciaSinCobroAbierta);
+  if (fallida && sinCobro) return '$base · incidencias';
+  if (fallida) return '$base · entrega fallida';
+  if (sinCobro) return '$base · sin cobro';
+  return base;
 }
 
-bool adminCheckoutGroupEsMoroso(List<TransactionRequestModel> lines) =>
-    lines.any((r) => r.esPedidoMoroso);
+bool adminCheckoutGroupEsMoroso(List<TransactionRequestModel> lines) {
+  // Solo «Pago pendiente» real (sin comprobante en revisión ni rechazo vigente).
+  final pay = orderRetailerPaymentSummary(lines);
+  return pay.state == OrderRetailerPaymentState.moroso;
+}
 
 double adminCheckoutGroupTotalRef(List<TransactionRequestModel> lines) =>
     lines.fold<double>(0, (s, r) => s + r.precioTotal);

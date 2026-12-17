@@ -187,14 +187,14 @@ class _AliadoShellSearchPanelState extends State<AliadoShellSearchPanel> {
           flushChips('');
           if (!placeHeader) {
             placeHeader = true;
-            children.add(_header(theme, 'Proveedores y categorías'));
+            children.add(_header(theme, 'Almacenes y categorías'));
           }
           children.add(_place(
             theme,
             index,
             item.label,
-            item.supplier?.ubicacionLine ?? 'Ver catálogo del proveedor',
-            LucideGlyph.store,
+            'Ver catálogo del almacén',
+            LucideGlyph.warehouse,
             selected,
           ));
         case AliadoShellSearchKind.category:
@@ -209,7 +209,7 @@ class _AliadoShellSearchPanelState extends State<AliadoShellSearchPanel> {
             flushChips('');
             if (!placeHeader) {
               placeHeader = true;
-              children.add(_header(theme, 'Proveedores y categorías'));
+              children.add(_header(theme, 'Almacenes y categorías'));
             }
             children.add(_place(
               theme,

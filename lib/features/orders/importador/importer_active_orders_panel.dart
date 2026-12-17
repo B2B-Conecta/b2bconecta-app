@@ -1,6 +1,10 @@
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:motolink_pro_app/core/data/supabase_access.dart';
+import 'package:motolink_pro_app/core/notifications/order_notification_section.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/layout/scroll_compact_layout.dart';
 import '../shared/order_priority_controls.dart';
@@ -9,12 +13,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_header_search.dart';
 import 'package:motolink_pro_app/core/widgets/importer_mobile_header.dart';
+import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 
+import 'package:motolink_pro_app/features/orders/shared/order_logistic_summary.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
-import 'package:motolink_pro_app/features/orders/shared/importer_order_advance.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/widgets/admin_list_skeleton.dart';
 import 'package:motolink_pro_app/features/orders/shared/aliado_order_grouping.dart';
@@ -22,12 +27,12 @@ import 'package:motolink_pro_app/core/notifications/notification_related_order_m
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_filter_utils.dart';
 import 'importer_expandable_order_card.dart';
 import 'importer_mobile_order_payment_screen.dart';
-import 'importer_order_payment_status.dart';
 import 'package:motolink_pro_app/features/catalog/importer_promo_widgets.dart';
 import 'importer_cancelar_pedido_dialog.dart';
+import 'importer_b2b_pago_comprobante_section.dart';
 import 'importer_order_invoice_section.dart';
+import 'importer_order_payment_status.dart';
 import 'package:motolink_pro_app/features/logistics/importer_order_shipping_section.dart';
-import 'package:motolink_pro_app/features/payments/importer_order_pago_verification_section.dart';
 import 'package:motolink_pro_app/features/reputation/order_rating_sheet.dart';
 import 'importer_notificar_ajuste_cantidad_dialog.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
@@ -42,7 +47,6 @@ import 'package:motolink_pro_app/features/orders/shared/order_workspace.dart';
 import 'package:motolink_pro_app/features/orders/shared/pedidos_scope_bar.dart';
 import 'package:motolink_pro_app/features/orders/shared/orders_service.dart';
 import 'package:motolink_pro_app/features/onboarding/importer_web_induction.dart';
-import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 
 /// Pedidos del importador: ingreso directo, filtros rápidos y ciclo completo en una sola vista.
 class ImporterActiveOrdersPanel extends StatefulWidget {
@@ -84,6 +88,10 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
   DateTime? _dateTo;
   List<AliadoCreditBalance> _credits = const [];
   bool _tourOpenedDetail = false;
+  RealtimeChannel? _ordersChannel;
+  Timer? _realtimeDebounce;
+  OrderNotificationSection? _targetNotificationSection;
+  int _targetSectionSerial = 0;
 
   @override
   void initState() {
@@ -97,7 +105,34 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     MainShellTabController.registerImportadorValidadosNotificationDeepLink(
       _onNotificationPedidosDeepLink,
     );
+    _subscribeOrdersRealtime();
     _load();
+  }
+
+  void _subscribeOrdersRealtime() {
+    if (_ordersChannel != null) return;
+    final uid = SupabaseAccess.currentUserId;
+    if (uid == null) return;
+    final channel =
+        SupabaseAccess.client.channel('importer-pedidos-status-$uid');
+    channel.onPostgresChanges(
+      event: PostgresChangeEvent.all,
+      schema: 'public',
+      table: 'transaction_requests',
+      filter: PostgresChangeFilter(
+        type: PostgresChangeFilterType.eq,
+        column: 'importador_id',
+        value: uid,
+      ),
+      callback: (_) {
+        _realtimeDebounce?.cancel();
+        _realtimeDebounce = Timer(const Duration(milliseconds: 320), () {
+          if (mounted) unawaited(_load(silent: true));
+        });
+      },
+    );
+    channel.subscribe();
+    _ordersChannel = channel;
   }
 
   void _onImporterTour() {
@@ -137,6 +172,12 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
 
   @override
   void dispose() {
+    _realtimeDebounce?.cancel();
+    final channel = _ordersChannel;
+    _ordersChannel = null;
+    if (channel != null) {
+      unawaited(SupabaseAccess.unsubscribeChannel(channel));
+    }
     ImporterWebInduction.listenable.removeListener(_onImporterTour);
     MainShellTabController.registerImporterPedidosReload(null);
     MainShellTabController.registerPedidosNotificationDeepLink(null);
@@ -147,6 +188,10 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
   }
 
   void _onNotificationPedidosDeepLink() {
+    if (MainShellTabController.peekPendingNotificationType() ==
+        MainShellTabController.orderFromChatSource) {
+      _clearFilters();
+    }
     _prepareImporterFilterForNotificationDeepLink();
     final search = MainShellTabController.consumeImporterPedidosSearch();
     if (search != null && search.isNotEmpty) {
@@ -188,9 +233,12 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     if (pending != null) {
       final match = findTransactionForNotificationRelatedId(_rows, pending);
       if (match != null) {
+        final fullGroup = _allOrderGroups
+            .where((g) => g.any((l) => l.id == match.id))
+            .firstOrNull;
         setState(() {
-          _scope = _scopeForOrderStatus(match.status);
-          if (_desktopOrders) _onlyNuevos = false;
+          _scope = _scopeForOrderGroup(fullGroup ?? [match]);
+          _onlyNuevos = false;
           if (_scope != PedidosListScope.entregados &&
               _scope != PedidosListScope.cancelados) {
             _morosoOnly = false;
@@ -230,11 +278,12 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     }
   }
 
-  PedidosListScope _scopeForOrderStatus(String status) {
-    if (status == TransactionRequestStatus.entregado) {
+  PedidosListScope _scopeForOrderGroup(List<TransactionRequestModel> group) {
+    final logistic = orderLogisticSummary(group);
+    if (logistic.isFullyDelivered) {
       return PedidosListScope.entregados;
     }
-    if (status == TransactionRequestStatus.rechazado) {
+    if (logistic.isFullyCancelled) {
       return PedidosListScope.cancelados;
     }
     return PedidosListScope.enCurso;
@@ -250,18 +299,91 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     }
   }
 
-  bool get _desktopOrders =>
-      MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
-
-  bool _tryApplyExpandFromPendingNotification() {
+  bool _tryApplyExpandFromPendingNotification({bool reportMissing = false}) {
     final pending = MainShellTabController.peekPendingNotificationRelatedId();
     if (pending == null || pending.trim().isEmpty) return false;
     final key = _expandKeyForPendingId(pending);
-    if (key == null) return false;
+    if (key == null) {
+      if (reportMissing && !_loading && mounted) {
+        MainShellTabController.consumePendingNotificationRelatedId();
+        MainShellTabController.consumePendingNotificationSection();
+        MainShellTabController.consumePendingNotificationChannelAudience();
+        MainShellTabController.consumePendingOpenOrderChat();
+        MainShellTabController.consumePendingOpenImporterPagoRevision();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(
+              'El pedido del aviso ya no está disponible en tu cuenta.',
+            ),
+          ),
+        );
+      }
+      return false;
+    }
     final openChat = MainShellTabController.consumePendingOpenOrderChat();
+    final openPagoRevision =
+        MainShellTabController.consumePendingOpenImporterPagoRevision();
+    final targetSection =
+        MainShellTabController.consumePendingNotificationSection();
+    MainShellTabController.consumePendingNotificationChannelAudience();
     MainShellTabController.consumePendingNotificationRelatedId();
-    setState(() => _expandedRequestId = key);
-    if (openChat) {
+
+    List<TransactionRequestModel>? group;
+    for (final g in _allOrderGroups) {
+      if (_displayGroupKey(g) == key) {
+        group = g;
+        break;
+      }
+    }
+
+    String? fallbackMessage;
+    OrderNotificationSection? effectiveSection = targetSection;
+    if (group != null && targetSection == OrderNotificationSection.reservation) {
+      final hasReservation = group.any(
+        (l) =>
+            (l.reservaPropuestaEstado?.trim().isNotEmpty ?? false) ||
+            l.tieneReservaRegistrada,
+      );
+      if (!hasReservation) {
+        effectiveSection = OrderNotificationSection.tracking;
+        fallbackMessage =
+            'La sección de reserva ya no está activa para este pedido. Se abrió la ficha autorizada.';
+      }
+    }
+
+    setState(() {
+      _expandedRequestId = key;
+      _targetNotificationSection = effectiveSection;
+      _targetSectionSerial++;
+    });
+
+    if (fallbackMessage != null) {
+      final msg = fallbackMessage;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(msg),
+          ),
+        );
+      });
+    }
+
+    final shouldOpenMobilePayment = openPagoRevision ||
+        effectiveSection == OrderNotificationSection.invoice ||
+        effectiveSection == OrderNotificationSection.payment;
+    if (shouldOpenMobilePayment && group != null) {
+      final targetGroup = group;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu) {
+          _openMobilePayment(targetGroup);
+        }
+      });
+    }
+    if (openChat || effectiveSection == OrderNotificationSection.chat) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         openOrderChatForNotification(
@@ -281,12 +403,12 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
       return;
     }
     _prepareImporterFilterForNotificationDeepLink();
-    _tryApplyExpandFromPendingNotification();
+    _tryApplyExpandFromPendingNotification(reportMissing: true);
     MainShellTabController.consumePendingNotificationType();
   }
 
   String? _expandKeyForPendingId(String id) {
-    for (final group in _groupsForDisplay(_rows)) {
+    for (final group in _allOrderGroups) {
       if (group.any(
           (row) => transactionRequestMatchesNotificationRelatedId(row, id))) {
         return _displayGroupKey(group);
@@ -482,42 +604,51 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     );
   }
 
-  bool _matchesScope(TransactionRequestModel r) {
-    switch (_scope) {
-      case PedidosListScope.todos:
-        return true;
-      case PedidosListScope.enCurso:
-        return TransactionRequestStatus.aliadoPedidosEnCurso.contains(r.status);
-      case PedidosListScope.entregados:
-        return r.status == TransactionRequestStatus.entregado;
-      case PedidosListScope.cancelados:
-        return r.status == TransactionRequestStatus.rechazado;
-    }
-  }
-
-  List<TransactionRequestModel> get _searched {
-    final searched = TransactionRequestFilterUtils.apply(
-      _rows,
-      searchQuery: _searchCtrl.text,
-      statusFilter: null,
-      morosoOnly: _morosoOnly,
-      dateFrom: _dateFrom,
-      dateTo: _dateTo,
-      useOrderPanelDate: true,
-    );
-    return searched..sort(ImporterOrderDate.compareByFechaReciente);
-  }
-
-  List<TransactionRequestModel> get _filtered {
-    final list = _searched.where(_matchesScope).where((r) {
-      if (!_onlyNuevos) return true;
-      return r.status == TransactionRequestStatus.pendiente;
-    }).toList()
+  /// Agrupa siempre por identidad estable del pedido dentro de los datos autorizados del proveedor.
+  List<List<TransactionRequestModel>> get _allOrderGroups {
+    final sorted = List<TransactionRequestModel>.of(_rows)
       ..sort(ImporterOrderDate.compareByFechaReciente);
-    return list;
+    return groupAliadoOrdersByCheckout(sorted);
   }
 
-  String _rowKey(TransactionRequestModel r) => r.id;
+  bool _groupMatchesBaseFilters(List<TransactionRequestModel> group) {
+    if (_dateFrom != null || _dateTo != null) {
+      final inRange = TransactionRequestFilterUtils.apply(
+        group,
+        searchQuery: '',
+        statusFilter: null,
+        dateFrom: _dateFrom,
+        dateTo: _dateTo,
+        useOrderPanelDate: true,
+      );
+      if (inRange.isEmpty) return false;
+    }
+    if (_morosoOnly && !group.any((r) => r.esPedidoMoroso)) return false;
+    final query = _searchCtrl.text.trim();
+    if (query.isNotEmpty &&
+        !group.any(
+          (line) => TransactionRequestFilterUtils.matchesSearch(
+            line,
+            query,
+            includeAliadoIdentity: false,
+          ),
+        )) {
+      return false;
+    }
+    return true;
+  }
+
+  List<TransactionRequestModel>? get _selectedFullGroup {
+    final key = _expandedRequestId;
+    if (key == null) return null;
+    for (final group in _allOrderGroups) {
+      if (_displayGroupKey(group) == key ||
+          group.any((line) => line.id == key)) {
+        return group;
+      }
+    }
+    return null;
+  }
 
   void _onScopeChanged(PedidosListScope next) {
     setState(() {
@@ -531,60 +662,8 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     });
   }
 
-  /// Agrupa por `checkout_group_id`; si un grupo tiene estados distintos, muestra tarjetas sueltas.
-  List<List<TransactionRequestModel>> _groupsForDisplay(
-    List<TransactionRequestModel> filtered,
-  ) {
-    final buckets = groupAliadoOrdersByCheckout(filtered);
-    final out = <List<TransactionRequestModel>>[];
-    for (final g in buckets) {
-      if (g.length <= 1) {
-        out.add(g);
-        continue;
-      }
-      final statuses = g.map((x) => x.status).toSet();
-      if (statuses.length == 1) {
-        out.add(g);
-      } else {
-        for (final r in g) {
-          out.add(<TransactionRequestModel>[r]);
-        }
-      }
-    }
-    return out;
-  }
-
-  String _displayGroupKey(List<TransactionRequestModel> g) {
-    if (g.length == 1) return _rowKey(g.single);
-    return checkoutGroupExpandKey(g);
-  }
-
-  Future<void> _advanceGroup(
-    BuildContext context,
-    List<TransactionRequestModel> g,
-    String next,
-  ) async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    final ok = await advanceImporterOrderGroup(
-      context,
-      lines: g,
-      nextStatus: next,
-    );
-    if (!mounted) return;
-    if (!ok) return;
-    messenger?.showSnackBar(
-      SnackBar(
-        content: Text(
-          next == TransactionRequestStatus.enTransito
-              ? 'Pedido marcado en tránsito. La tienda ya ve el tiempo de llegada.'
-              : 'Estado actualizado.',
-        ),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-    await _load(silent: true);
-    if (!mounted) return;
-  }
+  String _displayGroupKey(List<TransactionRequestModel> g) =>
+      checkoutGroupExpandKey(g);
 
   bool _canCancelGroup(List<TransactionRequestModel> g) {
     return g.every(
@@ -713,7 +792,7 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
   }) =>
       AliadoHeaderSearch(
         controller: _searchCtrl,
-        hint: 'Buscar pedido, SKU o tienda…',
+        hint: 'Buscar pedido, producto o SKU…',
         searchLabel: 'Buscar pedidos',
         filterLabel: 'Filtros de pedidos',
         filterCount: _currentFiltersDraft().activePanelFilterCount,
@@ -821,23 +900,27 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
       );
     }
 
-    final filtered = _filtered;
-    var groups = filterOrderGroupsBySignals(
-      _groupsForDisplay(filtered),
+    final baseGroups = filterOrderGroupsBySignals(
+      _allOrderGroups.where(_groupMatchesBaseFilters).toList(),
       creditOnly: _creditOnly,
       replacementOnly: _replacementOnly,
     );
+    var groups = baseGroups
+        .where((g) => orderGroupMatchesScope(g, _scope))
+        .where((g) =>
+            !_onlyNuevos ||
+            g.any((r) => r.status == TransactionRequestStatus.pendiente))
+        .toList();
     if (_pendingFirst) groups = prioritizePendingOrders(groups);
-    final pendingCount = filterOrderGroupsBySignals(
-      _groupsForDisplay(_searched
-          .where((r) => r.status == TransactionRequestStatus.pendiente)
-          .toList()),
-      creditOnly: _creditOnly,
-      replacementOnly: _replacementOnly,
-    ).length;
+    final pendingCount = baseGroups
+        .where((g) => g.any((r) => r.status == TransactionRequestStatus.pendiente))
+        .length;
+    final selectedFullGroup = _selectedFullGroup;
+    final selectedGroupKey =
+        selectedFullGroup == null ? null : _displayGroupKey(selectedFullGroup);
     final filterBadge = _currentFiltersDraft().activePanelFilterCount;
     final activeFilterChips = _buildActiveFilterChipsRow();
-    final detailOpen = _expandedRequestId != null;
+    final detailOpen = selectedFullGroup != null;
     _maybeOpenTourDetail(
       groups,
       MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu,
@@ -846,7 +929,8 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     final workspace = OrderWorkspace(
       viewerRole: AppHomeRole.importador,
       groups: groups,
-      selectedKey: _expandedRequestId,
+      selectedKey: selectedGroupKey,
+      selectedGroup: selectedFullGroup,
       groupKey: _displayGroupKey,
       onSelect: (key) => setState(() => _expandedRequestId = key),
       onClose: () => setState(() => _expandedRequestId = null),
@@ -919,7 +1003,7 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
               onSearchChanged: (_) => setState(() {
                 _expandedRequestId = null;
               }),
-              hintText: 'Buscar por producto, SKU o tienda minorista…',
+              hintText: 'Buscar por producto, SKU o referencia…',
               padding: const EdgeInsets.only(bottom: 8),
               onFilters: _openPedidosFiltersSheet,
               activeFilterCount: filterBadge,
@@ -982,17 +1066,14 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     List<TransactionRequestModel> g, {
     bool mobileLayout = false,
   }) {
-    final primary = g.first;
+    final primary = providerGroupReferenceLine(g);
     final isBundle = g.length > 1;
-    final nextBase = TransactionRequestStatus.nextForImporter(primary.status);
-    final blockQtyAdj = g.any((r) => r.qtyAdjustmentPendienteAliado);
+    final logistic = orderLogisticSummary(g);
     final waitingForPickup = g.every((r) =>
         r.customerPickup && r.status == TransactionRequestStatus.pedidoListo);
-    final next = (nextBase != null && !blockQtyAdj && !waitingForPickup)
-        ? nextBase
-        : null;
-    final headline =
-        TransactionRequestStatus.importerOperationalHeadline(primary.status);
+    final headline = logistic.hasStageDiscrepancy
+        ? 'En gestión por B2B Conecta'
+        : TransactionRequestStatus.importerOperationalHeadline(primary.status);
     final rk = _displayGroupKey(g);
     final canCancel = _canCancelGroup(g) &&
         !g.any((line) => line.qtyAdjustmentProposalId != null);
@@ -1013,26 +1094,23 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
           ? ImporterOrderRatingBar(
               request: primary,
               lines: g,
-              onSubmitted: _load,
+              onSubmitted: () => _load(silent: true),
               bundleCheckoutGroupId: isBundle ? primary.checkoutGroupId : null,
               bundleAliadoId: isBundle ? primary.aliadoId : null,
             )
           : null,
       expanded: true,
       onToggle: () => setState(() => _expandedRequestId = null),
-      statusLabel:
-          TransactionRequestStatus.importerFilterStatusLabelEs(primary.status),
+      statusLabel: orderLogisticStatusLabelCompact(
+        g,
+        role: AppHomeRole.importador,
+      ),
       operationalHeadline: waitingForPickup
           ? 'Listo para retirar · El cliente confirma la recepción'
           : headline,
-      nextStatus: next,
-      nextActionLabel: next != null
-          ? TransactionRequestStatus.importerAdvanceButtonLabel(
-              next,
-              checkoutGroup: isBundle,
-            )
-          : null,
-      onAdvance: next != null ? () => _advanceGroup(context, g, next) : null,
+      nextStatus: null,
+      nextActionLabel: null,
+      onAdvance: null,
       canCancelByImporter: canCancel,
       cancelBusy: _cancelBusyKey == rk,
       onCancelByImporter: canCancel
@@ -1045,47 +1123,53 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
       canNotifyQtyAdjustment: showQtyAdj,
       onNotifyQtyAdjustment:
           showQtyAdj ? () => _notificarAjusteCantidad(context, g) : null,
-      onThreadChanged: _load,
+      onThreadChanged: () => _load(silent: true),
       aliadoCreditRemaining: _creditFor(primary.aliadoId),
-      deliveryActions: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ImporterOrderShippingSection(
-            lines: g,
-            embedded: desktop,
-            onChanged: () => _load(silent: true),
-          ),
-        ],
-      ),
+      deliveryActions: g.any((l) => l.esPedidoHistoricoPreMediacion)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ImporterOrderShippingSection(
+                  lines: g,
+                  embedded: desktop,
+                  onChanged: () => _load(silent: true),
+                ),
+              ],
+            )
+          : null,
       onOpenPayment: mobileLayout ? () => _openMobilePayment(g) : null,
       expandedFooter: mobileLayout ? null : _desktopPayment(g),
+      targetSection:
+          _expandedRequestId == rk ? _targetNotificationSection : null,
+      targetSectionSerial: _expandedRequestId == rk ? _targetSectionSerial : 0,
     );
   }
 
   Widget _desktopPayment(List<TransactionRequestModel> lines) {
-    final status = ImporterOrderPaymentStatus.of(lines);
     final invoice = ImporterOrderInvoiceSection(
       key: const ValueKey('order-invoice'),
       useCompactHelp: true,
       request: lines.first,
       invoiceBundleLines: lines,
-      onChanged: _load,
+      onChanged: () => _load(silent: true),
     );
-    final review = ImporterOrderPagoVerificationSection(
-      key: const ValueKey('order-payment-review'),
-      compactHelp: true,
-      request: lines.first,
-      bundleLines: lines,
-      onChanged: _load,
+    final b2bPago = ImporterB2bPagoComprobanteSection(
+      key: const ValueKey('order-b2b-pago'),
+      lines: lines,
+      onChanged: () => _load(silent: true),
+      highlightReview: lines.any((l) => l.proveedorPagoPendienteRevisionMayorista),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(status.label, style: const TextStyle(fontWeight: FontWeight.w700)),
+        const Text(
+          'Su factura a B2B y el pago que B2B le registra',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
         const SizedBox(height: 10),
-        status.reviewFirst ? review : invoice,
+        invoice,
         const SizedBox(height: 12),
-        status.reviewFirst ? invoice : review,
+        b2bPago,
       ],
     );
   }

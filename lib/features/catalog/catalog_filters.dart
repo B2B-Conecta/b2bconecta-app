@@ -226,12 +226,13 @@ class ImporterOption {
   final DateTime? catalogFeaturedUntil;
   final String? logoStoragePath;
 
-  /// Admin: el minorista ve [displayName] = B2B Conecta.
+  /// Publica bajo marca plataforma (ops). El minorista sigue viendo el almacén.
   final bool catalogPublishAsPlatform;
 
-  /// Nombre público al minorista.
+  /// Nombre público al minorista: `Almacén [Estado]`.
   String get displayName => CatalogSellerIdentity.displaySupplier(
         ownerBusinessName: businessName,
+        ownerEstado: estado,
         publishAsPlatform: catalogPublishAsPlatform,
       );
 
@@ -240,16 +241,10 @@ class ImporterOption {
     return until != null && until.isAfter(DateTime.now());
   }
 
-  /// Línea corta para tooltip (ubicación del proveedor).
+  /// Línea corta para tooltip (solo estado; sin ciudad exacta).
   String get ubicacionLine {
     final e = estado?.trim();
-    final c = ciudad?.trim();
-    if ((e == null || e.isEmpty) && (c == null || c.isEmpty)) {
-      return 'Ubicación no indicada';
-    }
-    if (e != null && e.isNotEmpty && c != null && c.isNotEmpty) {
-      return '$e · $c';
-    }
-    return e ?? c ?? '';
+    if (e == null || e.isEmpty) return 'Ubicación no indicada';
+    return e;
   }
 }

@@ -18,20 +18,24 @@ String adminEstadoPagoLabelEs(TransactionRequestModel r) {
 
   switch (pe) {
     case PagoRevisionEstado.pendiente:
+      if (r.esPagoContraEntrega &&
+          r.status != TransactionRequestStatus.entregado) {
+        return 'Pendiente · contra entrega';
+      }
       return efectivo
-          ? 'Pendiente de comprobante de efectivo de la tienda minorista'
-          : 'Pendiente de comprobante de la tienda minorista';
+          ? 'Pago pendiente (efectivo de la tienda minorista)'
+          : 'Pago pendiente';
     case PagoRevisionEstado.enRevision:
       if (efectivo && !r.hasComprobantePago) {
         return 'Pago en efectivo en revisión';
       }
       return 'Comprobante en revisión';
     case PagoRevisionEstado.aprobado:
-      return efectivo ? 'Pago en efectivo aprobado' : 'Pago aprobado';
+      return efectivo ? 'Pago en efectivo confirmado' : 'Pago confirmado';
     case PagoRevisionEstado.rechazado:
       return efectivo
-          ? 'Comprobante de efectivo rechazado (tienda minorista puede reenviar)'
-          : 'Comprobante rechazado (tienda minorista puede reenviar)';
+          ? 'Comprobante de efectivo rechazado (la tienda puede reenviar)'
+          : 'Comprobante rechazado (la tienda puede reenviar)';
     default:
       return pe;
   }
@@ -205,7 +209,11 @@ class _AdminPagoRevisionSectionState extends State<AdminPagoRevisionSection> {
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
     final r = widget.request;
-    if (!r.hasProveedorFactura) return const SizedBox.shrink();
+    if (!r.hasFacturaB2bParaMinorista &&
+        !r.hasComprobantePago &&
+        !r.esPagoContraEntrega) {
+      return const SizedBox.shrink();
+    }
 
     final pe = r.pagoEstadoRevisionEfectivo;
 

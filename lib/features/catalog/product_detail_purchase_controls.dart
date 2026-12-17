@@ -7,6 +7,7 @@ import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/cart/cart_product_actions.dart';
 import 'package:motolink_pro_app/features/cart/cart_quantity_field.dart';
 import 'package:motolink_pro_app/features/cart/cart_service.dart';
+import 'package:motolink_pro_app/features/cart/product_line_order_qty.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'part_model.dart';
 import 'variant_cart_picker_sheet.dart';
@@ -39,11 +40,19 @@ class ProductDetailPurchaseControls extends StatefulWidget {
 
 class _PurchaseControlsState extends State<ProductDetailPurchaseControls> {
   CartService get _cart => widget.cart ?? CartService.instance;
-  late int _quantity = widget.part.minOrderQtyEffective;
+  late int _quantity = ProductLineOrderQty.preferredAdd(
+    widget.part,
+    availableStock: widget.part.stockForSale,
+  );
   late int _accountRevision = _cart.accountRevision;
   late bool _hadLine = CartProductActions.lineFor(widget.part, _cart) != null;
   GlobalKey<CartQuantityFieldState> _quantityKey =
       GlobalKey<CartQuantityFieldState>();
+
+  int _preferredQuantity(PartModel part) => ProductLineOrderQty.preferredAdd(
+        part,
+        availableStock: _cart.individualStock(part),
+      );
 
   @override
   void initState() {
@@ -61,7 +70,7 @@ class _PurchaseControlsState extends State<ProductDetailPurchaseControls> {
     if (_accountRevision != _cart.accountRevision) {
       _accountRevision = _cart.accountRevision;
       _hadLine = CartProductActions.lineFor(widget.part, _cart) != null;
-      _quantity = widget.part.minOrderQtyEffective;
+      _quantity = _preferredQuantity(widget.part);
       _quantityKey = GlobalKey<CartQuantityFieldState>();
     }
     if (mounted) setState(() {});
@@ -76,7 +85,7 @@ class _PurchaseControlsState extends State<ProductDetailPurchaseControls> {
       _cart.addListener(_changed);
     }
     if (oldWidget.part.id != widget.part.id || previous != _cart) {
-      _quantity = widget.part.minOrderQtyEffective;
+      _quantity = _preferredQuantity(widget.part);
       _accountRevision = _cart.accountRevision;
       _hadLine = CartProductActions.lineFor(widget.part, _cart) != null;
       _quantityKey = GlobalKey<CartQuantityFieldState>();
@@ -251,25 +260,40 @@ class _PurchaseControlsState extends State<ProductDetailPurchaseControls> {
   Widget build(BuildContext context) {
     final part = widget.part;
     final line = CartProductActions.lineFor(part, _cart);
-    final minimum = line != null &&
-            line.part.minOrderQtyEffective > part.minOrderQtyEffective
-        ? line.part.minOrderQtyEffective
-        : part.minOrderQtyEffective;
-    final maximum = line != null && line.part.stockForSale < part.stockForSale
-        ? line.part.stockForSale
-        : part.stockForSale;
+    final stockCap = line != null
+        ? _cart.individualStock(line.part)
+        : _cart.individualStock(part);
+    final floorPart =
+        ProductLineOrderQty.lineFloor(part, availableStock: stockCap);
+    final floorLine = line == null
+        ? floorPart
+        : ProductLineOrderQty.lineFloor(line.part, availableStock: stockCap);
+    final minimum = floorPart > floorLine ? floorPart : floorLine;
+    final maximum = stockCap;
     final blocked = CartProductActions.blockReason(
         part: part, profile: widget.profile, cart: _cart);
-    final enabled = blocked == null && maximum >= minimum;
+    final multiFamily = widget.variantFamily.length > 1
+        ? widget.variantFamily
+        : widget.part.variantChoices;
+    final hasMultiVariants = multiFamily.length > 1;
+    final familyCanBuy = hasMultiVariants &&
+        multiFamily.any((option) => option.canPurchase) &&
+        widget.profile.isAliado &&
+        widget.profile.hasActiveAccountAccess &&
+        !widget.profile.pedidosSuspendidosMorosidad &&
+        _cart.canEdit;
+    final enabled = (blocked == null && maximum >= 1) || familyCanBuy;
     final quantity = line?.quantity ??
-        (maximum >= minimum ? _quantity.clamp(minimum, maximum) : minimum);
+        (maximum >= 1
+            ? _quantity.clamp(minimum, maximum)
+            : minimum);
     final unavailable = _cart.restoring
         ? 'Recuperando…'
         : !part.isActive
             ? 'Producto pausado'
-            : part.stockForSale == 0
-                ? 'Sin stock'
-                : maximum < minimum
+            : part.isOutOfStock
+                ? 'Stock agotado'
+                : maximum < 1
                     ? 'Stock insuficiente'
                     : widget.profile.pedidosSuspendidosMorosidad
                         ? 'Pedidos suspendidos'
@@ -309,10 +333,6 @@ class _PurchaseControlsState extends State<ProductDetailPurchaseControls> {
                       padding: EdgeInsets.zero),
                   icon: const MaterialLucideIcon(Icons.add_rounded, size: 18)),
             ])));
-    final multiFamily = widget.variantFamily.length > 1
-        ? widget.variantFamily
-        : widget.part.variantChoices;
-    final hasMultiVariants = multiFamily.length > 1;
     final addAction = hasMultiVariants ? _openMultiVariantPicker : _add;
     final addLabel = enabled
         ? (widget.compact ? 'Agregar' : 'Agregar al carrito')

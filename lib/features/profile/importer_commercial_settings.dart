@@ -13,9 +13,10 @@ import 'profile_service.dart';
 
 class ImporterCommercialSettings extends StatefulWidget {
   const ImporterCommercialSettings(
-      {super.key, required this.profile, this.onChanged});
+      {super.key, required this.profile, this.onChanged, this.mobileLayout = false});
   final ProfileModel profile;
   final VoidCallback? onChanged;
+  final bool mobileLayout;
 
   /// Diálogo de escritorio con la sección de monto mínimo.
   static Future<void> openDesktop(
@@ -148,7 +149,7 @@ class _ImporterCommercialSettingsState
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    final desktop =
+    final desktop = !widget.mobileLayout &&
         MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (desktop)

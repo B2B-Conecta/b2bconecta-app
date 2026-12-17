@@ -5,8 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/notifications/notification_provider.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
+import 'package:motolink_pro_app/features/orders/shared/admin_order_conversation_view.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_chat_thread.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_list_entry.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_motolink_thread_section.dart';
+import 'package:motolink_pro_app/features/orders/shared/transaction_request_message_model.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 
@@ -26,6 +29,8 @@ class OrderFloatingChat {
     List<TransactionRequestModel> orderLines = const [],
     List<List<TransactionRequestModel>> supplierThreads = const [],
     int initialSupplierIndex = 0,
+    String? initialAdminAudience,
+    String? initialSupplierId,
     required bool allowReplyAsAliado,
     required bool allowReplyAsAdmin,
     bool allowReplyAsImportador = false,
@@ -33,7 +38,15 @@ class OrderFloatingChat {
     String? title,
     VoidCallback? onThreadChanged,
     bool startMinimized = false,
-    void Function(BuildContext context)? onOpenOrder,
+    void Function(BuildContext context, OrderChatThread? activeThread)?
+        onOpenOrder,
+    Future<List<TransactionRequestMessageModel>> Function(
+      List<String> requestIds,
+      String? audience,
+    )? messageLoader,
+    Future<List<TransactionRequestModel>> Function(
+      String transactionRequestId,
+    )? siblingLinesLoader,
   }) {
     close();
     final overlay = Overlay.of(context, rootOverlay: true);
@@ -52,6 +65,8 @@ class OrderFloatingChat {
             orderLines: orderLines,
             supplierThreads: supplierThreads,
             initialSupplierIndex: initialSupplierIndex,
+            initialAdminAudience: initialAdminAudience,
+            initialSupplierId: initialSupplierId,
             allowReplyAsAliado: allowReplyAsAliado,
             allowReplyAsAdmin: allowReplyAsAdmin,
             allowReplyAsImportador: allowReplyAsImportador,
@@ -60,6 +75,8 @@ class OrderFloatingChat {
             onThreadChanged: onThreadChanged,
             initiallyMinimized: startMinimized,
             onOpenOrder: onOpenOrder,
+            messageLoader: messageLoader,
+            siblingLinesLoader: siblingLinesLoader,
             onDismiss: () {
               close();
               NotificationProvider.active?.reload();
@@ -107,12 +124,16 @@ class OrderChatWidget extends StatefulWidget {
     this.orderLines = const [],
     this.supplierThreads = const [],
     this.initialSupplierIndex = 0,
+    this.initialAdminAudience,
+    this.initialSupplierId,
     this.allowReplyAsImportador = false,
     this.deliveryGrace = false,
     this.title,
     this.onThreadChanged,
     this.initiallyMinimized = false,
     this.onOpenOrder,
+    this.messageLoader,
+    this.siblingLinesLoader,
   });
 
   final String transactionRequestId;
@@ -122,6 +143,8 @@ class OrderChatWidget extends StatefulWidget {
   /// Un hilo por proveedor. Vacío: el chat usa [orderLines].
   final List<List<TransactionRequestModel>> supplierThreads;
   final int initialSupplierIndex;
+  final String? initialAdminAudience;
+  final String? initialSupplierId;
   final bool allowReplyAsAliado;
   final bool allowReplyAsAdmin;
   final bool allowReplyAsImportador;
@@ -130,7 +153,15 @@ class OrderChatWidget extends StatefulWidget {
   final VoidCallback? onThreadChanged;
   final VoidCallback onDismiss;
   final bool initiallyMinimized;
-  final void Function(BuildContext context)? onOpenOrder;
+  final void Function(BuildContext context, OrderChatThread? activeThread)?
+      onOpenOrder;
+  final Future<List<TransactionRequestMessageModel>> Function(
+    List<String> requestIds,
+    String? audience,
+  )? messageLoader;
+  final Future<List<TransactionRequestModel>> Function(
+    String transactionRequestId,
+  )? siblingLinesLoader;
 
   @override
   State<OrderChatWidget> createState() => _OrderChatWidgetState();
@@ -139,6 +170,16 @@ class OrderChatWidget extends StatefulWidget {
 class _OrderChatWidgetState extends State<OrderChatWidget> {
   late bool _minimized;
   late int _supplier;
+  late AdminChatAudiencePill _adminPill;
+  String? _selectedSupplierId;
+
+  AdminOrderChatRow? get _adminOrderRow =>
+      widget.allowReplyAsAdmin ? adminOrderChatRowForLines(widget.orderLines) : null;
+
+  OrderChatThread? get _activeAdminThread => _adminOrderRow?.threadForSelection(
+        pill: _adminPill,
+        supplierCounterpartId: _selectedSupplierId,
+      );
 
   @override
   void initState() {
@@ -146,16 +187,68 @@ class _OrderChatWidgetState extends State<OrderChatWidget> {
     _minimized = widget.initiallyMinimized;
     final last = widget.supplierThreads.length - 1;
     _supplier = last < 0 ? 0 : widget.initialSupplierIndex.clamp(0, last);
+    _adminPill = AdminChatAudiencePill.fromAudience(
+          widget.initialAdminAudience,
+        ) ??
+        AdminChatAudiencePill.minoristas;
+    _selectedSupplierId = _resolveInitialSupplierId();
   }
 
-  bool get _canSwitch => widget.supplierThreads.length > 1;
+  String? _resolveInitialSupplierId() {
+    final row = _adminOrderRow;
+    if (row == null) return null;
+    final wanted = widget.initialSupplierId?.trim();
+    if (wanted != null &&
+        wanted.isNotEmpty &&
+        row.supplierThreads.any((s) => s.counterpartId == wanted)) {
+      return wanted;
+    }
+    return row.supplierThreads.firstOrNull?.counterpartId;
+  }
+
+  void _selectAdminPill(AdminChatAudiencePill pill) {
+    if (pill == _adminPill) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _adminPill = pill;
+      final row = _adminOrderRow;
+      if (row != null &&
+          pill == AdminChatAudiencePill.mayoristas &&
+          (_selectedSupplierId == null ||
+              !row.supplierThreads
+                  .any((s) => s.counterpartId == _selectedSupplierId))) {
+        _selectedSupplierId = row.supplierThreads.firstOrNull?.counterpartId;
+      }
+    });
+  }
+
+  void _selectAdminSupplier(OrderChatThread supplier) {
+    final cid = supplier.counterpartId;
+    if (cid == _selectedSupplierId &&
+        _adminPill == AdminChatAudiencePill.mayoristas) {
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _adminPill = AdminChatAudiencePill.mayoristas;
+      _selectedSupplierId = cid;
+    });
+  }
+
+  bool get _canSwitch => _adminOrderRow == null && widget.supplierThreads.length > 1;
 
   List<TransactionRequestModel> get _lines {
+    final adminThread = _activeAdminThread;
+    if (adminThread != null) return adminThread.lines;
     if (!_canSwitch) return widget.orderLines;
     return widget.supplierThreads[_supplier];
   }
 
   List<String>? get _mergedIds {
+    final adminThread = _activeAdminThread;
+    if (adminThread != null) {
+      return adminThread.requestIds.length > 1 ? adminThread.requestIds : null;
+    }
     final lines = _lines;
     if (_canSwitch) {
       return lines.length > 1 ? lines.map((line) => line.id).toList() : null;
@@ -164,12 +257,18 @@ class _OrderChatWidgetState extends State<OrderChatWidget> {
   }
 
   String get _requestId {
+    final adminThread = _activeAdminThread;
+    if (adminThread != null) return adminThread.primaryRequestId;
     final lines = _lines;
     if (lines.isNotEmpty) return lines.first.id;
     return widget.transactionRequestId;
   }
 
   String get _title {
+    final adminThread = _activeAdminThread;
+    if (adminThread != null) {
+      return 'Chat Pedido ${adminThread.reference}';
+    }
     final custom = widget.title?.trim();
     if (custom != null && custom.isNotEmpty) return custom;
     if (_lines.isEmpty) return 'Chat del pedido';
@@ -180,15 +279,61 @@ class _OrderChatWidgetState extends State<OrderChatWidget> {
     return 'Chat Pedido $ref';
   }
 
+  AppHomeRole get _viewerRole {
+    if (widget.allowReplyAsAdmin) return AppHomeRole.administrador;
+    if (widget.allowReplyAsImportador) return AppHomeRole.importador;
+    return AppHomeRole.aliado;
+  }
+
+  String _warehouseLabel(TransactionRequestModel line) {
+    final name = line.displaySupplierName.trim();
+    return name.isNotEmpty ? name : 'Almacén';
+  }
+
+  String _operationalSupplier(TransactionRequestModel line) {
+    final name = line.operationalSupplierName.trim();
+    return name.isNotEmpty ? name : 'Mayorista';
+  }
+
   String get _subtitle {
+    final adminThread = _activeAdminThread;
+    if (adminThread != null) {
+      final roleLabel = adminThread.counterpartRoleLabel ??
+          (_adminPill == AdminChatAudiencePill.mayoristas
+              ? 'Mayorista'
+              : 'Minorista');
+      return '$roleLabel · ${adminThread.counterpartName}';
+    }
     final lines = _lines;
-    if (lines.isEmpty) return 'Minorista · Proveedor';
-    final retail = lines.first.aliadoBusinessName?.trim();
-    final importer = lines.first.ownerBusinessName?.trim();
+    if (lines.isEmpty) {
+      return switch (_viewerRole) {
+        AppHomeRole.aliado => 'Almacén',
+        AppHomeRole.importador => 'B2B Conecta',
+        AppHomeRole.administrador => 'Minorista · Mayorista',
+      };
+    }
+    final line = lines.first;
+    final retail = line.aliadoBusinessName?.trim();
     final shop = retail != null && retail.isNotEmpty ? retail : 'Tienda';
-    final supplier =
-        importer != null && importer.isNotEmpty ? importer : 'Proveedor';
-    return 'Minorista · $shop\nProveedor · $supplier';
+    return switch (_viewerRole) {
+      // Minorista: solo Almacén [Estado]; sin nombre comercial del proveedor.
+      AppHomeRole.aliado => _warehouseLabel(line),
+      // Mayorista: en pedido intermediado la contraparte operativa es B2B Conecta.
+      AppHomeRole.importador => 'B2B Conecta',
+      // Admin sin líneas de fila agrupada: respaldo informativo.
+      AppHomeRole.administrador =>
+        'Minorista · $shop\nMayorista · ${_operationalSupplier(line)}',
+    };
+  }
+
+  List<String> get _supplierSwitchLabels {
+    if (!_canSwitch) return const [];
+    return [
+      for (final group in widget.supplierThreads)
+        _viewerRole == AppHomeRole.aliado
+            ? _warehouseLabel(group.first)
+            : _operationalSupplier(group.first),
+    ];
   }
 
   bool get _canReply =>
@@ -208,6 +353,11 @@ class _OrderChatWidgetState extends State<OrderChatWidget> {
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
     final bottomPad = MediaQuery.viewInsetsOf(context).bottom;
+    final adminRow = _adminOrderRow;
+    final activeAdminThread = _activeAdminThread;
+    final fabRelatedIds = adminRow?.allRequestIds ?? _relatedIds;
+    final provider = NotificationProvider.active;
+
     return IgnorePointer(
       ignoring: false,
       child: Stack(
@@ -223,7 +373,7 @@ class _OrderChatWidgetState extends State<OrderChatWidget> {
               child: _minimized
                   ? _Fab(
                       key: const ValueKey('fab'),
-                      relatedOrderIds: _relatedIds,
+                      relatedOrderIds: fabRelatedIds,
                       onOpen: () => setState(() => _minimized = false),
                     )
                   : _Panel(
@@ -231,35 +381,63 @@ class _OrderChatWidgetState extends State<OrderChatWidget> {
                       theme: theme,
                       title: _title,
                       subtitle: _subtitle,
-                      supplierNames: _canSwitch
-                          ? [
-                              for (final group in widget.supplierThreads)
-                                (group.first.ownerBusinessName?.trim().isNotEmpty ==
-                                        true)
-                                    ? group.first.ownerBusinessName!.trim()
-                                    : 'Proveedor',
-                            ]
-                          : const [],
+                      supplierNames: _supplierSwitchLabels,
                       selectedSupplier: _supplier,
                       onSupplier: (index) => setState(() => _supplier = index),
                       relatedOrderIds: _relatedIds,
+                      unreadAudience: activeAdminThread?.audience,
+                      subheader: (adminRow != null && activeAdminThread != null)
+                          ? ListenableBuilder(
+                              listenable: provider ?? _silent,
+                              builder: (context, _) =>
+                                  AdminOrderChannelSelector(
+                                orderRow: adminRow,
+                                selectedPill: _adminPill,
+                                activeThread: activeAdminThread,
+                                unreadForThread: (t) =>
+                                    provider?.unreadMensajeCountFor(
+                                      t.requestIds,
+                                      audience: t.audience,
+                                    ) ??
+                                    0,
+                                onSelectPill: _selectAdminPill,
+                                onSelectSupplier: _selectAdminSupplier,
+                                compact: true,
+                              ),
+                            )
+                          : null,
                       onMinimize: () => setState(() => _minimized = true),
                       onClose: widget.onDismiss,
                       onOpenOrder: widget.onOpenOrder == null
                           ? null
-                          : () => widget.onOpenOrder!(context),
+                          : () => widget.onOpenOrder!(
+                                context,
+                                activeAdminThread,
+                              ),
                       child: OrderMotolinkThreadSection(
                         key: ValueKey<String>(
-                          'float-${_mergedIds?.join('-') ?? _requestId}',
+                          activeAdminThread != null
+                              ? 'float-${activeAdminThread.threadKey}'
+                              : 'float-${_mergedIds?.join('-') ?? _requestId}',
                         ),
                         transactionRequestId: _requestId,
                         mergedThreadRequestIds: _mergedIds,
                         orderLines: _lines,
+                        lockedAudience: activeAdminThread?.audience,
+                        counterpartLabel: activeAdminThread?.counterpartName,
+                        counterpartId: activeAdminThread?.counterpartId,
+                        threadDraftKey: activeAdminThread?.threadKey,
                         allowReplyAsAliado: widget.allowReplyAsAliado,
-                        allowReplyAsAdmin: widget.allowReplyAsAdmin,
+                        allowReplyAsAdmin: activeAdminThread != null
+                            ? activeAdminThread.canReply
+                            : widget.allowReplyAsAdmin,
                         allowReplyAsImportador: widget.allowReplyAsImportador,
-                        deliveryGrace: widget.deliveryGrace,
+                        deliveryGrace: activeAdminThread != null
+                            ? activeAdminThread.inDeliveryGrace
+                            : widget.deliveryGrace,
                         onThreadChanged: widget.onThreadChanged,
+                        messageLoader: widget.messageLoader,
+                        siblingLinesLoader: widget.siblingLinesLoader,
                         suppressBuiltinTitle: true,
                         suppressInlineHelp: true,
                         expandMessages: true,
@@ -367,6 +545,8 @@ class _Panel extends StatelessWidget {
     this.selectedSupplier = 0,
     this.onSupplier,
     required this.relatedOrderIds,
+    this.unreadAudience,
+    this.subheader,
     required this.onMinimize,
     required this.onClose,
     required this.child,
@@ -380,6 +560,8 @@ class _Panel extends StatelessWidget {
   final int selectedSupplier;
   final ValueChanged<int>? onSupplier;
   final List<String> relatedOrderIds;
+  final String? unreadAudience;
+  final Widget? subheader;
   final VoidCallback onMinimize;
   final VoidCallback onClose;
   final Widget child;
@@ -504,7 +686,10 @@ class _Panel extends StatelessWidget {
                     listenable: NotificationProvider.active ?? _silent,
                     builder: (context, _) {
                       final unread = NotificationProvider.active
-                              ?.unreadMensajeCountFor(relatedOrderIds) ??
+                              ?.unreadMensajeCountFor(
+                                relatedOrderIds,
+                                audience: unreadAudience,
+                              ) ??
                           0;
                       if (unread <= 0) return const SizedBox.shrink();
                       return Padding(
@@ -553,6 +738,7 @@ class _Panel extends StatelessWidget {
                 ],
               ),
             ),
+            if (subheader != null) subheader!,
             Expanded(child: child),
           ],
         ),

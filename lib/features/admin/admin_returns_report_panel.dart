@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/admin_card_grid.dart';
 
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -207,30 +208,16 @@ class _AdminReturnsReportPanelState extends State<AdminReturnsReportPanel> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                Row(
+                AdminCardGrid(
+                  columns: 3,
+                  gap: 8,
                   children: [
-                    Expanded(
-                      child: _Stat(
-                        theme: theme,
-                        label: 'Casos',
-                        value: '$totalCasos',
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _Stat(
-                        theme: theme,
-                        label: 'En revisión',
-                        value: '$abiertas',
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _Stat(
-                        theme: theme,
-                        label: 'Saldo vigente',
-                        value: '${formatRefAmount(saldo)} REF',
-                      ),
+                    _Stat(theme: theme, label: 'Casos', value: '$totalCasos'),
+                    _Stat(theme: theme, label: 'En revisión', value: '$abiertas'),
+                    _Stat(
+                      theme: theme,
+                      label: 'Saldo vigente',
+                      value: '${formatRefAmount(saldo)} REF',
                     ),
                   ],
                 ),

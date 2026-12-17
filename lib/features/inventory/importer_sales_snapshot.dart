@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/layout/equal_height_card_row.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'importer_sales_explore.dart';
@@ -416,7 +417,7 @@ class ImporterSalesSnapshotCard extends StatelessWidget {
                         ],
                       );
                     }
-                    return Row(
+                    return EqualHeightCardRow(
                       children: [
                         for (var i = 0; i < tiles.length; i++) ...[
                           if (i > 0) const SizedBox(width: 8),
@@ -446,11 +447,11 @@ class ImporterSalesSnapshotCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 if (wide)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  EqualHeightCardRow(
                     children: [
                       Expanded(
                         child: _ProductPanel(
+                          alignFooter: true,
                           title: 'Más vendidos',
                           icon: Icons.trending_up_rounded,
                           empty:
@@ -475,6 +476,7 @@ class ImporterSalesSnapshotCard extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: _ProductPanel(
+                          alignFooter: true,
                           title: 'Poca rotación',
                           icon: Icons.trending_down_rounded,
                           empty: 'No hay SKUs activos para medir rotación.',
@@ -729,12 +731,14 @@ class _ProductPanel extends StatelessWidget {
     required this.maxUnits,
     required this.onOpenList,
     required this.onProductTap,
+    this.alignFooter = false,
     this.total,
     this.showRevenue = false,
     this.lowRotation = false,
   });
 
   final String title;
+  final bool alignFooter;
   final IconData icon;
   final String empty;
   final List<ImporterSalesProductStat> products;
@@ -798,6 +802,7 @@ class _ProductPanel extends StatelessWidget {
                 lowRotation: lowRotation,
                 onTap: () => onProductTap(preview[i]),
               ),
+          if (alignFooter) const Spacer(),
           if (count > 0)
             Align(
               alignment: Alignment.centerLeft,

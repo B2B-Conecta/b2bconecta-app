@@ -38,7 +38,10 @@ TransactionRequestModel supplierLine(String id, String supplier,
       if (invoice) 'proveedor_factura_storage_path': '$id/factura.pdf',
       if (paid) 'pago_estado_revision': 'aprobado',
       'products': {'name': 'Repuesto $id'},
-      'importador': {'business_name': 'Proveedor $supplier'},
+      'importador': {
+        'business_name': 'Proveedor $supplier',
+        'estado': 'Estado$supplier',
+      },
     });
 
 List<TransactionRequestModel> mixedSummaryFixture({bool bsSnapshot = true}) => [
@@ -69,7 +72,10 @@ List<TransactionRequestModel> mixedSummaryFixture({bool bsSnapshot = true}) => [
             'name':
                 row.$1 == 'one' ? 'Casco Vini Rabe azul' : 'Producto ${row.$1}'
           },
-          'importador': {'business_name': 'Proveedor ${row.$2}'},
+          'importador': {
+            'business_name': 'Proveedor ${row.$2}',
+            'estado': 'Estado${row.$2}',
+          },
         }),
     ];
 
@@ -236,16 +242,16 @@ void main() {
                         ),
                       )))));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Proveedor B'));
-      await tester.tap(find.text('Proveedor B'));
+      await tester.ensureVisible(find.text('Almacén EstadoB'));
+      await tester.tap(find.text('Almacén EstadoB'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byTooltip('Más opciones del pedido'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Más opciones del pedido'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Cancelar a Proveedor B'));
+      await tester.tap(find.text('Cancelar a Almacén EstadoB'));
       await tester.pumpAndSettle();
-      expect(find.text('Proveedor A'), findsNothing);
+      expect(find.text('Almacén EstadoA'), findsNothing);
       expect(find.text('Repuesto paid-A'), findsNothing);
       await tester.ensureVisible(find.byKey(const ValueKey('cancel-reason')));
       await tester.enterText(find.byKey(const ValueKey('cancel-reason')),
@@ -295,15 +301,15 @@ void main() {
       }))));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Más opciones del pedido'), findsNothing);
-      await tester.ensureVisible(find.text('Proveedor B'));
-      await tester.tap(find.text('Proveedor B'));
+      await tester.ensureVisible(find.text('Almacén EstadoB'));
+      await tester.tap(find.text('Almacén EstadoB'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byTooltip('Más opciones del pedido'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Más opciones del pedido'));
       await tester.pumpAndSettle();
-      expect(find.text('Cancelar a Proveedor B'), findsOneWidget);
-      await tester.tap(find.text('Cancelar a Proveedor B'));
+      expect(find.text('Cancelar a Almacén EstadoB'), findsOneWidget);
+      await tester.tap(find.text('Cancelar a Almacén EstadoB'));
       await tester.pumpAndSettle();
       expect(requested!.map((line) => line.id), ['B-one', 'B-two']);
       expect(requested!.every((line) => line.ownerId == 'B'), isTrue);
@@ -351,7 +357,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Más opciones del pedido'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancelar a Proveedor A'));
+    await tester.tap(find.text('Cancelar a Almacén EstadoA'));
     await tester.pumpAndSettle();
     expect(requested!.map((line) => line.id), ['A-one']);
     expect(globalCalls, 0);
@@ -393,7 +399,7 @@ void main() {
       ));
       final chat = find.byType(OrderChatIconButton);
       expect(tester.widget<OrderChatIconButton>(chat).relatedOrderIds, ['A-one']);
-      await tester.tap(find.text('Proveedor B'));
+      await tester.tap(find.text('Almacén EstadoB'));
       await tester.pumpAndSettle();
       expect(tester.widget<OrderChatIconButton>(chat).relatedOrderIds,
           ['B-one', 'B-two']);
@@ -409,7 +415,7 @@ void main() {
         observer.navigator!.removeRoute(route);
       }
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Proveedor A'));
+      await tester.tap(find.text('Almacén EstadoA'));
       await tester.pumpAndSettle();
       expect(tester.widget<OrderChatIconButton>(chat).relatedOrderIds, ['A-one']);
       expect(tester.takeException(), isNull);
@@ -596,7 +602,7 @@ void main() {
     }))));
     await tester.pumpAndSettle();
     expect(find.text('Pago 1 de 2'), findsOneWidget);
-    await tester.tap(find.text('Proveedor B'));
+    await tester.tap(find.text('Almacén EstadoB'));
     await tester.pumpAndSettle();
     expect(find.text('Pago 2 de 2'), findsOneWidget);
     expect(find.text('B'), findsOneWidget);

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/layout/b2b_data_table_shell.dart';
+import 'package:motolink_pro_app/core/notifications/order_notification_section.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_home_header.dart';
 import 'package:motolink_pro_app/core/widgets/b2b_header_title.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
@@ -9,10 +11,18 @@ import 'package:motolink_pro_app/features/orders/shared/order_list_entry.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_list_row.dart';
 
 class AdminMobileOrderSummary extends StatelessWidget {
-  const AdminMobileOrderSummary({super.key, required this.entry, this.onOpen});
+  const AdminMobileOrderSummary({
+    super.key,
+    required this.entry,
+    this.onOpen,
+    this.canCancel = false,
+    this.onCancel,
+  });
 
   final OrderListEntry entry;
   final VoidCallback? onOpen;
+  final bool canCancel;
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +65,40 @@ class AdminMobileOrderSummary extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Text(entry.compactDate, style: supportingStyle),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        isWebOrderListRuntime
+                            ? entry.createdDateLabel
+                            : entry.compactDate,
+                        style: supportingStyle,
+                      ),
+                      if (onCancel != null) ...[
+                        const SizedBox(width: 4),
+                        B2bDataRowActionsMenu(
+                          actions: [
+                            if (onOpen != null)
+                              const B2bDataRowAction(
+                                id: 'view',
+                                label: 'Ver detalle',
+                                glyph: LucideGlyph.eye,
+                              ),
+                            B2bDataRowAction(
+                              id: 'cancel',
+                              label: 'Cancelar pedido',
+                              glyph: LucideGlyph.circlePause,
+                              destructive: canCancel,
+                            ),
+                          ],
+                          onSelected: (id) {
+                            if (id == 'view') onOpen?.call();
+                            if (id == 'cancel') onCancel?.call();
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
                 ],
               ),
               const SizedBox(height: 7),
@@ -137,6 +180,8 @@ class AdminMobileOrderDetail extends StatefulWidget {
     this.providerSelector,
     this.onCancel,
     this.onAlert,
+    this.targetSection,
+    this.targetSectionSerial = 0,
   });
 
   final OrderListEntry entry;
@@ -154,6 +199,8 @@ class AdminMobileOrderDetail extends StatefulWidget {
   final List<Widget> extras;
   final VoidCallback? onCancel;
   final VoidCallback? onAlert;
+  final OrderNotificationSection? targetSection;
+  final int targetSectionSerial;
 
   @override
   State<AdminMobileOrderDetail> createState() => _AdminMobileOrderDetailState();
@@ -162,15 +209,60 @@ class AdminMobileOrderDetail extends StatefulWidget {
 enum _OrderAction { manage, alert, cancel }
 
 class _AdminMobileOrderDetailState extends State<AdminMobileOrderDetail> {
+  final _trackingKey = GlobalKey();
   final _paymentKey = GlobalKey();
   final _paymentTile = ExpansionTileController();
+
+  @override
+  void initState() {
+    super.initState();
+    _applyTargetSection();
+  }
+
+  @override
+  void didUpdateWidget(covariant AdminMobileOrderDetail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.targetSection != oldWidget.targetSection ||
+        widget.targetSectionSerial != oldWidget.targetSectionSerial) {
+      _applyTargetSection();
+    }
+  }
+
+  void _applyTargetSection() {
+    final section = widget.targetSection;
+    if (section == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      switch (section) {
+        case OrderNotificationSection.tracking:
+          if (_trackingKey.currentContext case final ctx?) {
+            Scrollable.ensureVisible(
+              ctx,
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              alignment: 0.06,
+            );
+          }
+        case OrderNotificationSection.reservation:
+        case OrderNotificationSection.invoice:
+        case OrderNotificationSection.payment:
+        case OrderNotificationSection.incidents:
+          _openManagement();
+        case OrderNotificationSection.chat:
+          widget.onChat();
+      }
+    });
+  }
 
   void _openManagement() {
     _paymentTile.expand();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_paymentKey.currentContext case final anchor?) {
-        Scrollable.ensureVisible(anchor,
-            duration: const Duration(milliseconds: 180));
+        Scrollable.ensureVisible(
+          anchor,
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+        );
       }
     });
   }
@@ -222,8 +314,8 @@ class _AdminMobileOrderDetailState extends State<AdminMobileOrderDetail> {
                 ),
               ),
               _SectionSurface(children: [
-                _actionTile(sheet, 'Gestionar pago y envío',
-                    LucideGlyph.fileText, _OrderAction.manage),
+                _actionTile(sheet, 'Abrir gestión del pedido',
+                    LucideGlyph.clipboardList, _OrderAction.manage),
                 if (widget.onAlert != null)
                   _actionTile(sheet, 'Enviar alerta', LucideGlyph.bell,
                       _OrderAction.alert),
@@ -317,7 +409,7 @@ class _AdminMobileOrderDetailState extends State<AdminMobileOrderDetail> {
                 AdminMobileOrderSummary(entry: entry),
                 const SizedBox(height: 12),
                 widget.orderActions,
-                widget.tracking,
+                KeyedSubtree(key: _trackingKey, child: widget.tracking),
                 const SizedBox(height: 12),
                 _SectionSurface(children: [
                   _section('Productos', LucideGlyph.package, widget.products,
@@ -332,7 +424,9 @@ class _AdminMobileOrderDetailState extends State<AdminMobileOrderDetail> {
                               : 'Envío a la tienda'),
                   Divider(height: 1, color: theme.borderSubtle),
                   _section(
-                      'Pago y factura', LucideGlyph.fileText, widget.payment,
+                      'Gestión del pedido',
+                      LucideGlyph.clipboardList,
+                      widget.payment,
                       key: _paymentKey,
                       controller: _paymentTile,
                       subtitle: widget.paymentStatus),

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/admin_card_grid.dart';
 
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -266,14 +267,7 @@ class _AdminEntrepreneurAlertsCardState
               ],
             )
           else
-            Row(
-              children: [
-                for (var i = 0; i < tiles.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 10),
-                  Expanded(child: tiles[i]),
-                ],
-              ],
-            ),
+            AdminCardGrid(columns: tiles.length, children: tiles),
         ],
       ),
     );

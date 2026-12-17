@@ -1,3 +1,5 @@
+import 'rating_privacy_copy.dart';
+
 /// Valoración recibida por el aliado (`list_aliado_received_ratings`).
 class AliadoReceivedRatingModel {
   const AliadoReceivedRatingModel({
@@ -6,7 +8,7 @@ class AliadoReceivedRatingModel {
     required this.comment,
     required this.answers,
     required this.submittedAt,
-    required this.importerLabel,
+    this.importerLabel = RatingPrivacyCopy.anonymousAuthorLabel,
   });
 
   final String id;
@@ -14,6 +16,8 @@ class AliadoReceivedRatingModel {
   final String comment;
   final Map<String, dynamic> answers;
   final DateTime? submittedAt;
+
+  /// Siempre anónimo en cliente; la RPC ya no envía ciudad/nombre.
   final String importerLabel;
 
   factory AliadoReceivedRatingModel.fromJson(Map<String, dynamic> json) {
@@ -26,7 +30,7 @@ class AliadoReceivedRatingModel {
       submittedAt: json['submitted_at'] != null
           ? DateTime.tryParse(json['submitted_at'].toString())
           : null,
-      importerLabel: json['importer_label']?.toString() ?? 'Importador',
+      importerLabel: RatingPrivacyCopy.anonymousAuthorLabel,
     );
   }
 

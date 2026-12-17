@@ -1070,6 +1070,32 @@ class _RailBcvFooterState extends State<_RailBcvFooter> {
   }
 }
 
+/// Mantiene el mismo eje para los contadores, incluso en los submenús.
+class _RailIndicators extends StatelessWidget {
+  const _RailIndicators({required this.badge, this.chevron});
+
+  final ShellNavBadge? badge;
+  final Widget? chevron;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (badge != null)
+          SizedBox(
+            width: 42,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: ShellNavBadgeView(badge: badge),
+            ),
+          ),
+        SizedBox(width: 16, child: chevron),
+      ],
+    );
+  }
+}
+
 class _RailNavTile extends StatelessWidget {
   const _RailNavTile({
     required this.chrome,
@@ -1178,20 +1204,20 @@ class _RailNavTile extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (badge != null) ...[
-                          ShellNavBadgeView(badge: badge),
-                          const SizedBox(width: 6),
-                        ],
-                        if (destination.hasChildren)
-                          AnimatedRotation(
-                            turns: expanded ? 0.5 : 0,
-                            duration: const Duration(milliseconds: 220),
-                            child: LucideIcon(
-                              LucideGlyph.chevronDown,
-                              size: 16,
-                              color: colors.muted,
-                            ),
-                          ),
+                        _RailIndicators(
+                          badge: badge,
+                          chevron: destination.hasChildren
+                              ? AnimatedRotation(
+                                  turns: expanded ? 0.5 : 0,
+                                  duration: const Duration(milliseconds: 220),
+                                  child: LucideIcon(
+                                    LucideGlyph.chevronDown,
+                                    size: 16,
+                                    color: colors.muted,
+                                  ),
+                                )
+                              : null,
+                        ),
                       ],
                     ),
                   )
@@ -1265,7 +1291,7 @@ class _RailNestedNavTile extends StatelessWidget {
             message: destination.label,
             waitDuration: const Duration(milliseconds: 350),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
               child: Row(
                 children: [
                   _icon(iconColor),
@@ -1283,10 +1309,7 @@ class _RailNestedNavTile extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (badge != null) ...[
-                    const SizedBox(width: 6),
-                    ShellNavBadgeView(badge: badge, compact: true),
-                  ],
+                  _RailIndicators(badge: badge),
                 ],
               ),
             ),

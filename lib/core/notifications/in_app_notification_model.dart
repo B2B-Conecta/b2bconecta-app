@@ -10,6 +10,7 @@ class InAppNotificationModel {
     required this.isRead,
     required this.createdAt,
     this.relatedId,
+    this.channelAudience,
     this.productName,
     this.aliadoBusinessName,
   });
@@ -22,6 +23,9 @@ class InAppNotificationModel {
   final bool isRead;
   final DateTime createdAt;
   final String? relatedId;
+
+  /// Canal del mensaje asociado (`admin_aliado` | `admin_importador` | `shared`).
+  final String? channelAudience;
   final String? productName;
   final String? aliadoBusinessName;
 
@@ -36,6 +40,7 @@ class InAppNotificationModel {
       isRead: json['is_read'] == true,
       createdAt: DateTime.tryParse(createdRaw ?? '') ?? DateTime.now(),
       relatedId: _nullableText(json['related_id']),
+      channelAudience: _nullableText(json['channel_audience']),
       productName: _nullableText(json['product_name']),
       aliadoBusinessName: _nullableText(json['aliado_business_name']),
     );
@@ -43,26 +48,29 @@ class InAppNotificationModel {
 
   InAppNotificationModel copyWith({
     bool? isRead,
+    String? title,
+    String? body,
+    String? channelAudience,
     String? productName,
     String? aliadoBusinessName,
   }) {
     return InAppNotificationModel(
       id: id,
       userId: userId,
-      title: title,
-      body: body,
+      title: title ?? this.title,
+      body: body ?? this.body,
       type: type,
       isRead: isRead ?? this.isRead,
       createdAt: createdAt,
       relatedId: relatedId,
+      channelAudience: channelAudience ?? this.channelAudience,
       productName: productName ?? this.productName,
       aliadoBusinessName: aliadoBusinessName ?? this.aliadoBusinessName,
     );
   }
 
   static String? _nullableText(dynamic v) {
-    if (v == null) return null;
-    final t = v.toString().trim();
-    return t.isEmpty ? null : t;
+    final s = v?.toString().trim();
+    return (s == null || s.isEmpty) ? null : s;
   }
 }

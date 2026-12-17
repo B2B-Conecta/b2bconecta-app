@@ -3,11 +3,13 @@ abstract final class OrderActionsFlowCopy {
   // —— Recepción (aliado) ——
 
   static const recepcionTitulo = '¿Recibió la mercancía?';
-  static const recepcionTituloMulti = 'Recepción por importador';
+  static const recepcionTituloMulti = 'Recepción por entrega';
   static const recepcionIntro =
-      'Confirme cuando el pedido llegue a su taller.';
+      'Confirme solo la entrega física cuando el pedido llegue a su taller. '
+      'El cobro lo concilia B2B Conecta por separado.';
   static const recepcionIntroMulti =
-      'Confirme cada importador por separado. Después gestione el pago de cada uno.';
+      'Confirme cada entrega elegible por separado. '
+      'El cobro no se confirma automáticamente con la recepción.';
   static const recepcionBoton = 'Confirmar recepción';
   static const recepcionBotonTaller = 'Confirmar en mi taller';
 
@@ -15,9 +17,9 @@ abstract final class OrderActionsFlowCopy {
 
   static const cancelarPedidoTitulo = 'Cancelar pedido';
   static const aliadoCancelarIntro =
-      'Puede cancelar mientras el importador no haya adjuntado su factura. '
+      'Puede cancelar mientras B2B Conecta no haya adjuntado su factura. '
       'Indique el motivo; después podrá valorar el servicio.';
-  static const importadorCancelarTitulo = 'Cancelar pedido (importador)';
+  static const importadorCancelarTitulo = 'Cancelar pedido (proveedor)';
   static String importadorCancelarIntro(String productName) =>
       'El pedido de «$productName» se cerrará y se notificará a la tienda minorista y a B2B Conecta. '
       'Indique el motivo; después podrá valorar a la tienda minorista.';
@@ -27,16 +29,16 @@ abstract final class OrderActionsFlowCopy {
   static const cancelarVolver = 'Volver';
 
   static const aliadoNoCancelaFactura =
-      'No puede cancelar: el importador ya adjuntó su factura.';
+      'No puede cancelar: B2B Conecta ya envió su factura.';
   static const aliadoNoCancelaCantidad =
-      'Responda primero a la propuesta de cantidad del importador.';
+      'Responda primero a la propuesta de cantidad de B2B.';
 
   // —— Ajuste de cantidad ——
 
   static const qtyTitulo = 'Cambio de cantidad propuesto';
   static String qtyCuerpo(int solicitada, int? ofrecida) =>
-      'Usted pidió $solicitada uds.; el importador puede enviar ${ofrecida ?? '—'} uds.';
-  static const qtyNotaPrefijo = 'Nota del importador:';
+      'Usted pidió $solicitada uds.; B2B puede enviar ${ofrecida ?? '—'} uds.';
+  static const qtyNotaPrefijo = 'Nota de B2B:';
   static const qtyAceptar = 'Aceptar cantidad';
   static const qtyRechazar = 'Rechazar propuesta';
   static const bloqueoQtyPendiente =
@@ -58,19 +60,19 @@ abstract final class OrderActionsFlowCopy {
 
   static const valorarTrasCancelacion = 'Valorar tras la cancelación';
   static const valorarCancelacionSubtitulo =
-      'Su motivo quedó registrado. Califique al importador; puede ampliar el comentario.';
+      'Su motivo quedó registrado. Califique el servicio de B2B Conecta; puede ampliar el comentario.';
   static const valorarServicioTitulo = 'Califique cada aspecto del servicio';
   static const valorarServicioSubtitulo =
       'Deslice cada categoría (1 = Muy mal … 5 = Excelente). '
       'El promedio define la valoración general.';
-  static const valoracionEsteImportador = 'Valoración de este importador';
+  static const valoracionEsteImportador = 'Valoración de este almacén';
   static const valoracionEstePedido = 'Valoración de este pedido';
 
-  static const pedidoCanceladoPorImportador = 'Pedido cancelado por el importador';
+  static const pedidoCanceladoPorImportador = 'Pedido cancelado por B2B';
   static const pagoPendienteBanner =
       'Pedido entregado con pago pendiente. Complete el comprobante o espere '
       'la aprobación de B2B Conecta.';
-  static const valorarImportadorTitulo = 'Valorar al importador';
+  static const valorarImportadorTitulo = 'Valorar a B2B Conecta';
   static const valorarAliadoTitulo = 'Valorar a la tienda minorista';
   static const valorarImportadorIntro =
       'Califique cada aspecto del servicio. El promedio es la valoración general.';
@@ -79,18 +81,18 @@ abstract final class OrderActionsFlowCopy {
   static const valorarComentarioOpcional =
       'Puede añadir un comentario opcional.';
   static String valorarImportadoresPendientes(int n) =>
-      'Valorar importadores ($n pendientes)';
+      'Valorar almacenes ($n pendientes)';
 
   static const pedidoCanceladoValorar =
-      'Pedido cancelado. Puede valorar al importador.';
+      'Pedido cancelado. Puede valorar a B2B Conecta.';
   static const valorarPendienteCarrito =
-      'Valore a cada importador en su pestaña dentro de este pedido.';
+      'Valore cada almacén en su pestaña dentro de este pedido.';
 
   // —— Carrito multi-importador ——
 
   static const carritoMultiPagoIntro =
-      'Cada importador emite su factura y usted paga por separado.';
-  static const carritoMultiAvanceDistinto = 'Avance distinto por importador';
+      'B2B Conecta emite la factura de cada almacén y usted paga por separado.';
+  static const carritoMultiAvanceDistinto = 'Avance distinto por almacén';
   static String carritoChatImportador(String? nombre) =>
-      nombre != null ? 'Mensajes con $nombre' : 'Mensajes de este importador';
+      nombre != null ? 'Mensajes con $nombre' : 'Mensajes de este almacén';
 }

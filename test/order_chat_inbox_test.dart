@@ -20,6 +20,7 @@ TransactionRequestModel _order({
   String? productName,
   String? sku,
   String? importerName,
+  String? ownerEstado,
   String? aliadoName,
   DateTime? updatedAt,
   DateTime? atEntregado,
@@ -39,6 +40,7 @@ TransactionRequestModel _order({
     productName: productName,
     productSku: sku,
     ownerBusinessName: importerName,
+    ownerEstado: ownerEstado,
     aliadoBusinessName: aliadoName,
     updatedAt: updatedAt,
     atEntregado: atEntregado,
@@ -104,7 +106,8 @@ void main() {
         checkoutGroupId: 'g1',
         ownerId: 'imp-a',
         productName: 'Cadena',
-        importerName: 'Delta',
+        importerName: 'Delta Comercial C.A.',
+        ownerEstado: 'Delta',
         aliadoName: 'Taller Ruices',
       ),
       _order(
@@ -112,7 +115,8 @@ void main() {
         checkoutGroupId: 'g1',
         ownerId: 'imp-b',
         productName: 'Aceite',
-        importerName: 'Cúcuta',
+        importerName: 'Norte Parts C.A.',
+        ownerEstado: 'Cúcuta',
         aliadoName: 'Taller Ruices',
       ),
     ];
@@ -122,7 +126,7 @@ void main() {
     );
     expect(threads, hasLength(2));
     expect(threads.map((t) => t.counterpartName),
-        containsAll(['Delta', 'Cúcuta']));
+        containsAll(['Almacén Delta', 'Almacén Cúcuta']));
     expect(threads.first.requestIds, isNotEmpty);
   });
 
@@ -221,7 +225,8 @@ void main() {
     );
   });
 
-  test('admin counterpart includes retailer and importer', () {
+  test('admin separates retailer and importer into dedicated private threads',
+      () {
     final threads = orderChatThreadsFromOrders(
       [
         _order(
@@ -233,8 +238,18 @@ void main() {
       ],
       role: AppHomeRole.administrador,
     );
-    expect(threads.single.counterpartName, 'Taller Ruices · Delta');
-    expect(threads.single.canReply, isTrue);
+    expect(threads, hasLength(2));
+    final retailer =
+        threads.firstWhere((t) => t.counterpartRole == 'aliado');
+    final importer =
+        threads.firstWhere((t) => t.counterpartRole == 'importador');
+    expect(retailer.counterpartName, 'Taller Ruices');
+    expect(retailer.counterpartRoleLabel, 'Minorista');
+    expect(retailer.canReply, isTrue);
+    expect(importer.counterpartName, 'Delta');
+    expect(importer.counterpartRoleLabel, 'Mayorista');
+    expect(importer.canReply, isTrue);
+    expect(retailer.threadKey, isNot(equals(importer.threadKey)));
   });
 
   test('closed order cannot reply for retailer or importer', () {
@@ -372,6 +387,7 @@ void main() {
                 id: 'ord-1',
                 productName: 'Cadena DID 428',
                 importerName: 'Repuestos Delta',
+                ownerEstado: 'Caracas',
                 status: TransactionRequestStatus.pendiente,
               ),
             ],
@@ -381,7 +397,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('#ORD-1 · Cadena DID 428'), findsOneWidget);
-    expect(find.textContaining('Repuestos Delta'), findsOneWidget);
+    expect(find.textContaining('Almacén Caracas'), findsOneWidget);
+    expect(find.textContaining('Repuestos Delta'), findsNothing);
     await tester.enterText(find.byType(TextField), '#ord-1');
     await tester.pumpAndSettle();
     expect(find.text('#ORD-1 · Cadena DID 428'), findsOneWidget);

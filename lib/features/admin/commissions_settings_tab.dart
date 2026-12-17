@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/admin_card_grid.dart';
 
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -91,9 +92,8 @@ class _B2BCommissionsBillingTabState extends State<B2BCommissionsBillingTab> {
       if (open.isNotEmpty) {
         nextCut = open.first.periodEnd;
       } else if (list.isNotEmpty) {
-        final last = list
-            .map((s) => s.periodEnd)
-            .reduce((a, b) => a.isAfter(b) ? a : b);
+        final last =
+            list.map((s) => s.periodEnd).reduce((a, b) => a.isAfter(b) ? a : b);
         nextCut = last.add(const Duration(days: 15));
       } else {
         nextCut = DateTime(now.year, now.month, 15);
@@ -159,6 +159,7 @@ class _B2BCommissionsBillingTabState extends State<B2BCommissionsBillingTab> {
   Future<void> _openPayoutModal() async {
     final theme = B2BThemeExtension.of(context);
     final current = _payout ?? await AdminPayoutPrefs.load();
+    if (!mounted) return;
     final method = ValueNotifier(current.method);
     final labelCtrl = TextEditingController(text: current.label);
     final maskCtrl = TextEditingController(
@@ -364,14 +365,15 @@ class _B2BCommissionsBillingTabState extends State<B2BCommissionsBillingTab> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Text(
+                          Flexible(
+                              child: Text(
                             'Cuenta Activa · Comisión base: $ratePct% por transacción',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: theme.successFg,
                             ),
-                          ),
+                          )),
                         ],
                       ),
                     ),
@@ -390,8 +392,7 @@ class _B2BCommissionsBillingTabState extends State<B2BCommissionsBillingTab> {
                         theme: theme,
                         label: 'Corte pendiente de liquidación',
                         primary: _nextCut == null ? '—' : _fmtDay(_nextCut!),
-                        secondary:
-                            'Saldo por transferir: ${_usd(_pendingUsd)}',
+                        secondary: 'Saldo por transferir: ${_usd(_pendingUsd)}',
                       );
                       if (narrow) {
                         return Column(
@@ -402,12 +403,9 @@ class _B2BCommissionsBillingTabState extends State<B2BCommissionsBillingTab> {
                           ],
                         );
                       }
-                      return Row(
-                        children: [
-                          Expanded(child: monthTile),
-                          const SizedBox(width: 10),
-                          Expanded(child: pendingTile),
-                        ],
+                      return AdminCardGrid(
+                        columns: 2,
+                        children: [monthTile, pendingTile],
                       );
                     },
                   ),
@@ -463,10 +461,10 @@ class _B2BCommissionsBillingTabState extends State<B2BCommissionsBillingTab> {
                       _SettlementHistoryRow(
                         theme: theme,
                         period: _periodReadable(s),
-                        description:
-                            s.invoiceReference?.trim().isNotEmpty == true
-                                ? 'Corte ${s.invoiceReference} · Mayoristas'
-                                : 'Corte quincenal · ${s.lineCount} líneas · Mayoristas',
+                        description: s.invoiceReference?.trim().isNotEmpty ==
+                                true
+                            ? 'Corte ${s.invoiceReference} · Mayoristas'
+                            : 'Corte quincenal · ${s.lineCount} líneas · Mayoristas',
                         usd: _usd(s.totalCommissionUsd),
                         bs: _bs(s.totalCommissionUsd),
                         paid: s.isPagado,
@@ -475,8 +473,8 @@ class _B2BCommissionsBillingTabState extends State<B2BCommissionsBillingTab> {
                       ),
                   const SizedBox(height: 16),
                 ],
-                SizedBox(
-                  height: 44,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
                   child: OutlinedButton.icon(
                     onPressed: _goHistory,
                     style: OutlinedButton.styleFrom(
@@ -605,6 +603,59 @@ class _PayoutMethodRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isBank = payout?.method == 'bank';
+    final details = Row(
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: theme.brandContainer,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          alignment: Alignment.center,
+          child: LucideIcon(
+            isBank ? LucideGlyph.landmark : LucideGlyph.creditCard,
+            size: 20,
+            color: theme.brand,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Método de pago y cuenta asociada',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: theme.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                payout?.displayLine ?? 'Zelle · •••• 4892',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: theme.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    final update = TextButton(
+      onPressed: onUpdate,
+      child: Text(
+        'Actualizar método',
+        style: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: theme.brand,
+        ),
+      ),
+    );
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
       decoration: BoxDecoration(
@@ -612,58 +663,20 @@ class _PayoutMethodRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: theme.borderSubtle),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: theme.brandContainer,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            alignment: Alignment.center,
-            child: LucideIcon(
-              isBank ? LucideGlyph.landmark : LucideGlyph.creditCard,
-              size: 20,
-              color: theme.brand,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth <
+              MediaQuery.textScalerOf(context).scale(380)) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Método de pago y cuenta asociada',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: theme.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  payout?.displayLine ?? 'Zelle · •••• 4892',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: theme.textSecondary,
-                  ),
-                ),
+                details,
+                Align(alignment: AlignmentDirectional.centerEnd, child: update),
               ],
-            ),
-          ),
-          TextButton(
-            onPressed: onUpdate,
-            child: Text(
-              'Actualizar método',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: theme.brand,
-              ),
-            ),
-          ),
-        ],
+            );
+          }
+          return Row(children: [Expanded(child: details), update]);
+        },
       ),
     );
   }
@@ -699,9 +712,8 @@ class _SettlementHistoryRow extends StatelessWidget {
     final statusFg = paid
         ? theme.successFg
         : (dark ? const Color(0xFFFBBF24) : const Color(0xFFD97706));
-    final statusLabel = paid
-        ? 'Liquidado'
-        : (pending ? 'Pendiente' : 'En revisión');
+    final statusLabel =
+        paid ? 'Liquidado' : (pending ? 'Pendiente' : 'En revisión');
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),

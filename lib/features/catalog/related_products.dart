@@ -18,7 +18,7 @@ List<PartModel> pickRelatedProducts({
   final owner = current.ownerId?.trim();
   for (final part in candidates) {
     if (part.id == current.id || part.id.isEmpty) continue;
-    if (!part.isActive || !part.stockCoversMinOrder) continue;
+    if (!part.isActive || !part.canPurchase) continue;
     final partOwner = part.ownerId?.trim();
     if (owner != null && owner.isNotEmpty && partOwner == owner) {
       sameOwner.add(part);

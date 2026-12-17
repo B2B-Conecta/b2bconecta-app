@@ -22,6 +22,7 @@ import 'package:motolink_pro_app/features/dashboard/importer_home_dashboard.dart
 import 'package:motolink_pro_app/features/dashboard/importer_command_palette.dart';
 import 'package:motolink_pro_app/features/dashboard/importer_recent_orders_card.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
+import 'package:motolink_pro_app/features/reputation/reputation_overview.dart';
 import 'package:motolink_pro_app/features/inventory/importer_inventory_dashboard.dart';
 import 'package:motolink_pro_app/features/inventory/inventory_product_tile.dart';
 import 'package:motolink_pro_app/features/inventory/inventory_service.dart';
@@ -55,6 +56,7 @@ void main() {
   var rows = <Map<String, dynamic>>[];
   var recentOrders = <Map<String, dynamic>>[];
   var salesRows = <Map<String, dynamic>>[];
+  var rankingRows = <Map<String, dynamic>>[];
   Map<String, dynamic>? salesSnapshot;
   int? storeCount = 4;
   final requests = <http.Request>[];
@@ -101,6 +103,19 @@ void main() {
             requests.add(request);
             if (request.url.path.endsWith('/importer_daily_store_notice')) {
               body = {'show': false, 'store_count': storeCount};
+            } else if (request.url.path
+                .endsWith('/importador_sales_product_page')) {
+              final params = jsonDecode(request.body) as Map<String, dynamic>;
+              final search = (params['p_search'] as String? ?? '').toLowerCase();
+              final matches = rankingRows.where((row) =>
+                  (row['name'] as String).toLowerCase().contains(search));
+              body = {
+                'total': matches.length,
+                'items': matches
+                    .skip(params['p_offset'] as int)
+                    .take(params['p_limit'] as int)
+                    .toList(),
+              };
             } else if (request.url.path
                 .endsWith('/importador_sales_snapshot')) {
               body = salesSnapshot ?? <String, dynamic>{};
@@ -163,6 +178,7 @@ void main() {
     rows = List.generate(3, product);
     recentOrders = [];
     salesRows = [];
+    rankingRows = [];
     salesSnapshot = null;
     storeCount = 4;
     requests.clear();
@@ -197,13 +213,16 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      final first = tester.getRect(find.text('Tienda A'));
-      final second =
-          tester.getRect(find.text('Distribuidora con un nombre muy largo'));
+      expect(find.text('Tienda A'), findsNothing);
+      expect(find.text('Distribuidora con un nombre muy largo'), findsNothing);
+      final cards = find.textContaining('B2B Conecta');
+      expect(cards, findsNWidgets(2));
+      final first = tester.getRect(cards.at(0));
+      final second = tester.getRect(cards.at(1));
       expect(first.left, 38);
       expect(second.left, first.left);
       final row = find
-          .ancestor(of: find.text('Tienda A'), matching: find.byType(InkWell))
+          .ancestor(of: cards.at(0), matching: find.byType(InkWell))
           .first;
       expect(tester.getSize(row).width, layout.$1 - 60);
       expect(tester.takeException(), isNull);
@@ -350,63 +369,96 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('mobile induction allows bulk selection and resumes on cancel',
-      (tester) async {
-    rows = List.generate(3, product);
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  for (final size in [const Size(390, 844), const Size(320, 640)]) {
+    testWidgets('mobile induction opens tools and resumes at $size',
+        (tester) async {
+      rows = List.generate(16, product);
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(
-      home: ImporterWebTourLayer(
-        viewToken: ImporterShellTabs.inventario,
-        child: ShellBodyNavigator(
-          child: ImporterInventoryDashboard(
-            mobileProfile: ProfileModel(id: 'supplier', role: 'importador'),
+      await tester.pumpWidget(const MaterialApp(
+        home: ImporterWebTourLayer(
+          viewToken: ImporterShellTabs.inventario,
+          child: ShellBodyNavigator(
+            child: ImporterInventoryDashboard(
+              mobileProfile: ProfileModel(id: 'supplier', role: 'importador'),
+            ),
           ),
         ),
-      ),
-    ));
-    await tester.pumpAndSettle();
-    unawaited(ImporterWebInduction.show(
-      context: tester.element(find.byType(ImporterWebTourLayer)),
-      profileId: 'supplier',
-    ));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Siguiente'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Herramientas'));
-    await tester.pumpAndSettle();
-    final bulk = find.text('Publicar o pausar varios');
-    await tester.scrollUntilVisible(
-      bulk,
-      120,
-      scrollable: find.descendant(
-        of: find.byType(BottomSheet),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    await tester.tap(bulk);
-    await tester.pumpAndSettle();
-    expect(find.text('Paso 2 de 10'), findsNothing);
-    final checkbox = find.byType(Checkbox).hitTestable().first;
-    await tester.tap(checkbox);
-    await tester.pumpAndSettle();
-    expect(find.text('1 seleccionados'), findsOneWidget);
-    expect(find.text('Pausar').hitTestable(), findsOneWidget);
-    await tester.tap(find.text('Cancelar'));
-    await tester.pumpAndSettle();
-    expect(find.text('Paso 2 de 10'), findsOneWidget);
-    expect(find.text('Herramientas').hitTestable(), findsOneWidget);
-    await tester.tap(find.text('Siguiente'));
-    await tester.pumpAndSettle();
-    expect(find.text('Paso 3 de 10'), findsOneWidget);
-    expect(find.text('Repuesto 2').hitTestable(), findsNothing);
-    await tester.tap(find.text('Saltar'));
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-  });
+      ));
+      await tester.pumpAndSettle();
+      final tools = find.text('Herramientas');
+      Future<void> tapGuideButton(String label) async {
+        final button = find.text(label);
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button.hitTestable());
+        await tester.pumpAndSettle();
+      }
+
+      if (size.width == 320) {
+        final inventoryScroll =
+            tester.widget<CustomScrollView>(find.byType(CustomScrollView));
+        inventoryScroll.controller!.jumpTo(370);
+        await tester.pumpAndSettle();
+        expect(tools.hitTestable(), findsNothing);
+      }
+      final requestCount = requests.length;
+      unawaited(ImporterWebInduction.show(
+        context: tester.element(find.byType(ImporterWebTourLayer)),
+        profileId: 'supplier',
+      ));
+      await tester.pumpAndSettle();
+      await tapGuideButton('Siguiente');
+      expect(find.text('Paso 2 de 9'), findsOneWidget);
+      expect(tools.hitTestable(), findsOneWidget);
+      await tester.tap(tools);
+      await tester.pumpAndSettle();
+      expect(find.text('Herramientas de inventario'), findsOneWidget);
+      expect(find.text('Paso 2 de 9'), findsNothing);
+      await tester.tap(find.byTooltip('Cerrar herramientas'));
+      await tester.pumpAndSettle();
+      expect(find.text('Paso 2 de 9'), findsOneWidget);
+      await tester.tap(tools.hitTestable());
+      await tester.pumpAndSettle();
+      final bulk = find.text('Publicar o pausar varios');
+      await tester.scrollUntilVisible(
+        bulk,
+        120,
+        scrollable: find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.tap(bulk);
+      await tester.pumpAndSettle();
+      expect(find.text('Paso 2 de 9'), findsNothing);
+      final checkbox = find.byType(Checkbox).hitTestable().first;
+      await tester.tap(checkbox);
+      await tester.pumpAndSettle();
+      expect(find.text('1 seleccionados'), findsOneWidget);
+      expect(find.text('Pausar').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Paso 2 de 9'), findsOneWidget);
+      expect(tools.hitTestable(), findsOneWidget);
+      await tapGuideButton('Siguiente');
+      expect(find.text('Paso 3 de 9'), findsOneWidget);
+      expect(find.text('Repuesto 2').hitTestable(), findsNothing);
+      await tester.tap(tools.hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Importar catálogo').hitTestable(), findsOneWidget);
+      await tester.tap(find.byTooltip('Cerrar herramientas'));
+      await tester.pumpAndSettle();
+      expect(find.text('Paso 3 de 9'), findsOneWidget);
+      expect(
+          requests.skip(requestCount).where((r) => r.method != 'GET'), isEmpty);
+      await tapGuideButton('Saltar');
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final (width, scale) in [(390.0, 1.0), (320.0, 1.6)]) {
     testWidgets('mobile inventory keeps its filters and opens tools at $width',
@@ -571,7 +623,7 @@ void main() {
                 profile: ProfileModel(id: 'supplier', role: 'importador')))));
     await tester.pumpAndSettle();
     expect(find.text('Pedidos por confirmar'), findsOneWidget);
-    expect(find.text('Comisiones por pagar'), findsOneWidget);
+    expect(find.text('Comisiones por pagar'), findsNothing);
     expect(find.text('Salud de inventario'), findsOneWidget);
     expect(find.byType(InventoryProductTile), findsNothing);
     await tester.tap(find.text('Ver productos'));
@@ -615,7 +667,8 @@ void main() {
       if (mobileLayout) {
         expect(first.dy, second.dy);
         expect(find.text('tiendas activas'), findsOneWidget);
-        await tester.tap(search);
+        await tester.tap(
+            find.ancestor(of: search, matching: find.byType(TextField)));
         await tester.tap(find.byTooltip('Actualizar resumen'));
         expect(searches, 1);
         expect(refreshes, 1);
@@ -701,6 +754,73 @@ void main() {
     expect(find.text('7 días'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('mobile rankings fit short and filtered lists and page long lists',
+      (tester) async {
+    const screen = Size(390, 844);
+    tester.view.physicalSize = screen;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Map<String, dynamic> ranked(int index) => {
+          'product_id': 'rank-$index',
+          'name': 'Producto $index',
+          'units': 5,
+        };
+    rankingRows = List.generate(4, ranked);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showImporterSalesProductSheet(
+              context: context,
+              kind: 'top',
+              days: 30,
+            ),
+            child: const Text('Abrir ranking'),
+          ),
+        ),
+      ),
+    ));
+    final panel = find.byType(BottomSheet);
+    final list = find.byType(ListView);
+    final search = find.byType(TextField);
+    Future<void> open() async {
+      await tester.tap(find.text('Abrir ranking'));
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    expect(find.text('Producto 3').hitTestable(), findsOneWidget);
+    final shortHeight = tester.getSize(panel).height;
+    expect(shortHeight, lessThan(screen.height * .55));
+    expect(tester.getRect(panel).bottom, screen.height);
+    await tester.tap(find.byTooltip('Cerrar'));
+    await tester.pumpAndSettle();
+
+    rankingRows = List.generate(35, ranked);
+    await open();
+    expect(tester.getSize(panel).height, greaterThan(shortHeight));
+    expect(tester.getSize(panel).height, lessThan(screen.height));
+    await tester.drag(list, const Offset(0, -680));
+    await tester.pumpAndSettle();
+    await tester.drag(list, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(
+      requests.any((request) =>
+          request.url.path.endsWith('/importador_sales_product_page') &&
+          (jsonDecode(request.body) as Map)['p_offset'] == 25),
+      isTrue,
+    );
+
+    await tester.enterText(search, 'Sin coincidencias');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Ningún SKU coincide con la búsqueda.'), findsOneWidget);
+    expect(tester.getSize(panel).height, lessThan(shortHeight));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('sales overlays use a compact title and dismiss independently',
@@ -831,7 +951,8 @@ void main() {
     await tester.tap(find.text('Abrir buscador'));
     await tester.pumpAndSettle();
     final sheet = find.byType(BottomSheet);
-    expect(find.text('Comisiones por pagar').hitTestable(), findsOneWidget);
+    expect(find.text('Comisiones por pagar').hitTestable(), findsNothing);
+    expect(find.text('Inventario').hitTestable(), findsOneWidget);
     expect(tester.getSize(sheet).height, lessThan(310));
 
     keyboardInset.value = 450;
@@ -925,11 +1046,7 @@ void main() {
       expect(selected, ImporterShellTabs.pedidos);
       expect(MainShellTabController.consumeImporterPedidosExploreFilter(),
           'nuevos');
-      await tester.tap(find.text('Comisiones por pagar'));
-      await tester.pump();
-      expect(selected, ImporterShellTabs.perfil);
-      expect(MainShellTabController.consumeImporterCommissionPreferPendiente(),
-          isTrue);
+      expect(find.text('Comisiones por pagar'), findsNothing);
       await tester.tap(find.byTooltip('Actualizar resumen'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -955,16 +1072,89 @@ void main() {
                           value: '1000',
                           icon: Icons.inbox_outlined),
                       ImporterPriorityAction(
-                          label: 'Comisiones por pagar',
-                          value: '20',
-                          icon: Icons.receipt_long_outlined),
-                      ImporterPriorityAction(
                           label: 'Tiendas activas',
                           value: '99999',
                           icon: Icons.storefront_outlined),
                     ]))))));
     expect(find.text('Pedidos por confirmar'), findsOneWidget);
-    expect(find.text('Comisiones por pagar'), findsOneWidget);
+    expect(find.text('Tiendas activas'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final importer in [true, false]) {
+    testWidgets('reputation panels align on desktop, importer=$importer',
+        (tester) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      rows = [];
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: ReputationOverview(
+            profile: ProfileModel(
+                id: 'test', role: importer ? 'importador' : 'aliado'),
+            isImporter: importer,
+            standaloneRetailer: !importer,
+            showHeading: false,
+            onProfileRefresh: () async {},
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      Rect card(String title) => tester.getRect(find
+          .ancestor(of: find.text(title), matching: find.byType(Container))
+          .first);
+      final criteria = card('Por criterio');
+      final weekly = card('Último cierre disponible');
+      expect(criteria.right, lessThan(weekly.left));
+      expect(criteria.top, weekly.top);
+      expect(criteria.bottom, weekly.bottom);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('sales rankings align panels and actions with unequal lists',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    const snapshot = ImporterSalesSnapshot(
+      ordersCount: 3,
+      ordersEntregados: 1,
+      revenueRef: 123456789.50,
+      topProducts: [
+        ImporterSalesProductStat(productId: 'a', name: 'Aceite', units: 6),
+        ImporterSalesProductStat(productId: 'b', name: 'Bujía', units: 2),
+      ],
+      lowRotation: [
+        ImporterSalesProductStat(productId: 'c', name: 'Cadena', units: 0),
+      ],
+    );
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: ImporterSalesSnapshotCard(snapshot: snapshot),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final buttons = find.text('Abrir listado');
+    expect(buttons, findsNWidgets(2));
+    expect(tester.getTopLeft(buttons.first).dy,
+        tester.getTopLeft(buttons.last).dy);
+    await tester.tap(find.text('Entregados'));
+    await tester.pumpAndSettle();
+    final facts = find.descendant(
+        of: find.byType(Dialog), matching: find.byType(DecoratedBox));
+    Rect fact(String title) => tester.getRect(find
+        .ancestor(
+            of: find.descendant(
+                of: find.byType(Dialog), matching: find.text(title)),
+            matching: facts)
+        .first);
+    expect(fact('Entregados').bottom, fact('Ticket medio').bottom);
     expect(tester.takeException(), isNull);
   });
 
@@ -996,6 +1186,10 @@ void main() {
           isFalse);
       expect(
           tester.getTopLeft(cards.first).dy, tester.getTopLeft(inventory).dy);
+      expect(tester.getRect(cards.first).bottom, tester.getRect(inventory).bottom);
+      expect(tester.getRect(cards.last).bottom, tester.getRect(inventory).bottom);
+      expect(tester.getTopLeft(find.text('Gestionar pedidos →')).dy,
+          tester.getTopLeft(find.text('Ver comisiones →')).dy);
       if (width >= 1100) {
         expect(tester.getSize(cards.first).height, lessThan(180));
       }
@@ -1071,9 +1265,7 @@ void main() {
     expect(
         MainShellTabController.consumeImporterPedidosExploreFilter(), 'nuevos');
     MainShellTabController.navigateToImporterPendingCommissions();
-    expect(selected, ImporterShellTabs.perfil);
-    expect(MainShellTabController.consumeImporterCommissionPreferPendiente(),
-        isTrue);
+    expect(selected, ImporterShellTabs.pedidos);
     MainShellTabController.navigateToImporterInventoryForNotification();
     expect(selected, ImporterShellTabs.inventario);
     MainShellTabController.navigateToImporterHomeForNotification();

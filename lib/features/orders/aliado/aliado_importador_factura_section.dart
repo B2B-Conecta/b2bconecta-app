@@ -8,9 +8,10 @@ import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_flow_copy/order_payment_flow_copy.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_flow_copy/order_vocab.dart';
 import 'package:motolink_pro_app/features/orders/shared/b2b_order_panel_widgets.dart';
 
-/// Factura que adjunta el importador; el aliado la revisa antes de pagar.
+/// Factura intermediada por B2B Conecta; el aliado la revisa antes de pagar.
 class AliadoImportadorFacturaSection extends StatelessWidget {
   const AliadoImportadorFacturaSection({
     super.key,
@@ -23,7 +24,7 @@ class AliadoImportadorFacturaSection extends StatelessWidget {
 
   TransactionRequestModel? get _ref {
     for (final r in lines) {
-      if (r.hasProveedorFactura) return r;
+      if (r.hasFacturaB2bParaMinorista) return r;
     }
     return null;
   }
@@ -32,32 +33,35 @@ class AliadoImportadorFacturaSection extends StatelessWidget {
     return openStoredFile(
       context,
       signedUrl: () => SupabaseService.createSignedUrlForOrderInvoice(path),
-      fileName: _ref?.proveedorFacturaFileName,
+      fileName: _ref?.facturaB2bFileName,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final r = _ref;
+    final contraEntrega = lines.any((l) => l.esPagoContraEntrega);
     if (r == null) {
       return B2bPanelSectionCard(
         tint: AppColors.warningSurface,
         icon: Icons.receipt_long_outlined,
-        title: OrderPaymentFlowCopy.aliadoEsperaFactura,
+        title: contraEntrega
+            ? OrderPaymentFlowCopy.aliadoEsperaFacturaContraEntrega
+            : OrderPaymentFlowCopy.aliadoEsperaFactura,
       );
     }
 
-    final path = r.proveedorFacturaStoragePath!.trim();
-    final name = r.proveedorFacturaFileName?.trim();
+    final path = r.facturaB2bStoragePath!.trim();
+    final name = r.facturaB2bFileName?.trim();
 
     return B2bPanelSectionCard(
       tint: AppColors.infoSurface,
       icon: Icons.description_outlined,
-      title: 'Factura del importador',
+      title: OrderVocab.facturaB2b,
       subtitle: [
         if (name != null && name.isNotEmpty) name,
-        if (r.proveedorFacturaSubmittedAt != null)
-          'Recibida: ${formatEsShortDateTime(r.proveedorFacturaSubmittedAt)}',
+        if (r.facturaB2bLiberadaAt != null)
+          'Disponible: ${formatEsShortDateTime(r.facturaB2bLiberadaAt)}',
       ].join(' · '),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -74,7 +78,9 @@ class AliadoImportadorFacturaSection extends StatelessWidget {
           if (!compact) ...[
             const SizedBox(height: 6),
             Text(
-              'Revise el monto antes de registrar su pago en la pasarela de abajo.',
+              contraEntrega
+                  ? OrderPaymentFlowCopy.aliadoFacturaContraEntregaHint
+                  : 'Revise el monto antes de registrar su pago en la pasarela de abajo.',
               style: TextStyle(
                 fontSize: 10.5,
                 height: 1.3,

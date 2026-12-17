@@ -1,18 +1,17 @@
-import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
-import 'package:motolink_pro_app/core/utils/document_pick_utils.dart';
 import 'package:flutter/material.dart';
 
-import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
-import 'package:motolink_pro_app/features/orders/shared/order_document_preview.dart';
-
-import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
-import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
+import 'package:motolink_pro_app/core/utils/document_pick_utils.dart';
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_document_preview.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_flow_copy/order_payment_flow_copy.dart';
+import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'importer_order_payment_status.dart';
 
-/// Factura del proveedor (PDF o imagen).
+/// Factura del importador a nombre de B2B Conecta (PDF o imagen).
+/// Bloqueada en solo lectura cuando el pago al proveedor fue confirmado.
 class ImporterOrderInvoiceSection extends StatefulWidget {
   const ImporterOrderInvoiceSection({
     super.key,
@@ -44,6 +43,12 @@ class _ImporterOrderInvoiceSectionState
     extends State<ImporterOrderInvoiceSection> {
   bool _busy = false;
 
+  List<TransactionRequestModel> get _scopeLines {
+    final b = widget.invoiceBundleLines;
+    if (b == null || b.isEmpty) return <TransactionRequestModel>[widget.request];
+    return b;
+  }
+
   TransactionRequestModel get _filaFacturaVisual {
     final b = widget.invoiceBundleLines;
     if (b == null || b.length <= 1) return widget.request;
@@ -57,19 +62,15 @@ class _ImporterOrderInvoiceSectionState
       widget.invoiceBundleLines != null &&
       widget.invoiceBundleLines!.length > 1;
 
-  bool get _algunaLineaConFactura {
-    final b = widget.invoiceBundleLines;
-    if (b == null || b.length <= 1) return widget.request.hasProveedorFactura;
-    return b.any((r) => r.hasProveedorFactura);
-  }
+  bool get _algunaLineaConFactura =>
+      _scopeLines.any((r) => r.hasProveedorFactura);
 
-  bool get _todasLineasEditablesFactura {
-    final b = widget.invoiceBundleLines;
-    if (b == null || b.length <= 1) {
-      return importerCanAttachInvoice(widget.request);
-    }
-    return b.every(importerCanAttachInvoice);
-  }
+  bool get _bloqueadaPorPagoConfirmado =>
+      _scopeLines.any((r) => r.proveedorCompraBloqueada);
+
+  bool get _todasLineasEditablesFactura =>
+      !_bloqueadaPorPagoConfirmado &&
+      _scopeLines.every(importerCanAttachInvoice);
 
   Future<void> _abrirFactura(BuildContext context) {
     return showOrderInvoicePreview(context, _filaFacturaVisual);
@@ -123,8 +124,88 @@ class _ImporterOrderInvoiceSectionState
     }
   }
 
+  Widget _statusNotices(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    final invoice = _filaFacturaVisual;
+    final assistedByB2b = invoice.proveedorFacturaCargadaPorB2b;
+    final reviewed = invoice.proveedorFacturaRevisada;
+    final locked = _bloqueadaPorPagoConfirmado;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (assistedByB2b) ...[
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: theme.brandContainer,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                'Factura del importador · cargada por B2B',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: theme.brand,
+                ),
+              ),
+            ),
+          ),
+        ],
+        if (reviewed) ...[
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: theme.successBg,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              'B2B Conecta confirmó recepción de su factura'
+              '${invoice.proveedorFacturaRevisadaAt != null ? ' · ${formatEsShortDateTime12h(invoice.proveedorFacturaRevisadaAt)}' : ''}. '
+              'Esto no registra un pago.',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: theme.successFg,
+                height: 1.3,
+              ),
+            ),
+          ),
+        ],
+        if (locked) ...[
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              MaterialLucideIcon(
+                Icons.lock_outline,
+                size: 15,
+                color: theme.successFg,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Pago confirmado · factura bloqueada en solo lectura.',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: theme.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
     final editable = _todasLineasEditablesFactura;
     if (widget.mobileManagement) return _mobileActions(context, editable);
     if (!editable && !_algunaLineaConFactura) {
@@ -143,7 +224,7 @@ class _ImporterOrderInvoiceSectionState
             style: TextStyle(
               fontWeight: FontWeight.w800,
               fontSize: 13,
-              color: AppColors.textPrimary,
+              color: theme.textPrimary,
             ),
           ),
           const SizedBox(height: 6),
@@ -154,16 +235,14 @@ class _ImporterOrderInvoiceSectionState
                 ? OrderPaymentFlowCopy.importadorFacturaSoloLectura
                 : (_unArchivoVariasLineas
                     ? OrderPaymentFlowCopy.importadorFacturaAyudaCarrito
-                    : (widget.useCompactHelp
-                        ? OrderPaymentFlowCopy.importadorFacturaAyudaCompacta
-                        : OrderPaymentFlowCopy.importadorFacturaAyuda)),
+                    : OrderPaymentFlowCopy.importadorFacturaAyuda),
             style: TextStyle(
               fontSize: 11,
               height: 1.35,
-              color: AppColors.textSecondary,
+              color: theme.textSecondary,
             ),
           ),
-          const SizedBox(height: 8)
+          const SizedBox(height: 8),
         ],
         if (_algunaLineaConFactura) ...[
           Text(
@@ -171,21 +250,23 @@ class _ImporterOrderInvoiceSectionState
                     true
                 ? 'Archivo: ${_filaFacturaVisual.proveedorFacturaFileName}'
                 : OrderPaymentFlowCopy.importadorFacturaRegistrada,
-            style: TextStyle(fontSize: 12, color: AppColors.textPrimary),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: theme.textPrimary,
+            ),
           ),
           Text(
             'Fecha: ${formatEsShortDateTime(_filaFacturaVisual.proveedorFacturaSubmittedAt)}',
-            style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 11, color: theme.textSecondary),
           ),
+          _statusNotices(context),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: () => _abrirFactura(context),
-            icon: const MaterialLucideIcon(Icons.open_in_new_outlined, size: 18),
-            label: Text(
-              MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu
-                  ? 'Ver factura'
-                  : 'Ver / descargar',
-            ),
+            icon:
+                const MaterialLucideIcon(Icons.open_in_new_outlined, size: 18),
+            label: const Text('Ver factura'),
           ),
         ],
         if (!soloLectura) ...[
@@ -205,7 +286,8 @@ class _ImporterOrderInvoiceSectionState
                     ),
                     const SizedBox(width: 10),
                   ] else
-                    const MaterialLucideIcon(Icons.upload_file_outlined, size: 20),
+                    const MaterialLucideIcon(Icons.upload_file_outlined,
+                        size: 20),
                   if (!_busy) const SizedBox(width: 8),
                   Flexible(
                     child: Text(
@@ -220,46 +302,52 @@ class _ImporterOrderInvoiceSectionState
             ),
           ),
         ],
-        if (widget.useCompactHelp)
+        if (widget.useCompactHelp && !soloLectura)
           ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              title: const Text('Instrucciones de factura',
-                  style: TextStyle(fontSize: 12)),
-              children: [
-                Text(
-                  soloLectura
-                      ? OrderPaymentFlowCopy.importadorFacturaSoloLectura
-                      : (_unArchivoVariasLineas
-                          ? OrderPaymentFlowCopy.importadorFacturaAyudaCarrito
-                          : (widget.useCompactHelp
-                              ? OrderPaymentFlowCopy
-                                  .importadorFacturaAyudaCompacta
-                              : OrderPaymentFlowCopy.importadorFacturaAyuda)),
-                  style: TextStyle(
-                    fontSize: 11,
-                    height: 1.35,
-                    color: AppColors.textSecondary,
-                  ),
-                )
-              ]),
+            tilePadding: EdgeInsets.zero,
+            title: Text(
+              'Instrucciones de factura',
+              style: TextStyle(fontSize: 12, color: theme.textSecondary),
+            ),
+            children: [
+              Text(
+                _unArchivoVariasLineas
+                    ? OrderPaymentFlowCopy.importadorFacturaAyudaCarrito
+                    : OrderPaymentFlowCopy.importadorFacturaAyudaCompacta,
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.35,
+                  color: theme.textSecondary,
+                ),
+              ),
+            ],
+          ),
       ],
     );
   }
 
   Widget _mobileActions(BuildContext context, bool editable) {
+    final theme = B2BThemeExtension.of(context);
     final invoice = _filaFacturaVisual;
     final name = invoice.proveedorFacturaFileName?.trim();
     if (!_algunaLineaConFactura) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(editable
-              ? 'Adjunta un PDF o una imagen para que la tienda pueda consultar la factura.'
-              : 'Este pedido no tiene factura adjunta.'),
+          Text(
+            editable
+                ? 'Adjunta un PDF o una imagen de su factura a nombre de B2B Conecta.'
+                : 'Este pedido no tiene factura adjunta.',
+            style: TextStyle(color: theme.textSecondary),
+          ),
           if (editable) ...[
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: _busy ? null : () => _pickAndUploadProveedor(context),
+              style: FilledButton.styleFrom(
+                backgroundColor: theme.brand,
+                foregroundColor: theme.surfaceCard,
+              ),
               icon: const MaterialLucideIcon(Icons.upload_file_outlined),
               label: Text(_busy ? 'Preparando factura…' : 'Adjuntar factura'),
             ),
@@ -270,10 +358,19 @@ class _ImporterOrderInvoiceSectionState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(name == null || name.isEmpty ? 'Factura adjunta' : name,
-            style: const TextStyle(fontWeight: FontWeight.w700)),
+        Text(
+          name == null || name.isEmpty ? 'Factura adjunta' : name,
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            color: theme.textPrimary,
+          ),
+        ),
         if (invoice.proveedorFacturaSubmittedAt case final submitted?)
-          Text(formatEsShortDateTime(submitted)),
+          Text(
+            formatEsShortDateTime(submitted),
+            style: TextStyle(fontSize: 12, color: theme.textSecondary),
+          ),
+        _statusNotices(context),
         const SizedBox(height: 10),
         OutlinedButton.icon(
           onPressed: _busy ? null : () => _abrirFactura(context),

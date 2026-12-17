@@ -108,7 +108,10 @@ class MobileOrderActionProducts extends StatelessWidget {
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
       for (final line in lines) ...[
         const SizedBox(height: 12),
-        Text(line.ownerBusinessName ?? 'Proveedor',
+        Text(
+            line.displaySupplierName.isNotEmpty
+                ? line.displaySupplierName
+                : 'Almacén',
             style: TextStyle(fontSize: 13, color: theme.textSecondary)),
         const SizedBox(height: 7),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

@@ -165,7 +165,8 @@ class PromoActivePeriodChip extends StatelessWidget {
             MaterialLucideIcon(Icons.calendar_month_outlined,
                 size: 14, color: fg),
             const SizedBox(width: 6),
-            Column(
+            Flexible(
+                child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -195,7 +196,7 @@ class PromoActivePeriodChip extends StatelessWidget {
                   ),
                 ],
               ],
-            ),
+            )),
           ],
         ),
       ),
@@ -701,7 +702,10 @@ Future<void> showAliadoPromoPopupDialog({
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -721,7 +725,6 @@ Future<void> showAliadoPromoPopupDialog({
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
                           Text(
                             campaign.isPopup ? 'Pop-up' : 'Banner',
                             style: TextStyle(
@@ -816,6 +819,7 @@ Future<bool> showAliadoPromoPopupIfDue({
   required PromoCampaignModel campaign,
   required String profileId,
   required VoidCallback onDismissed,
+  bool Function()? canPresent,
   VoidCallback? onFilterImporter,
 }) async {
   if (!await PromoPopupFrequency.shouldShow(
@@ -824,7 +828,7 @@ Future<bool> showAliadoPromoPopupIfDue({
   )) {
     return false;
   }
-  if (!context.mounted) return false;
+  if (!context.mounted || canPresent?.call() == false) return false;
   try {
     await showAliadoPromoPopupDialog(
       context: context,
@@ -848,23 +852,34 @@ Future<bool> showAliadoPromoPopupIfDue({
 Future<void> showAliadoActivePromotionsSheet({
   required BuildContext context,
   required List<PromoCampaignModel> campaigns,
+  Set<String> seenCampaignIds = const {},
+  ValueChanged<PromoCampaignModel>? onCampaignViewed,
   ValueChanged<PromoCampaignModel>? onPromoCampaignSelected,
 }) async {
   if (campaigns.isEmpty) return;
 
   final sorted = List<PromoCampaignModel>.from(campaigns)
-    ..sort((a, b) => b.priority.compareTo(a.priority));
+    ..sort((a, b) {
+      final aSeen = seenCampaignIds.contains(a.id);
+      final bSeen = seenCampaignIds.contains(b.id);
+      if (aSeen != bSeen) return aSeen ? 1 : -1;
+      final priority = b.priority.compareTo(a.priority);
+      if (priority != 0) return priority;
+      return a.id.compareTo(b.id);
+    });
 
-  await showModalBottomSheet<void>(
+  final selected = await showModalBottomSheet<PromoCampaignModel>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    useSafeArea: true,
+    backgroundColor: B2BThemeExtension.of(context).dialogSurface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),
     builder: (ctx) {
-      final bottom = MediaQuery.of(ctx).viewInsets.bottom;
-      final maxListHeight = MediaQuery.of(ctx).size.height * 0.5;
+      final theme = B2BThemeExtension.of(ctx);
+      final bottom = MediaQuery.paddingOf(ctx).bottom;
+      final maxListHeight = MediaQuery.sizeOf(ctx).height * 0.5;
       return Padding(
         padding: EdgeInsets.fromLTRB(0, 12, 0, bottom + 16),
         child: Column(
@@ -877,7 +892,7 @@ Future<void> showAliadoActivePromotionsSheet({
                 children: [
                   const Expanded(
                     child: Text(
-                      'Promociones activas',
+                      'Promociones',
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 18,
@@ -886,17 +901,10 @@ Future<void> showAliadoActivePromotionsSheet({
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(ctx),
+                    tooltip: 'Cerrar promociones',
                     icon: const MaterialLucideIcon(Icons.close),
                   ),
                 ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-              child: Text(
-                'Puede volver a ver las campañas publicitarias cuando quiera.',
-                style:
-                    TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
               ),
             ),
             ConstrainedBox(
@@ -909,26 +917,14 @@ Future<void> showAliadoActivePromotionsSheet({
                 itemBuilder: (context, i) {
                   final c = sorted[i];
                   return Material(
-                    color: Colors.white,
+                    color: theme.dialogSurface,
                     borderRadius: BorderRadius.circular(12),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
-                      onTap: () async {
-                        Navigator.pop(ctx);
-                        if (!context.mounted) return;
-                        await showAliadoPromoPopupDialog(
-                          context: context,
-                          campaign: c,
-                          onFilterImporter: c.filtersImporter ||
-                                  c.opensStore ||
-                                  c.opensProduct
-                              ? () => onPromoCampaignSelected?.call(c)
-                              : null,
-                        );
-                      },
+                      onTap: () => Navigator.pop(ctx, c),
                       child: Container(
                         decoration: BoxDecoration(
-                          border: Border.all(color: Colors.grey.shade200),
+                          border: Border.all(color: theme.borderSubtle),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(
@@ -967,6 +963,16 @@ Future<void> showAliadoActivePromotionsSheet({
                                       ),
                                     ),
                                     const SizedBox(height: 6),
+                                    if (!seenCampaignIds.contains(c.id))
+                                      Text(
+                                        'Nueva',
+                                        style: TextStyle(
+                                          color:
+                                              Theme.of(ctx).colorScheme.error,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
                                     PromoActivePeriodChip(
                                       startsAt: c.startsAt,
                                       endsAt: c.endsAt,
@@ -994,6 +1000,50 @@ Future<void> showAliadoActivePromotionsSheet({
         ),
       );
     },
+  );
+  if (selected == null || !context.mounted) return;
+  onCampaignViewed?.call(selected);
+  if (selected.isBanner) {
+    if (selected.isTappable) {
+      onPromoCampaignSelected?.call(selected);
+    } else {
+      await showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        useSafeArea: true,
+        builder: (sheetContext) => SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                Expanded(child: Text(selected.promoLabel)),
+                CloseButton(onPressed: () => Navigator.pop(sheetContext)),
+              ]),
+              AspectRatio(
+                aspectRatio: 2.4,
+                child: PromoCreativeImage(
+                  url: selected.imagePublicUrl,
+                  mobileUrl: selected.mobileImagePublicUrl,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return;
+  }
+  await showAliadoPromoPopupDialog(
+    context: context,
+    campaign: selected,
+    onFilterImporter:
+        selected.filtersImporter || selected.opensStore || selected.opensProduct
+            ? () => onPromoCampaignSelected?.call(selected)
+            : null,
   );
 }
 

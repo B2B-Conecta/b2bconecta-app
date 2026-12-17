@@ -12,12 +12,41 @@ import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'importer_carrier_form.dart';
 import 'importer_envio_politica_panel.dart';
 import 'importer_pickup_locations_panel.dart';
+import 'logistics_importador_scope.dart';
+import 'logistics_service.dart';
+import 'package:motolink_pro_app/features/profile/profile_model.dart';
 
-/// Importador: gestión de empresas de transporte y conductores.
+/// Gestión de transportistas, puntos de retiro y política de envío.
+/// En Admin se abre con [managedImportadorId] para un proveedor concreto.
 class ImporterCarriersScreen extends StatefulWidget {
-  const ImporterCarriersScreen({super.key, this.openShippingPolicy = false});
+  const ImporterCarriersScreen({
+    super.key,
+    this.openShippingPolicy = false,
+    this.managedImportadorId,
+    this.managedProfile,
+  });
 
   final bool openShippingPolicy;
+
+  /// Cuando lo abre Administración: UUID del proveedor a gestionar.
+  final String? managedImportadorId;
+  final ProfileModel? managedProfile;
+
+  static Future<void> openForAdmin(
+    BuildContext context, {
+    required ProfileModel importador,
+    bool openShippingPolicy = false,
+  }) {
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ImporterCarriersScreen(
+          managedImportadorId: importador.id,
+          managedProfile: importador,
+          openShippingPolicy: openShippingPolicy,
+        ),
+      ),
+    );
+  }
 
   @override
   State<ImporterCarriersScreen> createState() => _ImporterCarriersScreenState();
@@ -28,10 +57,26 @@ class _ImporterCarriersScreenState extends State<ImporterCarriersScreen> {
   bool _loading = true;
   String? _error;
 
+  bool get _adminManaged =>
+      (widget.managedImportadorId?.trim().isNotEmpty ?? false);
+
   @override
   void initState() {
     super.initState();
+    if (_adminManaged) {
+      LogisticsService.managedImportadorId = widget.managedImportadorId!.trim();
+    }
     _load();
+  }
+
+  @override
+  void dispose() {
+    if (_adminManaged &&
+        LogisticsService.managedImportadorId ==
+            widget.managedImportadorId?.trim()) {
+      LogisticsService.managedImportadorId = null;
+    }
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -168,14 +213,21 @@ class _ImporterCarriersScreenState extends State<ImporterCarriersScreen> {
       ],
     );
 
-    return DefaultTabController(
+    final supplierName = widget.managedProfile?.businessName?.trim();
+    final title = _adminManaged
+        ? (supplierName != null && supplierName.isNotEmpty
+            ? 'Envíos y retiro · $supplierName'
+            : 'Envíos y retiro · Proveedor')
+        : 'Envíos y retiro';
+
+    Widget body = DefaultTabController(
       length: 3,
       initialIndex: widget.openShippingPolicy ? 2 : 0,
       child: Scaffold(
         backgroundColor: theme.background,
         appBar: importerWorkflowAppBar(
           context,
-          'Envíos y retiro',
+          title,
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(48),
             child: Center(
@@ -259,21 +311,37 @@ class _ImporterCarriersScreenState extends State<ImporterCarriersScreen> {
                   padding: padding,
                   children: const [ImporterPickupLocationsPanel()],
                 ),
-                _ShippingPolicyTab(padding: padding, mobile: mobile),
+                _ShippingPolicyTab(
+                  padding: padding,
+                  mobile: mobile,
+                  managedProfile: widget.managedProfile,
+                ),
               ],
             ),
           ),
         ),
       ),
     );
+
+    if (!_adminManaged) return body;
+    return LogisticsImportadorScope(
+      importadorId: widget.managedImportadorId!.trim(),
+      profile: widget.managedProfile,
+      child: body,
+    );
   }
 }
 
 class _ShippingPolicyTab extends StatefulWidget {
-  const _ShippingPolicyTab({required this.padding, required this.mobile});
+  const _ShippingPolicyTab({
+    required this.padding,
+    required this.mobile,
+    this.managedProfile,
+  });
 
   final EdgeInsets padding;
   final bool mobile;
+  final ProfileModel? managedProfile;
 
   @override
   State<_ShippingPolicyTab> createState() => _ShippingPolicyTabState();
@@ -287,12 +355,14 @@ class _ShippingPolicyTabState extends State<_ShippingPolicyTab>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    if (widget.mobile) {
-      return ImporterEnvioPoliticaPanel(mobilePadding: widget.padding);
-    }
+    final panel = ImporterEnvioPoliticaPanel(
+      mobilePadding: widget.mobile ? widget.padding : null,
+      seedProfile: widget.managedProfile,
+    );
+    if (widget.mobile) return panel;
     return ListView(
       padding: widget.padding,
-      children: const [ImporterEnvioPoliticaPanel()],
+      children: [panel],
     );
   }
 }

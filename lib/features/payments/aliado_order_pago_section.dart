@@ -19,8 +19,9 @@ import 'aliado_usd_payment_discount_ficha.dart';
 import 'importer_pago_transfer_details_card.dart';
 import 'package:motolink_pro_app/core/widgets/media_pick_action_chips.dart';
 import 'package:motolink_pro_app/features/orders/shared/moroso_order_visual.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_flow_copy/order_vocab.dart';
 
-/// Método de pago y comprobante. El importador verifica la acreditación (negociación por chat).
+/// Método de pago y comprobante. B2B Conecta verifica la acreditación (negociación por chat).
 class AliadoOrderPagoSection extends StatefulWidget {
   const AliadoOrderPagoSection({
     super.key,
@@ -45,7 +46,7 @@ class AliadoOrderPagoSection extends StatefulWidget {
   /// Notifica al contenedor de la ficha (pasarela) el método elegido para el banner.
   final ValueChanged<String?>? onPagoMetodoPreviewChanged;
 
-  /// El padre muestra un título grupal («Pago al importador») cuando hay varias líneas del mismo almacén.
+  /// El padre muestra un título grupal («Pago a B2B») cuando hay varias líneas del mismo almacén.
   final bool suppressPrimaryTitle;
 
   /// Junto a [suppressPrimaryTitle]: evita repetir el párrafo de negociación/chat en cada línea.
@@ -163,11 +164,11 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
           content: Text(
             bundle != null && bundle.length > 1
                 ? esEfectivo
-                    ? 'Foto enviada. El importador confirmará la recepción del efectivo.'
-                    : 'Comprobante enviado. El importador lo revisará.'
+                    ? 'Foto enviada. ${OrderVocab.b2b} confirmará la recepción del efectivo.'
+                    : 'Comprobante enviado. ${OrderVocab.b2b} lo revisará.'
                 : esEfectivo
-                    ? 'Foto enviada. El importador confirmará la recepción del efectivo.'
-                    : 'Comprobante enviado. El importador verificará la acreditación.',
+                    ? 'Foto enviada. ${OrderVocab.b2b} confirmará la recepción del efectivo.'
+                    : 'Comprobante enviado. ${OrderVocab.b2b} verificará la acreditación.',
           ),
           behavior: SnackBarBehavior.floating,
         ),
@@ -210,7 +211,7 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Pago en efectivo declarado. El importador confirmará cuando reciba el dinero.',
+            'Pago en efectivo declarado. ${OrderVocab.b2b} confirmará cuando reciba el dinero.',
           ),
           behavior: SnackBarBehavior.floating,
         ),
@@ -231,8 +232,9 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
         .contains(r.status);
   }
 
-  /// Mientras el importador no confirme el pago, el aliado puede adjuntar o reemplazar comprobante.
+  /// Mientras B2B no apruebe el pago, el aliado puede adjuntar o reemplazar comprobante.
   bool _puedeModificarComprobante(TransactionRequestModel r) {
+    if (!r.hasFacturaB2bParaMinorista) return false;
     if (!_estadoPermiteDeclaracionPago(r)) return false;
     final pe = r.pagoEstadoRevisionEfectivo;
     if (pe == PagoRevisionEstado.aprobado) return false;
@@ -278,10 +280,11 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
             request: r,
             pagoMetodo: metodoPreview,
           );
+    // Alineado al guard SQL: sin factura B2B liberada no se registra pago
+    // (incluye transferencia en contra entrega).
     final mostrarGestionPago = !referenciaHistorica
-        ? (_estadoPermiteDeclaracionPago(r) ||
-            r.hasComprobantePago ||
-            r.hasProveedorFactura)
+        ? (r.hasFacturaB2bParaMinorista &&
+            (_estadoPermiteDeclaracionPago(r) || r.hasComprobantePago))
         : r.tieneDocumentacionFacturaPago;
 
     return Column(
@@ -295,19 +298,20 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
           ProfileSectionHeader(
             label: referenciaHistorica
                 ? 'PAGO (REFERENCIA)'
-                : 'PAGO AL IMPORTADOR',
+                : 'PAGO A ${OrderVocab.b2b}'.toUpperCase(),
             infoMessage: referenciaHistorica
                 ? OrderSectionHelp.pagoAliadoArchivo
                 : OrderSectionHelp.pagoAliadoMetodo,
-            infoTitle:
-                referenciaHistorica ? 'Pago (referencia)' : 'Pago al importador',
+            infoTitle: referenciaHistorica
+                ? 'Pago (referencia)'
+                : 'Pago a ${OrderVocab.b2b}',
             padding: const EdgeInsets.only(bottom: 8, top: 0),
           ),
         ] else if (!widget.suppressNegotiationIntro && !referenciaHistorica) ...[
           const Align(
             alignment: Alignment.centerRight,
             child: ProfileInfoIcon(
-              title: 'Pago al importador',
+              title: 'Pago a ${OrderVocab.b2b}',
               message: OrderSectionHelp.pagoAliadoMetodo,
             ),
           ),
@@ -362,9 +366,15 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
             label: const Text('Ver comprobante de pago'),
           ),
         ],
-        if (!r.hasProveedorFactura && !referenciaHistorica && !mostrarGestionPago)
+        if (!r.hasFacturaB2bParaMinorista &&
+            !referenciaHistorica &&
+            !mostrarGestionPago)
           Text(
-            'Aquí podrá registrar método de pago y comprobante cuando el pedido lo permita.',
+            r.esPagoContraEntrega
+                ? 'Pago contra entrega: cuando ${OrderVocab.b2b} libere su factura, '
+                    'podrá registrar transferencia u otro medio al recibir.'
+                : 'Cuando ${OrderVocab.b2b} libere su factura, podrá registrar '
+                    'método de pago y comprobante aquí.',
             style: TextStyle(
               fontSize: 12,
               color: AppColors.textSecondary,
@@ -392,8 +402,8 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
                 metodosPermitidos.isEmpty
-                    ? 'Este importador no tiene métodos de pago configurados. Acuerde con él por chat.'
-                    : 'Métodos habilitados por el importador; Zelle, USDT y efectivo pueden aplicar descuento en divisas.',
+                    ? '${OrderVocab.b2b} no tiene métodos de pago configurados. Consúltelo por chat.'
+                    : 'Métodos habilitados por ${OrderVocab.b2b}; Zelle, USDT y efectivo pueden aplicar descuento en divisas.',
                 style: TextStyle(
                   fontSize: 11,
                   height: 1.35,
@@ -442,7 +452,7 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
               ImporterPagoTransferDetailsCard(
                 metodo: metodoPreview,
                 instrucciones: r.pagoInstruccionesImportadorFor(metodoPreview),
-                importadorNombre: r.ownerBusinessName,
+                importadorNombre: r.displaySupplierName,
               ),
             ],
           ],
@@ -498,7 +508,7 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
                 Text(
                   r.hasComprobantePago
                       ? 'Puede reemplazar la foto si hubo error.'
-                      : 'Esperando confirmación del importador. Puede adjuntar una foto opcional.',
+                      : 'Esperando confirmación de ${OrderVocab.b2b}. Puede adjuntar una foto opcional.',
                   style: TextStyle(
                     fontSize: 11,
                     color: AppColors.textSecondary,
@@ -558,7 +568,7 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
               padding: const EdgeInsets.only(top: 8),
               child: Text(
                 _metodoSeleccionado == PagoMetodo.efectivo
-                    ? 'En revisión; el importador confirmará la recepción del efectivo.'
+                    ? 'En revisión; ${OrderVocab.b2b} confirmará la recepción del efectivo.'
                     : 'En revisión; puede reemplazar el archivo con las opciones de arriba.',
                 style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
               ),
@@ -567,7 +577,7 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'Pago confirmado por el importador.',
+                'Pago confirmado por ${OrderVocab.b2b}.',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
@@ -584,7 +594,7 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'Importador: ${r.pagoComprobanteRechazoNota}',
+                '${OrderVocab.b2b}: ${r.pagoComprobanteRechazoNota}',
                 style: TextStyle(
                     fontSize: 11, color: Colors.red.shade900, height: 1.3),
               ),

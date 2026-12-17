@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/admin_card_grid.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/layout/b2b_card_shadow.dart';
 
@@ -85,12 +86,11 @@ class CommissionsKpiCards extends StatelessWidget {
             ],
           );
         }
-        return Row(
+        return AdminCardGrid(
+          columns: cards.length,
+          gap: 12,
           children: [
-            for (var i = 0; i < cards.length; i++) ...[
-              if (i > 0) const SizedBox(width: 12),
-              Expanded(child: _KpiCard(spec: cards[i], tasaBcv: tasaBcv)),
-            ],
+            for (final card in cards) _KpiCard(spec: card, tasaBcv: tasaBcv),
           ],
         );
       },

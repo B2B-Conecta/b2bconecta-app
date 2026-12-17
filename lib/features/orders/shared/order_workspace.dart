@@ -32,6 +32,7 @@ class OrderWorkspace extends StatefulWidget {
       required this.onClearFilters,
       this.loading = false,
       this.viewerRole = AppHomeRole.aliado,
+      this.selectedGroup,
       this.groupKey,
       this.emptyMessage,
       this.canCancelGroup,
@@ -42,6 +43,9 @@ class OrderWorkspace extends StatefulWidget {
       this.headerBuilder});
   final List<List<TransactionRequestModel>> groups;
   final String? selectedKey;
+
+  /// Grupo completo autorizado para el detalle abierto (evita recortar por filtro de pestaña).
+  final List<TransactionRequestModel>? selectedGroup;
   final ValueChanged<String> onSelect;
   final VoidCallback onClose;
   final Widget controls;
@@ -105,8 +109,10 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
           :onCancelGroup,
           :headerBuilder
         ) = widget;
-        final selected =
-            groups.where((g) => _keyOf(g) == selectedKey).firstOrNull;
+        final selected = selectedKey == null
+            ? null
+            : (widget.selectedGroup ??
+                groups.where((g) => _keyOf(g) == selectedKey).firstOrNull);
         final detailOpen = selected != null;
         final selectedEntry = selected == null
             ? null
@@ -240,10 +246,10 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                                               viewerRole) {
                                                             AppHomeRole
                                                                   .aliado =>
-                                                              'Proveedor',
+                                                              'Almacén',
                                                             AppHomeRole
                                                                   .importador =>
-                                                              'Tienda',
+                                                              'Contraparte',
                                                             AppHomeRole
                                                                   .administrador =>
                                                               'Partes',

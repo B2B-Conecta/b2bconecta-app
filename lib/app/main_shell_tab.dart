@@ -7,6 +7,8 @@ import 'package:motolink_pro_app/features/admin/admin_reports_hub_section.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_hub_section.dart';
 import '../features/catalog/catalog_filters.dart';
 import '../features/catalog/promo_campaign_model.dart';
+import 'package:motolink_pro_app/core/notifications/order_notification_section.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_chat_thread.dart';
 
 class AliadoCatalogRequest {
   const AliadoCatalogRequest(
@@ -91,18 +93,20 @@ class MainShellTabController {
   static String? _pendingImporterPedidosSearch;
   static String? _pendingImporterCatalogSearch;
   static String? _pendingNotificationType;
+  static OrderNotificationSection? _pendingNotificationSection;
+  static String? _pendingNotificationChannelAudience;
   static bool _pendingOpenOrderChat = false;
   static bool _pendingOpenOrderFromChat = false;
   static VoidCallback? _adminChatOrderHandler;
   static bool _pendingUnreadInbox = false;
   static void Function(bool unreadOnly)? _openMessageInbox;
+  static OrderChatLaunchTarget? _pendingMessageInboxTarget;
+  static void Function(OrderChatLaunchTarget target)? _openMessageInboxTarget;
   static VoidCallback? _notificationsReload;
   static GlobalKey? _kycDocumentationSectionKey;
   static void Function(int index)? _aliadoProfileSubTab;
   static int _profileSubTabSerial = 0;
   static String? _pendingCommissionSettlementId;
-  static VoidCallback? _adminCommissionSettlementDeepLink;
-  static VoidCallback? _importerCommissionSettlementDeepLink;
   static bool _importerCommissionPreferPendiente = false;
   static String? _pendingKycProfileId;
   static VoidCallback? _adminKycNotificationDeepLink;
@@ -128,17 +132,17 @@ class MainShellTabController {
   /// Admin: Reportes y analíticas.
   static const int adminReportesTabIndex = 2;
 
-  /// Admin: pestaña Comisiones.
-  static const int adminComisionesTabIndex = 4;
+  /// Legacy: el módulo Comisiones se retiró; redirige a Pedidos.
+  static const int adminComisionesTabIndex = adminPedidosTabIndex;
 
   /// Admin: pestaña Usuarios (hub Cuentas · Actividad).
-  static const int adminUsersTabIndex = 5;
+  static const int adminUsersTabIndex = 4;
 
   /// Admin: pestaña Soporte.
-  static const int adminSupportTabIndex = 6;
+  static const int adminSupportTabIndex = 5;
 
   /// Admin: pestaña Perfil.
-  static const int adminProfileTabIndexDefault = 7;
+  static const int adminProfileTabIndexDefault = 6;
 
   /// Registrado por [MainShell] en [initState]; [unregister] en [dispose].
   static void register(void Function(int index) goTo) => _goTo = goTo;
@@ -180,18 +184,21 @@ class MainShellTabController {
     _pendingImporterPedidosSearch = null;
     _pendingImporterCatalogSearch = null;
     _pendingNotificationType = null;
+    _pendingNotificationSection = null;
+    _pendingNotificationChannelAudience = null;
     _pendingOpenOrderChat = false;
     _pendingOpenOrderFromChat = false;
     _adminChatOrderHandler = null;
     _pendingUnreadInbox = false;
     _openMessageInbox = null;
+    _pendingMessageInboxTarget = null;
+    _openMessageInboxTarget = null;
     _notificationsReload = null;
     _kycDocumentationSectionKey = null;
     _aliadoProfileSubTab = null;
     _pendingCommissionSettlementId = null;
-    _adminCommissionSettlementDeepLink = null;
-    _importerCommissionSettlementDeepLink = null;
     _importerCommissionPreferPendiente = false;
+    _pendingOpenImporterPagoRevision = false;
     _pendingKycProfileId = null;
     _adminKycNotificationDeepLink = null;
     _pendingAccountProfileId = null;
@@ -381,8 +388,39 @@ class MainShellTabController {
     return value;
   }
 
+  /// Deep link: abrir bloque de revisión del pago B2B → proveedor.
+  static bool _pendingOpenImporterPagoRevision = false;
+
+  static void setPendingOpenImporterPagoRevision(bool value) {
+    _pendingOpenImporterPagoRevision = value;
+  }
+
+  static bool consumePendingOpenImporterPagoRevision() {
+    final value = _pendingOpenImporterPagoRevision;
+    _pendingOpenImporterPagoRevision = false;
+    return value;
+  }
+
   static void registerMessageInboxOpener(void Function(bool unreadOnly)? opener) {
     _openMessageInbox = opener;
+  }
+
+  static void registerMessageInboxTargetOpener(
+    void Function(OrderChatLaunchTarget target)? opener,
+  ) {
+    _openMessageInboxTarget = opener;
+  }
+
+  /// Abre el Centro de Mensajes activando la pastilla y el hilo exactos.
+  static void openMessagesInboxWithTarget(OrderChatLaunchTarget target) {
+    _pendingMessageInboxTarget = target;
+    _openMessageInboxTarget?.call(target);
+  }
+
+  static OrderChatLaunchTarget? consumePendingMessageInboxTarget() {
+    final value = _pendingMessageInboxTarget;
+    _pendingMessageInboxTarget = null;
+    return value;
   }
 
   /// Varios hilos pendientes: Mensajes con el filtro de no leídos.
@@ -400,6 +438,33 @@ class MainShellTabController {
   static void setPendingNotificationType(String? type) {
     final s = type?.trim();
     _pendingNotificationType = (s == null || s.isEmpty) ? null : s;
+  }
+
+  static void setPendingNotificationSection(OrderNotificationSection? section) {
+    _pendingNotificationSection = section;
+  }
+
+  static OrderNotificationSection? peekPendingNotificationSection() =>
+      _pendingNotificationSection;
+
+  static OrderNotificationSection? consumePendingNotificationSection() {
+    final value = _pendingNotificationSection;
+    _pendingNotificationSection = null;
+    return value;
+  }
+
+  static void setPendingNotificationChannelAudience(String? audience) {
+    final s = audience?.trim();
+    _pendingNotificationChannelAudience = (s == null || s.isEmpty) ? null : s;
+  }
+
+  static String? peekPendingNotificationChannelAudience() =>
+      _pendingNotificationChannelAudience;
+
+  static String? consumePendingNotificationChannelAudience() {
+    final value = _pendingNotificationChannelAudience;
+    _pendingNotificationChannelAudience = null;
+    return value;
   }
 
   static String? peekPendingNotificationType() {
@@ -494,14 +559,6 @@ class MainShellTabController {
     });
   }
 
-  /// Sidebar / badge: filtro «Por atender» en Soporte.
-  static void requestAdminSupportAttentionOnly() {
-    _pendingSupportAttentionOnly = true;
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      _adminSupportNotificationDeepLink?.call();
-    });
-  }
-
   /// Sidebar / badge: «En revisión» en Devoluciones.
   static void requestAdminReturnsOpenOnly() {
     _pendingReturnsOpenOnly = true;
@@ -568,6 +625,23 @@ class MainShellTabController {
       return;
     }
     navigateToPedidosForNotification();
+  }
+
+  static const orderFromChatSource = 'pedido_desde_chat';
+
+  /// Opens the exact order linked to a conversation, including closed orders.
+  static void openOrderFromChat(String requestId, {required bool asAdmin}) {
+    setPendingOpenOrderChat(false);
+    setPendingNotificationRelatedId(requestId);
+    setPendingNotificationType(orderFromChatSource);
+    if (!asAdmin) {
+      navigateToPedidosForNotification();
+      return;
+    }
+    _goTo?.call(adminPedidosTabIndex);
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _adminPedidosBandejaNotificationHandler?.call();
+    });
   }
 
   /// Lee y limpia el alcance de bandeja pendiente (notificación admin).
@@ -739,18 +813,14 @@ class MainShellTabController {
     return section;
   }
 
-  /// Admin: pestaña Comisiones.
+  /// Legacy: accesos antiguos de Comisiones → Pedidos.
   static void navigateToAdminComisionesForNotification() {
-    _goTo?.call(adminComisionesTabIndex);
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      _adminCommissionSettlementDeepLink?.call();
-    });
+    navigateToAdminActivosForNotification();
   }
 
-  /// Importador: Perfil, cortes abiertos y filtro azul «Pago pendiente».
+  /// Legacy: accesos antiguos de Comisiones del mayorista → Pedidos.
   static void navigateToImporterPendingCommissions() {
-    _importerCommissionPreferPendiente = true;
-    navigateToImporterCommissionSettlementsForNotification();
+    navigateToPedidosForNotification();
   }
 
   static bool consumeImporterCommissionPreferPendiente() {
@@ -759,23 +829,21 @@ class MainShellTabController {
     return v;
   }
 
-  /// Importador: Perfil + sección cortes de comisión.
+  /// Legacy: accesos antiguos de Comisiones del mayorista → Pedidos.
   static void navigateToImporterCommissionSettlementsForNotification() {
-    _goTo?.call(_resolvedB2BProfileTabIndex);
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      _importerCommissionSettlementDeepLink?.call();
-    });
+    navigateToPedidosForNotification();
   }
 
+  /// Legacy no-op: el módulo Comisiones ya no se monta en el shell.
   static void registerAdminCommissionSettlementDeepLink(
-      VoidCallback? onNavigate) {
-    _adminCommissionSettlementDeepLink = onNavigate;
-  }
+      VoidCallback? onNavigate) {}
 
+  /// Legacy no-op: el módulo Comisiones ya no se monta en el shell.
   static void registerImporterCommissionSettlementDeepLink(
-      VoidCallback? onNavigate) {
-    _importerCommissionSettlementDeepLink = onNavigate;
-  }
+      VoidCallback? onNavigate) {}
+
+  /// Legacy no-op: el módulo Comisiones ya no se monta en el shell.
+  static void registerMobileImporterCommissions(VoidCallback? open) {}
 
   static void setPendingCommissionSettlementId(String? id) {
     final s = id?.trim();

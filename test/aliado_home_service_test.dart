@@ -91,7 +91,7 @@ void main() {
     expect(query['id'], contains('first'));
     expect(query['id'], contains('second'));
     expect(query['is_active'], 'eq.true');
-    expect(query['stock_covers_min_order'], 'eq.true');
+    expect(query.containsKey('stock_covers_min_order'), isFalse);
     expect(requests.any((r) => r.url.path.contains('transaction_requests')),
         isFalse);
   });

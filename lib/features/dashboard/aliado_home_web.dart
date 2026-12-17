@@ -57,7 +57,7 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
     _schedulePromoPopup(data);
     final hero = _webHeroBanner(data);
     final theme = B2BThemeExtension.of(context);
-    final popups = _activeHomePopups(data);
+    final promotions = _activeHomePromotions(data);
     final warning = EntrepreneurFirstPurchaseWarningBanner.maybe(widget.profile);
     final entrepreneur = warning == null
         ? EntrepreneurRailStatusCard.homeBanner(widget.profile)
@@ -72,9 +72,9 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
               Align(
                 alignment: Alignment.centerRight,
                 child: _WebHomePromoActions(
-                  popupCount: popups.length,
-                  onOpenPopups:
-                      popups.isEmpty ? null : () => _openPopupLibrary(data),
+                  promotions: promotions.isEmpty
+                      ? null
+                      : _homePromotionsButton(promotions),
                   onOpenGuide: () => showRetailerInduction(
                     context,
                     profileId: widget.profile.id,
@@ -246,7 +246,7 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
         _webBlock(
           _WebHomeRail(
             title: 'Novedades',
-            subtitle: 'Repuestos recién publicados por tus proveedores.',
+            subtitle: 'Repuestos recién publicados por tus almacenes.',
             products: data.newArrivals.take(8).toList(growable: false),
             cardBuilder: (part) => _webPartCard(part, theme, favorite: true),
           ),
@@ -297,7 +297,7 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
             theme,
             icon: LucideGlyph.messageCircle,
             title: '¿No encuentras un repuesto?',
-            subtitle: 'Consulta con un proveedor',
+            subtitle: 'Consulta con B2B Conecta',
             action: 'Consultar',
             onTap: () => CatalogRouteLock.push(
                 context,
@@ -452,9 +452,9 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
                             color: theme.textPrimary,
                           ),
                         ),
-                        if (part.ownerBusinessName?.trim().isNotEmpty == true)
+                        if (part.displaySupplierName.trim().isNotEmpty)
                           Text(
-                            part.ownerBusinessName!.trim(),
+                            part.displaySupplierName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -502,15 +502,15 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _webHeading(
-              'Tus proveedores',
-              action: 'Ver tiendas',
+              'Tus Almacenes',
+              action: 'Ver almacenes',
               onAction: () => CatalogRouteLock.push(
                   context,
                   MaterialPageRoute<void>(
                       builder: (_) =>
                           SupplierDirectoryScreen(viewer: widget.profile))),
             ),
-            Row(children: [
+            EqualHeightCardRow(children: [
               for (final supplier in featured)
                 Expanded(child: _webSupplierTile(supplier, theme)),
             ]),
@@ -527,7 +527,7 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         child: Column(children: [
-          _HomeLogo(path: supplier.logoStoragePath, size: 40),
+          const _WarehouseMark(size: 40),
           const SizedBox(height: 6),
           Text(
             supplier.displayName,
@@ -540,13 +540,6 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
               fontWeight: FontWeight.w700,
               color: theme.textPrimary,
             ),
-          ),
-          Text(
-            supplier.ubicacionLine,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11, color: theme.textSecondary),
           ),
         ]),
       ),
@@ -828,16 +821,13 @@ class _WebHomeRailState extends State<_WebHomeRail> {
           SingleChildScrollView(
             controller: _scroll,
             scrollDirection: Axis.horizontal,
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final product in widget.products) ...[
-                    if (product != widget.products.first) const SizedBox(width: 10),
-                    SizedBox(width: width, child: widget.cardBuilder(product)),
-                  ],
+            child: EqualHeightCardRow(
+              children: [
+                for (final product in widget.products) ...[
+                  if (product != widget.products.first) const SizedBox(width: 10),
+                  SizedBox(width: width, child: widget.cardBuilder(product)),
                 ],
-              ),
+              ],
             ),
           ),
         ],
@@ -1827,26 +1817,38 @@ class _WebAddButton extends StatelessWidget {
         );
         final chooseVariant =
             part.hasVariantFamily || part.variantChoices.isNotEmpty;
+        final variantPurchasable =
+            part.variantChoices.any((option) => option.canPurchase);
+        final outOfStock = chooseVariant
+            ? part.variantChoices.isNotEmpty &&
+                part.variantChoices.every((option) => option.isOutOfStock)
+            : part.isOutOfStock;
         final opensDetails = chooseVariant || blocked != null;
         final label = added
             ? 'En carrito'
-            : chooseVariant
-                ? 'Ver opciones'
-                : opensDetails
-                    ? 'Ver detalle'
-                    : 'Agregar';
-        final action = added
+            : outOfStock
+                ? 'Stock agotado'
+                : chooseVariant
+                    ? 'Ver opciones'
+                    : opensDetails
+                        ? 'Ver detalle'
+                        : 'Agregar';
+        final action = added || outOfStock
             ? null
-            : opensDetails
-                ? onDetails
-                : () => onAdded(
-                      context,
-                      CartProductActions.addMinimum(
-                        part: part,
-                        profile: profile,
-                        cart: cart,
-                      ),
-                    );
+            : chooseVariant &&
+                    !variantPurchasable &&
+                    part.variantChoices.isNotEmpty
+                ? null
+                : opensDetails
+                    ? onDetails
+                    : () => onAdded(
+                          context,
+                          CartProductActions.addMinimum(
+                            part: part,
+                            profile: profile,
+                            cart: cart,
+                          ),
+                        );
         final radius = RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
         );
@@ -1909,13 +1911,11 @@ class _WebAddButton extends StatelessWidget {
 /// Acciones compactas encima de las vallas (solo escritorio).
 class _WebHomePromoActions extends StatelessWidget {
   const _WebHomePromoActions({
-    required this.popupCount,
-    required this.onOpenPopups,
+    required this.promotions,
     required this.onOpenGuide,
   });
 
-  final int popupCount;
-  final VoidCallback? onOpenPopups;
+  final Widget? promotions;
   final VoidCallback onOpenGuide;
 
   @override
@@ -1923,16 +1923,8 @@ class _WebHomePromoActions extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (onOpenPopups != null) ...[
-          _WebHomeActionChip(
-            tooltip: popupCount == 1
-                ? 'Ver pop-up disponible'
-                : 'Ver pop-ups ($popupCount)',
-            icon: LucideGlyph.megaphone,
-            badge: popupCount > 0 ? '$popupCount' : null,
-            emphasize: popupCount > 0,
-            onPressed: onOpenPopups!,
-          ),
+        if (promotions != null) ...[
+          promotions!,
           const SizedBox(width: 6),
         ],
         _WebHomeActionChip(

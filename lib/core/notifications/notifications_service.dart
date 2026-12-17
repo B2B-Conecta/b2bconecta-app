@@ -4,12 +4,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:motolink_pro_app/core/data/supabase_access.dart';
 import 'package:motolink_pro_app/core/notifications/in_app_notification_model.dart';
+import 'package:motolink_pro_app/features/catalog/catalog_seller_identity.dart';
 
 class NotificationsService {
   NotificationsService._();
 
   static const _notificationsSelect =
-      'id, user_id, title, body, type, is_read, related_id, created_at';
+      'id, user_id, title, body, type, is_read, related_id, channel_audience, created_at';
 
   /// Notificaciones in-app del usuario actual (más recientes primero).
   static Future<List<InAppNotificationModel>> fetchMyNotifications({
@@ -80,17 +81,26 @@ class NotificationsService {
   }
 
   /// Marca como leídas las notificaciones de chat/pedido con [related_id] = id de pedido.
+  /// Si [audience] se indica (`admin_aliado` | `admin_importador`), solo marca las de ese canal
+  /// para no limpiar no leídos del canal opuesto en el mismo pedido.
   static Future<void> markNotificationsReadForRelatedOrder(
-      String transactionRequestId) async {
+    String transactionRequestId, {
+    String? audience,
+  }) async {
     final uid = SupabaseAccess.currentUserId;
     final rid = transactionRequestId.trim();
     if (uid == null || rid.isEmpty) return;
-    await SupabaseAccess.client
+    final channel = audience?.trim();
+    var query = SupabaseAccess.client
         .from('notifications')
         .update(<String, dynamic>{'is_read': true})
         .eq('user_id', uid)
         .eq('related_id', rid)
         .eq('is_read', false);
+    if (channel != null && channel.isNotEmpty) {
+      query = query.eq('type', 'mensaje').eq('channel_audience', channel);
+    }
+    await query;
   }
 
   /// Elimina notificaciones antiguas del usuario actual.
@@ -175,7 +185,10 @@ class NotificationsService {
     if (ids.isEmpty) return const {};
 
     const selectCols =
-        'id, aliado:profiles!transaction_requests_aliado_id_fkey(business_name), importador:profiles!transaction_requests_importador_id_fkey(business_name)';
+        'id, importador_id, '
+        'aliado:profiles!transaction_requests_aliado_id_fkey(business_name), '
+        'importador:profiles!transaction_requests_importador_id_fkey(business_name, estado)';
+    final currentUid = SupabaseAccess.currentUserId;
     final rows = await SupabaseAccess.client
         .from('transaction_requests')
         .select(selectCols)
@@ -186,6 +199,8 @@ class NotificationsService {
       final m = Map<String, dynamic>.from(row as Map);
       final id = m['id']?.toString() ?? '';
       if (id.isEmpty) continue;
+      final isViewerImporter = currentUid != null &&
+          m['importador_id']?.toString().trim() == currentUid;
       final prod = m['products'];
       final ali = m['aliado'];
       String? productName;
@@ -194,14 +209,21 @@ class NotificationsService {
         productName = prod['name']?.toString().trim();
       }
       if (productName == null || productName.isEmpty) {
-        final imp = m['importador'];
-        if (imp is Map) {
-          final ibn = imp['business_name']?.toString().trim();
-          productName =
-              (ibn != null && ibn.isNotEmpty) ? 'Pedido · $ibn' : 'Pedido';
+        if (isViewerImporter) {
+          productName = 'Pedido · B2B Conecta';
+        } else {
+          final imp = m['importador'];
+          if (imp is Map) {
+            // Cara minorista: nunca business_name comercial del mayorista.
+            final warehouse = CatalogSellerIdentity.warehouseLabel(
+              estado: imp['estado']?.toString(),
+            );
+            productName = 'Pedido · $warehouse';
+          }
         }
       }
-      if (ali is Map) {
+      // H-02: el Importador nunca recibe identidad comercial del Aliado.
+      if (!isViewerImporter && ali is Map) {
         aliadoBusinessName = ali['business_name']?.toString().trim();
       }
       out[id] = NotificationOrderSummary(
@@ -217,29 +239,55 @@ class NotificationsService {
     return out;
   }
 
-  /// Realtime: escucha nuevas notificaciones para el usuario autenticado.
+  /// Realtime: escucha inserciones, lecturas y borrados de notificaciones del usuario.
   static RealtimeChannel subscribeToMyNotifications({
     required void Function(InAppNotificationModel notification) onInsert,
+    void Function(InAppNotificationModel notification)? onUpdate,
+    void Function(String notificationId)? onDelete,
   }) {
     final uid = SupabaseAccess.currentUserId;
     if (uid == null) {
       throw StateError('No hay sesión activa para escuchar notificaciones.');
     }
     final channel = SupabaseAccess.client.channel('notifications:user:$uid');
-    channel.onPostgresChanges(
-      event: PostgresChangeEvent.insert,
-      schema: 'public',
-      table: 'notifications',
-      filter: PostgresChangeFilter(
-        type: PostgresChangeFilterType.eq,
-        column: 'user_id',
-        value: uid,
-      ),
-      callback: (payload) {
-        final m = Map<String, dynamic>.from(payload.newRecord);
-        onInsert(InAppNotificationModel.fromJson(m));
-      },
+    final filter = PostgresChangeFilter(
+      type: PostgresChangeFilterType.eq,
+      column: 'user_id',
+      value: uid,
     );
+    channel
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.insert,
+        schema: 'public',
+        table: 'notifications',
+        filter: filter,
+        callback: (payload) {
+          final m = Map<String, dynamic>.from(payload.newRecord);
+          onInsert(InAppNotificationModel.fromJson(m));
+        },
+      )
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.update,
+        schema: 'public',
+        table: 'notifications',
+        filter: filter,
+        callback: (payload) {
+          if (onUpdate == null) return;
+          final m = Map<String, dynamic>.from(payload.newRecord);
+          onUpdate(InAppNotificationModel.fromJson(m));
+        },
+      )
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.delete,
+        schema: 'public',
+        table: 'notifications',
+        filter: filter,
+        callback: (payload) {
+          if (onDelete == null) return;
+          final id = payload.oldRecord['id']?.toString().trim() ?? '';
+          if (id.isNotEmpty) onDelete(id);
+        },
+      );
     channel.subscribe();
     return channel;
   }

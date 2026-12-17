@@ -9,7 +9,6 @@ import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/payments/motolink_volume_discount.dart';
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../shared/order_contact_actions.dart';
 import '../shared/order_list_colors.dart';
 import '../shared/order_list_entry.dart';
 import '../shared/order_delivery_stepper.dart';
@@ -17,8 +16,12 @@ import '../shared/aliado_order_grouping.dart';
 import '../shared/courier_timeline_widget.dart';
 import '../shared/moroso_order_visual.dart';
 import '../shared/order_document_preview.dart';
+import '../shared/order_logistic_summary.dart';
+import '../shared/order_web_section_bar.dart';
+import 'package:motolink_pro_app/core/notifications/order_notification_section.dart';
 import '../shared/transaction_request_model.dart';
 import '../importador/importer_aliado_solicitud_section.dart';
+import 'aliado_order_web_section.dart';
 import 'aliado_transit_eta_banner.dart';
 
 /// Operational widgets stay owned by the panel; the detail only arranges them.
@@ -60,6 +63,9 @@ class AliadoOrderDetailView extends StatefulWidget {
     this.viewerProfile,
     this.onMessageProvider,
     this.summaryBuilder,
+    this.initialOrderLineId,
+    this.targetSection,
+    this.targetSectionSerial = 0,
   });
   final List<TransactionRequestModel> lines;
   final Widget summary;
@@ -72,6 +78,9 @@ class AliadoOrderDetailView extends StatefulWidget {
   final bool compact;
   final ProfileModel? viewerProfile;
   final ValueChanged<List<TransactionRequestModel>>? onMessageProvider;
+  final String? initialOrderLineId;
+  final OrderNotificationSection? targetSection;
+  final int targetSectionSerial;
 
   @override
   State<AliadoOrderDetailView> createState() => _AliadoOrderDetailViewState();
@@ -79,6 +88,106 @@ class AliadoOrderDetailView extends StatefulWidget {
 
 class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
   String? _owner;
+  final _trackingKey = GlobalKey();
+  final _paymentKey = GlobalKey();
+  int _lastSectionSerial = -1;
+  late AliadoOrderWebSection _activeWebSection;
+  late String _boundOrderId;
+
+  String _orderIdentity(List<TransactionRequestModel> lines) {
+    if (lines.isEmpty) return '';
+    final first = lines.first;
+    final cg = (first.checkoutGroupId?.trim().isNotEmpty ?? false)
+        ? first.checkoutGroupId!.trim()
+        : (first.originalCheckoutGroupId?.trim() ?? '');
+    if (cg.isNotEmpty) return cg;
+    return first.id;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _boundOrderId = _orderIdentity(widget.lines);
+    _activeWebSection =
+        aliadoOrderWebSectionForNotification(widget.targetSection) ??
+            AliadoOrderWebSection.tracking;
+    _syncOwnerFromLineId();
+    if (widget.compact) _scheduleSectionScroll();
+  }
+
+  @override
+  void didUpdateWidget(covariant AliadoOrderDetailView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextOrder = _orderIdentity(widget.lines);
+    if (nextOrder != _boundOrderId) {
+      _boundOrderId = nextOrder;
+      _owner = null;
+      _activeWebSection =
+          aliadoOrderWebSectionForNotification(widget.targetSection) ??
+              AliadoOrderWebSection.tracking;
+      _syncOwnerFromLineId();
+      _lastSectionSerial = -1;
+    } else {
+      if (widget.initialOrderLineId != oldWidget.initialOrderLineId ||
+          widget.targetSectionSerial != oldWidget.targetSectionSerial) {
+        _syncOwnerFromLineId();
+      }
+      if (widget.targetSection != oldWidget.targetSection ||
+          widget.targetSectionSerial != oldWidget.targetSectionSerial) {
+        final mapped =
+            aliadoOrderWebSectionForNotification(widget.targetSection);
+        if (mapped != null) {
+          _activeWebSection = mapped;
+        }
+      }
+    }
+    if (widget.compact &&
+        widget.targetSection != null &&
+        widget.targetSectionSerial != _lastSectionSerial) {
+      _scheduleSectionScroll();
+    }
+  }
+
+  void _syncOwnerFromLineId() {
+    final targetId = widget.initialOrderLineId?.trim();
+    if (targetId == null || targetId.isEmpty) return;
+    final providers = groupCheckoutLinesByImportador(widget.lines);
+    for (final chunk in providers) {
+      if (chunk.any((l) => l.id == targetId)) {
+        _owner = chunk.first.ownerId;
+        return;
+      }
+    }
+  }
+
+  void _scheduleSectionScroll() {
+    final section = widget.targetSection;
+    if (section == null || widget.targetSectionSerial == _lastSectionSerial) {
+      return;
+    }
+    _lastSectionSerial = widget.targetSectionSerial;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final key = switch (section) {
+        OrderNotificationSection.invoice ||
+        OrderNotificationSection.payment =>
+          _paymentKey,
+        OrderNotificationSection.tracking ||
+        OrderNotificationSection.reservation ||
+        OrderNotificationSection.incidents ||
+        OrderNotificationSection.chat =>
+          _trackingKey,
+      };
+      final ctx = key.currentContext;
+      if (ctx == null) return;
+      Scrollable.ensureVisible(
+        ctx,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+        alignment: 0.08,
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,54 +198,74 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
     final request = chunk.first;
     final sections =
         widget.sectionsBuilder(context, chunk, index + 1, providers.length);
-    final sameShipping = checkoutGroupMismoEstadoEnvio(chunk);
     final colors = OrderListColors.of(context);
     final volumeDiscount = computeVolumeDiscountForLines(chunk);
     final compact = widget.compact;
     final gap = compact ? 10.0 : 16.0;
+    final useWebFolder = !compact;
 
+    final trackRef = providerGroupReferenceLine(chunk);
+    final trackSummary = orderLogisticSummary(chunk);
     final history = Theme(
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
       child: ExpansionTile(
-        key: PageStorageKey('history-${request.id}'),
+        key: PageStorageKey('history-${trackRef.id}'),
         dense: compact,
         tilePadding: compact
             ? const EdgeInsets.symmetric(horizontal: 10)
             : EdgeInsets.zero,
         childrenPadding:
             EdgeInsets.fromLTRB(compact ? 10 : 0, 4, compact ? 10 : 0, 6),
-        leading: compact ? const MaterialLucideIcon(Icons.schedule_outlined, size: 19) : null,
+        leading: compact
+            ? const MaterialLucideIcon(Icons.schedule_outlined, size: 19)
+            : null,
         title: Text(compact ? 'Historial del pedido' : 'Historial del envío',
             style: TextStyle(
                 fontSize: 13, fontWeight: compact ? FontWeight.w700 : null)),
         children: [
-          for (final line in sameShipping ? [request] : chunk)
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (!sameShipping) ...[
-                Text(line.etiquetaProductoAliado,
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
-                AliadoTransitEtaBanner(request: line),
-              ],
-              CourierTimelineWidget(
-                  request: line,
-                  compact: true,
-                  viewerRole: AppHomeRole.aliado,
-                  showHeading: false,
-                  embedded: true),
-            ]),
+          CourierTimelineWidget(
+            request: trackRef,
+            groupLines: chunk,
+            compact: true,
+            viewerRole: AppHomeRole.aliado,
+            showHeading: false,
+            embedded: true,
+            historyOnly: true,
+          ),
         ],
       ),
     );
-    final tracking = OrderDetailSection(
-      title: 'Seguimiento',
-      icon: Icons.local_shipping_outlined,
-      tonal: true,
-      compact: compact,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        OrderDeliveryStepper(lines: chunk, horizontalCompact: compact),
-        if (sameShipping && AliadoTransitEtaBanner.shouldShow(request))
-          AliadoTransitEtaBanner(request: request),
-        if (sections.receipt != null) sections.receipt!,
+    final trackingBody = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          trackSummary.labelForRole(AppHomeRole.aliado),
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: colors.ink,
+          ),
+        ),
+        if (trackSummary.hasStageDiscrepancy) ...[
+          const SizedBox(height: 4),
+          Text(
+            'Seguimiento en curso · B2B Conecta está conciliando este envío.',
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.35,
+              fontWeight: FontWeight.w600,
+              color: colors.secondary,
+            ),
+          ),
+        ],
+        const SizedBox(height: 8),
+        OrderDeliveryStepper(
+          lines: chunk,
+          horizontalCompact: compact,
+          viewerRole: AppHomeRole.aliado,
+        ),
+        if (AliadoTransitEtaBanner.shouldShow(trackRef))
+          AliadoTransitEtaBanner(request: trackRef),
         if (chunk.any((l) => l.esPedidoMoroso))
           MorosoOrderCardNotice(
             request: chunk.firstWhere((l) => l.esPedidoMoroso),
@@ -144,7 +273,21 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
             aliadoViewer: true,
           ),
         if (!compact) history,
-      ]),
+        if (useWebFolder && sections.receipt != null) ...[
+          const SizedBox(height: 12),
+          sections.receipt!,
+        ],
+      ],
+    );
+    final tracking = KeyedSubtree(
+      key: _trackingKey,
+      child: OrderDetailSection(
+        title: 'Seguimiento',
+        icon: Icons.local_shipping_outlined,
+        tonal: true,
+        compact: compact,
+        child: trackingBody,
+      ),
     );
     final products = OrderDetailSection(
       title: 'Productos',
@@ -172,8 +315,11 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
         ],
       ),
     );
+    final warehouseName = request.displaySupplierName.trim().isNotEmpty
+        ? request.displaySupplierName.trim()
+        : 'Almacén';
     final deliveryLabel = request.customerPickup
-        ? 'Retiro en tienda · ${request.customerDeliverySnapshot['label'] ?? 'Proveedor'}'
+        ? 'Retiro en tienda · ${request.customerDeliverySnapshot['label'] ?? 'Almacén'}'
         : request.destinoEntregaUsaPerfil
             ? 'Dirección de tu tienda'
             : 'Dirección alterna';
@@ -185,12 +331,20 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
             : request.destinoEntregaTexto?.trim().isNotEmpty == true
                 ? request.destinoEntregaTexto!.trim()
                 : 'Otro destino (sin texto guardado)';
-    final delivery = OrderDetailSection(
-      title: 'Entrega',
-      compact: compact,
-      icon: Icons.location_on_outlined,
-      flat: true,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    final deliveryBody = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (useWebFolder) ...[
+          Text(
+            warehouseName,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: colors.ink,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
         if (compact)
           _DetailInset(
             child: Row(children: [
@@ -240,7 +394,8 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
           Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                  icon: const MaterialLucideIcon(Icons.location_on_outlined, size: 18),
+                  icon: const MaterialLucideIcon(Icons.location_on_outlined,
+                      size: 18),
                   label: const Text('Ver ubicación de entrega'),
                   onPressed: () async {
                     final uri = Uri.tryParse(maps);
@@ -251,99 +406,152 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
                           mode: LaunchMode.externalApplication);
                     }
                   })),
-        if (sections.deliveryActions != null && !request.customerPickup) ...[
+        // En Móvil el flete lo gestiona B2B; no se muestra el bloque «Envío».
+        if (!compact &&
+            sections.deliveryActions != null &&
+            !request.customerPickup) ...[
           const SizedBox(height: 12),
           sections.deliveryActions!,
         ],
-      ]),
+        if (useWebFolder && sections.afterSales != null) ...[
+          const SizedBox(height: 16),
+          sections.afterSales!,
+        ],
+      ],
+    );
+    final delivery = OrderDetailSection(
+      title: 'Entrega',
+      compact: compact,
+      icon: Icons.location_on_outlined,
+      flat: true,
+      child: deliveryBody,
     );
     final documents = _OrderDocuments(
       invoice: orderInvoiceLine(chunk),
       proof: orderPaymentProofLine(chunk),
     );
-    final payment = compact
-        ? _DetailTile(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                sections.onOpenPayment != null
-                    ? ListTile(
-                        contentPadding:
-                            const EdgeInsets.symmetric(horizontal: 10),
-                        leading:
-                            const MaterialLucideIcon(Icons.receipt_long_outlined, size: 19),
-                        title: Text('Pago y factura',
+    final paymentOpenByNotif =
+        widget.targetSection == OrderNotificationSection.invoice ||
+            widget.targetSection == OrderNotificationSection.payment;
+    final paymentFolderBody = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          sections.paymentStatus,
+          style: TextStyle(
+            fontSize: 13,
+            height: 1.4,
+            color: colors.secondary,
+          ),
+        ),
+        documents,
+        const SizedBox(height: 8),
+        sections.payment,
+      ],
+    );
+    final payment = KeyedSubtree(
+      key: _paymentKey,
+      child: useWebFolder
+          ? OrderDetailSection(
+              title: 'Factura y pago',
+              icon: Icons.account_balance_wallet_outlined,
+              child: paymentFolderBody,
+            )
+          : compact
+              ? _DetailTile(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      sections.onOpenPayment != null
+                          ? ListTile(
+                              contentPadding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                              leading: const MaterialLucideIcon(
+                                  Icons.receipt_long_outlined,
+                                  size: 19),
+                              title: Text('Pago y factura',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      color: colors.ink)),
+                              subtitle: Text(sections.paymentStatus,
+                                  style: TextStyle(
+                                      fontSize: 12, color: colors.secondary)),
+                              trailing: const MaterialLucideIcon(
+                                  Icons.chevron_right),
+                              onTap: sections.onOpenPayment,
+                            )
+                          : ExpansionTile(
+                              key: PageStorageKey('payment-${request.id}'),
+                              initiallyExpanded:
+                                  sections.paymentOpen || paymentOpenByNotif,
+                              maintainState: true,
+                              dense: true,
+                              tilePadding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                              childrenPadding:
+                                  const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                              leading: const MaterialLucideIcon(
+                                  Icons.receipt_long_outlined,
+                                  size: 19),
+                              title: Text('Pago y factura',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      color: colors.ink)),
+                              subtitle: Text(sections.paymentStatus,
+                                  style: TextStyle(
+                                      fontSize: 12, color: colors.secondary)),
+                              children: [sections.payment],
+                            ),
+                      // Con pantalla dedicada de pago, factura/comprobante
+                      // viven allí; no duplicar atajos en el detalle del pedido.
+                      if (sections.onOpenPayment == null) documents,
+                    ],
+                  ),
+                )
+              : OrderDetailSection(
+                  title: 'Pago y factura',
+                  icon: Icons.account_balance_wallet_outlined,
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(sections.paymentStatus,
                             style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: colors.ink)),
-                        subtitle: Text(sections.paymentStatus,
-                            style: TextStyle(
-                                fontSize: 12, color: colors.secondary)),
-                        trailing: const MaterialLucideIcon(Icons.chevron_right),
-                        onTap: sections.onOpenPayment,
-                      )
-                    : ExpansionTile(
-                        key: PageStorageKey('payment-${request.id}'),
-                        initiallyExpanded: sections.paymentOpen,
-                        maintainState: true,
-                        dense: true,
-                        tilePadding:
-                            const EdgeInsets.symmetric(horizontal: 10),
-                        childrenPadding:
-                            const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                        leading:
-                            const MaterialLucideIcon(Icons.receipt_long_outlined, size: 19),
-                        title: Text('Pago y factura',
-                            style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: colors.ink)),
-                        subtitle: Text(sections.paymentStatus,
-                            style: TextStyle(
-                                fontSize: 12, color: colors.secondary)),
-                        children: [sections.payment],
-                      ),
-                documents,
-              ],
-            ),
-          )
-        : OrderDetailSection(
-            title: 'Pago y factura',
-            icon: Icons.account_balance_wallet_outlined,
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(sections.paymentStatus,
-                      style: TextStyle(
-                          fontSize: 13, height: 1.4, color: colors.secondary)),
-                  documents,
-                  if (sections.onOpenPayment case final openPayment?)
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: TextButton.icon(
-                        onPressed: openPayment,
-                        icon: const MaterialLucideIcon(Icons.receipt_long_outlined, size: 18),
-                        label: const Text('Ver factura y opciones'),
-                      ),
-                    )
-                  else
-                    Theme(
-                      data: Theme.of(context)
-                          .copyWith(dividerColor: Colors.transparent),
-                      child: ExpansionTile(
-                        key: PageStorageKey('payment-${request.id}'),
-                        initiallyExpanded: sections.paymentOpen,
-                        maintainState: true,
-                        tilePadding: EdgeInsets.zero,
-                        childrenPadding: const EdgeInsets.only(top: 8),
-                        title: const Text('Ver factura y opciones',
-                            style: TextStyle(fontSize: 13)),
-                        children: [sections.payment],
-                      ),
-                    ),
-                ]),
-          );
+                                fontSize: 13,
+                                height: 1.4,
+                                color: colors.secondary)),
+                        documents,
+                        if (sections.onOpenPayment case final openPayment?)
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: TextButton.icon(
+                              onPressed: openPayment,
+                              icon: const MaterialLucideIcon(
+                                  Icons.receipt_long_outlined,
+                                  size: 18),
+                              label: const Text('Ver factura y opciones'),
+                            ),
+                          )
+                        else
+                          Theme(
+                            data: Theme.of(context)
+                                .copyWith(dividerColor: Colors.transparent),
+                            child: ExpansionTile(
+                              key: PageStorageKey('payment-${request.id}'),
+                              initiallyExpanded:
+                                  sections.paymentOpen || paymentOpenByNotif,
+                              maintainState: true,
+                              tilePadding: EdgeInsets.zero,
+                              childrenPadding: const EdgeInsets.only(top: 8),
+                              title: const Text('Ver factura y opciones',
+                                  style: TextStyle(fontSize: 13)),
+                              children: [sections.payment],
+                            ),
+                          ),
+                      ]),
+                ),
+    );
     final supplier = OrderDetailSection(
-      title: compact ? 'Contacto del proveedor' : 'Contacto',
+      title: 'Contacto',
       compact: compact,
       icon: Icons.storefront_outlined,
       flat: true,
@@ -355,7 +563,122 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
               ? null
               : () => widget.onMessageProvider!(chunk)),
     );
-    final primary = [tracking, products, payment];
+
+    Widget buildActiveWebSection() {
+      switch (_activeWebSection) {
+        case AliadoOrderWebSection.tracking:
+          return KeyedSubtree(
+            key: const ValueKey(AliadoOrderWebSection.tracking),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                tracking,
+              ],
+            ),
+          );
+        case AliadoOrderWebSection.products:
+          return KeyedSubtree(
+            key: const ValueKey(AliadoOrderWebSection.products),
+            child: products,
+          );
+        case AliadoOrderWebSection.payment:
+          return KeyedSubtree(
+            key: const ValueKey(AliadoOrderWebSection.payment),
+            child: payment,
+          );
+        case AliadoOrderWebSection.delivery:
+          return KeyedSubtree(
+            key: const ValueKey(AliadoOrderWebSection.delivery),
+            child: delivery,
+          );
+      }
+    }
+
+    if (useWebFolder) {
+      final sectionBarItems = <OrderWebSectionMeta<AliadoOrderWebSection>>[
+        const OrderWebSectionMeta(
+          section: AliadoOrderWebSection.tracking,
+          label: 'Seguimiento',
+          icon: LucideGlyph.truck,
+        ),
+        OrderWebSectionMeta(
+          section: AliadoOrderWebSection.products,
+          label: 'Productos',
+          icon: LucideGlyph.package,
+          badge: chunk.length > 1 ? '${chunk.length}' : null,
+        ),
+        const OrderWebSectionMeta(
+          section: AliadoOrderWebSection.payment,
+          label: 'Factura y pago',
+          icon: LucideGlyph.receiptText,
+        ),
+        const OrderWebSectionMeta(
+          section: AliadoOrderWebSection.delivery,
+          label: 'Entrega',
+          icon: LucideGlyph.mapPin,
+        ),
+      ];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          widget.summaryBuilder?.call(context, chunk) ?? widget.summary,
+          SizedBox(height: gap),
+          if (providers.length > 1) ...[
+            _ProviderSelector(
+              providers: providers,
+              selectedOwner: request.ownerId,
+              onSelected: (owner) => setState(() => _owner = owner),
+            ),
+            SizedBox(height: gap),
+          ],
+          KeyedSubtree(
+            key: ValueKey(
+                'aliado-supplier-folder-$_boundOrderId-${request.ownerId}'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (sections.attention != null) ...[
+                  sections.attention!,
+                  const SizedBox(height: 12),
+                ],
+                OrderWebSectionBar<AliadoOrderWebSection>(
+                  selected: _activeWebSection,
+                  items: sectionBarItems,
+                  onSelected: (section) {
+                    if (section == _activeWebSection) return;
+                    setState(() => _activeWebSection = section);
+                  },
+                  scrollViewKey:
+                      const ValueKey('aliado-order-web-section-scroll'),
+                  itemKeyPrefix: 'aliado-order-web-tab',
+                ),
+                const SizedBox(height: 12),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeOutCubic,
+                  layoutBuilder: (currentChild, previousChildren) => Stack(
+                    alignment: Alignment.topCenter,
+                    children: [
+                      ...previousChildren,
+                      if (currentChild != null) currentChild,
+                    ],
+                  ),
+                  child: buildActiveWebSection(),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    final primary = [
+      tracking,
+      if (sections.receipt != null) sections.receipt!,
+      products,
+      payment,
+    ];
     final secondary = [delivery, supplier];
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -385,6 +708,7 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
               mobileOrder: [
                 tracking,
                 if (compact) _DetailTile(child: history),
+                if (sections.receipt != null) sections.receipt!,
                 products,
                 delivery,
                 payment,
@@ -424,7 +748,7 @@ class _OrderDocuments extends StatelessWidget {
         children: [
           if (invoice != null)
             TextButton.icon(
-              onPressed: () => showOrderInvoicePreview(context, invoice!),
+              onPressed: () => showOrderFacturaB2bPreview(context, invoice!),
               icon: LucideIcon(
                 LucideGlyph.fileText,
                 size: 18,
@@ -463,7 +787,7 @@ class _ProviderSelector extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(
           padding: const EdgeInsets.only(left: 2, bottom: 10),
-          child: Text('Proveedores de tu compra',
+          child: Text('Almacenes de tu compra',
               style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -573,37 +897,11 @@ class _SupplierContact extends StatelessWidget {
   final ProfileModel? viewerProfile;
   final VoidCallback? onMessage;
 
-  Future<void> _launch(BuildContext context, Uri uri, String error) async {
-    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error)));
-    }
-  }
-
-  Widget _contactActions(String address, Uri? map) => OrderContactActions(
-        businessName: request.displaySupplierName,
-        rif: request.ownerRif,
-        phone: request.ownerPhone,
-        fiscalAddress: address,
-        mapsUri: map,
-      );
-
-  Widget _compactContact(BuildContext context, String address, Uri? map) {
+  Widget _compactContact(BuildContext context) {
     final colors = OrderListColors.of(context);
     final name = request.displaySupplierName;
-    final rif = request.ownerRif?.trim() ?? '';
-    final phone = request.ownerPhone?.trim() ?? '';
     final profile = viewerProfile;
     final meta = TextStyle(fontSize: 12, color: colors.secondary);
-    Widget detail(IconData icon, Widget value) => Column(children: [
-          Divider(height: 12, color: colors.border),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            MaterialLucideIcon(icon, size: 17, color: colors.ink),
-            const SizedBox(width: 9),
-            Expanded(child: value),
-          ]),
-        ]);
     return _DetailInset(
         child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -611,55 +909,32 @@ class _SupplierContact extends StatelessWidget {
         Row(children: [
           ClipOval(
               child: ImporterCatalogLogo(
-                  storagePath: request.ownerLogoStoragePath, size: 54)),
+                  storagePath: null, size: 54)),
           const SizedBox(width: 10),
           Expanded(
               child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(name.isEmpty ? 'Proveedor' : name,
+              Text(name.isEmpty ? 'Almacén' : name,
                   style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w800,
                       color: colors.ink)),
-              if (name.isNotEmpty) Text('Proveedor', style: meta),
+              Text('Almacén', style: meta),
             ],
           )),
         ]),
-        if (rif.isNotEmpty)
-          detail(Icons.badge_outlined, Text('RIF · $rif', style: meta)),
-        if (phone.isNotEmpty)
-          detail(Icons.phone_outlined, SelectableText(phone, style: meta)),
-        if (address.isNotEmpty)
-          detail(
-              Icons.location_on_outlined,
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Dirección fiscal',
-                      style: meta.copyWith(fontWeight: FontWeight.w700)),
-                  Text(address, style: meta),
-                ],
-              )),
-        if (onMessage != null || map != null) ...[
+        if (onMessage != null) ...[
           const SizedBox(height: 7),
-          Wrap(spacing: 7, runSpacing: 4, children: [
-            if (onMessage != null)
-              OutlinedButton.icon(
-                onPressed: onMessage,
-                icon: const LucideIcon(LucideGlyph.messageCircle, size: 17),
-                label: const Text('Mensaje'),
-              ),
-            if (map != null)
-              TextButton.icon(
-                onPressed: () =>
-                    _launch(context, map, 'No se pudo abrir la ubicación.'),
-                icon: const MaterialLucideIcon(Icons.location_on_outlined, size: 16),
-                label: const Text('Ver ubicación'),
-              ),
-          ]),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: onMessage,
+              icon: const LucideIcon(LucideGlyph.messageCircle, size: 17),
+              label: const Text('Mensaje'),
+            ),
+          ),
         ],
-        _contactActions(address, map),
         if (profile != null && request.ownerId.trim().isNotEmpty) ...[
           Divider(height: 10, color: colors.border),
           Center(
@@ -682,69 +957,28 @@ class _SupplierContact extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = OrderListColors.of(context);
-    final address = [
-      request.ownerDireccion,
-      request.ownerCiudad,
-      request.ownerEstado
-    ]
-        .whereType<String>()
-        .map((v) => v.trim())
-        .where((v) => v.isNotEmpty)
-        .join(', ');
-    final map = orderContactMapsUri(request.ownerFiscalMapsUrl);
-    if (compact) return _compactContact(context, address, map);
+    if (compact) return _compactContact(context);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(
-          request.displaySupplierName.isNotEmpty == true
+          request.displaySupplierName.isNotEmpty
               ? request.displaySupplierName.trim()
-              : 'Proveedor',
+              : 'Almacén',
           style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
               height: 1.4,
               color: colors.ink)),
-      if (request.ownerRif?.trim().isNotEmpty == true) ...[
-        const SizedBox(height: 5),
-        Text('RIF ${request.ownerRif}',
-            style: TextStyle(fontSize: 12, color: colors.secondary)),
-      ],
-      if (request.ownerPhone?.trim().isNotEmpty == true) ...[
-        const SizedBox(height: 12),
-        Row(children: [
-          MaterialLucideIcon(Icons.phone_outlined, size: 16, color: colors.accent),
-          const SizedBox(width: 8),
-          Expanded(
-              child: SelectableText(request.ownerPhone!,
-                  style: TextStyle(fontSize: 13, color: colors.ink)))
-        ]),
-      ],
-      if (address.isNotEmpty) ...[
-        const SizedBox(height: 12),
-        Text('Dirección fiscal',
-            style: TextStyle(fontSize: 12, color: colors.secondary)),
-        const SizedBox(height: 4),
-        Text(address,
-            style: TextStyle(fontSize: 13, height: 1.5, color: colors.ink)),
-      ],
-      if (map != null) ...[
-        const SizedBox(height: 8),
+      if (onMessage != null) ...[
+        const SizedBox(height: 10),
         Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-                onPressed: () async {
-                  final ok = await launchUrl(map,
-                      mode: LaunchMode.externalApplication);
-                  if (!ok && context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                        content: Text('No se pudo abrir la ubicación.')));
-                  }
-                },
-                icon: const MaterialLucideIcon(Icons.map_outlined, size: 18),
-                label: const Text('Ver ubicación'),
-                style: TextButton.styleFrom(
-                    foregroundColor: colors.accent, padding: EdgeInsets.zero))),
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            onPressed: onMessage,
+            icon: const LucideIcon(LucideGlyph.messageCircle, size: 17),
+            label: const Text('Mensaje'),
+          ),
+        ),
       ],
-      _contactActions(address, map),
     ]);
   }
 }

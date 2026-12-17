@@ -21,7 +21,6 @@ import 'package:motolink_pro_app/core/widgets/motolink_pro_logo.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/features/kyc/profile_kyc_documents_section.dart';
 import 'package:motolink_pro_app/features/payments/importer_accepted_pago_metodos_section.dart';
-import 'package:motolink_pro_app/features/commissions/importer_commission_settlements_section.dart';
 import 'package:motolink_pro_app/features/kyc/authorization_status_section.dart';
 import 'package:motolink_pro_app/core/widgets/media_pick_action_chips.dart';
 import 'profile_section_helpers.dart';
@@ -1508,8 +1507,6 @@ class _ProfileB2BFormState extends State<ProfileB2BForm> {
               onSaved: widget.onRelatedDataChanged,
             ),
             if (!_isOnboarding) ...[
-              const SizedBox(height: 12),
-              const ImporterCommissionSettlementsSection(),
               const SizedBox(height: 8),
               _reputationTabHint(context),
               if (widget.afterReputation != null) ...[

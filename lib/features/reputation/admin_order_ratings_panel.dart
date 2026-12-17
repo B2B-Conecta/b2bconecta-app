@@ -805,7 +805,7 @@ class _AdminOrderRatingsPanelState extends State<AdminOrderRatingsPanel> {
                 : const B2bDataTableHeader(
                     cells: [
                       B2bDataTableHeaderCell(
-                        label: 'Comprador / Taller',
+                        label: 'Autor',
                         flex: 3,
                       ),
                       B2bDataTableHeaderCell(label: 'Calificación', flex: 3),
@@ -1123,18 +1123,14 @@ class _RatingTableRow extends StatelessWidget {
   final ValueChanged<String> onAction;
   final bool forceCompact;
 
-  String get _storeName {
-    // Comprador / taller: tienda minorista (aliado).
-    return row.aliadoName.trim().isEmpty ? 'Sin nombre' : row.aliadoName.trim();
-  }
+  String get _authorName => row.authorName;
 
   String get _subtitle {
-    final direction = row.raterRole == 'aliado'
-        ? 'Valora a ${row.importadorName}'
-        : 'Valorado por ${row.importadorName}';
-    final at = row.submittedAt;
-    if (at == null) return direction;
-    return '$direction · ${formatEsShortDateTime(at)}';
+    final parts = <String>[
+      'Negocio valorado: ${row.rateeBusinessName}',
+      if (row.submittedAt != null) formatEsShortDateTime(row.submittedAt!),
+    ];
+    return parts.join(' · ');
   }
 
   String get _productLabel {
@@ -1176,7 +1172,7 @@ class _RatingTableRow extends StatelessWidget {
               radius: 18,
               backgroundColor: theme.brandContainer,
               child: Text(
-                _initials(_storeName),
+                _initials(_authorName),
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
@@ -1190,7 +1186,15 @@ class _RatingTableRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _storeName,
+                    'Autor',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: theme.textSecondary,
+                    ),
+                  ),
+                  Text(
+                    _authorName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -1347,9 +1351,34 @@ class _RatingDetailBody extends StatelessWidget {
             color: theme.brand,
           ),
         ),
+        const SizedBox(height: 10),
+        Text(
+          'Autor',
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            color: theme.textSecondary,
+          ),
+        ),
+        Text(
+          row.authorName,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: theme.textPrimary,
+          ),
+        ),
         const SizedBox(height: 8),
         Text(
-          '${row.aliadoName} ↔ ${row.importadorName}',
+          'Negocio valorado',
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            color: theme.textSecondary,
+          ),
+        ),
+        Text(
+          row.rateeBusinessName,
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
@@ -1357,7 +1386,7 @@ class _RatingDetailBody extends StatelessWidget {
           ),
         ),
         if (row.submittedAt != null) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
             formatEsShortDateTime(row.submittedAt!),
             style: TextStyle(fontSize: 11, color: theme.textSecondary),

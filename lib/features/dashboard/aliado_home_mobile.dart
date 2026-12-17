@@ -2,6 +2,32 @@ part of 'aliado_home_dashboard.dart';
 
 const _homeNavy = Color(0xFF08234C);
 
+/// Icono fijo de almacén para el minorista (nunca logo comercial del proveedor).
+class _WarehouseMark extends StatelessWidget {
+  const _WarehouseMark({required this.size});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    return SizedBox.square(
+      dimension: size,
+      child: ClipOval(
+        child: ColoredBox(
+          color: theme.surfaceCard,
+          child: Center(
+            child: LucideIcon(
+              LucideGlyph.warehouse,
+              size: size * .52,
+              color: theme.brand,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _HomeLogo extends StatefulWidget {
   const _HomeLogo({required this.path, required this.size});
   final String? path;
@@ -357,11 +383,44 @@ class _HomePromotionCarouselState extends State<_HomePromotionCarousel> {
   final _ratios = <String, double>{};
   ImageStream? _activeImage;
   ImageStreamListener? _activeListener;
+  Timer? _autoplay;
   int _index = 0;
 
   String get _activeUrl =>
       widget.campaigns[_index.clamp(0, widget.campaigns.length - 1)]
           .imageUrlForWidth(400);
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleAutoplay();
+  }
+
+  void _scheduleAutoplay() {
+    _autoplay?.cancel();
+    _autoplay = widget.campaigns.length < 2
+        ? null
+        : Timer.periodic(const Duration(seconds: 5), (_) {
+            if (!_page.hasClients ||
+                _page.position.isScrollingNotifier.value ||
+                !TickerMode.of(context) ||
+                ModalRoute.of(context)?.isCurrent == false ||
+                MediaQuery.disableAnimationsOf(context)) {
+              return;
+            }
+            _goToPage((_index + 1) % widget.campaigns.length);
+          });
+  }
+
+  void _goToPage(int index) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _page.jumpToPage(index);
+    } else {
+      unawaited(_page.animateToPage(index,
+          duration: const Duration(milliseconds: 480),
+          curve: Curves.easeInOutCubic));
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -372,6 +431,9 @@ class _HomePromotionCarouselState extends State<_HomePromotionCarousel> {
   @override
   void didUpdateWidget(covariant _HomePromotionCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.campaigns.length != widget.campaigns.length) {
+      _scheduleAutoplay();
+    }
     _index = _index.clamp(0, widget.campaigns.length - 1);
     _measureActiveImage();
   }
@@ -404,6 +466,7 @@ class _HomePromotionCarouselState extends State<_HomePromotionCarousel> {
 
   @override
   void dispose() {
+    _autoplay?.cancel();
     _stopMeasuring();
     _page.dispose();
     super.dispose();
@@ -454,13 +517,8 @@ class _HomePromotionCarouselState extends State<_HomePromotionCarousel> {
                 selected: index == _index.clamp(0, count - 1),
                 child: InkWell(
                   onTap: () {
-                    if (MediaQuery.disableAnimationsOf(context)) {
-                      _page.jumpToPage(index);
-                    } else {
-                      _page.animateToPage(index,
-                          duration: const Duration(milliseconds: 240),
-                          curve: Curves.easeOutCubic);
-                    }
+                    _scheduleAutoplay();
+                    _goToPage(index);
                   },
                   borderRadius: BorderRadius.circular(12),
                   child: Tooltip(
@@ -870,22 +928,24 @@ extension on _AliadoHomeDashboardState {
       }
     }
     final campaigns = data.promotions
-        .where((promo) => promo.isBanner && promo.hasDisplayCreative)
+        .where((promo) =>
+            promo.isBanner &&
+            promo.isActive &&
+            promo.isScheduleLive &&
+            promo.hasDisplayCreative)
         .toList();
-    final popups = _activeHomePopups(data);
+    final promotions = _activeHomePromotions(data);
+    final promotionAction = promotions.isEmpty ? null : promotions;
     return [
       if (campaigns.isEmpty && categories.isEmpty)
-        _block(_homeHeading('Inicio', showGuide: true), top: 8),
+        _block(
+          _homeHeading('Inicio', showGuide: true, promotions: promotionAction),
+          top: 8,
+        ),
       if (campaigns.isNotEmpty) ...[
         _block(
           _homeHeading('Para tu negocio',
-              showGuide: true,
-              action: campaigns.length > 1 ? 'Ver todas' : null,
-              onAction: () => showAliadoActivePromotionsSheet(
-                    context: context,
-                    campaigns: campaigns,
-                    onPromoCampaignSelected: _openHomeCampaign,
-                  )),
+              showGuide: true, promotions: promotionAction),
           top: 10,
         ),
         _block(
@@ -896,31 +956,6 @@ extension on _AliadoHomeDashboardState {
             top: 0,
             fullWidth: campaigns.length > 1),
       ],
-      if (popups.isNotEmpty)
-        _block(
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              onPressed: () => _openPopupLibrary(data),
-              icon: const LucideIcon(LucideGlyph.megaphone, size: 17),
-              label: Text('Ver pop-ups (${popups.length})'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: B2BThemeExtension.of(context).brand,
-                side: BorderSide(
-                  color: B2BThemeExtension.of(context).brand.withOpacity(0.3),
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 9,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-          ),
-          top: campaigns.isEmpty ? 10 : 4,
-        ),
       if (categories.isNotEmpty)
         _block(
           top: campaigns.length > 1 ? 4 : 18,
@@ -930,6 +965,7 @@ extension on _AliadoHomeDashboardState {
               _homeHeading(
                 'Categorías',
                 showGuide: campaigns.isEmpty,
+                promotions: campaigns.isEmpty ? promotionAction : null,
                 action: 'Ver todas',
                 showActionAngle: true,
                 onAction: () => _categories(
@@ -1055,8 +1091,8 @@ extension on _AliadoHomeDashboardState {
         _block(_homePanel(
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _homeHeading(
-            'Tus proveedores',
-            action: 'Ver tiendas',
+            'Tus Almacenes',
+            action: 'Ver almacenes',
             showActionAngle: true,
             onAction: () => _supplierPicker(data.suppliers, consult: false),
           ),
@@ -1072,7 +1108,7 @@ extension on _AliadoHomeDashboardState {
         _block(_homeStrip(
             icon: LucideGlyph.messageCircle,
             title: '¿No encuentras un repuesto?',
-            subtitle: 'Consulta con un proveedor',
+            subtitle: 'Consulta con B2B Conecta',
             action: 'Consultar',
             onTap: () => _supplierPicker(data.suppliers, consult: true))),
       ],
@@ -1096,6 +1132,7 @@ extension on _AliadoHomeDashboardState {
   }
 
   void _openHomeCampaign(PromoCampaignModel campaign) {
+    _markHomePromotionSeen(campaign, widget.profile.id);
     if (campaign.opensExternalUrl) {
       launchPromoCampaignExternalUrl(context, campaign);
     } else if (campaign.filtersImporter ||
@@ -1110,54 +1147,132 @@ extension on _AliadoHomeDashboardState {
     }
   }
 
+  Future<void> _openHomePromotions(List<PromoCampaignModel> promotions) async {
+    if (_promoPopupOpen) return;
+    final profileId = widget.profile.id;
+    _promoPopupOpen = true;
+    try {
+      await showAliadoActivePromotionsSheet(
+        context: context,
+        campaigns: promotions,
+        seenCampaignIds: {
+          for (final campaign in promotions)
+            if (_homePromotionWasSeen(campaign)) campaign.id,
+        },
+        onCampaignViewed: (campaign) =>
+            _markHomePromotionSeen(campaign, profileId),
+        onPromoCampaignSelected: _openHomeCampaign,
+      );
+    } finally {
+      _promoPopupOpen = false;
+    }
+  }
+
+  Widget _homePromotionsButton(List<PromoCampaignModel> promotions) {
+    final theme = B2BThemeExtension.of(context);
+    final unread = promotions.where((p) => !_homePromotionWasSeen(p)).length;
+    final description = switch (unread) {
+      0 => 'Promociones',
+      1 => 'Promociones, 1 nueva',
+      _ => 'Promociones, $unread nuevas',
+    };
+    return Tooltip(
+      message: description,
+      child: OutlinedButton(
+        onPressed: () => _openHomePromotions(promotions),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: theme.brand,
+          side: BorderSide(color: theme.borderSubtle),
+          minimumSize: const Size(44, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          LucideIcon(LucideGlyph.megaphone, size: 17, color: theme.brand),
+          const SizedBox(width: 6),
+          const Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('Promociones', style: TextStyle(fontSize: 13)),
+            ),
+          ),
+          if (unread > 0) ...[
+            const SizedBox(width: 6),
+            ExcludeSemantics(
+              child: Badge(label: Text('$unread')),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+
   Widget _homeHeading(String title,
           {String? subtitle,
           String? action,
           bool showGuide = false,
+          List<PromoCampaignModel>? promotions,
           bool showActionAngle = false,
           VoidCallback? onAction}) =>
       Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: Row(children: [
-            Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Text(title,
-                      style: const TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -.45,
-                          height: 1.15)),
-                  if (subtitle != null)
-                    Text(subtitle,
-                        style: TextStyle(color: AppColors.textSecondary)),
-                ])),
-            if (showGuide)
-              IconButton(
-                tooltip: 'Guía de compra',
-                onPressed: () => showRetailerInduction(
-                  context,
-                  profileId: widget.profile.id,
-                ),
-                icon: LucideIcon(
-                  LucideGlyph.sparkles,
-                  size: 18,
-                  color: B2BThemeExtension.of(context).brand,
-                ),
-              ),
-            if (action != null)
-              TextButton(
-                  onPressed: onAction,
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(action,
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                    if (showActionAngle) ...[
-                      const SizedBox(width: 4),
-                      const _HomeAngle(size: 16),
-                    ],
-                  ])),
-          ]));
+          child: LayoutBuilder(
+              builder: (context, constraints) => Row(children: [
+                    Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          Text(title,
+                              style: const TextStyle(
+                                  fontSize: 21,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -.45,
+                                  height: 1.15)),
+                          if (subtitle != null)
+                            Text(subtitle,
+                                style:
+                                    TextStyle(color: AppColors.textSecondary)),
+                        ])),
+                    if (showGuide)
+                      IconButton(
+                        tooltip: 'Guía de compra',
+                        onPressed: () => showRetailerInduction(
+                          context,
+                          profileId: widget.profile.id,
+                        ),
+                        icon: LucideIcon(
+                          LucideGlyph.sparkles,
+                          size: 18,
+                          color: B2BThemeExtension.of(context).brand,
+                        ),
+                      ),
+                    if (promotions != null)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: constraints.maxWidth * .56,
+                        ),
+                        child: _homePromotionsButton(promotions),
+                      ),
+                    if (action != null)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                            maxWidth: constraints.maxWidth * .42),
+                        child: TextButton(
+                            onPressed: onAction,
+                            child:
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                              Flexible(
+                                child: Text(action,
+                                    textAlign: TextAlign.end,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700)),
+                              ),
+                              if (showActionAngle) ...[
+                                const SizedBox(width: 4),
+                                const _HomeAngle(size: 16),
+                              ],
+                            ])),
+                      ),
+                  ])));
 
   Widget _homePanel(Widget child) => DecoratedBox(
         decoration: BoxDecoration(
@@ -1258,7 +1373,7 @@ extension on _AliadoHomeDashboardState {
                     color: AppColors.card, shape: BoxShape.circle),
                 child: ExcludeSemantics(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  _HomeLogo(path: supplier.logoStoragePath, size: 40),
+                  const _WarehouseMark(size: 40),
                   Text(supplier.displayName,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -1383,8 +1498,8 @@ extension on _AliadoHomeDashboardState {
               overflow: TextOverflow.ellipsis,
               style:
                   const TextStyle(fontWeight: FontWeight.w800, height: 1.15)),
-          if (part.ownerBusinessName?.isNotEmpty == true)
-            Text(part.ownerBusinessName!,
+          if (part.displaySupplierName.isNotEmpty)
+            Text(part.displaySupplierName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),

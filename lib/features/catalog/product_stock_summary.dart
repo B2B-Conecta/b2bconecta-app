@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'part_model.dart';
+import 'product_stock_rules.dart';
 
 /// The same stock meaning and contrast in a catalog card and a product detail.
 class ProductStockSummary extends StatelessWidget {
@@ -16,25 +18,30 @@ class ProductStockSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final theme = B2BThemeExtension.of(context);
     final enough =
         part.isActive && part.stockForSale >= part.minOrderQtyEffective;
+    final low =
+        part.isActive && ProductStockRules.isLowStock(part.stockForSale);
     final short = part.isActive && part.stockForSale > 0 && !enough;
-    final color = enough
-        ? dark
-            ? Color.lerp(AppColors.successGreen, AppColors.white, .55)!
-            : AppColors.successGreen
-        : short
-            ? dark
-                ? AppColors.warningAmberOnDark
-                : AppColors.warningAmber
-            : AppColors.textSecondary;
+    final color = !part.isActive || part.isOutOfStock
+        ? theme.textSecondary
+        : low || short
+            ? theme.warningFg
+            : enough
+                ? dark
+                    ? Color.lerp(AppColors.successGreen, AppColors.white, .55)!
+                    : theme.successFg
+                : theme.textSecondary;
     final label = !part.isActive
         ? 'Producto pausado'
-        : part.stockForSale == 0
-            ? 'Sin stock'
-            : short
-                ? '${part.stockForSale} disponibles'
-                : '${part.stockForSale} en stock';
+        : part.isOutOfStock
+            ? 'Stock agotado'
+            : low
+                ? 'Bajo stock · ${part.stockForSale}'
+                : short
+                    ? '${part.stockForSale} disponibles'
+                    : '${part.stockForSale} en stock';
     final showMin = part.hasSupplierMinOrderQty;
     final stock = Text(label,
         maxLines: 1,
@@ -54,10 +61,10 @@ class ProductStockSummary extends StatelessWidget {
             fontSize: inline ? 14.5 : 12,
             height: inline ? 1.3 : 1.2,
             fontWeight: FontWeight.w600,
-            color: short ? color : minimumColor ?? const Color(0xFF0A1F44)));
-    final stockGlyph = short
+            color: short || low ? color : minimumColor ?? theme.textPrimary));
+    final stockGlyph = low || short
         ? LucideGlyph.package
-        : enough
+        : enough && !part.isOutOfStock
             ? LucideGlyph.circleCheck
             : LucideGlyph.package;
     if (inline) {
@@ -114,7 +121,7 @@ class ProductStockSummary extends StatelessWidget {
             fontSize: 11.5,
             height: 1.2,
             fontWeight: FontWeight.w600,
-            color: short ? color : minimumColor ?? const Color(0xFF0A1F44)));
+            color: short || low ? color : minimumColor ?? theme.textPrimary));
     final card = Align(
       alignment: Alignment.centerLeft,
       child: FittedBox(

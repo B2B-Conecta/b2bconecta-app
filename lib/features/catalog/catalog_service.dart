@@ -5,6 +5,7 @@ import 'package:motolink_pro_app/core/data/jwt_clock_skew.dart';
 import 'package:motolink_pro_app/core/data/supabase_access.dart';
 import 'package:motolink_pro_app/features/catalog/aliado_catalog_categories.dart';
 import 'package:motolink_pro_app/features/catalog/catalog_filters.dart';
+import 'package:motolink_pro_app/features/catalog/catalog_seller_identity.dart';
 import 'package:motolink_pro_app/features/logistics/envio_politica.dart';
 import 'package:motolink_pro_app/features/catalog/part_model.dart';
 import 'package:motolink_pro_app/features/catalog/promo_campaign_model.dart';
@@ -32,7 +33,6 @@ class CatalogService {
             .eq('owner_id', ownerId)
             .eq('minimum_group_id', groupId)
             .eq('is_active', true)
-            .eq('stock_covers_min_order', true)
             .order('name')
             .order('id')
             .range(offset, offset + limit - 1);
@@ -46,7 +46,6 @@ class CatalogService {
         .from('products')
         .select('*, ${_catalogProfileSelect(CatalogFilters.empty)}')
         .eq('is_active', true)
-        .eq('stock_covers_min_order', true)
         .order('created_at', ascending: false)
         .order('id')
         .limit(40));
@@ -68,8 +67,7 @@ class CatalogService {
           .from('products')
           .select('*, ${_catalogProfileSelect(CatalogFilters.empty)}')
           .inFilter('id', ids)
-          .eq('is_active', true)
-          .eq('stock_covers_min_order', true);
+          .eq('is_active', true);
       final parts = {
         for (final row in rows)
           row['id'].toString(): _partFromCatalogRow(row),
@@ -83,7 +81,11 @@ class CatalogService {
     });
   }
 
-  static Future<List<ImporterOption>> fetchImporterOptions() async {
+  /// [maskCommercialIdentity]: cara minorista — `businessName` = Almacén [Estado],
+  /// sin ciudad/logo comerciales. Admin/ops dejan `false` (nombre real).
+  static Future<List<ImporterOption>> fetchImporterOptions({
+    bool maskCommercialIdentity = false,
+  }) async {
     return retryOnJwtIssuedAtFuture(() async {
       final response = await SupabaseAccess.client
           .from('profiles')
@@ -99,19 +101,25 @@ class CatalogService {
           .map((row) {
             final m = Map<String, dynamic>.from(row as Map);
             final id = m['id']?.toString() ?? '';
-            final name = m['business_name']?.toString().trim() ?? '';
+            final estado = m['estado']?.toString();
+            final rawName = m['business_name']?.toString().trim() ?? '';
             final publish = m['catalog_publish_as_platform'] == true ||
                 m['catalog_publish_as_platform']?.toString().toLowerCase() ==
                     'true';
+            final name = maskCommercialIdentity
+                ? CatalogSellerIdentity.warehouseLabel(estado: estado)
+                : rawName;
             return ImporterOption(
               id: id,
               businessName: name,
-              estado: m['estado']?.toString(),
-              ciudad: m['ciudad']?.toString(),
+              estado: estado,
+              ciudad: maskCommercialIdentity ? null : m['ciudad']?.toString(),
               catalogFeaturedUntil: m['catalog_featured_until'] != null
                   ? DateTime.tryParse(m['catalog_featured_until'].toString())
                   : null,
-              logoStoragePath: publish ? null : m['logo_storage_path']?.toString(),
+              logoStoragePath: maskCommercialIdentity || publish
+                  ? null
+                  : m['logo_storage_path']?.toString(),
               catalogPublishAsPlatform: publish,
             );
           })
@@ -287,7 +295,7 @@ class CatalogService {
     return '$embed(business_name, logo_storage_path, estado, ciudad, latitude, longitude, pago_solo_divisas, envio_tipo, monto_minimo_envio_gratis, envio_gratis_todos, envio_gratis_estados, transportistas_habilitados, $rep)';
   }
 
-  /// Evita filtrar `source_supplier_name` / origen interno al minorista en vitrina.
+  /// Evita filtrar origen interno y nombre comercial al minorista en vitrina.
   static Map<String, dynamic> _sanitizeCatalogProductRow(Map<String, dynamic> row) {
     final m = Map<String, dynamic>.from(row);
     m.remove('source_supplier_name');
@@ -300,11 +308,12 @@ class CatalogService {
     final profiles = m['profiles'];
     if (profiles is Map) {
       final p = Map<String, dynamic>.from(profiles);
-      if (p['catalog_publish_as_platform'] == true ||
-          p['catalog_publish_as_platform']?.toString().toLowerCase() == 'true') {
-        p['business_name'] = 'B2B Conecta';
-        p['logo_storage_path'] = null;
-      }
+      final estado = p['estado']?.toString();
+      p['business_name'] = CatalogSellerIdentity.warehouseLabel(estado: estado);
+      p['logo_storage_path'] = null;
+      p.remove('latitude');
+      p.remove('longitude');
+      p.remove('ciudad');
       m['profiles'] = p;
     }
     return m;
@@ -398,7 +407,7 @@ class CatalogService {
         .eq('is_active', true);
     final rows = response as List<dynamic>;
     final parts = rows
-        .map((row) => PartModel.fromJson(row as Map<String, dynamic>))
+        .map(_partFromCatalogRow)
         .where((part) =>
             part.id.isNotEmpty &&
             part.combinedMinimum?.id == seed.combinedMinimum?.id)
@@ -678,8 +687,7 @@ class CatalogService {
         final list = response as List<dynamic>;
         final parts = collapseProductVariants([
           for (final row in list)
-            if (row is Map)
-              PartModel.fromJson(Map<String, dynamic>.from(row)),
+            if (row is Map) _partFromCatalogRow(row),
         ]).where((part) => part.id.isNotEmpty && part.id != current.id);
         final ordered = orderPartsByIds(
           orderedIds: orderedIds,
@@ -873,7 +881,7 @@ class CatalogService {
     if (rows.isEmpty) return const [];
 
     final parts = collapseProductVariants([
-      for (final row in rows.values) PartModel.fromJson(row),
+      for (final row in rows.values) _partFromCatalogRow(row),
     ]);
     final discounts = await fetchActivePromoProductDiscounts();
     return applyPromoDiscountsToParts(parts, discounts);
@@ -1202,8 +1210,7 @@ class CatalogService {
     if (filters.onlyEnvioIncluido) {
       q = q.eq('$_ownerProfileFilter.envio_tipo', EnvioPolitica.incluido);
     }
-    // Catálogo B2B (aliados): ocultar sin inventario o por debajo del mínimo de pedido.
-    q = q.eq('stock_covers_min_order', true);
+    // Catálogo B2B: el stock bajo o en cero sigue publicado; la compra se bloquea aparte.
     return q;
   }
 
@@ -1230,8 +1237,8 @@ class CatalogService {
     });
   }
 
-  /// Productos activos con stock, para contar familias en la web.
-  /// Misma visibilidad que el listado: activos, stock > 0 y cubren el mínimo.
+  /// Productos publicados, para contar familias en la web.
+  /// Misma visibilidad que el listado: activos, incluido stock bajo o en cero.
   static Future<List<WebCatalogStockItem>> fetchWebCatalogStockIndex() {
     return retryOnJwtIssuedAtFuture(() async {
       const page = 400;
@@ -1241,8 +1248,6 @@ class CatalogService {
             .from('products')
             .select('id, name, description, sku, category')
             .eq('is_active', true)
-            .gt('stock', 0)
-            .eq('stock_covers_min_order', true)
             .order('id')
             .range(from, from + page - 1);
         final list = rows as List<dynamic>;
@@ -1308,7 +1313,7 @@ class CatalogService {
       params: <String, dynamic>{'p_id': id},
     );
     if (res is! Map) return null;
-    final part = PartModel.fromJson(Map<String, dynamic>.from(res));
+    final part = _partFromCatalogRow(res);
     if (!part.isActive || part.id.isEmpty) return null;
     return part;
   }
@@ -1335,17 +1340,17 @@ class CatalogService {
     if (raw is List) {
       for (final row in raw) {
         if (row is! Map) continue;
-        final part = PartModel.fromJson(Map<String, dynamic>.from(row));
+        final part = _partFromCatalogRow(row);
         if (part.isActive && part.id.isNotEmpty) products.add(part);
       }
     }
-    final name = map['business_name']?.toString().trim() ?? '';
-    final logo = map['logo_storage_path']?.toString().trim();
+    final estado = map['estado']?.toString();
+    final name = CatalogSellerIdentity.warehouseLabel(estado: estado);
     return (
-      name: name.isEmpty ? 'Proveedor' : name,
-      estado: map['estado']?.toString(),
-      ciudad: map['ciudad']?.toString(),
-      logoStoragePath: (logo == null || logo.isEmpty) ? null : logo,
+      name: name,
+      estado: estado,
+      ciudad: null,
+      logoStoragePath: null,
       products: products,
     );
   }
@@ -1363,7 +1368,7 @@ class CatalogService {
           .eq('id', id)
           .maybeSingle();
       if (row == null) return null;
-      final part = PartModel.fromJson(Map<String, dynamic>.from(row));
+      final part = _partFromCatalogRow(row);
       if (part.isActive) return part;
       final uid = SupabaseAccess.client.auth.currentUser?.id;
       if (uid != null && part.ownerId == uid) return part;
@@ -1422,22 +1427,21 @@ class CatalogService {
     return retryOnJwtIssuedAtFuture(() async {
       final embed = _catalogProfileSelect(CatalogFilters.empty);
       final profileFuture = fetchImporterStoreProfile(owner);
-      var query = SupabaseAccess.client
+      final query = SupabaseAccess.client
           .from('products')
           .select('*, $embed')
           .inFilter('id', ids)
           .eq('owner_id', owner)
           .eq('is_active', true);
-      if (!includeBelowIndividualMinimum) {
-        query = query.eq('stock_covers_min_order', true);
-      }
+      // includeBelowIndividualMinimum se conserva por compatibilidad de llamada.
+      // La vitrina muestra publicados aunque el stock no alcance el mínimo.
       final rowsFuture = query.then((rows) => rows);
       final profile = await profileFuture;
       final rows = await rowsFuture;
       if (profile == null) return const <PartModel>[];
       final byId = <String, PartModel>{};
       for (final row in rows) {
-        final part = PartModel.fromJson(Map<String, dynamic>.from(row));
+        final part = _partFromCatalogRow(row);
         if (!catalogPartBelongsToImporterStore(
           importerId: owner,
           ownerId: part.ownerId,

@@ -3,7 +3,6 @@ enum AdminSettingsTab {
   perfil,
   notificaciones,
   seguridad,
-  comisiones,
 }
 
 extension AdminSettingsTabX on AdminSettingsTab {
@@ -11,7 +10,6 @@ extension AdminSettingsTabX on AdminSettingsTab {
         AdminSettingsTab.perfil => 'Perfil',
         AdminSettingsTab.notificaciones => 'Notificaciones',
         AdminSettingsTab.seguridad => 'Seguridad',
-        AdminSettingsTab.comisiones => 'Comisiones',
       };
 
   int get index => AdminSettingsTab.values.indexOf(this);

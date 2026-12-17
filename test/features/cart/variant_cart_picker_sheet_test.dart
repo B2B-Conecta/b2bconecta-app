@@ -163,7 +163,7 @@ void main() {
     await _pumpSheet(tester, part: part, cart: cart);
 
     expect(find.textContaining('Stock insuficiente'), findsNothing);
-    expect(find.textContaining('Stock 2'), findsOneWidget);
+    expect(find.textContaining('Bajo stock · 2'), findsOneWidget);
 
     final plusButtons = find.byIcon(Icons.add);
     expect(plusButtons, findsNWidgets(2));

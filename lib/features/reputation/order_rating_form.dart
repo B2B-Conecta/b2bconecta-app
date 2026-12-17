@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import 'rating_questionnaire_model.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'rating_privacy_copy.dart';
 import 'rating_scale_labels.dart';
 import 'aliado_order_experience_display.dart';
 import 'rating_dimension_slider.dart';
@@ -254,6 +256,15 @@ class _OrderRatingFormState extends State<OrderRatingForm> {
             labelText: 'Comentario (opcional)',
             border: OutlineInputBorder(),
             isDense: true,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          RatingPrivacyCopy.commentIdentityNotice,
+          style: TextStyle(
+            fontSize: 11,
+            height: 1.35,
+            color: B2BThemeExtension.of(context).textSecondary,
           ),
         ),
         SizedBox(height: widget.emphasized ? 16 : 6),

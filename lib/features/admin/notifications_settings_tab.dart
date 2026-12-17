@@ -175,7 +175,7 @@ class _NotificationPreferencesTabState
                               title:
                                   'Resumen semanal de operaciones (Digest)',
                               subtitle:
-                                  'Envía cada lunes a tu correo el consolidado de ventas en USD, comisiones y talleres activos.',
+                                  'Envía cada lunes a tu correo el consolidado de ventas en USD y talleres activos.',
                               value: p.weeklyDigest,
                               onChanged: (v) =>
                                   setState(() => p.weeklyDigest = v),

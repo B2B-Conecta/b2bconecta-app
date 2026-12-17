@@ -139,9 +139,7 @@ class ImporterPriorityCard extends StatelessWidget {
         );
 
     final body = Column(
-      // En móvil las tarjetas se estiran a la misma altura: el Column debe
-      // ocupar todo el alto para que el Spacer no genere overflow de 1px.
-      mainAxisSize: mobileHome ? MainAxisSize.max : MainAxisSize.min,
+      mainAxisSize: mobileHome || compact ? MainAxisSize.max : MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(children: [
@@ -198,8 +196,8 @@ class ImporterPriorityCard extends StatelessWidget {
           ),
         ],
         if (action.cta != null) ...[
-          if (mobileHome) const Spacer(flex: 1),
-          SizedBox(height: mobileHome ? 6 : 6),
+          if (mobileHome || compact) const Spacer(),
+          const SizedBox(height: 6),
           DecoratedBox(
             decoration: BoxDecoration(
               color: primary ? theme.brand : null,

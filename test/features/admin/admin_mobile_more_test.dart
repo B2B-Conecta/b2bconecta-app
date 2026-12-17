@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/theme_controller.dart';
-import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_nav.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/layout/admin_glass_detail_dialog.dart';
@@ -17,7 +17,8 @@ import 'package:motolink_pro_app/core/widgets/chat_conversation_widgets.dart';
 import 'package:motolink_pro_app/core/layout/shell/shell_destination.dart';
 import 'package:motolink_pro_app/core/layout/shell/shell_nav_badge.dart';
 import 'package:motolink_pro_app/features/admin/admin_settings_hub.dart';
-import 'package:motolink_pro_app/features/commissions/admin_commission_settlements_panel.dart';
+import 'package:motolink_pro_app/features/admin/admin_mobile_profile.dart';
+import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/reputation/admin_order_ratings_panel.dart';
 import 'package:motolink_pro_app/features/support/admin_support_tickets_panel.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,6 +26,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  late List<Map<String, Object>> supportTickets;
+  setUp(() {
+    supportTickets = [
+      _ticket('t1', 'Consulta de factura', 'abierto'),
+      _ticket('t2', 'Actualizar datos', 'en_revision'),
+      _ticket('t3', 'Pago verificado', 'cerrado'),
+      for (var index = 0; index < 8; index++)
+        _ticket('extra-$index', 'Reclamo de prueba $index', 'abierto'),
+    ];
+  });
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
@@ -51,13 +62,7 @@ void main() {
               _review('r1', 'D9B21ABA-1111', 'Taller Uno', 5),
               _review('r2', 'FA6B6E4C-2222', 'Taller Dos', 4),
             ],
-          'support_tickets' => [
-              _ticket('t1', 'Consulta de factura', 'abierto'),
-              _ticket('t2', 'Actualizar datos', 'en_revision'),
-              _ticket('t3', 'Pago verificado', 'cerrado'),
-              for (var index = 0; index < 8; index++)
-                _ticket('extra-$index', 'Reclamo de prueba $index', 'abierto'),
-            ],
+          'support_tickets' => supportTickets,
           _ => const [],
         };
         return http.Response(jsonEncode(payload), 200,
@@ -66,6 +71,86 @@ void main() {
     );
   });
   tearDownAll(() => Supabase.instance.dispose());
+
+  for (final width in [390.0, 1360.0]) {
+    testWidgets('Soporte elige el filtro al entrar a $width', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = Size(width, 900);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(MainShellTabController.unregister);
+      final mobile = width == 390;
+      supportTickets = supportTickets.take(3).toList();
+
+      final showingSupport = ValueNotifier(false);
+      addTearDown(showingSupport.dispose);
+      await tester.pumpWidget(MaterialApp(
+        theme: buildAppTheme(),
+        home: Scaffold(
+          body: ValueListenableBuilder<bool>(
+            valueListenable: showingSupport,
+            builder: (context, showing, _) => IndexedStack(
+              index: showing ? 1 : 0,
+              children: [
+                const SizedBox.shrink(),
+                AdminSupportTicketsPanel(
+                  isActive: showing,
+                  onMobileBack:
+                      mobile ? () => showingSupport.value = false : null,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ));
+      showingSupport.value = true;
+      await tester.pumpAndSettle();
+      expect(find.text('Consulta de factura'), findsOneWidget);
+      expect(find.text('Actualizar datos'), findsOneWidget);
+      expect(find.text('Pago verificado'), findsNothing);
+      expect(
+          find.text(mobile ? 'Por atender' : 'Por atender (2)'), findsOneWidget);
+
+      Future<void> selectFilter(String label) async {
+        final filter = mobile
+            ? find.descendant(
+                of: find.byWidgetPredicate((widget) => widget is AdminMobileChips),
+                matching: find.text(label),
+              )
+            : find.text(label);
+        await tester.ensureVisible(filter);
+        await tester.pumpAndSettle();
+        await tester.tap(filter.hitTestable());
+        await tester.pumpAndSettle();
+      }
+
+      await selectFilter('Todos');
+      expect(find.text('Pago verificado'), findsOneWidget);
+      supportTickets.removeAt(0);
+      if (mobile) {
+        unawaited(tester
+            .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+            .onRefresh());
+      } else {
+        await tester.tap(find.byTooltip('Actualizar').hitTestable());
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('Consulta de factura'), findsNothing);
+      expect(find.text('Actualizar datos'), findsOneWidget);
+      expect(find.text('Pago verificado'), findsOneWidget);
+
+      await selectFilter(mobile ? 'En revisión' : 'En revisión (1)');
+      expect(find.text('Pago verificado'), findsNothing);
+      showingSupport.value = false;
+      await tester.pumpAndSettle();
+      supportTickets.removeAt(0);
+      showingSupport.value = true;
+      await tester.pumpAndSettle();
+      expect(find.text('Pago verificado'), findsOneWidget);
+      expect(find.text('Actualizar datos'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final (width, scale) in [(390.0, 1.0), (320.0, 1.45)]) {
     testWidgets('Más navega a sus cuatro destinos y conserva filtros a $width',
@@ -100,6 +185,8 @@ void main() {
 
       await open('Soporte');
       expect(find.text('Consulta de factura'), findsOneWidget);
+      expect(find.text('Por atender'), findsOneWidget);
+      expect(find.text('Pago verificado'), findsNothing);
       await tester.tap(find.byTooltip('Más opciones de soporte').hitTestable());
       await tester.pumpAndSettle();
       expect(find.widgetWithText(MenuItemButton, 'Por atender').hitTestable(),
@@ -158,69 +245,7 @@ void main() {
       await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
 
-      await open('Comisiones');
-      expect(find.text('Pendiente de cobro'), findsOneWidget);
-      expect(find.text('REF 116.00'), findsNWidgets(2));
-      await tester.tap(find.byTooltip('Filtros de cortes').hitTestable());
-      await tester.pumpAndSettle();
-      final filters = find.byType(BottomSheet);
-      expect(tester.takeException(), isNull, reason: 'Al abrir filtros');
-      final supplier = find.byType(AdminGlassSelect<String?>).hitTestable();
-      await tester.tap(supplier);
-      await tester.pumpAndSettle();
-      final option =
-          find.widgetWithText(MenuItemButton, 'Importadora Valencia');
-      expect(tester.takeException(), isNull, reason: 'Al abrir mayoristas');
-      expect(option.hitTestable(), findsOneWidget);
-      await tester.tap(option.hitTestable());
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull, reason: 'Al elegir mayorista');
-      final applyFilters = find.text('Aplicar filtros');
-      final scroll = find.descendant(
-        of: filters,
-        matching: find.byWidgetPredicate((widget) =>
-            widget is Scrollable && widget.axisDirection == AxisDirection.down),
-      );
-      await tester.scrollUntilVisible(applyFilters.hitTestable(), 120,
-          scrollable: scroll);
-      expect(
-          tester.getBottomLeft(filters).dy -
-              tester.getBottomLeft(applyFilters).dy,
-          lessThan(60));
-      await tester.tap(applyFilters.hitTestable());
-      await tester.pumpAndSettle();
-      expect(filters, findsNothing);
-      expect(tester.takeException(), isNull, reason: 'Al aplicar filtros');
-      expect(find.text('Mayorista de prueba'), findsNothing);
-      final clearFilters = find.widgetWithText(TextButton, 'Quitar filtros');
-      expect(clearFilters, findsOneWidget);
-      await tester.ensureVisible(clearFilters);
-      await tester.pumpAndSettle();
-      await tester.tap(clearFilters.hitTestable());
-      await tester.pumpAndSettle();
-      final period = find.text('23/11 – 29/11');
-      await tester.ensureVisible(period);
-      await tester.pumpAndSettle();
-      await tester.tap(period.hitTestable());
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('16/11 – 22/11 · 2026'));
-      await tester.pumpAndSettle();
-      expect(find.text('REF 58.00'), findsNWidgets(2));
-      expect(find.text('Corte anterior'), findsOneWidget);
-      expect(find.text('Importadora Valencia'), findsNothing);
-      final incomeTab = find.text('Ingresos');
-      await tester.ensureVisible(incomeTab);
-      await tester.pumpAndSettle();
-      await tester.tap(incomeTab.hitTestable());
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull, reason: 'Al abrir Ingresos');
-      expect(find.text('Ingresos cobrados'), findsOneWidget);
-      await tester.tap(find.text('Configuración').hitTestable());
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull, reason: 'Al abrir Configuración');
-      expect(find.text('Configuración de comisiones'), findsOneWidget);
-      await tester.tap(find.byTooltip('Volver'));
-      await tester.pumpAndSettle();
+      expect(find.text('Comisiones'), findsNothing);
 
       await open('Valoraciones');
       expect(tester.takeException(), isNull, reason: 'Al abrir Valoraciones');
@@ -252,38 +277,97 @@ void main() {
       await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
 
-      await open('Mi cuenta y ajustes');
-      expect(find.text('Ajustes'), findsOneWidget);
-      final controller = ThemeController.instance;
-      addTearDown(() => controller.setMode(ThemeMode.light));
-      final darkToggle = find.byTooltip('Activar modo oscuro').hitTestable();
-      await tester.tap(darkToggle);
+      await open('Perfil');
+      expect(find.text('Perfil'), findsOneWidget);
+      expect(find.text('MotoLink Operaciones'), findsOneWidget);
+      expect(find.text('Cuenta activa'), findsOneWidget);
+      final messenger = tester.binding.defaultBinaryMessenger;
+      String? copied;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(() =>
+          messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      final copyRif = find.byTooltip('Copiar RIF');
+      await tester.ensureVisible(copyRif);
       await tester.pumpAndSettle();
-      expect(controller.mode, ThemeMode.dark);
-      expect(find.byType(PopupMenuItem<ThemeMode>), findsNothing);
+      await tester.tap(copyRif.hitTestable());
+      await tester.pumpAndSettle();
+      expect(copied, 'J-40512236-8');
+      expect(find.text('RIF copiado'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
 
-      final lightToggle = find.byTooltip('Activar modo claro').hitTestable();
-      expect(
-        find.descendant(
-          of: find.byTooltip('Activar modo claro'),
-          matching: find.byWidgetPredicate(
-            (widget) => widget is LucideIcon && widget.glyph == LucideGlyph.moon,
-          ),
-        ),
-        findsOneWidget,
-      );
-      await tester.tap(lightToggle);
+      await tester.ensureVisible(find.text('Ver todos'));
       await tester.pumpAndSettle();
-      expect(controller.mode, ThemeMode.light);
-      expect(darkToggle, findsOneWidget);
-      await tester.tap(find.text('Notificaciones').hitTestable());
+      await tester.tap(find.text('Ver todos').hitTestable());
       await tester.pumpAndSettle();
-      expect(find.text('Ajustes'), findsNothing);
+      expect(find.text('Datos completos'), findsOneWidget);
+      expect(find.text('Av. Principal, local 8'), findsOneWidget);
+      await tester.tap(find.byTooltip('Cerrar').hitTestable());
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Editar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Editar').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Editar perfil'), findsOneWidget);
+      expect(find.text('Cambiar foto'), findsOneWidget);
+      expect(find.text('Restaurar iniciales'), findsOneWidget);
+      final email = find.widgetWithText(TextField, 'Correo electrónico');
+      expect(tester.widget<TextField>(email).readOnly, isTrue);
       await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
-      expect(find.text('Ajustes'), findsOneWidget);
+      final controller = ThemeController.instance;
+      addTearDown(() => controller.setMode(ThemeMode.light));
+      expect(find.byTooltip('Activar modo oscuro').hitTestable(), findsNothing);
+      expect(find.byTooltip('Activar modo claro').hitTestable(), findsNothing);
+      final appearance = find.text('Apariencia');
+      await tester.ensureVisible(appearance);
+      await tester.pumpAndSettle();
+      await tester.tap(appearance.hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Oscuro').hitTestable());
+      await tester.pumpAndSettle();
+      expect(controller.mode, ThemeMode.dark);
+      await tester.tap(appearance.hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Claro').hitTestable());
+      await tester.pumpAndSettle();
+      expect(controller.mode, ThemeMode.light);
+      await tester.ensureVisible(find.text('Notificaciones'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Notificaciones').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Perfil'), findsNothing);
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+      expect(find.text('Perfil'), findsOneWidget);
 
-      await open('Cerrar sesión');
+      await tester.ensureVisible(find.text('Seguridad'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Seguridad').hitTestable());
+      await tester.pumpAndSettle();
+      expect(find.text('Cambiar contraseña'), findsOneWidget);
+      expect(find.text('Dispositivos y sesiones activas'), findsOneWidget);
+      await tester.tap(find.byTooltip('Volver'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Comisiones'), findsNothing);
+
+      final profileSignOut = find.ancestor(
+        of: find.text('Cerrar sesión'),
+        matching: find.byWidgetPredicate((widget) => widget is TextButton),
+      );
+      await tester.ensureVisible(profileSignOut);
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(profileSignOut).dx,
+          closeTo(tester.getCenter(find.byType(AdminMobileProfile)).dx, 1));
+      await tester.tap(profileSignOut);
+      await tester.pumpAndSettle();
       final dialog = find.byType(AlertDialog);
       expect(dialog, findsOneWidget);
       expect(find.text('¿Seguro que deseas salir de este dispositivo?'),
@@ -293,7 +377,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(dialog, findsNothing);
       expect(signOutCalls, 0);
-      expect(find.text('Ajustes'), findsOneWidget);
+      expect(find.text('Perfil'), findsOneWidget);
 
       await open('Cerrar sesión');
       final confirm = find.widgetWithText(FilledButton, 'Cerrar sesión');
@@ -368,14 +452,25 @@ class _PreviewShellState extends State<_PreviewShell> {
     return Scaffold(
       extendBody: true,
       body: _settings
-          ? AdminSettingsHub(onMobileBack: _back)
+          ? AdminSettingsHub(
+              onMobileBack: _back,
+              onSignOut: widget.onSignOut,
+              accountProfile: const ProfileModel(
+                id: 'admin-profile',
+                role: 'administrador',
+                businessName: 'MotoLink Operaciones',
+                accountAccessStatus: 'active',
+                rif: 'J-40512236-8',
+                phone: '0412 555 0182',
+                estado: 'Miranda',
+                ciudad: 'Caracas',
+                direccion: 'Av. Principal, local 8',
+                email: 'admin@ejemplo.test',
+              ),
+            )
           : switch (_page) {
               3 => AdminOrderRatingsPanel(mobile: true, onMobileBack: _back),
-              4 => frame(
-                  'Comisiones',
-                  const AdminCommissionSettlementsPanel(
-                      viewerRole: 'administrador', mobile: true)),
-              6 => AdminSupportTicketsPanel(onMobileBack: _back),
+              5 => AdminSupportTicketsPanel(onMobileBack: _back),
               _ => const SizedBox.shrink(),
             },
       bottomNavigationBar: AdminMobileNav(
@@ -387,7 +482,6 @@ class _PreviewShellState extends State<_PreviewShell> {
             'Pedidos',
             'Reportes',
             'Valoraciones',
-            'Comisiones',
             'Usuarios',
             'Soporte'
           ])

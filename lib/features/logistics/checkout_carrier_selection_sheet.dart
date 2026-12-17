@@ -127,7 +127,7 @@ class _CheckoutCarrierSelectionSheetState
     if (!_canConfirm) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Seleccione un transportista para cada importador.'),
+          content: Text('Seleccione un transportista para cada almacén.'),
         ),
       );
       return;
@@ -166,7 +166,7 @@ class _CheckoutCarrierSelectionSheetState
             ],
           ),
           Text(
-            'Elija la empresa de transporte de cada importador. '
+            'Elija la empresa de transporte de cada almacén. '
             'Compare el tiempo de llegada, la distancia y los métodos de pago.',
             style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
           ),
@@ -265,7 +265,7 @@ class _ImporterCarrierPicker extends StatelessWidget {
             const SizedBox(height: 8),
             if (carriers.isEmpty)
               Text(
-                'Este importador no tiene transportistas configurados para su destino.',
+                'Este almacén no tiene transportistas configurados para su destino.',
                 style: TextStyle(color: Colors.red.shade700, fontSize: 13),
               )
             else

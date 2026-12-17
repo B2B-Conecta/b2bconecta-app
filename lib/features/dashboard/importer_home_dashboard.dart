@@ -7,6 +7,7 @@ import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/layout/equal_height_card_row.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_header_metrics.dart';
@@ -27,8 +28,6 @@ import 'package:motolink_pro_app/features/inventory/importer_sales_explore.dart'
 import 'package:motolink_pro_app/features/inventory/importer_sales_product_sheet.dart';
 import 'package:motolink_pro_app/features/inventory/inventory_service.dart';
 import 'package:motolink_pro_app/features/cart/min_order_currency.dart';
-import 'package:motolink_pro_app/features/logistics/envio_politica.dart';
-import 'package:motolink_pro_app/features/logistics/importer_carriers_screen.dart';
 import 'package:motolink_pro_app/features/profile/importer_commercial_settings.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 
@@ -68,8 +67,6 @@ class ImporterHomeDashboard extends StatefulWidget {
 class _ImporterHomeDashboardState extends State<ImporterHomeDashboard> {
   late Future<InventoryMetrics> _metrics;
   late Future<int?> _orders;
-  late Future<int?> _commissions;
-  late Future<double?> _commissionUsd;
   late Future<ImporterSalesSnapshot> _sales;
   Future<ImporterSalesTrend?>? _salesTrend;
   Future<Map<String, String>>? _salesPhotos;
@@ -86,8 +83,6 @@ class _ImporterHomeDashboardState extends State<ImporterHomeDashboard> {
   void _load() {
     _metrics = SupabaseService.fetchMyInventoryMetrics();
     _orders = SupabaseService.countMyNewOrders();
-    _commissions = SupabaseService.countMyPendingCommissionInvoices();
-    _commissionUsd = SupabaseService.sumMyPendingCommissionUsd();
     _loadSales();
   }
 
@@ -149,8 +144,6 @@ class _ImporterHomeDashboardState extends State<ImporterHomeDashboard> {
     await Future.wait([
       _metrics.then<void>((_) {}, onError: (Object _) {}),
       _orders.then<void>((_) {}, onError: (Object _) {}),
-      _commissions.then<void>((_) {}, onError: (Object _) {}),
-      _commissionUsd.then<void>((_) {}, onError: (Object _) {}),
       _sales.then<void>((_) {}, onError: (Object _) {}),
       if (_salesTrend case final trend?) trend,
     ]);
@@ -178,18 +171,8 @@ class _ImporterHomeDashboardState extends State<ImporterHomeDashboard> {
   Widget _summary(AsyncSnapshot<InventoryMetrics> metrics) =>
       FutureBuilder<int?>(
         future: _orders,
-        builder: (context, orders) => FutureBuilder<int?>(
-          future: _commissions,
-          builder: (context, commissions) => FutureBuilder<double?>(
-            future: _commissionUsd,
-            builder: (context, usd) {
+        builder: (context, orders) {
               final pending = orders.data;
-              final invoiceCount = commissions.data;
-              final settled =
-                  commissions.connectionState == ConnectionState.done &&
-                      !commissions.hasError &&
-                      invoiceCount == 0;
-              final amount = usd.data;
               final actions = [
                 ImporterPriorityAction(
                   label: 'Pedidos por confirmar',
@@ -201,29 +184,6 @@ class _ImporterHomeDashboardState extends State<ImporterHomeDashboard> {
                   onTap: () =>
                       MainShellTabController.navigateToImporterPedidosExplore(
                           'nuevos'),
-                ),
-                ImporterPriorityAction(
-                  label: 'Comisiones por pagar',
-                  value: widget.mobileLayout && amount != null
-                      ? 'USD ${formatRefAmount(amount)}'
-                      : _count(commissions),
-                  icon: Icons.receipt_long_outlined,
-                  glyph: LucideGlyph.badgeDollarSign,
-                  footnote: settled
-                      ? 'Al día'
-                      : widget.mobileLayout && amount != null
-                          ? (invoiceCount == null
-                              ? null
-                              : invoiceCount == 1
-                                  ? '1 corte pendiente'
-                                  : '$invoiceCount cortes pendientes')
-                          : (amount == null
-                              ? null
-                              : 'USD ${formatRefAmount(amount)}'),
-                  cta: 'Ver comisiones →',
-                  attention: invoiceCount != null && invoiceCount > 0,
-                  onTap: MainShellTabController
-                      .navigateToImporterPendingCommissions,
                 ),
               ];
               final inventory = widget.mobileLayout
@@ -265,13 +225,12 @@ class _ImporterHomeDashboardState extends State<ImporterHomeDashboard> {
                     ],
                   );
                 }
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                return EqualHeightCardRow(
                   children: [
                     for (var i = 0; i < cards.length; i++) ...[
                       if (i > 0) const SizedBox(width: 12),
                       Expanded(
-                        child: row && i == 0
+                        child: i == 0
                             ? ImporterTourAnchor(
                                 target: ImporterTourTarget.homePriorities,
                                 priority: 2,
@@ -283,9 +242,7 @@ class _ImporterHomeDashboardState extends State<ImporterHomeDashboard> {
                   ],
                 );
               });
-            },
-          ),
-        ),
+        },
       );
 
   Widget _inventorySummary(AsyncSnapshot<InventoryMetrics> snapshot) {
@@ -467,22 +424,6 @@ class _ImporterHomeDashboardState extends State<ImporterHomeDashboard> {
                   onChanged: widget.onProfileRefresh,
                 ),
               ),
-              if (EnvioPolitica.normalize(widget.profile.envioTipo) ==
-                  EnvioPolitica.noDefinido) ...[
-                const SizedBox(height: 12),
-                _ImporterShippingNotice(
-                  onDefine: () async {
-                    await Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const ImporterCarriersScreen(
-                          openShippingPolicy: true,
-                        ),
-                      ),
-                    );
-                    if (mounted) widget.onProfileRefresh?.call();
-                  },
-                ),
-              ],
             ],
             const SizedBox(height: 12),
             FutureBuilder<InventoryMetrics>(
@@ -515,8 +456,7 @@ class _ImporterHomeDashboardState extends State<ImporterHomeDashboard> {
                     if (onboarding != null) ...[
                       const SizedBox(height: 16),
                       if (splitOnboarding)
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        EqualHeightCardRow(
                           children: [
                             Expanded(child: onboarding),
                             const SizedBox(width: 12),
@@ -581,77 +521,6 @@ class _ImporterHomeDashboardState extends State<ImporterHomeDashboard> {
         ),
       );
     });
-  }
-}
-
-class _ImporterShippingNotice extends StatelessWidget {
-  const _ImporterShippingNotice({required this.onDefine});
-
-  final VoidCallback onDefine;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = B2BThemeExtension.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.surfaceCard,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.borderSubtle),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 8, 4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: LucideIcon(
-                LucideGlyph.truck,
-                size: 18,
-                color: theme.brand,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Política de envío',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: theme.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Aún no definiste si el flete va incluido o es un cobro adicional.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.35,
-                      color: theme.textSecondary,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: onDefine,
-                    style: TextButton.styleFrom(
-                      foregroundColor: theme.brand,
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(horizontal: 0),
-                    ),
-                    child: const Text(
-                      'Configurar envío',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }
 

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'package:motolink_pro_app/app/app_scaffold_messenger.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 
 Future<void> confirmDeviceSignOut(
@@ -10,7 +9,7 @@ Future<void> confirmDeviceSignOut(
   var signingOut = false;
   var failed = false;
 
-  final signedOut = await showDialog<bool>(
+  await showDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (context) => StatefulBuilder(
@@ -19,15 +18,20 @@ Future<void> confirmDeviceSignOut(
 
         Future<void> signOut() async {
           if (signingOut) return;
+          final dialogRoute = ModalRoute.of(dialog);
           update(() {
             signingOut = true;
             failed = false;
           });
           try {
             await onSignOut();
-            if (dialog.mounted) Navigator.pop(dialog, true);
+            // AuthGate can dismiss this route before the request completes.
+            // Its widget may still be mounted during the exit animation.
+            if (dialogRoute?.isCurrent == true) {
+              dialogRoute?.navigator?.pop();
+            }
           } catch (_) {
-            if (!dialog.mounted) return;
+            if (!dialog.mounted || dialogRoute?.isActive != true) return;
             update(() {
               signingOut = false;
               failed = true;
@@ -68,6 +72,4 @@ Future<void> confirmDeviceSignOut(
       },
     ),
   );
-
-  if (signedOut == true) popNavigationToRoot();
 }

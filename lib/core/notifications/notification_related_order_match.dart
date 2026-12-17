@@ -52,7 +52,9 @@ bool transactionRequestMatchesNotificationRelatedId(
   if (needle.isEmpty) return false;
   if (request.id == needle) return true;
   final cg = request.checkoutGroupId?.trim();
-  return cg != null && cg.isNotEmpty && cg == needle;
+  if (cg != null && cg.isNotEmpty && cg == needle) return true;
+  final orig = request.originalCheckoutGroupId?.trim();
+  return orig != null && orig.isNotEmpty && orig == needle;
 }
 
 /// Admin: clave de expansión alineada con agrupación por carrito.

@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:motolink_pro_app/app/config/terms_config.dart';
+import 'package:motolink_pro_app/app/importer_shell_tabs.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/core/auth/auth_service.dart';
 import 'package:motolink_pro_app/features/profile/account_settings_screen.dart';
@@ -151,14 +152,18 @@ void main() {
       expect(find.text('Cerrar sesión'),
           width >= 900 ? findsNothing : findsOneWidget);
       expect(find.text('Cuenta habilitada'), findsOneWidget);
-      expect(find.text('Comisiones'), findsOneWidget);
+      expect(find.text('Comisiones'), findsNothing);
       expect(find.text('Cortes de comisión B2B Conecta'), findsNothing);
+      var selectedTab = -1;
+      MainShellTabController.register((index) => selectedTab = index);
       MainShellTabController.navigateToImporterPendingCommissions();
       tester.binding.scheduleFrame();
       await tester.pump();
       await tester.pump();
       await tester.pumpAndSettle();
-      expect(find.text('Cortes de comisión B2B Conecta'), findsOneWidget);
+      expect(selectedTab, ImporterShellTabs.pedidos);
+      expect(find.text('Cortes de comisión B2B Conecta'), findsNothing);
+      MainShellTabController.unregister();
       await tester.pumpWidget(MaterialApp(
           home: Scaffold(
               body: SingleChildScrollView(

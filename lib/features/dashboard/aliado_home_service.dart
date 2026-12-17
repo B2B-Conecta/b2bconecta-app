@@ -117,7 +117,7 @@ abstract final class AliadoHomeService {
         'las novedades', CatalogService.fetchHomeNewArrivals, <PartModel>[]);
     final suppliers = section('los proveedores', () async {
       final (options, published) = await (
-        CatalogService.fetchImporterOptions(),
+        CatalogService.fetchImporterOptions(maskCommercialIdentity: true),
         CatalogService.fetchPublishedCatalogOwnerIds()
       ).wait;
       return options.where((option) => published.contains(option.id)).toList();

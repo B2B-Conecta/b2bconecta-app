@@ -1,4 +1,4 @@
-/// Cómo se paga el flete del transportista respecto a la factura del importador.
+/// Cómo se paga el flete del transportista respecto a la factura B2B.
 abstract final class CarrierFletePagoModo {
   static const incluidoFactura = 'incluido_factura';
   static const pagoSeparado = 'pago_separado';
@@ -8,18 +8,18 @@ abstract final class CarrierFletePagoModo {
   static String labelEs(String? code) {
     switch (code?.trim()) {
       case incluidoFactura:
-        return 'Incluido en la factura del importador';
+        return 'Incluido en la factura de B2B Conecta';
       case pagoSeparado:
         return 'Pago separado al transportista';
       default:
-        return 'Consultar con el importador';
+        return 'Consultar con B2B Conecta';
     }
   }
 
   static String shortLabelEs(String? code) {
     switch (code?.trim()) {
       case incluidoFactura:
-        return 'Flete en factura importador';
+        return 'Flete en factura B2B';
       case pagoSeparado:
         return 'Flete aparte';
       default:

@@ -246,11 +246,12 @@ class ProductDetailSupplier extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = part.displaySupplierName;
     if (name.isEmpty) return const SizedBox.shrink();
-    final location = [part.ownerEstado, part.ownerCiudad]
-        .whereType<String>()
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .join(' · ');
+    // Solo estado (sin ciudad exacta); el nombre ya es «Almacén [Estado]».
+    final estado = part.ownerEstado?.trim();
+    final location =
+        (estado != null && estado.isNotEmpty && !name.contains(estado))
+            ? estado
+            : '';
     final hasRating =
         part.ownerRatingAvg != null && (part.ownerRatingCount ?? 0) > 0;
     final starColor = Colors.amber.shade800;
@@ -274,9 +275,9 @@ class ProductDetailSupplier extends StatelessWidget {
                 ClipRRect(
                     borderRadius: BorderRadius.circular(8),
                     child: ImporterCatalogLogo(
-                        storagePath: part.ownerLogoStoragePath,
+                        storagePath: null,
                         size: 36,
-                        fallback: LucideIcon(LucideGlyph.store,
+                        fallback: LucideIcon(LucideGlyph.warehouse,
                             size: 22, color: primary))),
                 const SizedBox(width: 10),
                 Expanded(

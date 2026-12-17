@@ -6,7 +6,6 @@ import 'aliado_catalog_categories.dart';
 import 'aliado_catalog_web_panel.dart';
 import 'catalog_category_icon.dart';
 import 'catalog_taxonomy.dart';
-import 'importer_catalog_logo.dart';
 import 'aliado_catalog_filters_draft.dart';
 import 'aliado_catalog_reputation_filter_presets.dart';
 import 'catalog_filters.dart';
@@ -14,6 +13,11 @@ import 'catalog_sort_mode.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/layout/adaptive_admin_sheet.dart';
 import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
+
+typedef CatalogFilterCategories = ({
+  List<AliadoCatalogCategoryGroup> groups,
+  bool showCounts,
+});
 
 /// Panel único de filtros del catálogo aliado.
 /// Móvil: bottom sheet. Escritorio web: diálogo flotante centrado.
@@ -26,6 +30,10 @@ class AliadoCatalogFiltersSheet extends StatefulWidget {
     this.categories = const [],
     this.categoryGroups = const [],
     this.showCategoryCounts = false,
+    this.loadingCategories = false,
+    this.loadingImporters = false,
+    this.importersUnavailable = false,
+    this.categoriesUnavailable = false,
     this.onOpenImporterStore,
   });
 
@@ -35,6 +43,10 @@ class AliadoCatalogFiltersSheet extends StatefulWidget {
   final List<String> categories;
   final List<AliadoCatalogCategoryGroup> categoryGroups;
   final bool showCategoryCounts;
+  final bool loadingCategories;
+  final bool loadingImporters;
+  final bool importersUnavailable;
+  final bool categoriesUnavailable;
   final ValueChanged<String>? onOpenImporterStore;
 
   static Future<AliadoCatalogFiltersDraft?> show(
@@ -44,6 +56,8 @@ class AliadoCatalogFiltersSheet extends StatefulWidget {
     List<String> categories = const [],
     List<AliadoCatalogCategoryGroup> categoryGroups = const [],
     bool showCategoryCounts = false,
+    Future<CatalogFilterCategories?>? pendingCategories,
+    Future<List<ImporterOption>>? pendingImporters,
     ValueChanged<String>? onOpenImporterStore,
   }) {
     return showAdaptiveAdminSheet<AliadoCatalogFiltersDraft>(
@@ -54,14 +68,26 @@ class AliadoCatalogFiltersSheet extends StatefulWidget {
       minChildSize: 0.5,
       maxChildSize: 0.96,
       desktopMaxWidth: 760,
-      builder: (_, scrollController) => AliadoCatalogFiltersSheet(
-        initial: initial,
-        importers: importers,
-        scrollController: scrollController,
-        categories: categories,
-        categoryGroups: categoryGroups,
-        showCategoryCounts: showCategoryCounts,
-        onOpenImporterStore: onOpenImporterStore,
+      builder: (_, scrollController) => FutureBuilder<CatalogFilterCategories?>(
+        future: pendingCategories,
+        builder: (_, tree) => FutureBuilder<List<ImporterOption>>(
+          future: pendingImporters,
+          builder: (_, suppliers) => AliadoCatalogFiltersSheet(
+            initial: initial,
+            importers: suppliers.data ?? importers,
+            loadingImporters:
+                suppliers.connectionState == ConnectionState.waiting,
+            importersUnavailable: suppliers.hasError,
+            scrollController: scrollController,
+            categories: categories,
+            categoryGroups: tree.data?.groups ?? categoryGroups,
+            showCategoryCounts: tree.data?.showCounts ?? showCategoryCounts,
+            loadingCategories: tree.connectionState == ConnectionState.waiting,
+            categoriesUnavailable:
+                tree.connectionState == ConnectionState.done && !tree.hasData,
+            onOpenImporterStore: onOpenImporterStore,
+          ),
+        ),
       ),
     );
   }
@@ -451,6 +477,12 @@ class _AliadoCatalogFiltersSheetState extends State<AliadoCatalogFiltersSheet> {
                     touchLayout: !desktop,
                     onSelect: (label) => setState(() => _category = label),
                   )
+                else if (widget.loadingCategories)
+                  const LinearProgressIndicator(
+                    semanticsLabel: 'Cargando categorías',
+                  )
+                else if (widget.categoriesUnavailable)
+                  const Text('No se pudieron cargar las categorías.')
                 else
                   Wrap(
                     spacing: 8,
@@ -627,7 +659,7 @@ class _AliadoCatalogFiltersSheetState extends State<AliadoCatalogFiltersSheet> {
                   ],
                 ),
                 _sectionHeader(
-                  'Proveedores · $importerSummary',
+                  'Almacenes · $importerSummary',
                   icon: Icons.storefront_outlined,
                   hint:
                       'Solo mayoristas con catálogo publicado. Filtra o abre su vitrina.',
@@ -670,7 +702,13 @@ class _AliadoCatalogFiltersSheetState extends State<AliadoCatalogFiltersSheet> {
                     ),
                   ],
                 ),
-                if (visible.isEmpty)
+                if (widget.loadingImporters)
+                  const LinearProgressIndicator(
+                    semanticsLabel: 'Cargando proveedores',
+                  )
+                else if (widget.importersUnavailable)
+                  const Text('No se pudieron cargar los proveedores.')
+                else if (visible.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     child: Text(
@@ -717,19 +755,11 @@ class _AliadoCatalogFiltersSheetState extends State<AliadoCatalogFiltersSheet> {
                           fontSize: 14,
                         ),
                       ),
-                      subtitle: Text(
-                        o.ubicacionLine,
-                        style: const TextStyle(fontSize: 12),
-                      ),
                       secondary: widget.onOpenImporterStore == null
                           ? null
                           : IconButton(
-                              tooltip: 'Ver perfil',
-                              icon: ImporterCatalogLogo(
-                                storagePath: o.logoStoragePath,
-                                size: 28,
-                                fallback: const LucideIcon(LucideGlyph.store),
-                              ),
+                              tooltip: 'Ver almacén',
+                              icon: const LucideIcon(LucideGlyph.warehouse),
                               onPressed: () =>
                                   widget.onOpenImporterStore!(o.id),
                             ),

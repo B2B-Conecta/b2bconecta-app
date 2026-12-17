@@ -10,6 +10,7 @@ import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'b2b_orders_panel_layout.dart';
 import 'order_list_colors.dart';
+import 'order_logistic_summary.dart';
 
 /// «Recibido» se cierra al tomar el pedido en operación (en preparación o posterior).
 bool _recibidoDoneMotoconecta(TransactionRequestModel r) {
@@ -24,21 +25,14 @@ bool _recibidoDoneMotoconecta(TransactionRequestModel r) {
 String _recibidoSubtitle(TransactionRequestModel r, {AppHomeRole? viewerRole}) {
   if (_recibidoDoneMotoconecta(r)) {
     if (viewerRole == AppHomeRole.importador) {
-      return 'Importador confirmó el pedido al iniciar la preparación';
+      return 'B2B Conecta inició la preparación de este pedido';
     }
-    return 'El importador tomó el pedido y está en preparación.';
+    return 'B2B Conecta tomó el pedido y está en preparación.';
   }
   if (viewerRole == AppHomeRole.importador) {
-    return 'Pedido nuevo en su bandeja · marque «En preparación» cuando confirme stock';
+    return 'Pedido nuevo · seguimiento en solo lectura; B2B Conecta marca la preparación';
   }
-  return 'Solicitud enviada · el importador confirmará y preparará el pedido.';
-}
-
-DateTime? _recibidoAt(TransactionRequestModel r) {
-  if (_recibidoDoneMotoconecta(r)) {
-    return r.atEnPreparacion ?? r.createdAt;
-  }
-  return r.createdAt;
+  return 'Solicitud enviada · B2B Conecta confirmará y preparará el pedido.';
 }
 
 bool _recibidoDone(TransactionRequestModel r) {
@@ -50,6 +44,7 @@ int _motoconectaTimelineRank(String status) {
   switch (status) {
     case TransactionRequestStatus.pendiente:
       return 0;
+    case TransactionRequestStatus.aprobadoAdmin:
     case TransactionRequestStatus.enPreparacion:
       return 1;
     case TransactionRequestStatus.pedidoListo:
@@ -102,28 +97,29 @@ String _enPreparacionSubtitle(
     }
     return 'Preparación en su almacén (pedido de la tienda minorista vía B2B Conecta)';
   }
-  final p = r.resumenProveedoresLineaTimeline;
-  if (p != null && p.isNotEmpty) {
-    return 'Importador: $p';
+  // Minorista / default: solo Almacén [Estado], nunca business_name.
+  final warehouse = r.displaySupplierName.trim();
+  if (warehouse.isNotEmpty) {
+    return '$warehouse alistando mercancía';
   }
-  return 'Proveedor alistando mercancía';
+  return 'Almacén alistando mercancía';
 }
 
 String _enCaminoRecogidaSubtitle(TransactionRequestModel r) {
   final enRuta = r.status == TransactionRequestStatus.enTransito ||
       r.status == TransactionRequestStatus.enviado;
   if (!enRuta) {
-    return 'Avance cuando el importador marque «En tránsito» en Pedidos.';
+    return 'B2B Conecta marcará «En tránsito» cuando el despacho esté listo.';
   }
   final eta = r.transitEtaResumenEs;
   if (eta != null && r.hasTransitEta) {
     return 'Mercancía en camino · llegada estimada: $eta';
   }
-  return 'El importador despachó la mercancía hacia su taller';
+  return 'B2B Conecta despachó la mercancía hacia el taller';
 }
 
 String _listoParaDespachoSubtitle(TransactionRequestModel r) {
-  return 'Listo para despacho; adjunte factura si aún no lo hizo antes de marcar en tránsito.';
+  return 'Listo para despacho; adjunte la factura si aún falta. B2B Conecta marca el tránsito.';
 }
 
 /// Escritorio: `20/11/2026 3:06 PM`. El panel estrecho conserva la hora de 24 h.
@@ -149,9 +145,13 @@ class CourierTimelineWidget extends StatelessWidget {
     /// La barra lineal. En el detalle web ya la cubre el stepper de fases.
     this.showProgressBar = true,
     this.historyOnly = false,
+
+    /// Partidas hermanas del mismo proveedor: conserva eventos históricos aunque la línea de referencia esté atrasada.
+    this.groupLines,
   });
 
   final TransactionRequestModel request;
+  final List<TransactionRequestModel>? groupLines;
   final bool compact;
 
   /// Ajusta copy del paso «En preparación» (p. ej. importador prepara en su almacén).
@@ -189,12 +189,54 @@ class CourierTimelineWidget extends StatelessWidget {
     }
   }
 
+  static DateTime? _earliestDate(Iterable<DateTime?> dates) {
+    DateTime? best;
+    for (final d in dates) {
+      if (d == null) continue;
+      if (best == null || d.isBefore(best)) best = d;
+    }
+    return best;
+  }
+
+  static DateTime? _latestDate(Iterable<DateTime?> dates) {
+    DateTime? best;
+    for (final d in dates) {
+      if (d == null) continue;
+      if (best == null || d.isAfter(best)) best = d;
+    }
+    return best;
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = request;
-    if (r.status == TransactionRequestStatus.rechazado) {
+    final scope = (groupLines != null && groupLines!.isNotEmpty)
+        ? groupLines!
+        : <TransactionRequestModel>[r];
+    if (scope.every((l) => l.status == TransactionRequestStatus.rechazado)) {
       return _rejectedCard(context, r, showHeading: showHeading);
     }
+    final activeScope = scope
+        .where((l) => l.status != TransactionRequestStatus.rechazado)
+        .toList(growable: false);
+    final pool = activeScope.isEmpty ? scope : activeScope;
+    final hasDiscrepancy = providerGroupHasStageDiscrepancy(pool);
+
+    final createdAt = _earliestDate(pool.map((l) => l.createdAt)) ?? r.createdAt;
+    final atEnPreparacion =
+        _earliestDate(pool.map((l) => l.atEnPreparacion)) ?? r.atEnPreparacion;
+    final atPedidoListo =
+        _earliestDate(pool.map((l) => l.atPedidoListo)) ?? r.atPedidoListo;
+    final atTransporteAsignado =
+        _earliestDate(pool.map((l) => l.transporteAsignacionAt)) ??
+            r.transporteAsignacionAt;
+    final atEnTransito =
+        _earliestDate(pool.map((l) => l.atEnTransito)) ?? r.atEnTransito;
+    final atEntregado =
+        _latestDate(pool.map((l) => l.atEntregado)) ?? r.atEntregado;
+    final anyEntregadoHistorico = hasDiscrepancy &&
+        pool.any((l) => l.status == TransactionRequestStatus.entregado);
+
     final theme = OrderListColors.of(context).theme;
 
     final pickup = historyOnly && r.customerPickup;
@@ -205,7 +247,7 @@ class CourierTimelineWidget extends StatelessWidget {
         subtitle: historyOnly
             ? 'La tienda minorista envió la solicitud.'
             : _recibidoSubtitle(r, viewerRole: viewerRole),
-        at: historyOnly ? r.createdAt : _recibidoAt(r),
+        at: historyOnly ? createdAt : (atEnPreparacion ?? createdAt),
         done: _recibidoDone(r),
         current: r.status == TransactionRequestStatus.pendiente ||
             (historyOnly && r.status == TransactionRequestStatus.aprobadoAdmin),
@@ -213,38 +255,56 @@ class CourierTimelineWidget extends StatelessWidget {
       _CourierStep(
         icon: Icons.precision_manufacturing_outlined,
         title: 'En preparación',
-        subtitle: _enPreparacionSubtitle(r, viewerRole: viewerRole),
-        at: r.atEnPreparacion,
+        subtitle: hasDiscrepancy && !_pasoPreparacionHecho(r) && atEnPreparacion != null
+            ? 'Evento histórico registrado en partida del proveedor.'
+            : _enPreparacionSubtitle(r, viewerRole: viewerRole),
+        at: atEnPreparacion,
         done: _pasoPreparacionHecho(r),
         current: r.status == TransactionRequestStatus.enPreparacion,
       ),
       _CourierStep(
         icon: Icons.fact_check_outlined,
         title: pickup ? 'Listo para retirar' : 'Listo para despacho',
-        subtitle: pickup
-            ? 'Disponible para retiro en tienda'
-            : _listoParaDespachoSubtitle(r),
-        at: r.atPedidoListo,
+        subtitle: hasDiscrepancy && !_pasoListoHecho(r) && atPedidoListo != null
+            ? 'Evento histórico registrado en partida del proveedor.'
+            : (pickup
+                ? 'Disponible para retiro en tienda'
+                : _listoParaDespachoSubtitle(r)),
+        at: atPedidoListo,
         done: _pasoListoHecho(r),
         current: r.status == TransactionRequestStatus.pedidoListo,
       ),
+      if (atTransporteAsignado != null)
+        _CourierStep(
+          icon: Icons.directions_car_outlined,
+          title: 'Transporte asignado',
+          subtitle: hasDiscrepancy
+              ? 'Evento histórico registrado en partida del proveedor.'
+              : 'Logística asignada por B2B Conecta.',
+          at: atTransporteAsignado,
+          done: !hasDiscrepancy,
+          current: false,
+        ),
       if (!pickup ||
-          r.atEnTransito != null ||
+          atEnTransito != null ||
           r.status == TransactionRequestStatus.enTransito ||
           r.status == TransactionRequestStatus.enviado)
         _CourierStep(
           icon: Icons.local_shipping_outlined,
           title: 'En camino',
-          subtitle:
-              historyOnly && r.status == TransactionRequestStatus.entregado
-                  ? 'El proveedor despachó la mercancía.'
-                  : _enCaminoRecogidaSubtitle(r),
-          at: r.atEnTransito,
+          subtitle: hasDiscrepancy && !_pasoEnCaminoHecho(r) && atEnTransito != null
+              ? 'Evento histórico registrado en partida del proveedor.'
+              : (historyOnly && r.status == TransactionRequestStatus.entregado
+                  ? 'B2B Conecta despachó la mercancía.'
+                  : _enCaminoRecogidaSubtitle(r)),
+          at: atEnTransito,
           done: _pasoEnCaminoHecho(r),
           current: r.status == TransactionRequestStatus.enTransito ||
               r.status == TransactionRequestStatus.enviado,
           trailing: r.status == TransactionRequestStatus.enTransito &&
-                  r.hasAdminRutaMapsUrl
+                  r.hasAdminRutaMapsUrl &&
+                  !(viewerRole == AppHomeRole.importador &&
+                      r.esPedidoIntermediado)
               ? TextButton.icon(
                   onPressed: () => _openMaps(context, r.adminRutaMapsUrl!),
                   icon: const MaterialLucideIcon(Icons.map_outlined, size: 16),
@@ -259,12 +319,16 @@ class CourierTimelineWidget extends StatelessWidget {
       _CourierStep(
         icon: Icons.home_work_outlined,
         title: pickup ? 'Retirado' : 'Entregado',
-        subtitle: pickup
-            ? 'La tienda minorista retiró el pedido'
-            : 'Cierre en taller de la tienda minorista',
-        at: r.atEntregado,
-        done: _pasoEntregadoHecho(r),
-        current: r.status == TransactionRequestStatus.entregado,
+        subtitle: anyEntregadoHistorico && !_pasoEntregadoHecho(r)
+            ? 'Evento histórico en una partida (otras partidas del proveedor siguen pendientes).'
+            : (viewerRole == AppHomeRole.importador && r.esPedidoIntermediado
+                ? 'Entrega cerrada por B2B Conecta'
+                : (pickup
+                    ? 'La tienda minorista retiró el pedido'
+                    : 'Cierre en taller de la tienda minorista')),
+        at: atEntregado,
+        done: _pasoEntregadoHecho(r) && !hasDiscrepancy,
+        current: r.status == TransactionRequestStatus.entregado && !hasDiscrepancy,
       ),
     ];
 

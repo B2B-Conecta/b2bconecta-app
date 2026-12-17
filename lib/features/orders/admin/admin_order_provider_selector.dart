@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
+import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 
+import '../shared/order_logistic_summary.dart';
 import '../shared/transaction_request_model.dart';
 import '../shared/transaction_request_status.dart';
 
@@ -79,14 +81,14 @@ class AdminOrderProviderSelector extends StatelessWidget {
     final fallback = key.$1.isEmpty
         ? (lines.first.productName ?? lines.first.productSku ?? lines.first.id)
         : null;
-    final statuses = lines.map(adminProviderShippingLabel).toSet();
+    final status = adminProviderGroupShippingLabel(lines);
     return _ProviderOption(
       name: name.isNotEmpty
           ? name
           : fallback == null
               ? 'Proveedor'
               : 'Proveedor · $fallback',
-      status: statuses.length == 1 ? statuses.single : 'Varios estados',
+      status: status,
       selected: key == selected,
       opensMenu: opensMenu,
       onTap: onTap,
@@ -139,12 +141,16 @@ class _ProviderOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    final color = switch (status) {
-      'Entregado' || 'Retirado' => theme.successFg,
-      'Por confirmar' => theme.warningFg,
-      'Cancelado o rechazado' => Theme.of(context).colorScheme.error,
-      _ => theme.textSecondary,
-    };
+    final color = status == 'Entregado' || status == 'Retirado'
+        ? theme.successFg
+        : status.startsWith('Entrega parcial') ||
+                status == 'Por confirmar' ||
+                status == 'Seguimiento por revisar' ||
+                status == 'En curso'
+            ? theme.warningFg
+            : status == 'Cancelado o rechazado' || status == 'Anulado'
+                ? Theme.of(context).colorScheme.error
+                : theme.textSecondary;
     return Semantics(
       selected: selected,
       button: true,
@@ -205,3 +211,12 @@ String adminProviderShippingLabel(TransactionRequestModel line) =>
       TransactionRequestStatus.entregado when line.customerPickup => 'Retirado',
       _ => TransactionRequestStatus.labelEs(line.status),
     };
+
+/// Estado de cabecera/listado del grupo proveedor (no la partida más avanzada).
+String adminProviderGroupShippingLabel(List<TransactionRequestModel> lines) {
+  if (lines.isEmpty) return '';
+  return orderLogisticStatusLabelCompact(
+    lines,
+    role: AppHomeRole.administrador,
+  );
+}

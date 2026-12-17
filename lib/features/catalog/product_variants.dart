@@ -30,7 +30,7 @@ List<PartModel> sortVariantOptions(List<PartModel> options) {
 }
 
 PartModel pickLeadVariant(List<PartModel> options) {
-  final available = options.where((part) => part.stockCoversMinOrder).toList();
+  final available = options.where((part) => part.canPurchase).toList();
   final pool = available.isEmpty ? options : available;
   final sorted = [...pool]..sort((a, b) {
     final byPrice = a.precio.compareTo(b.precio);

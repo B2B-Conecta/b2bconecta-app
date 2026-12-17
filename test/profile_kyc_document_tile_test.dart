@@ -90,6 +90,35 @@ void main() {
     });
     tearDownAll(() => Supabase.instance.dispose());
 
+    for (final width in [960.0, 1280.0]) {
+      testWidgets('documentos del minorista alineados por fila a $width',
+          (tester) async {
+        tester.view.physicalSize = Size(width, 1100);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(const MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ProfileKycDocumentsSection(
+                  profile: profile,
+                  role: 'aliado',
+                  kycStatus: null),
+            ),
+          ),
+        ));
+        await tester.pumpAndSettle();
+        final cards = find.byType(ProfileKycDocumentTile);
+        expect(cards.evaluate().length, greaterThanOrEqualTo(2));
+        final first = tester.getRect(cards.first);
+        final second = tester.getRect(cards.at(1));
+        expect(first.right, lessThan(second.left));
+        expect(first.top, second.top);
+        expect(first.bottom, second.bottom);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     for (final deferred in [false, true]) {
       testWidgets(
         'abre el archivo aprobado desde ${deferred ? 'documentos diferidos' : 'registro inicial'}',

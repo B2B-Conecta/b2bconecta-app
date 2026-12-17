@@ -113,6 +113,16 @@ class TransactionRequestModel {
     this.proveedorFacturaStoragePath,
     this.proveedorFacturaFileName,
     this.proveedorFacturaSubmittedAt,
+    this.proveedorFacturaUploadedBy,
+    this.proveedorFacturaUploadedByRole,
+    this.proveedorFacturaRevisadaAt,
+    this.proveedorFacturaRevisadaPor,
+    this.facturaB2bStoragePath,
+    this.facturaB2bFileName,
+    this.facturaB2bUploadedAt,
+    this.facturaB2bLiberadaAt,
+    this.facturaB2bLiberadaPor,
+    this.facturaB2bLiberadaNota,
     this.transitEtaDays,
     this.transitEtaHours,
     this.transitEtaSetAt,
@@ -142,6 +152,47 @@ class TransactionRequestModel {
     this.metodoPagoMoneda,
     this.tasaBcvAplicada,
     this.tasaBcvRecalcAt,
+    this.reservaConfirmadaAt,
+    this.reservaVenceAt,
+    this.reservaConfirmadaPor,
+    this.reservaNota,
+    this.cotizacionVigenciaNota,
+    this.reservaPropuestaId,
+    this.reservaPropuestaEstado,
+    this.reservaPropuestaVenceAt,
+    this.reservaPropuestaRespondidaAt,
+    this.reservaPropuestaRechazoNota,
+    this.proveedorPagoCondicion,
+    this.proveedorPagoCondicionNota,
+    this.proveedorPagoCondicionAt,
+    this.proveedorPagoCondicionPor,
+    this.proveedorPagoHito,
+    this.proveedorPagoHitoFecha,
+    this.proveedorPagoConfirmadoAt,
+    this.proveedorPagoConfirmadoPor,
+    this.proveedorPagoConfirmadoNota,
+    this.proveedorPagoReferencia,
+    this.proveedorPagoComprobanteStoragePath,
+    this.proveedorPagoComprobanteFileName,
+    this.proveedorPagoSubmissionId,
+    this.proveedorPagoRevisionEstado,
+    this.proveedorPagoRevisionAt,
+    this.proveedorPagoRevisionPor,
+    this.proveedorPagoRevisionNota,
+    this.proveedorPagoComprobantePrevStoragePath,
+    this.proveedorPagoComprobantePrevFileName,
+    this.minoristaPagoCondicion,
+    this.minoristaPagoCondicionNota,
+    this.minoristaPagoCondicionAt,
+    this.minoristaPagoCondicionPor,
+    this.transporteAsignacionNota,
+    this.transporteAsignacionAt,
+    this.transporteAsignacionPor,
+    this.entregaFallidaAt,
+    this.entregaFallidaNota,
+    this.entregaFallidaPor,
+    this.incidenciaEntregaFallidaAbierta = false,
+    this.incidenciaSinCobroAbierta = false,
     this.totalRef,
     this.totalBs,
     this.importerViewOrderItems = const <OrderItemModel>[],
@@ -307,8 +358,16 @@ class TransactionRequestModel {
   bool get aliadoCatalogVerified => aliadoCatalogVerifiedAt != null;
   bool get ownerCatalogVerified => ownerCatalogVerifiedAt != null;
 
-  /// Nombre público al minorista (`displaySupplier`).
+  /// Nombre público al minorista: `Almacén [Estado]`.
   String get displaySupplierName => CatalogSellerIdentity.displaySupplier(
+        ownerBusinessName: ownerBusinessName,
+        ownerEstado: ownerEstado,
+        publishAsPlatform: ownerCatalogPublishAsPlatform,
+      );
+
+  /// Nombre comercial / marca (Admin y ops).
+  String get operationalSupplierName =>
+      CatalogSellerIdentity.operationalSupplier(
         ownerBusinessName: ownerBusinessName,
         publishAsPlatform: ownerCatalogPublishAsPlatform,
         fallback: 'Importador',
@@ -390,7 +449,7 @@ class TransactionRequestModel {
       shippingCostUsd! > 0;
 
   String get shippingSummaryLabel {
-    if (shippingIncluded == true) return 'Envío incluido por el proveedor';
+    if (shippingIncluded == true) return 'Envío incluido por ${OrderVocab.b2b}';
     if (shippingIncluded == false) {
       final usd = shippingCostUsd;
       if (usd == null) return 'Flete adicional (monto por definir)';
@@ -399,7 +458,7 @@ class TransactionRequestModel {
       if (bs == null) return 'Flete adicional: $usdLabel';
       return 'Flete adicional: $usdLabel · Bs ${bs.toStringAsFixed(2)}';
     }
-    return 'Flete: lo define el proveedor en el pedido';
+    return 'Flete: lo define ${OrderVocab.b2b} en el pedido';
   }
 
   /// Total mercancía + flete (USD/REF).
@@ -453,6 +512,20 @@ class TransactionRequestModel {
   final String? proveedorFacturaStoragePath;
   final String? proveedorFacturaFileName;
   final DateTime? proveedorFacturaSubmittedAt;
+  final String? proveedorFacturaUploadedBy;
+  final String? proveedorFacturaUploadedByRole;
+  final DateTime? proveedorFacturaRevisadaAt;
+  final String? proveedorFacturaRevisadaPor;
+
+  /// Factura emitida por B2B para la tienda (archivo propio; no es la del proveedor).
+  final String? facturaB2bStoragePath;
+  final String? facturaB2bFileName;
+  final DateTime? facturaB2bUploadedAt;
+
+  /// Admin envió/liberó la factura B2B a la tienda minorista.
+  final DateTime? facturaB2bLiberadaAt;
+  final String? facturaB2bLiberadaPor;
+  final String? facturaB2bLiberadaNota;
 
   /// Estimación de tránsito (registra B2B Conecta al pasar a `en_transito`).
   final int? transitEtaDays;
@@ -500,6 +573,76 @@ class TransactionRequestModel {
 
   /// Si no es null, un admin ya reaplicó la tasa vigente una vez.
   final DateTime? tasaBcvRecalcAt;
+
+  /// Confirmación de reserva del mayorista (Administración). Independiente de tasa/cotización.
+  final DateTime? reservaConfirmadaAt;
+
+  /// Vencimiento de la reserva de mercancía (no es vigencia de precio/tasa Bs).
+  final DateTime? reservaVenceAt;
+
+  final String? reservaConfirmadaPor;
+  final String? reservaNota;
+
+  /// Nota aparte: vigencia de cotización/precio o tasa; no confundir con [reservaVenceAt].
+  final String? cotizacionVigenciaNota;
+
+  /// Propuesta vigente de reserva en chat privado Admin ↔ Importador.
+  final String? reservaPropuestaId;
+  final String? reservaPropuestaEstado;
+  final DateTime? reservaPropuestaVenceAt;
+  final DateTime? reservaPropuestaRespondidaAt;
+  final String? reservaPropuestaRechazoNota;
+
+  /// Condición de pago al proveedor (Admin): por_acordar | antes_del_retiro | despues_de_entrega.
+  final String? proveedorPagoCondicion;
+  final String? proveedorPagoCondicionNota;
+  final DateTime? proveedorPagoCondicionAt;
+  final String? proveedorPagoCondicionPor;
+
+  /// Hito de exigibilidad (solo despues_de_entrega).
+  final String? proveedorPagoHito;
+  final DateTime? proveedorPagoHitoFecha;
+
+  /// Confirmación de que Admin pagó al proveedor.
+  final DateTime? proveedorPagoConfirmadoAt;
+  final String? proveedorPagoConfirmadoPor;
+  final String? proveedorPagoConfirmadoNota;
+
+  /// Referencia bancaria / operación del pago B2B → proveedor.
+  final String? proveedorPagoReferencia;
+
+  /// Comprobante Admin (Storage); no visible al minorista.
+  final String? proveedorPagoComprobanteStoragePath;
+  final String? proveedorPagoComprobanteFileName;
+  final String? proveedorPagoSubmissionId;
+
+  /// Revisión del mayorista: pendiente | recibido | rechazado | diferencia.
+  final String? proveedorPagoRevisionEstado;
+  final DateTime? proveedorPagoRevisionAt;
+  final String? proveedorPagoRevisionPor;
+  final String? proveedorPagoRevisionNota;
+  final String? proveedorPagoComprobantePrevStoragePath;
+  final String? proveedorPagoComprobantePrevFileName;
+
+  /// Condición de cobro a la tienda (Admin): anticipado | contra_entrega.
+  final String? minoristaPagoCondicion;
+  final String? minoristaPagoCondicionNota;
+  final DateTime? minoristaPagoCondicionAt;
+  final String? minoristaPagoCondicionPor;
+
+  /// Nota de transporte/despacho registrada por Administración.
+  final String? transporteAsignacionNota;
+  final DateTime? transporteAsignacionAt;
+  final String? transporteAsignacionPor;
+
+  /// Entrega física fallida (intento); no confirma recepción ni cobros.
+  final DateTime? entregaFallidaAt;
+  final String? entregaFallidaNota;
+  final String? entregaFallidaPor;
+
+  /// Denorm Admin: incidencias abiertas.
+  final bool incidenciaEntregaFallidaAbierta;
+  final bool incidenciaSinCobroAbierta;
 
   /// BCV reference total, independent of a new order's USD payment incentive.
   final double? totalRef;
@@ -656,6 +799,23 @@ class TransactionRequestModel {
       proveedorFacturaStoragePath != null &&
       proveedorFacturaStoragePath!.trim().isNotEmpty;
 
+  bool get hasFacturaB2bArchivo =>
+      facturaB2bStoragePath != null &&
+      facturaB2bStoragePath!.trim().isNotEmpty;
+
+  /// Factura B2B visible para la tienda (archivo propio + liberación Admin).
+  bool get hasFacturaB2bParaMinorista =>
+      hasFacturaB2bArchivo && facturaB2bLiberadaAt != null;
+
+  /// Liberada en el pasado sin archivo B2B propio (no reclasificar).
+  bool get facturaB2bLiberacionAmbiguoHistorico =>
+      facturaB2bLiberadaAt != null && !hasFacturaB2bArchivo;
+
+  bool get facturaB2bPendienteLiberacion =>
+      hasFacturaB2bArchivo && facturaB2bLiberadaAt == null;
+
+  bool get facturaB2bFaltaArchivo => !hasFacturaB2bArchivo;
+
   bool get hasFleteFactura =>
       fleteFacturaStoragePath != null &&
       fleteFacturaStoragePath!.trim().isNotEmpty;
@@ -725,14 +885,14 @@ class TransactionRequestModel {
       efectivoRespaldoStoragePath != null &&
       efectivoRespaldoStoragePath!.trim().isNotEmpty;
 
-  /// Factura del importador y/o comprobante (referencia en pedidos cerrados).
+  /// Factura B2B liberada y/o comprobante de la tienda (venta al minorista).
   bool get tieneDocumentacionFacturaPago =>
-      hasProveedorFactura || hasComprobantePago;
+      hasFacturaB2bParaMinorista || hasComprobantePago;
 
-  /// Pedido entregado con factura del importador sin pago aprobado.
+  /// Pedido entregado con venta documentada sin pago de la tienda aprobado.
   bool get pagoImportadorPendienteTrasEntrega {
     if (status != TransactionRequestStatus.entregado) return false;
-    if (!hasProveedorFactura) return false;
+    if (!hasFacturaB2bParaMinorista && !esPagoContraEntrega) return false;
     final pe = pagoEstadoRevision?.trim();
     if (pe == PagoRevisionEstado.aprobado) return false;
     return true;
@@ -750,13 +910,13 @@ class TransactionRequestModel {
   bool get pagoMotolinkPendienteTrasEntrega =>
       pagoImportadorPendienteTrasEntrega || pagoFletePendienteTrasEntrega;
 
-  /// En tránsito (o legado enviado) con factura(s) sin pago completo.
+  /// En tránsito (o legado enviado) con factura B2B / flete sin pago completo.
   bool get pagoMotolinkPendienteEnTransito {
     if (status != TransactionRequestStatus.enTransito &&
         status != TransactionRequestStatus.enviado) {
       return false;
     }
-    if (hasProveedorFactura) {
+    if (hasFacturaB2bParaMinorista || esPagoContraEntrega) {
       final pe = pagoEstadoRevision?.trim();
       if (pe != PagoRevisionEstado.aprobado) return true;
     }
@@ -768,10 +928,9 @@ class TransactionRequestModel {
     return false;
   }
 
-  /// Entregado, con todas las facturas asociadas pagadas y aprobadas.
+  /// Entregado, con el pago de la tienda a B2B aprobado.
   bool get pedidoEntregadoYPagado {
     if (status != TransactionRequestStatus.entregado) return false;
-    if (!hasProveedorFactura) return false;
     if (pagoEstadoRevision?.trim() != PagoRevisionEstado.aprobado) return false;
     if (carrierFletePagoSeparado &&
         hasFleteFactura &&
@@ -803,6 +962,128 @@ class TransactionRequestModel {
   /// Admin: aún no se usó el recálculo único de tasa.
   bool get tasaBcvRecalcDisponible => tasaBcvRecalcAt == null;
 
+  /// Hay reserva registrada (confirmación y/o vencimiento).
+  bool get tieneReservaRegistrada =>
+      reservaConfirmadaAt != null || reservaVenceAt != null;
+
+  /// Reserva con vencimiento ya pasado → exige reconfirmación antes de despacho.
+  bool get reservaVencida {
+    final vence = reservaVenceAt;
+    if (vence == null) return false;
+    return vence.toUtc().isBefore(DateTime.now().toUtc());
+  }
+
+  /// Reserva activa (registrada y no vencida).
+  bool get reservaVigente =>
+      tieneReservaRegistrada && !reservaVencida;
+
+  /// Propuesta de reserva enviada por Admin, esperando respuesta del importador.
+  bool get reservaPropuestaPendiente =>
+      reservaPropuestaEstado?.trim().toLowerCase() == 'pendiente';
+
+  /// Propuesta de reserva aceptada por el importador y vigente (fecha bloqueada).
+  bool get reservaAceptadaBloqueada =>
+      reservaPropuestaEstado?.trim().toLowerCase() == 'aceptada' &&
+      !reservaVencida;
+
+  /// Propuesta de reserva rechazada por el importador (Admin puede proponer otra fecha).
+  bool get reservaPropuestaRechazada =>
+      reservaPropuestaEstado?.trim().toLowerCase() == 'rechazada';
+
+  /// Factura del importador cargada en modo asistido por B2B (conserva autoría real).
+  bool get proveedorFacturaCargadaPorB2b =>
+      proveedorFacturaUploadedByRole?.trim().toLowerCase() == 'administrador';
+
+  /// Admin confirmó recepción/revisión de la factura del importador (no registra pago).
+  bool get proveedorFacturaRevisada => proveedorFacturaRevisadaAt != null;
+
+  /// Factura y comprobante B2B → proveedor bloqueados en solo lectura tras confirmación del importador.
+  bool get proveedorCompraBloqueada => proveedorPagoRecibidoPorMayorista;
+
+  bool get tieneProveedorPagoCondicion =>
+      proveedorPagoCondicion != null &&
+      proveedorPagoCondicion!.trim().isNotEmpty;
+
+  bool get proveedorPagoConfirmado => proveedorPagoConfirmadoAt != null;
+
+  bool get hasProveedorPagoComprobante =>
+      proveedorPagoComprobanteStoragePath != null &&
+      proveedorPagoComprobanteStoragePath!.trim().isNotEmpty;
+
+  /// Admin registró pago y hay algo que el mayorista debe revisar.
+  bool get proveedorPagoPendienteRevisionMayorista =>
+      proveedorPagoConfirmado &&
+      (proveedorPagoRevisionEstado == null ||
+          proveedorPagoRevisionEstado!.trim().isEmpty ||
+          proveedorPagoRevisionEstado!.trim().toLowerCase() == 'pendiente');
+
+  bool get proveedorPagoRecibidoPorMayorista =>
+      proveedorPagoRevisionEstado?.trim().toLowerCase() == 'recibido';
+
+  bool get proveedorPagoDiferenciaReportada {
+    final s = proveedorPagoRevisionEstado?.trim().toLowerCase();
+    return s == 'rechazado' || s == 'diferencia';
+  }
+
+  /// Cobro a la tienda al recibir. Default intermediado: contra entrega.
+  bool get esPagoContraEntrega {
+    final c = minoristaPagoCondicion?.trim();
+    if (c == null || c.isEmpty) return true;
+    return c == 'contra_entrega';
+  }
+
+  bool get tieneTransporteAsignadoPorAdmin =>
+      transporteAsignacionAt != null ||
+      (transporteAsignacionNota != null &&
+          transporteAsignacionNota!.trim().isNotEmpty) ||
+      (carrierDecision == CarrierDecision.selected &&
+          transporteAsignacionPor != null);
+
+  /// Hito 1: entrega física al minorista (status entregado).
+  bool get hitoEntregaFisicaConfirmada =>
+      status == TransactionRequestStatus.entregado;
+
+  /// Hito 2: cobro al minorista confirmado por B2B (independiente de la entrega).
+  bool get hitoCobroMinoristaConfirmado =>
+      pagoEstadoRevisionEfectivo == PagoRevisionEstado.aprobado;
+
+  /// Hito 3: pago de B2B al proveedor (independiente de entrega y cobro).
+  bool get hitoPagoProveedorConfirmado => proveedorPagoConfirmado;
+
+  bool get entregaFisicaSinCobro =>
+      hitoEntregaFisicaConfirmada && !hitoCobroMinoristaConfirmado;
+
+  bool get tieneEntregaFallidaRegistrada => entregaFallidaAt != null;
+
+  bool get tieneIncidenciaAdminAbierta =>
+      incidenciaEntregaFallidaAbierta || incidenciaSinCobroAbierta;
+
+  /// Motivo de bloqueo de autorización de retiro (UI Admin); null si puede autorizar.
+  String? get bloqueoAutorizacionRetiro {
+    if (reservaVencida) {
+      return 'La reserva está vencida. Reconfirme disponibilidad antes de autorizar el retiro.';
+    }
+    final cond = proveedorPagoCondicion?.trim();
+    if (cond == null || cond.isEmpty || cond == 'por_acordar') {
+      return 'Condición «Por acordar»: registre Antes del retiro o Después de la entrega.';
+    }
+    if (cond == 'antes_del_retiro' && !proveedorPagoConfirmado) {
+      return 'Condición «Antes del retiro»: confirme el pago al proveedor.';
+    }
+    if (cond == 'despues_de_entrega') {
+      final hito = proveedorPagoHito?.trim();
+      if (hito == null || hito.isEmpty) {
+        return 'Registre el hito de exigibilidad del pago (después de la entrega).';
+      }
+      if (hito == 'fecha_pactada' && proveedorPagoHitoFecha == null) {
+        return 'Indique la fecha pactada de exigibilidad del pago.';
+      }
+    }
+    return null;
+  }
+
+  bool get puedeAutorizarRetiro => bloqueoAutorizacionRetiro == null;
+
   /// Admin: la tasa congelada difiere de [liveRate] (tolerancia BCV).
   bool tasaBcvDesactualizadaRespecto(double? liveRate) {
     if (liveRate == null || liveRate <= 0) return false;
@@ -815,15 +1096,33 @@ class TransactionRequestModel {
   bool get aliadoPuedeCancelarAntesDeGestionImportadores =>
       aliadoPuedeCancelarHastaFacturaProveedor;
 
+  /// Distingue registros históricos cerrados pre-mediación del flujo intermediado
+  /// (paridad con `public._tr_is_historical_pre_mediation`).
+  bool get esPedidoHistoricoPreMediacion =>
+      (status == TransactionRequestStatus.entregado ||
+          status == TransactionRequestStatus.rechazado) &&
+      facturaB2bLiberadaAt != null &&
+      !hasFacturaB2bArchivo &&
+      (proveedorPagoCondicion?.trim().isEmpty ?? true) &&
+      !hasProveedorPagoComprobante &&
+      reservaConfirmadaAt == null &&
+      transporteAsignacionAt == null;
+
+  /// Pedido operado bajo flujo intermediado B2B Conecta.
+  bool get esPedidoIntermediado => !esPedidoHistoricoPreMediacion;
+
   /// Factura del proveedor ya cargada en el pedido.
   bool get tieneProveedorFacturaEmitida =>
       proveedorFacturaStoragePath != null &&
       proveedorFacturaStoragePath!.trim().isNotEmpty;
 
-  /// Aliado: cancelar en cualquier fase activa hasta que el proveedor emita su factura.
+  /// Aliado: cancelar mientras la venta aún no tiene factura B2B liberada
+  /// (no depende de documentos internos del mayorista).
   bool get aliadoPuedeCancelarHastaFacturaProveedor =>
-      !tieneProveedorFacturaEmitida &&
+      !hasFacturaB2bParaMinorista &&
       status != TransactionRequestStatus.entregado &&
+      status != TransactionRequestStatus.enTransito &&
+      status != TransactionRequestStatus.enviado &&
       status != TransactionRequestStatus.rechazado &&
       !anuladoPorMotolink &&
       !qtyAdjustmentPendienteAliado;
@@ -838,8 +1137,8 @@ class TransactionRequestModel {
     if (status == TransactionRequestStatus.rechazado &&
         canceladoPorImportador) {
       return aliadoViewer
-          ? 'Cancelada por proveedor'
-          : 'Cancelada por el importador';
+          ? 'Cancelada por ${OrderVocab.b2bShort}'
+          : 'Cancelada por el proveedor';
     }
     if (status == TransactionRequestStatus.rechazado && anuladoPorMotolink) {
       return 'Anulada por B2B Conecta';
@@ -871,8 +1170,8 @@ class TransactionRequestModel {
       !hasBillingOrPaymentForSuspendedCancellation;
 
   bool get hasBillingOrPaymentForSuspendedCancellation =>
-      hasProveedorFactura ||
-      proveedorFacturaSubmittedAt != null ||
+      hasFacturaB2bArchivo ||
+      hasFacturaB2bParaMinorista ||
       hasComprobantePago ||
       comprobantePagoSubmittedAt != null ||
       pagoAprobadoAt != null ||
@@ -1144,42 +1443,80 @@ class TransactionRequestModel {
     }
     if (status == TransactionRequestStatus.entregado) {
       if (pagoEstadoRevisionEfectivo == PagoRevisionEstado.aprobado) {
-        return 'Entrega confirmada · pago validado por el importador.';
+        return 'Entrega confirmada · pago validado por ${OrderVocab.b2b}.';
       }
-      return 'Entrega confirmada · pendiente de validación del pago por el importador.';
+      if (esPagoContraEntrega) {
+        return 'Entrega confirmada · pendiente de cobro contra entrega por ${OrderVocab.b2b}.';
+      }
+      return 'Entrega confirmada · pendiente de validación del pago por ${OrderVocab.b2b}.';
     }
-    if (!hasProveedorFactura) {
-      return 'Espere la factura del importador para registrar método y comprobante.';
+    if (esPagoContraEntrega &&
+        pagoEstadoRevisionEfectivo != PagoRevisionEstado.aprobado) {
+      if (!hasFacturaB2bParaMinorista) {
+        return 'Pago contra entrega · espere la factura/confirmación de ${OrderVocab.b2b}.';
+      }
+      if (status == TransactionRequestStatus.enTransito ||
+          status == TransactionRequestStatus.enviado) {
+        return 'En camino · pague al recibir (contra entrega). ${OrderVocab.b2b} confirmará el cobro.';
+      }
+      return 'Pago contra entrega · revise la factura de ${OrderVocab.b2b}; abone al recibir.';
+    }
+    if (!hasFacturaB2bParaMinorista) {
+      return 'Espere la factura de ${OrderVocab.b2b} para registrar método y comprobante.';
     }
     final metodo = pagoMetodo?.trim();
     if (metodo == PagoMetodo.efectivo) {
       switch (pagoEstadoRevisionEfectivo) {
         case PagoRevisionEstado.pendiente:
-          return 'Factura del importador lista · declare pago en efectivo; puede adjuntar una foto opcional.';
+          return 'Factura de ${OrderVocab.b2b} lista · declare pago en efectivo; puede adjuntar una foto opcional.';
         case PagoRevisionEstado.enRevision:
           return hasComprobantePago
-              ? 'Pago en efectivo en revisión por el importador.'
-              : 'Pago en efectivo declarado · el importador confirmará la recepción.';
+              ? 'Pago en efectivo en revisión por ${OrderVocab.b2b}.'
+              : 'Pago en efectivo declarado · ${OrderVocab.b2b} confirmará la recepción.';
         case PagoRevisionEstado.rechazado:
           return 'Pago no confirmado · puede declarar de nuevo o adjuntar una foto.';
         case PagoRevisionEstado.aprobado:
-          return 'Pago en efectivo confirmado por el importador.';
+          return 'Pago en efectivo confirmado por ${OrderVocab.b2b}.';
         default:
           return null;
       }
     }
     switch (pagoEstadoRevisionEfectivo) {
       case PagoRevisionEstado.pendiente:
-        return 'Factura del importador lista · realice el pago y adjunte el comprobante.';
+        return 'Factura de ${OrderVocab.b2b} lista · realice el pago y adjunte el comprobante.';
       case PagoRevisionEstado.enRevision:
-        return 'Comprobante en revisión por el importador.';
+        return 'Comprobante en revisión por ${OrderVocab.b2b}.';
       case PagoRevisionEstado.rechazado:
         return 'Comprobante no aceptado · puede enviar otro.';
       case PagoRevisionEstado.aprobado:
-        return 'Pago confirmado por el importador.';
+        return 'Pago confirmado por ${OrderVocab.b2b}.';
       default:
         return null;
     }
+  }
+
+  /// Resumen de transporte visible al minorista (sin datos internos del proveedor).
+  String? get aliadoTransporteResumenEs {
+    if (customerPickup) return 'Retiro en punto acordado.';
+    if (carrierDecision == CarrierDecision.selected) {
+      final name = carrierDisplayCompanyName?.trim();
+      if (name != null && name.isNotEmpty) {
+        return 'Transporte asignado: $name.';
+      }
+      return 'Transporte asignado por ${OrderVocab.b2b}.';
+    }
+    if (carrierDecision == CarrierDecision.skipped) {
+      final nota = transporteAsignacionNota?.trim();
+      if (nota != null && nota.isNotEmpty) {
+        return 'Envío gestionado por ${OrderVocab.b2b}: $nota';
+      }
+      return 'Envío gestionado por ${OrderVocab.b2b}.';
+    }
+    if (status == TransactionRequestStatus.pedidoListo ||
+        status == TransactionRequestStatus.enPreparacion) {
+      return 'Transporte pendiente de asignación por ${OrderVocab.b2b}.';
+    }
+    return null;
   }
 
   /// B2B Conecta puede subir foto respaldo del cobro en efectivo si aplica.
@@ -1433,6 +1770,21 @@ class TransactionRequestModel {
           _nullableText(json['proveedor_factura_file_name']),
       proveedorFacturaSubmittedAt:
           _parseDate(json['proveedor_factura_submitted_at']),
+      proveedorFacturaUploadedBy:
+          _nullableText(json['proveedor_factura_uploaded_by']),
+      proveedorFacturaUploadedByRole:
+          _nullableText(json['proveedor_factura_uploaded_by_role']),
+      proveedorFacturaRevisadaAt:
+          _parseDate(json['proveedor_factura_revisada_at']),
+      proveedorFacturaRevisadaPor:
+          _nullableText(json['proveedor_factura_revisada_por']),
+      facturaB2bStoragePath:
+          _nullableText(json['factura_b2b_storage_path']),
+      facturaB2bFileName: _nullableText(json['factura_b2b_file_name']),
+      facturaB2bUploadedAt: _parseDate(json['factura_b2b_uploaded_at']),
+      facturaB2bLiberadaAt: _parseDate(json['factura_b2b_liberada_at']),
+      facturaB2bLiberadaPor: _nullableText(json['factura_b2b_liberada_por']),
+      facturaB2bLiberadaNota: _nullableText(json['factura_b2b_liberada_nota']),
       transitEtaDays: _asNullableInt(json['transit_eta_days']),
       transitEtaHours: _asNullableInt(json['transit_eta_hours']),
       transitEtaSetAt: _parseDate(json['transit_eta_set_at']),
@@ -1469,6 +1821,70 @@ class TransactionRequestModel {
           : const {},
       tasaBcvAplicada: _asNullableDouble(json['tasa_bcv_aplicada']),
       tasaBcvRecalcAt: _parseDate(json['tasa_bcv_recalc_at']),
+      reservaConfirmadaAt: _parseDate(json['reserva_confirmada_at']),
+      reservaVenceAt: _parseDate(json['reserva_vence_at']),
+      reservaConfirmadaPor: _nullableText(json['reserva_confirmada_por']),
+      reservaNota: _nullableText(json['reserva_nota']),
+      cotizacionVigenciaNota: _nullableText(json['cotizacion_vigencia_nota']),
+      reservaPropuestaId: _nullableText(json['reserva_propuesta_id']),
+      reservaPropuestaEstado: _nullableText(json['reserva_propuesta_estado']),
+      reservaPropuestaVenceAt: _parseDate(json['reserva_propuesta_vence_at']),
+      reservaPropuestaRespondidaAt:
+          _parseDate(json['reserva_propuesta_respondida_at']),
+      reservaPropuestaRechazoNota:
+          _nullableText(json['reserva_propuesta_rechazo_nota']),
+      proveedorPagoCondicion: _nullableText(json['proveedor_pago_condicion']),
+      proveedorPagoCondicionNota:
+          _nullableText(json['proveedor_pago_condicion_nota']),
+      proveedorPagoCondicionAt: _parseDate(json['proveedor_pago_condicion_at']),
+      proveedorPagoCondicionPor:
+          _nullableText(json['proveedor_pago_condicion_por']),
+      proveedorPagoHito: _nullableText(json['proveedor_pago_hito']),
+      proveedorPagoHitoFecha: _parseDate(json['proveedor_pago_hito_fecha']),
+      proveedorPagoConfirmadoAt:
+          _parseDate(json['proveedor_pago_confirmado_at']),
+      proveedorPagoConfirmadoPor:
+          _nullableText(json['proveedor_pago_confirmado_por']),
+      proveedorPagoConfirmadoNota:
+          _nullableText(json['proveedor_pago_confirmado_nota']),
+      proveedorPagoReferencia:
+          _nullableText(json['proveedor_pago_referencia']),
+      proveedorPagoComprobanteStoragePath:
+          _nullableText(json['proveedor_pago_comprobante_storage_path']),
+      proveedorPagoComprobanteFileName:
+          _nullableText(json['proveedor_pago_comprobante_file_name']),
+      proveedorPagoSubmissionId:
+          _nullableText(json['proveedor_pago_submission_id']),
+      proveedorPagoRevisionEstado:
+          _nullableText(json['proveedor_pago_revision_estado']),
+      proveedorPagoRevisionAt:
+          _parseDate(json['proveedor_pago_revision_at']),
+      proveedorPagoRevisionPor:
+          _nullableText(json['proveedor_pago_revision_por']),
+      proveedorPagoRevisionNota:
+          _nullableText(json['proveedor_pago_revision_nota']),
+      proveedorPagoComprobantePrevStoragePath:
+          _nullableText(json['proveedor_pago_comprobante_prev_storage_path']),
+      proveedorPagoComprobantePrevFileName:
+          _nullableText(json['proveedor_pago_comprobante_prev_file_name']),
+      minoristaPagoCondicion: _nullableText(json['minorista_pago_condicion']),
+      minoristaPagoCondicionNota:
+          _nullableText(json['minorista_pago_condicion_nota']),
+      minoristaPagoCondicionAt:
+          _parseDate(json['minorista_pago_condicion_at']),
+      minoristaPagoCondicionPor:
+          _nullableText(json['minorista_pago_condicion_por']),
+      transporteAsignacionNota:
+          _nullableText(json['transporte_asignacion_nota']),
+      transporteAsignacionAt: _parseDate(json['transporte_asignacion_at']),
+      transporteAsignacionPor:
+          _nullableText(json['transporte_asignacion_por']),
+      entregaFallidaAt: _parseDate(json['entrega_fallida_at']),
+      entregaFallidaNota: _nullableText(json['entrega_fallida_nota']),
+      entregaFallidaPor: _nullableText(json['entrega_fallida_por']),
+      incidenciaEntregaFallidaAbierta:
+          json['incidencia_entrega_fallida_abierta'] == true,
+      incidenciaSinCobroAbierta: json['incidencia_sin_cobro_abierta'] == true,
       totalRef: _asNullableDouble(json['total_ref']),
       totalBs: _asNullableDouble(json['total_bs']),
       importerViewOrderItems:

@@ -69,10 +69,12 @@ Future<void> showImporterOrderRatingSheet(
       ? 'Valoración registrada'
       : (cancellationReason != null && cancellationReason.trim().isNotEmpty)
           ? 'Valorar tras cancelación'
-          : 'Valorar tienda minorista';
-  final subtitle = request.aliadoBusinessName?.trim().isNotEmpty == true
-      ? request.aliadoBusinessName!.trim()
-      : 'Tienda minorista en este pedido';
+          : 'Valorar operación';
+  final subtitle = request.esPedidoIntermediado
+      ? 'Pedido intermediado · B2B Conecta'
+      : (request.aliadoBusinessName?.trim().isNotEmpty == true
+          ? request.aliadoBusinessName!.trim()
+          : 'Operación del pedido');
   final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
   final body = _ImporterOrderRatingSheetBody(
     request: request,

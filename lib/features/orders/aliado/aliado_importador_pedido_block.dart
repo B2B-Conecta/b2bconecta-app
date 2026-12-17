@@ -81,7 +81,7 @@ class AliadoImportadorPedidoBlock extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Proveedor $index de $total',
+                            'Almacén $index de $total',
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -112,7 +112,7 @@ class AliadoImportadorPedidoBlock extends StatelessWidget {
                   children: [
                     _PasoChip(
                       label: '1. Factura',
-                      done: chunk.any((r) => r.hasProveedorFactura),
+                      done: chunk.any((r) => r.hasFacturaB2bParaMinorista),
                       active: fase ==
                           AliadoImportadorPagoFase.esperandoFacturaProveedor,
                     ),
@@ -142,7 +142,7 @@ class AliadoImportadorPedidoBlock extends StatelessWidget {
                     Expanded(
                       child: Text(
                         '$lineCount ${lineCount == 1 ? "línea" : "líneas"} · '
-                        'A pagar a este proveedor: ${formatRefAmount(monto)} ${orderAmountCurrency(chunk)}',
+                        'A pagar a B2B Conecta: ${formatRefAmount(monto)} ${orderAmountCurrency(chunk)}',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,

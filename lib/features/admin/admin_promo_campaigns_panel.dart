@@ -121,6 +121,7 @@ class _AdminPromoCampaignsPanelState extends State<AdminPromoCampaignsPanel> {
         draft: PromoCampaignModel(
           id: c.id,
           internalTitle: c.internalTitle,
+          offerCode: c.offerCode,
           displayTitle: c.displayTitle,
           campaignType: c.campaignType,
           imageStoragePath: c.imageStoragePath,
@@ -635,6 +636,7 @@ class _PromoCampaignEditorSheet extends StatefulWidget {
 
 class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
   late final TextEditingController _internalTitleCtrl;
+  late final TextEditingController _offerCodeCtrl;
   late final TextEditingController _displayTitleCtrl;
   late final TextEditingController _priorityCtrl;
   late final TextEditingController _discountPctCtrl;
@@ -710,6 +712,7 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
     super.initState();
     final e = widget.existing;
     _internalTitleCtrl = TextEditingController(text: e?.internalTitle ?? '');
+    _offerCodeCtrl = TextEditingController(text: e?.offerCode ?? '');
     _displayTitleCtrl = TextEditingController(text: e?.displayTitle ?? '');
     _advertiserNameCtrl = TextEditingController(text: e?.advertiserName ?? '');
     _externalUrlCtrl = TextEditingController(text: e?.externalUrl ?? '');
@@ -822,6 +825,7 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
   @override
   void dispose() {
     _internalTitleCtrl.dispose();
+    _offerCodeCtrl.dispose();
     _displayTitleCtrl.dispose();
     _priorityCtrl.dispose();
     _discountPctCtrl.dispose();
@@ -1019,6 +1023,10 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
     return PromoCampaignModel(
       id: widget.existing?.id ?? '',
       internalTitle: _internalTitleCtrl.text,
+      offerCode: _offerCodeCtrl.text.trim().isEmpty &&
+              widget.existing?.offerCode == null
+          ? null
+          : _offerCodeCtrl.text.trim(),
       displayTitle: _displayTitleCtrl.text,
       campaignType: _type,
       imageStoragePath: _imagePath ?? '',
@@ -1056,6 +1064,17 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
               : null,
     );
   }
+
+  Widget _offerCodeField(InputDecoration decoration) => TextField(
+        controller: _offerCodeCtrl,
+        maxLength: 60,
+        decoration: decoration.copyWith(
+          helperText:
+              'Usa el mismo código en el banner y el pop-up de una oferta.',
+          helperMaxLines: 2,
+          counterText: '',
+        ),
+      );
 
   Future<void> _save() async {
     if (_internalTitleCtrl.text.trim().isEmpty) {
@@ -1229,6 +1248,11 @@ class _PromoCampaignEditorSheetState extends State<_PromoCampaignEditorSheet> {
                         border: OutlineInputBorder(),
                       ),
                     ),
+                    const SizedBox(height: 10),
+                    _offerCodeField(const InputDecoration(
+                      labelText: 'Código de oferta (opcional)',
+                      border: OutlineInputBorder(),
+                    )),
                     const SizedBox(height: 10),
                     AdminGlassSelect<String>(
                       value: _sponsorType,

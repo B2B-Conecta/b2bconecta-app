@@ -1,4 +1,5 @@
 import '../../direct_admin/direct_admin_inbox.dart';
+import '../../direct_admin/direct_admin_service.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 
@@ -22,8 +23,12 @@ import 'package:motolink_pro_app/features/orders/shared/order_chat_thread.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 
+import 'admin_order_conversation_view.dart';
+import 'chat_inbox_visibility.dart';
+import 'order_message_audience.dart';
 import 'order_motolink_thread_section.dart';
 import 'order_return_rules.dart';
+import 'order_reservation_proposal.dart';
 import 'orders_service.dart';
 import 'transaction_request_message_model.dart';
 import 'mobile_chat_widgets.dart';
@@ -63,6 +68,7 @@ Future<void> showOrderChatInboxSheet({
   Future<List<TransactionRequestModel>> Function()? fetchOrders,
   bool Function()? hasSession,
   bool initialUnreadOnly = false,
+  OrderChatLaunchTarget? launchTarget,
 }) {
   final theme = B2BThemeExtension.of(context);
   final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
@@ -79,7 +85,9 @@ Future<void> showOrderChatInboxSheet({
                   fetchOrders: fetchOrders,
                   hasSession: hasSession,
                   asPage: true,
-                  initialUnreadOnly: initialUnreadOnly,
+                  initialUnreadOnly:
+                      initialUnreadOnly || (launchTarget?.unreadOnly ?? false),
+                  launchTarget: launchTarget,
                 ))))
         .whenComplete(() {
       NotificationProvider.active?.reload();
@@ -127,7 +135,9 @@ Future<void> showOrderChatInboxSheet({
                 fetchOrders: fetchOrders,
                 hasSession: hasSession,
                 asPage: true,
-                initialUnreadOnly: initialUnreadOnly,
+                initialUnreadOnly:
+                    initialUnreadOnly || (launchTarget?.unreadOnly ?? false),
+                launchTarget: launchTarget,
               ),
             ),
           ),
@@ -149,6 +159,11 @@ class OrderChatInboxSheet extends StatefulWidget {
     this.hasSession,
     this.asPage = false,
     this.initialUnreadOnly = false,
+    this.launchTarget,
+    this.messageLoader,
+    this.visibilityLoader,
+    this.onPersistVisibility,
+    this.directLoader,
   });
 
   final AppHomeRole homeRole;
@@ -156,6 +171,18 @@ class OrderChatInboxSheet extends StatefulWidget {
   final bool Function()? hasSession;
   final bool asPage;
   final bool initialUnreadOnly;
+  final OrderChatLaunchTarget? launchTarget;
+  final Future<List<TransactionRequestMessageModel>> Function(
+    List<String> requestIds,
+    String? audience,
+  )? messageLoader;
+  final Future<ChatInboxVisibilityState> Function()? visibilityLoader;
+  final Future<void> Function(
+    String kind,
+    String threadKey, {
+    required bool hide,
+  })? onPersistVisibility;
+  final Future<List<ChatRow>> Function()? directLoader;
 
   @override
   State<OrderChatInboxSheet> createState() => _OrderChatInboxSheetState();
@@ -165,6 +192,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
   final _search = TextEditingController();
   final _scroll = ScrollController();
   final _provider = NotificationProvider.active;
+  final _visibilityTick = ValueNotifier<int>(0);
   OrderChatInboxFilter _filter = OrderChatInboxFilter.all;
   int _directRefresh = 0;
   _ChatKind _kind = _ChatKind.pedidos;
@@ -172,8 +200,11 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
   DateTime? _customFrom;
   DateTime? _customTo;
   List<OrderChatThread> _threads = [];
+  List<AdminOrderChatRow> _adminOrderRows = [];
   List<StoreSupplierInboxItem> _consultas = [];
   Map<String, TransactionRequestMessageModel> _latest = {};
+  ChatInboxVisibilityState _visibility = ChatInboxVisibilityState.empty;
+  bool _showHidden = false;
   bool _loading = true;
   bool _ordersError = false;
   bool _consultasError = false;
@@ -181,6 +212,13 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
   bool _signedOut = false;
   late bool _unreadOnly;
   String? _selectedId;
+  AdminChatAudiencePill _selectedOrderInitialPill =
+      AdminChatAudiencePill.minoristas;
+  String? _selectedOrderInitialSupplierId;
+  int _orderLaunchRevision = 0;
+  String? _pendingOrderRequestId;
+  String? _pendingOrderAudience;
+  String? _pendingDirectThreadId;
   Timer? _refreshTimer;
   Set<String> _seenMessageNotifications = {};
 
@@ -188,16 +226,173 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
       widget.hasSession?.call() ?? SupabaseAccess.currentUserId != null;
   bool get _hasFilters =>
       _datePreset != _DatePreset.all ||
+      _showHidden ||
       (_kind == _ChatKind.pedidos && _filter != OrderChatInboxFilter.all);
   bool get _showsDirectInbox =>
       _kind == _ChatKind.todos || _kind == _ChatKind.directos;
 
   bool get _isAdmin => widget.homeRole == AppHomeRole.administrador;
 
+  bool _isOrderThreadHidden(OrderChatThread thread) => _visibility.isHidden(
+        ChatInboxThreadKind.order,
+        thread.inboxVisibilityKey(widget.homeRole),
+      );
+
+  bool _isConsultaHidden(StoreSupplierInboxItem item) => _visibility.isHidden(
+        ChatInboxThreadKind.consultation,
+        item.thread.id,
+      );
+
+  List<OrderChatThread> get _visibleOrderThreads =>
+      _threads.where((t) => !_isOrderThreadHidden(t)).toList(growable: false);
+
+  List<OrderChatThread> get _hiddenOrderThreads =>
+      _threads.where(_isOrderThreadHidden).toList(growable: false);
+
+  List<AdminOrderChatRow> get _visibleAdminOrderRows =>
+      _isAdmin ? adminOrderChatRowsFromThreads(_visibleOrderThreads) : const [];
+
+  List<AdminOrderChatRow> get _hiddenAdminOrderRows =>
+      _isAdmin ? adminOrderChatRowsFromThreads(_hiddenOrderThreads) : const [];
+
+  List<StoreSupplierInboxItem> get _visibleConsultas =>
+      _consultas.where((i) => !_isConsultaHidden(i)).toList(growable: false);
+
+  List<StoreSupplierInboxItem> get _hiddenConsultas =>
+      _consultas.where(_isConsultaHidden).toList(growable: false);
+
+  Future<ChatInboxVisibilityState?> _loadVisibility() async {
+    try {
+      if (widget.visibilityLoader != null) {
+        return await widget.visibilityLoader!();
+      }
+      return await ChatInboxVisibilityService.fetchForCurrentUser();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _persistVisibility(
+    String kind,
+    String threadKey, {
+    required bool hide,
+  }) async {
+    if (widget.onPersistVisibility != null) {
+      await widget.onPersistVisibility!(kind, threadKey, hide: hide);
+      return;
+    }
+    if (hide) {
+      await ChatInboxVisibilityService.hide(kind: kind, threadKey: threadKey);
+    } else {
+      await ChatInboxVisibilityService.restore(
+        kind: kind,
+        threadKey: threadKey,
+      );
+    }
+  }
+
+  Future<bool> _toggleConversationVisibility({
+    required BuildContext actionContext,
+    required String kind,
+    required String threadKey,
+    required String label,
+    required bool embedded,
+    String? adminOrderKey,
+  }) async {
+    final currentlyHidden = _visibility.isHidden(kind, threadKey);
+    if (!currentlyHidden) {
+      final confirmed = await confirmHideConversationFromInbox(
+        actionContext,
+        conversationLabel: label,
+        isOrderThread: kind == ChatInboxThreadKind.order,
+      );
+      if (!confirmed || !mounted) return false;
+    }
+    try {
+      await _persistVisibility(kind, threadKey, hide: !currentlyHidden);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No se pudo actualizar la visibilidad del chat.'),
+          ),
+        );
+      }
+      return false;
+    }
+    if (!mounted) return true;
+    final nextVisibility = currentlyHidden
+        ? _visibility.withRestored(kind, threadKey)
+        : _visibility.withHidden(kind, threadKey);
+    var shouldClearSelection = false;
+    var shouldPopPage = false;
+
+    if (kind == ChatInboxThreadKind.order && _isAdmin && adminOrderKey != null) {
+      final rowsInCurrentView = _showHidden
+          ? adminOrderChatRowsFromThreads(
+              _threads
+                  .where((t) => nextVisibility.isHidden(
+                        ChatInboxThreadKind.order,
+                        t.inboxVisibilityKey(widget.homeRole),
+                      ))
+                  .toList(),
+            )
+          : adminOrderChatRowsFromThreads(
+              _threads
+                  .where((t) => !nextVisibility.isHidden(
+                        ChatInboxThreadKind.order,
+                        t.inboxVisibilityKey(widget.homeRole),
+                      ))
+                  .toList(),
+            );
+      final stillInCurrentView =
+          rowsInCurrentView.any((r) => r.orderKey == adminOrderKey);
+      shouldClearSelection = !stillInCurrentView;
+      shouldPopPage = !embedded && !stillInCurrentView;
+    } else {
+      shouldClearSelection = true;
+      shouldPopPage = !embedded;
+    }
+
+    setState(() {
+      _visibility = nextVisibility;
+      if (shouldClearSelection && embedded) {
+        _selectedId = null;
+      }
+    });
+    _visibilityTick.value++;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          currentlyHidden
+              ? 'Conversación restaurada en tu bandeja.'
+              : 'Conversación quitada de tu bandeja.',
+        ),
+      ),
+    );
+    if (shouldPopPage && actionContext.mounted) {
+      Navigator.of(actionContext).maybePop();
+    }
+    return true;
+  }
+
   @override
   void initState() {
     super.initState();
-    _unreadOnly = widget.initialUnreadOnly;
+    final target = widget.launchTarget;
+    _unreadOnly = widget.initialUnreadOnly || (target?.unreadOnly ?? false);
+    if (_isAdmin && target != null) {
+      final directId = target.directThreadId?.trim();
+      final orderId = target.orderRequestId?.trim();
+      if (directId != null && directId.isNotEmpty) {
+        _kind = _ChatKind.directos;
+        _pendingDirectThreadId = directId;
+      } else if (orderId != null && orderId.isNotEmpty) {
+        _kind = _ChatKind.pedidos;
+        _pendingOrderRequestId = orderId;
+        _pendingOrderAudience = target.adminAudience?.trim();
+      }
+    }
     _seenMessageNotifications = _messageNotificationIds();
     _provider?.addListener(_onNotifications);
     _load();
@@ -207,6 +402,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
   void dispose() {
     _provider?.removeListener(_onNotifications);
     _refreshTimer?.cancel();
+    _visibilityTick.dispose();
     _scroll.dispose();
     _search.dispose();
     super.dispose();
@@ -244,6 +440,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
         _signedOut = true;
         _loading = false;
         _threads = [];
+        _adminOrderRows = [];
         _consultas = [];
         _latest = {};
         _selectedId = null;
@@ -255,21 +452,57 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
       _loading = true;
     });
     final directFuture = _loadConsultas();
+    final visibilityFuture = _loadVisibility();
     final orders = await _loadOrders();
     final direct = await directFuture;
+    final visibility = await visibilityFuture;
     if (!mounted) return;
     setState(() {
       _ordersError = orders == null;
       _consultasError = direct == null;
       if (orders != null) {
         _threads = orders.threads;
+        _adminOrderRows = _isAdmin
+            ? adminOrderChatRowsFromThreads(orders.threads)
+            : const [];
         _previewError = orders.latest == null;
         if (orders.latest != null) _latest = orders.latest!;
       }
       if (direct != null) _consultas = direct;
+      if (visibility != null) _visibility = visibility;
       _loading = false;
     });
+    _visibilityTick.value++;
+    _resolvePendingOrderLaunch();
     if (!quiet) unawaited(_provider?.reload());
+  }
+
+  void _resolvePendingOrderLaunch() {
+    final targetReq = _pendingOrderRequestId;
+    if (targetReq == null || targetReq.isEmpty || _adminOrderRows.isEmpty) {
+      return;
+    }
+    final match = resolveAdminOrderLaunch(
+      rows: _adminOrderRows,
+      orderRequestId: targetReq,
+      channelAudience: _pendingOrderAudience,
+    );
+    _pendingOrderRequestId = null;
+    _pendingOrderAudience = null;
+    if (match == null || !mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final mobile =
+          MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
+      final wide = !mobile && widget.asPage;
+      unawaited(_open(
+        match.row.orderKey,
+        wide,
+        kind: _ChatKind.pedidos,
+        initialPill: match.pill,
+        initialSupplierId: match.supplierCounterpartId,
+      ));
+    });
   }
 
   Future<
@@ -283,8 +516,10 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
       final threads = orderChatThreadsFromOrders(rows, role: widget.homeRole);
       Map<String, TransactionRequestMessageModel>? latest;
       try {
-        latest = await OrdersService.fetchOrderChatPreviews(
-            threads.expand((t) => t.requestIds));
+        final requestIds = threads.expand((t) => t.requestIds);
+        latest = _isAdmin
+            ? await OrdersService.fetchOrderChatPreviewsByAudience(requestIds)
+            : await OrdersService.fetchOrderChatPreviews(requestIds);
       } catch (_) {
         // The order list remains useful if previews are temporarily unavailable.
       }
@@ -303,20 +538,69 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
     }
   }
 
-  int _orderUnread(List<String> ids) =>
-      _provider?.unreadMensajeCountFor(ids) ?? 0;
+  int _orderUnread(OrderChatThread thread) =>
+      _provider?.unreadMensajeCountFor(
+        thread.requestIds,
+        audience: thread.audience,
+      ) ??
+      0;
   int _directUnread(String id) => _provider?.unreadDirectChatCountFor(id) ?? 0;
+
+  int _adminRowUnread(AdminOrderChatRow row) =>
+      row.allThreads.fold<int>(0, (sum, t) => sum + _orderUnread(t));
+
+  TransactionRequestMessageModel? _adminRowPreview(AdminOrderChatRow row) {
+    TransactionRequestMessageModel? latest;
+    for (final thread in row.allThreads) {
+      final msg = _preview(thread);
+      if (msg == null) continue;
+      if (latest == null ||
+          (msg.createdAt != null &&
+              (latest.createdAt == null ||
+                  msg.createdAt!.isAfter(latest.createdAt!)))) {
+        latest = msg;
+      }
+    }
+    return latest;
+  }
+
+  DateTime? _adminRowActivity(AdminOrderChatRow row) =>
+      _adminRowPreview(row)?.createdAt ?? row.lines.firstOrNull?.createdAt;
+
+  String _adminRowPreviewText(AdminOrderChatRow row) {
+    final message = _adminRowPreview(row);
+    final rawBody = message?.body.trim() ?? '';
+    final body = OrderReservationProposalCodec.cleanPreview(rawBody);
+    return message == null
+        ? (_previewError
+            ? 'Vista previa no disponible'
+            : 'Sin mensajes todavía')
+        : OrderReturnRules.parseReturnRequestMessage(rawBody) != null
+            ? 'Solicitud de posventa'
+            : body.isNotEmpty
+                ? body
+                : 'Archivo adjunto';
+  }
 
   TransactionRequestMessageModel? _preview(OrderChatThread thread) {
     TransactionRequestMessageModel? latest;
+    final aud = thread.audience?.trim();
     for (final id in thread.requestIds) {
-      final message = _latest[id];
-      if (message == null) continue;
-      if (latest == null ||
-          (message.createdAt != null &&
-              (latest.createdAt == null ||
-                  message.createdAt!.isAfter(latest.createdAt!)))) {
-        latest = message;
+      final candidates = <TransactionRequestMessageModel?>[
+        if (aud != null && aud.isNotEmpty) ...[
+          _latest['$id|$aud'],
+          _latest['$id|${OrderMessageAudience.shared}'],
+        ] else
+          _latest[id],
+      ];
+      for (final message in candidates) {
+        if (message == null) continue;
+        if (latest == null ||
+            (message.createdAt != null &&
+                (latest.createdAt == null ||
+                    message.createdAt!.isAfter(latest.createdAt!)))) {
+          latest = message;
+        }
       }
     }
     return latest;
@@ -361,6 +645,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
     setState(() {
       _search.clear();
       _unreadOnly = false;
+      _showHidden = false;
       _filter = OrderChatInboxFilter.all;
       _datePreset = _DatePreset.all;
       _customFrom = null;
@@ -486,40 +771,152 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
     return chatActivityInRange(at: at, from: from, to: to);
   }
 
-  Future<void> _open(String id, bool wide) async {
+  Future<void> _open(
+    String id,
+    bool wide, {
+    _ChatKind? kind,
+    AdminChatAudiencePill? initialPill,
+    String? initialSupplierId,
+  }) async {
+    final nextPill = initialPill ?? AdminChatAudiencePill.minoristas;
     if (wide) {
-      setState(() => _selectedId = id);
+      setState(() {
+        _selectedId = id;
+        _selectedOrderInitialPill = nextPill;
+        _selectedOrderInitialSupplierId = initialSupplierId;
+        if (initialPill != null || initialSupplierId != null) {
+          _orderLaunchRevision++;
+        }
+      });
       return;
     }
-    final kind = _kind;
+    final conversationKind = kind ?? _kind;
     await Navigator.of(context).push<void>(MaterialPageRoute(
       settings: const RouteSettings(name: orderChatConversationRouteName),
-      builder: (_) => _conversation(id, kind, embedded: false),
+      builder: (_) => ValueListenableBuilder<int>(
+        valueListenable: _visibilityTick,
+        builder: (routeContext, _, __) => _conversation(
+          id,
+          conversationKind,
+          embedded: false,
+          actionContext: routeContext,
+          initialPill: nextPill,
+          initialSupplierId: initialSupplierId,
+        ),
+      ),
     ));
     if (mounted) _scheduleRefresh();
   }
 
-  Widget _conversation(String id, _ChatKind kind, {required bool embedded}) {
+  Widget _conversation(
+    String id,
+    _ChatKind kind, {
+    required bool embedded,
+    BuildContext? actionContext,
+    AdminChatAudiencePill? initialPill,
+    String? initialSupplierId,
+  }) {
+    final hostContext = actionContext ?? context;
     if (kind == _ChatKind.consultas) {
+      final item = _consultas.where((c) => c.thread.id == id).firstOrNull;
+      final hidden = _visibility.isHidden(ChatInboxThreadKind.consultation, id);
+      final title =
+          item?.thread.titleFor(SupabaseAccess.currentUserId) ?? 'Consulta';
       return StoreSupplierChatScreen(
         key: ValueKey('consulta-$id'),
         threadId: id,
         embedded: embedded,
         onActivity: _scheduleRefresh,
+        isHiddenFromInbox: hidden,
+        onToggleInboxVisibility: () async {
+          await _toggleConversationVisibility(
+            actionContext: hostContext,
+            kind: ChatInboxThreadKind.consultation,
+            threadKey: id,
+            label: title,
+            embedded: embedded,
+          );
+        },
       );
     }
-    final thread = _threads.where((t) => t.primaryRequestId == id).firstOrNull;
+
+    if (_isAdmin) {
+      final scopedRows =
+          _showHidden ? _hiddenAdminOrderRows : _visibleAdminOrderRows;
+      final orderRow = scopedRows
+              .where((r) =>
+                  r.orderKey == id ||
+                  r.allRequestIds.contains(id) ||
+                  r.allThreads.any((t) => t.threadKey == id))
+              .firstOrNull ??
+          _adminOrderRows
+              .where((r) =>
+                  r.orderKey == id ||
+                  r.allRequestIds.contains(id) ||
+                  r.allThreads.any((t) => t.threadKey == id))
+              .firstOrNull;
+      if (orderRow == null) {
+        return const Center(child: Text('Selecciona una conversación'));
+      }
+      return AdminOrderConversationView(
+        key: ValueKey('admin-order-${orderRow.orderKey}'),
+        orderRow: orderRow,
+        initialPill: initialPill ?? _selectedOrderInitialPill,
+        initialSupplierId: initialSupplierId ?? _selectedOrderInitialSupplierId,
+        launchRevision: _orderLaunchRevision,
+        embedded: embedded,
+        notifications: _provider,
+        unreadForThread: _orderUnread,
+        logoForThread: _orderLogo,
+        onThreadChanged: _scheduleRefresh,
+        messageLoader: widget.messageLoader,
+        isThreadHidden: _isOrderThreadHidden,
+        onToggleThreadVisibility: (thread) async {
+          final rolePrefix = thread.counterpartRoleLabel ??
+              (thread.counterpartRole == 'importador'
+                  ? 'Mayorista'
+                  : 'Minorista');
+          await _toggleConversationVisibility(
+            actionContext: hostContext,
+            kind: ChatInboxThreadKind.order,
+            threadKey: thread.inboxVisibilityKey(widget.homeRole),
+            label:
+                '$rolePrefix · ${thread.counterpartName} (${thread.reference})',
+            embedded: embedded,
+            adminOrderKey: orderRow.orderKey,
+          );
+        },
+        onOpenOrder: (thread) {
+          final linked =
+              thread.requestIds.any((value) => value.trim().isNotEmpty);
+          if (!linked) return null;
+          return () => openLinkedOrderFromChat(
+                context: hostContext,
+                role: widget.homeRole,
+                thread: thread,
+                presentation: embedded
+                    ? OrderChatPresentation.embedded
+                    : OrderChatPresentation.page,
+              );
+        },
+      );
+    }
+
+    final thread = _threads
+        .where((t) => t.threadKey == id || t.primaryRequestId == id)
+        .firstOrNull;
     if (thread == null) {
       return const Center(child: Text('Selecciona una conversación'));
     }
     final flags =
         orderChatInboxReplyFlags(role: widget.homeRole, thread: thread);
+    final theme = B2BThemeExtension.of(context);
     final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
     final linkedToOrder =
         thread.requestIds.any((value) => value.trim().isNotEmpty);
     void openOrder() {
       openLinkedOrderFromChat(
-        context: context,
+        context: hostContext,
         role: widget.homeRole,
         thread: thread,
         presentation: embedded
@@ -529,55 +926,89 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
     }
 
     final openOrderAction = linkedToOrder ? openOrder : null;
+    final threadHidden = _isOrderThreadHidden(thread);
+    Future<void> toggleOrderVisibility() async {
+      await _toggleConversationVisibility(
+        actionContext: hostContext,
+        kind: ChatInboxThreadKind.order,
+        threadKey: thread.inboxVisibilityKey(widget.homeRole),
+        label: '${thread.counterpartName} · Pedido ${thread.reference}',
+        embedded: embedded,
+      );
+    }
 
     if (mobile) {
       return OrderMotolinkThreadSection(
-        key: ValueKey('pedido-$id'),
-        transactionRequestId: id,
+        key: ValueKey('pedido-${thread.threadKey}'),
+        transactionRequestId: thread.primaryRequestId,
         mergedThreadRequestIds:
             thread.requestIds.length > 1 ? thread.requestIds : null,
         orderLines: thread.lines,
+        lockedAudience: thread.audience,
+        counterpartLabel: thread.counterpartName,
+        threadDraftKey: thread.threadKey,
+        messageLoader: widget.messageLoader,
         allowReplyAsAliado: flags.aliado,
         allowReplyAsAdmin: flags.admin,
         allowReplyAsImportador: flags.importador,
         deliveryGrace: thread.inDeliveryGrace,
         expandMessages: true,
         onThreadChanged: _scheduleRefresh,
+        isHiddenFromInbox: threadHidden,
+        onToggleInboxVisibility: toggleOrderVisibility,
         mobileAppBarBuilder: (actions) => MobileChatAppBar(
             title: thread.counterpartName,
-            subtitle: _isAdmin ? null : 'Chat del pedido',
+            subtitle: 'Chat del pedido',
             showAvatar: true,
             logoPath: _orderLogo(thread),
             actions: actions,
             automaticallyImplyLeading: !embedded),
         conversationContext: MobileOrderChatCard(
             thread: thread,
-            contextLabel: _isAdmin ? 'Chat del pedido' : null,
+            contextLabel: null,
             onOpenOrder: openOrderAction),
       );
     }
 
     return Scaffold(
-      key: ValueKey('pedido-$id'),
-      backgroundColor: AppColors.background,
+      key: ValueKey('pedido-${thread.threadKey}'),
+      backgroundColor: theme.background,
       appBar: AppBar(
         automaticallyImplyLeading: !embedded,
-        title: Text(thread.counterpartName,
-            maxLines: 1, overflow: TextOverflow.ellipsis),
+        backgroundColor: theme.surfaceCard,
+        foregroundColor: theme.textPrimary,
+        surfaceTintColor: theme.surfaceCard.withOpacity(0),
+        elevation: 0,
+        title: Text(
+          thread.counterpartName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: theme.textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ),
       body: SafeArea(
         top: false,
         child: OrderMotolinkThreadSection(
-          transactionRequestId: id,
+          key: ValueKey('section-${thread.threadKey}'),
+          transactionRequestId: thread.primaryRequestId,
           mergedThreadRequestIds:
               thread.requestIds.length > 1 ? thread.requestIds : null,
           orderLines: thread.lines,
+          lockedAudience: thread.audience,
+          counterpartLabel: thread.counterpartName,
+          threadDraftKey: thread.threadKey,
+          messageLoader: widget.messageLoader,
           allowReplyAsAliado: flags.aliado,
           allowReplyAsAdmin: flags.admin,
           allowReplyAsImportador: flags.importador,
           deliveryGrace: thread.inDeliveryGrace,
           expandMessages: true,
           onThreadChanged: _scheduleRefresh,
+          isHiddenFromInbox: threadHidden,
+          onToggleInboxVisibility: toggleOrderVisibility,
           conversationContext: widget.homeRole == AppHomeRole.aliado
               ? MobileOrderChatCard(
                   thread: thread, onOpenOrder: openOrderAction)
@@ -588,7 +1019,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                     Text(
                       '${thread.reference} · ${thread.statusLabel}',
                       style: TextStyle(
-                          fontSize: 13, color: AppColors.textSecondary),
+                          fontSize: 13, color: theme.textSecondary),
                     ),
                     if (openOrderAction != null)
                       TextButton(
@@ -609,8 +1040,9 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
       listenable: _provider ?? const AlwaysStoppedAnimation(0),
       builder: (context, _) => LayoutBuilder(builder: (context, constraints) {
         final wide = !mobile && widget.asPage && constraints.maxWidth >= 768;
-        if (_showsDirectInbox && !_signedOut)
+        if (_showsDirectInbox && !_signedOut) {
           return _directInbox(mobile: mobile);
+        }
         final inbox = _inbox(wide);
         if (!wide) return inbox;
         return Row(
@@ -713,6 +1145,72 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
     });
   }
 
+  String _orderPreviewText(OrderChatThread thread) {
+    final message = _preview(thread);
+    final rawBody = message?.body.trim() ?? '';
+    final body = OrderReservationProposalCodec.cleanPreview(rawBody);
+    return message == null
+        ? (_previewError
+            ? 'Vista previa no disponible'
+            : 'Sin mensajes todavía')
+        : OrderReturnRules.parseReturnRequestMessage(rawBody) != null
+            ? 'Solicitud de posventa'
+            : body.isNotEmpty
+                ? body
+                : 'Archivo adjunto';
+  }
+
+  List<OtherChat> _buildOtherChats({required bool hidden}) {
+    final adminRows = hidden ? _hiddenAdminOrderRows : _visibleAdminOrderRows;
+    final orderThreads = hidden ? _hiddenOrderThreads : _visibleOrderThreads;
+    final consultas = hidden ? _hiddenConsultas : _visibleConsultas;
+    return [
+      if (_isAdmin)
+        for (final row in adminRows)
+          (
+            id: 'order-${row.orderKey}',
+            title: row.listTitle,
+            subtitle:
+                'Pedido ${row.reference} · ${_adminRowPreviewText(row)}',
+            at: _adminRowActivity(row),
+            unread: _adminRowUnread(row),
+            open: () => _open(row.orderKey, false, kind: _ChatKind.pedidos),
+            conversation: () =>
+                _conversation(row.orderKey, _ChatKind.pedidos, embedded: true),
+          )
+      else
+        for (final thread in orderThreads)
+          (
+            id: 'order-${thread.threadKey}',
+            title: thread.counterpartName,
+            subtitle:
+                'Pedido ${thread.reference} · ${_orderPreviewText(thread)}',
+            at: _activity(thread),
+            unread: _orderUnread(thread),
+            open: () => _open(thread.threadKey, false, kind: _ChatKind.pedidos),
+            conversation: () => _conversation(
+              thread.threadKey,
+              _ChatKind.pedidos,
+              embedded: true,
+            ),
+          ),
+      for (final item in consultas)
+        (
+          id: 'consultation-${item.thread.id}',
+          title: item.thread.titleFor(SupabaseAccess.currentUserId),
+          subtitle: 'Consulta · ${item.lastBody ?? ''}',
+          at: item.lastAt,
+          unread: _directUnread(item.thread.id),
+          open: () => _open(item.thread.id, false, kind: _ChatKind.consultas),
+          conversation: () => _conversation(
+            item.thread.id,
+            _ChatKind.consultas,
+            embedded: true,
+          ),
+        ),
+    ];
+  }
+
   Widget _directInbox({required bool mobile}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -723,43 +1221,45 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
             key: ValueKey(_kind),
             refreshRevision: _directRefresh,
             admin: _isAdmin,
+            initialSelectedThreadId: _pendingDirectThreadId,
             query: _search.text,
             showSearch: !mobile,
             listHeader: mobile ? null : _desktopChatTabs(),
-            initialUnreadOnly: widget.initialUnreadOnly,
+            initialUnreadOnly: _unreadOnly,
+            visibility: _visibility,
+            showHidden: _showHidden,
+            onToggleShowHidden: (value) => setState(() {
+              _showHidden = value;
+              _selectedId = null;
+            }),
+            onToggleDirectVisibility: (
+              chatContext,
+              threadId,
+              label, {
+              required bool embedded,
+            }) async {
+              await _toggleConversationVisibility(
+                actionContext: chatContext,
+                kind: ChatInboxThreadKind.directAdmin,
+                threadKey: threadId,
+                label: label,
+                embedded: embedded,
+              );
+            },
+            onRefreshVisibility: () async {
+              final next = await _loadVisibility();
+              if (next != null && mounted) {
+                setState(() => _visibility = next);
+                _visibilityTick.value++;
+              }
+            },
+            directLoader: widget.directLoader,
             others: _kind != _ChatKind.todos
                 ? null
-                : [
-                    for (final thread in _threads)
-                      (
-                        id: 'order-${thread.primaryRequestId}',
-                        title: thread.counterpartName,
-                        subtitle: 'Pedido ${thread.reference}',
-                        at: _activity(thread),
-                        unread: _orderUnread(thread.requestIds),
-                        open: () => openOrderChatFromInbox(
-                            context: context,
-                            role: widget.homeRole,
-                            thread: thread,
-                            onThreadChanged: _scheduleRefresh),
-                        conversation: () => _conversation(
-                            thread.primaryRequestId, _ChatKind.pedidos,
-                            embedded: true)
-                      ),
-                    for (final item in _consultas)
-                      (
-                        id: 'consultation-${item.thread.id}',
-                        title:
-                            item.thread.titleFor(SupabaseAccess.currentUserId),
-                        subtitle: 'Consulta · ${item.lastBody ?? ''}',
-                        at: item.lastAt,
-                        unread: _directUnread(item.thread.id),
-                        open: () => openStoreSupplierChat(item.thread.id),
-                        conversation: () => _conversation(
-                            item.thread.id, _ChatKind.consultas,
-                            embedded: true)
-                      ),
-                  ],
+                : _buildOtherChats(hidden: false),
+            hiddenOthers: _kind != _ChatKind.todos
+                ? null
+                : _buildOtherChats(hidden: true),
           ),
         ),
       ],
@@ -768,20 +1268,41 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
 
   Widget _inbox(bool wide) {
     final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
-    final orders = filterOrderChatThreads(
-      threads: _threads,
-      query: _search.text,
-      filter: _filter,
-      unreadFor: _orderUnread,
-      activityFor: _activity,
-    )
-        .where((t) =>
-            (!_unreadOnly || _orderUnread(t.requestIds) > 0) &&
-            _matchesDate(_activity(t)))
-        .toList();
+    final adminSource =
+        _showHidden ? _hiddenAdminOrderRows : _visibleAdminOrderRows;
+    final orderSource =
+        _showHidden ? _hiddenOrderThreads : _visibleOrderThreads;
+    final consultasSource =
+        _showHidden ? _hiddenConsultas : _visibleConsultas;
+    final adminOrders = _isAdmin
+        ? filterAdminOrderChatRows(
+            rows: adminSource,
+            query: _search.text,
+            filter: _filter,
+            unreadForRow: _adminRowUnread,
+            activityFor: _adminRowActivity,
+          )
+            .where((r) =>
+                (!_unreadOnly || _adminRowUnread(r) > 0) &&
+                _matchesDate(_adminRowActivity(r)))
+            .toList()
+        : const <AdminOrderChatRow>[];
+    final orders = _isAdmin
+        ? const <OrderChatThread>[]
+        : filterOrderChatThreads(
+            threads: orderSource,
+            query: _search.text,
+            filter: _filter,
+            unreadForThread: _orderUnread,
+            activityFor: _activity,
+          )
+            .where((t) =>
+                (!_unreadOnly || _orderUnread(t) > 0) &&
+                _matchesDate(_activity(t)))
+            .toList();
     final query = _search.text.trim().toLowerCase();
-    final direct = _consultas.where((item) {
-      final uid = _consultas.isEmpty ? null : SupabaseAccess.currentUserId;
+    final direct = consultasSource.where((item) {
+      final uid = consultasSource.isEmpty ? null : SupabaseAccess.currentUserId;
       final text =
           '${item.thread.titleFor(uid)} ${item.lastProduct ?? ''} ${item.lastBody ?? ''}';
       return text.toLowerCase().contains(query) &&
@@ -797,8 +1318,14 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
         return byDate == 0 ? a.thread.id.compareTo(b.thread.id) : byDate;
       });
     final isOrders = _kind == _ChatKind.pedidos;
-    final count = isOrders ? orders.length : direct.length;
-    final hasData = isOrders ? _threads.isNotEmpty : _consultas.isNotEmpty;
+    final hiddenCount =
+        isOrders ? _hiddenOrderThreads.length : _hiddenConsultas.length;
+    final count = isOrders
+        ? (_isAdmin ? adminOrders.length : orders.length)
+        : direct.length;
+    final hasData = isOrders
+        ? (_isAdmin ? adminSource.isNotEmpty : orderSource.isNotEmpty)
+        : consultasSource.isNotEmpty;
     final failed = isOrders ? _ordersError : _consultasError;
 
     return Column(
@@ -829,10 +1356,17 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                           const MaterialLucideIcon(Icons.search, size: 20),
                       isDense: true,
                       filled: true,
-                      fillColor: AppColors.fieldFill,
+                      fillColor: B2BThemeExtension.of(context).inputFill,
                       border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none),
+                          borderSide: BorderSide(
+                            color: B2BThemeExtension.of(context).borderSubtle,
+                          )),
+                      enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: B2BThemeExtension.of(context).borderSubtle,
+                          )),
                     ),
                   )),
                   IconButton(
@@ -853,6 +1387,17 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                       selected: _unreadOnly,
                       onSelected: (value) =>
                           setState(() => _unreadOnly = value),
+                    ),
+                    FilterChip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text(
+                        hiddenCount > 0 ? 'Quitadas ($hiddenCount)' : 'Quitadas',
+                      ),
+                      selected: _showHidden,
+                      onSelected: (value) => setState(() {
+                        _showHidden = value;
+                        _selectedId = null;
+                      }),
                     ),
                     TextButton.icon(
                       style: TextButton.styleFrom(
@@ -920,20 +1465,32 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                               onPressed: _load,
                               child: const Text('Reintentar')))
                       : count == 0
-                          ? hasData ||
-                                  _hasFilters ||
-                                  query.isNotEmpty ||
-                                  _unreadOnly
-                              ? _notice('Ningún chat coincide',
-                                  'Prueba otra búsqueda o limpia los filtros.',
+                          ? _showHidden && !hasData
+                              ? _notice(
+                                  'Sin conversaciones quitadas',
+                                  'Cuando quites una conversación de tu bandeja, '
+                                      'podrás restaurarla desde aquí.',
                                   action: TextButton(
-                                      onPressed: _clear,
-                                      child: const Text('Limpiar filtros')))
-                              : isOrders
-                                  ? _notice('Sin conversaciones',
-                                      'El chat se abre cuando hay un pedido.')
-                                  : _notice('Sin consultas',
-                                      'Las consultas de producto se abren desde el catálogo.')
+                                    onPressed: () =>
+                                        setState(() => _showHidden = false),
+                                    child: const Text('Volver a la bandeja'),
+                                  ),
+                                )
+                              : hasData ||
+                                      _hasFilters ||
+                                      query.isNotEmpty ||
+                                      _unreadOnly
+                                  ? _notice('Ningún chat coincide',
+                                      'Prueba otra búsqueda o limpia los filtros.',
+                                      action: TextButton(
+                                          onPressed: _clear,
+                                          child:
+                                              const Text('Limpiar filtros')))
+                                  : isOrders
+                                      ? _notice('Sin conversaciones',
+                                          'El chat se abre cuando hay un pedido.')
+                                      : _notice('Sin consultas',
+                                          'Las consultas de producto se abren desde el catálogo.')
                           : ListView.separated(
                               key: PageStorageKey(_kind),
                               controller: _scroll,
@@ -943,7 +1500,9 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                                   indent: mobile ? 84 : 16,
                                   endIndent: 16),
                               itemBuilder: (_, i) => isOrders
-                                  ? _orderTile(orders[i], wide)
+                                  ? (_isAdmin
+                                      ? _adminOrderTile(adminOrders[i], wide)
+                                      : _orderTile(orders[i], wide))
                                   : _directTile(direct[i], wide),
                             ),
         ),
@@ -951,29 +1510,32 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
     );
   }
 
-  Widget _orderTile(OrderChatThread thread, bool wide) {
-    final message = _preview(thread);
-    final body = message?.body.trim() ?? '';
-    final preview = message == null
-        ? (_previewError
-            ? 'Vista previa no disponible'
-            : 'Sin mensajes todavía')
-        : OrderReturnRules.parseReturnRequestMessage(body) != null
-            ? 'Solicitud de posventa'
-            : body.isNotEmpty
-                ? body
-                : 'Archivo adjunto';
+  Widget _adminOrderTile(AdminOrderChatRow row, bool wide) {
     return _tile(
-      id: thread.primaryRequestId,
+      id: row.orderKey,
+      title: row.listTitle,
+      preview: _adminRowPreviewText(row),
+      contextLabel: '${row.reference} · ${row.title}',
+      at: _adminRowActivity(row),
+      unread: _adminRowUnread(row),
+      wide: wide,
+      logoPath: _orderLogo(row.retailerThread),
+    );
+  }
+
+  Widget _orderTile(OrderChatThread thread, bool wide) {
+    return _tile(
+      id: thread.threadKey,
       title: thread.counterpartName,
-      preview: preview,
+      preview: _orderPreviewText(thread),
       contextLabel:
           '${thread.reference} · ${thread.title}${!thread.canReply && !_isAdmin ? ' · Solo lectura' : ''}',
       at: _activity(thread),
-      unread: _orderUnread(thread.requestIds),
+      unread: _orderUnread(thread),
       wide: wide,
       logoPath: _orderLogo(thread),
       readOnly: !thread.canReply && !_isAdmin,
+      mayoristaAccent: _isAdmin && thread.counterpartRole == 'importador',
     );
   }
 
@@ -1000,11 +1562,14 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
     required bool wide,
     String? logoPath,
     bool readOnly = false,
+    bool mayoristaAccent = false,
   }) {
     final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
     final theme = B2BThemeExtension.of(context);
     final selected = wide && id == _selectedId;
-    final muted = TextStyle(color: AppColors.textSecondary, fontSize: 12);
+    final accentBg = theme.brandContainer;
+    final accentFg = theme.brand;
+    final muted = TextStyle(color: theme.textSecondary, fontSize: 12);
     return Container(
         margin: mobile
             ? const EdgeInsets.symmetric(horizontal: 8, vertical: 2)
@@ -1013,7 +1578,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
           borderRadius: mobile ? BorderRadius.circular(16) : null,
           clipBehavior: mobile ? Clip.antiAlias : Clip.none,
           color: selected || unread > 0
-              ? AppColors.surfaceTinted
+              ? accentBg.withOpacity(selected ? 0.9 : 0.55)
               : Colors.transparent,
           child: InkWell(
             onTap: () => _open(id, wide),
@@ -1028,8 +1593,8 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                   else
                     CircleAvatar(
                       radius: 17,
-                      backgroundColor: AppColors.brandBlueContainer,
-                      foregroundColor: AppColors.textPrimary,
+                      backgroundColor: accentBg,
+                      foregroundColor: accentFg,
                       child: Text(title.trim().isEmpty
                           ? '?'
                           : title.trim().characters.first.toUpperCase()),
@@ -1044,6 +1609,7 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               fontSize: mobile ? 15 : null,
+                              color: theme.textPrimary,
                               fontWeight: unread > 0
                                   ? FontWeight.w800
                                   : FontWeight.w700)),
@@ -1054,8 +1620,8 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                           style: TextStyle(
                               fontSize: mobile ? 14 : null,
                               color: unread > 0
-                                  ? AppColors.textPrimary
-                                  : AppColors.textSecondary)),
+                                  ? theme.textPrimary
+                                  : theme.textSecondary)),
                       if (contextLabel.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 3),
@@ -1097,8 +1663,10 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                               padding: const EdgeInsets.only(top: 5),
                               child: Badge(
                                   backgroundColor:
-                                      mobile ? mobileChatBlue : null,
-                                  textColor: mobile ? Colors.white : null,
+                                      mobile && !mayoristaAccent
+                                          ? mobileChatBlue
+                                          : accentFg,
+                                  textColor: theme.surfaceCard,
                                   label: Text(unread > 99 ? '99+' : '$unread')),
                             ),
                         ],
@@ -1112,15 +1680,31 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
         ));
   }
 
-  String? _orderLogo(OrderChatThread thread) =>
-      widget.homeRole == AppHomeRole.aliado
-          ? thread.lines.firstOrNull?.ownerLogoStoragePath
-          : thread.lines.firstOrNull?.aliadoLogoStoragePath;
+  String? _orderLogo(OrderChatThread thread) {
+    if (widget.homeRole == AppHomeRole.aliado) {
+      return null;
+    }
+    if (widget.homeRole == AppHomeRole.importador) {
+      return null;
+    }
+    if (_isAdmin && thread.counterpartRole == 'importador') {
+      return thread.lines.firstOrNull?.ownerLogoStoragePath;
+    }
+    return thread.lines.firstOrNull?.aliadoLogoStoragePath;
+  }
 
   Widget _mobileInboxHeader(bool isOrders) {
     final unread = isOrders
-        ? _threads.where((t) => _orderUnread(t.requestIds) > 0).length
-        : _consultas.where((t) => _directUnread(t.thread.id) > 0).length;
+        ? (_isAdmin
+            ? _visibleAdminOrderRows
+                .where((r) => _adminRowUnread(r) > 0)
+                .length
+            : _visibleOrderThreads.where((t) => _orderUnread(t) > 0).length)
+        : _visibleConsultas
+            .where((t) => _directUnread(t.thread.id) > 0)
+            .length;
+    final hiddenCount =
+        isOrders ? _hiddenOrderThreads.length : _hiddenConsultas.length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       AdminMobileSectionHeader(
         title: 'Chats',
@@ -1185,6 +1769,19 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                               selected: _unreadOnly,
                               onSelected: (value) =>
                                   setState(() => _unreadOnly = value)),
+                          FilterChip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text(
+                              hiddenCount > 0
+                                  ? 'Quitadas ($hiddenCount)'
+                                  : 'Quitadas',
+                            ),
+                            selected: _showHidden,
+                            onSelected: (value) => setState(() {
+                              _showHidden = value;
+                              _selectedId = null;
+                            }),
+                          ),
                           OutlinedButton.icon(
                               onPressed: _editFilters,
                               icon: const MaterialLucideIcon(Icons.tune,

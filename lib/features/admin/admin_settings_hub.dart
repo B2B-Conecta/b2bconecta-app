@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/theme_controller.dart';
+import 'package:motolink_pro_app/core/auth/auth_service.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/core/widgets/theme_mode_bubble.dart';
+import 'package:motolink_pro_app/features/admin/admin_mobile_profile.dart';
 import 'package:motolink_pro_app/features/admin/admin_settings_tab.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_chrome.dart';
-import 'package:motolink_pro_app/features/admin/commissions_settings_tab.dart';
 import 'package:motolink_pro_app/features/admin/notifications_settings_tab.dart';
 import 'package:motolink_pro_app/features/admin/profile_settings_tab.dart';
 import 'package:motolink_pro_app/features/admin/security_settings_tab.dart';
+import 'package:motolink_pro_app/features/profile/profile_model.dart';
 
-/// Hub de cuenta y preferencias admin: Perfil · Notificaciones · Seguridad · Comisiones.
+/// Hub de cuenta y preferencias admin: Perfil · Notificaciones · Seguridad.
 class AdminSettingsHub extends StatefulWidget {
   const AdminSettingsHub({
     super.key,
@@ -20,7 +22,9 @@ class AdminSettingsHub extends StatefulWidget {
     this.embedded = false,
     this.onMobileBack,
     this.mobileOverview = true,
-    this.accountName,
+    this.accountProfile,
+    this.accountEmail,
+    this.onSignOut = AuthService.signOut,
   });
 
   final AdminSettingsTab initialTab;
@@ -30,7 +34,9 @@ class AdminSettingsHub extends StatefulWidget {
   final bool embedded;
   final VoidCallback? onMobileBack;
   final bool mobileOverview;
-  final String? accountName;
+  final ProfileModel? accountProfile;
+  final String? accountEmail;
+  final Future<void> Function() onSignOut;
 
   @override
   State<AdminSettingsHub> createState() => _AdminSettingsHubState();
@@ -45,7 +51,6 @@ class _AdminSettingsHubState extends State<AdminSettingsHub> {
     (AdminSettingsTab.perfil, LucideGlyph.user),
     (AdminSettingsTab.notificaciones, LucideGlyph.bell),
     (AdminSettingsTab.seguridad, LucideGlyph.shieldCheck),
-    (AdminSettingsTab.comisiones, LucideGlyph.badgeDollarSign),
   ];
 
   @override
@@ -83,8 +88,6 @@ class _AdminSettingsHubState extends State<AdminSettingsHub> {
         return const NotificationPreferencesTab();
       case AdminSettingsTab.seguridad:
         return const SecuritySettingsTab();
-      case AdminSettingsTab.comisiones:
-        return const B2BCommissionsBillingTab();
     }
   }
 
@@ -116,12 +119,10 @@ class _AdminSettingsHubState extends State<AdminSettingsHub> {
     final tab = _mobileTab;
     final themeController = ThemeController.instance;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final name = widget.accountName?.trim() ?? '';
-    const subtitles = {
-      AdminSettingsTab.perfil: 'Datos de la cuenta',
-      AdminSettingsTab.notificaciones: 'Preferencias de avisos',
-      AdminSettingsTab.seguridad: 'Contraseña y sesión',
-      AdminSettingsTab.comisiones: 'Preferencias de cobro',
+    final title = switch (tab) {
+      null => 'Perfil',
+      AdminSettingsTab.perfil => 'Editar perfil',
+      final selected => selected.label,
     };
     return PopScope(
       canPop: false,
@@ -130,23 +131,24 @@ class _AdminSettingsHubState extends State<AdminSettingsHub> {
       },
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         AdminMobileSectionHeader(
-          title: tab?.label ?? 'Ajustes',
+          title: title,
           onBack: _backMobile,
           actions: [
-            ListenableBuilder(
-              listenable: themeController,
-              builder: (context, _) => IconButton(
-                tooltip: themeController.isDark
-                    ? 'Activar modo claro'
-                    : 'Activar modo oscuro',
-                color: Colors.white,
-                onPressed: themeController.toggle,
-                icon: LucideIcon(
-                  themeController.isDark ? LucideGlyph.moon : LucideGlyph.sun,
-                  size: 20,
+            if (tab != null)
+              ListenableBuilder(
+                listenable: themeController,
+                builder: (context, _) => IconButton(
+                  tooltip: themeController.isDark
+                      ? 'Activar modo claro'
+                      : 'Activar modo oscuro',
+                  color: Colors.white,
+                  onPressed: themeController.toggle,
+                  icon: LucideIcon(
+                    themeController.isDark ? LucideGlyph.moon : LucideGlyph.sun,
+                    size: 20,
+                  ),
                 ),
               ),
-            ),
           ],
         ),
         Expanded(
@@ -154,28 +156,13 @@ class _AdminSettingsHubState extends State<AdminSettingsHub> {
               ? Padding(
                   padding: EdgeInsets.only(bottom: bottomInset),
                   child: KeyedSubtree(key: ValueKey(tab), child: _bodyFor(tab)))
-              : ListView(
-                  padding: EdgeInsets.fromLTRB(12, 12, 12, 16 + bottomInset),
-                  children: [
-                    AdminMobileRow(
-                      icon: LucideGlyph.userRound,
-                      title: 'Mi cuenta',
-                      subtitle: name.isEmpty
-                          ? 'Administrador'
-                          : '$name · Administrador',
-                    ),
-                    const SizedBox(height: 10),
-                    AdminMobileGroup(children: [
-                      for (final (destination, icon) in _tabs)
-                        AdminMobileRow(
-                          grouped: true,
-                          icon: icon,
-                          title: destination.label,
-                          subtitle: subtitles[destination],
-                          onTap: () => setState(() => _mobileTab = destination),
-                        ),
-                    ]),
-                  ],
+              : AdminMobileProfile(
+                  profile: widget.accountProfile,
+                  email: widget.accountEmail ?? widget.accountProfile?.email,
+                  onEdit: () =>
+                      setState(() => _mobileTab = AdminSettingsTab.perfil),
+                  onOpenPreference: (tab) => setState(() => _mobileTab = tab),
+                  onSignOut: widget.onSignOut,
                 ),
         ),
       ]),
@@ -228,7 +215,7 @@ class _AdminSettingsHubState extends State<AdminSettingsHub> {
         actions: const [
           Padding(
             padding: EdgeInsets.only(right: 12),
-            child: ThemeModeBubble(compact: true, toggleOnPress: true),
+            child: ThemeModeBubble(compact: true),
           ),
         ],
         bottom: PreferredSize(

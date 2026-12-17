@@ -108,7 +108,7 @@ class ImporterPagoTransferDetailsCard extends StatelessWidget {
               Text(
                 sinDatosMensaje?.trim().isNotEmpty == true
                     ? sinDatosMensaje!.trim()
-                    : 'El importador aún no registró los datos de esta cuenta. '
+                    : 'B2B Conecta aún no registró los datos de esta cuenta. '
                         'Confirme por chat antes de transferir.',
                 style: TextStyle(
                   fontSize: 11.5,

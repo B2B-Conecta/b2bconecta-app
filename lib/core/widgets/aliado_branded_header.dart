@@ -32,6 +32,7 @@ class AliadoBrandedHeader extends StatelessWidget {
     this.searchCollapseProgress = 0,
     this.showCart = true,
     this.showBcv = true,
+    this.identity,
   });
 
   final ProfileModel profile;
@@ -48,6 +49,9 @@ class AliadoBrandedHeader extends StatelessWidget {
 
   final bool showCart;
   final bool showBcv;
+
+  /// Encabezado de sección cuando la identidad ya está en el contenido.
+  final Widget? identity;
 
   static const blue = Color(0xFF004BDD);
   static const blueDark = Color(0xFF0A317B);
@@ -86,7 +90,9 @@ class AliadoBrandedHeader extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(
-                        child: _Identity(profile: profile, compact: compact)),
+                      child: identity ??
+                          _Identity(profile: profile, compact: compact),
+                    ),
                     if (onSearchTap != null && compact)
                       Opacity(
                         opacity: ((progress - .3) / .7).clamp(0.0, 1.0),
@@ -178,24 +184,9 @@ class _Identity extends StatelessWidget {
     final name = profile.businessName?.trim();
     return Row(
       children: [
-        Semantics(
-          button: true,
-          label: 'Abrir perfil',
-          child: InkWell(
-            onTap: MainShellTabController.navigateToProfileTab,
-            customBorder: const CircleBorder(),
-            child: Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFFFA344), width: 1.5),
-              ),
-              child: HeaderBusinessLogo(
-                path: profile.logoStoragePath,
-                size: 38,
-              ),
-            ),
-          ),
+        HeaderBusinessAvatar(
+          path: profile.logoStoragePath,
+          onTap: MainShellTabController.navigateToProfileTab,
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -227,6 +218,44 @@ class _Identity extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+class HeaderBusinessAvatar extends StatelessWidget {
+  const HeaderBusinessAvatar({
+    super.key,
+    required this.path,
+    this.importer = false,
+    this.onTap,
+  });
+
+  final String? path;
+  final bool importer;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final logo = HeaderBusinessLogo(path: path, size: 38);
+    final avatar = importer
+        ? Padding(padding: const EdgeInsets.all(3), child: logo)
+        : Container(
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFFFFA344), width: 1.5),
+            ),
+            child: logo,
+          );
+    if (onTap == null) return avatar;
+
+    final button = InkWell(
+      onTap: onTap,
+      customBorder: const CircleBorder(),
+      child: avatar,
+    );
+    return importer
+        ? Tooltip(message: 'Abrir perfil', child: button)
+        : Semantics(button: true, label: 'Abrir perfil', child: button);
   }
 }
 

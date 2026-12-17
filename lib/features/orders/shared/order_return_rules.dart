@@ -27,13 +27,16 @@ abstract final class OrderReturnRules {
       'El plazo de 7 días para reportar un inconveniente terminó.';
 
   static const receptionConfirmedHint =
-      'Recepción confirmada. El pedido queda registrado. Durante 7 días puede reportar un inconveniente con un producto.';
+      'Recepción física confirmada. Eso no confirma el cobro ni pagos internos. '
+      'Durante 7 días puede reportar un inconveniente con un producto.';
 
   static const receptionConfirmedPagoPendienteHint =
-      'Recepción registrada. La mercancía queda como entregada. Durante 7 días puede reportar un inconveniente con un producto. El comprobante de pago sigue pendiente de registrar o aprobar por B2B Conecta.';
+      'Recepción física registrada (no confirma el cobro). '
+      'Durante 7 días puede reportar un inconveniente. '
+      'B2B Conecta concilia el cobro por separado.';
 
   static const openHint =
-      'Si un producto tuvo un inconveniente, descríbalo dentro de los 7 días y adjunte una foto o un video. El proveedor acuerda la solución en el chat.';
+      'Si un producto tuvo un inconveniente, descríbalo dentro de los 7 días y adjunte una foto o un video. B2B Conecta acuerda la solución en el chat.';
 
   static DateTime? anchor({
     DateTime? deliveredAt,

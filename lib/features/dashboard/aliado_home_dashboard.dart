@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/widgets/aliado_header_search.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
@@ -9,6 +11,7 @@ import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import '../../app/main_shell_tab.dart';
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/b2b_theme_extension.dart';
+import '../../core/layout/equal_height_card_row.dart';
 import '../../core/widgets/ios_chrome.dart';
 import '../../core/widgets/app_notice_message.dart';
 import '../../core/data/supabase_service.dart';
@@ -79,11 +82,69 @@ class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
   bool _promoPopupCheckScheduled = false;
   bool _promoPopupOpen = false;
   Timer? _promoPopupTimer;
+  final _seenHomePromotions = <String>{};
+
+  String _promotionSeenKey(String profileId) =>
+      'aliado_home_seen_promotions_$profileId';
+
+  String _homeOfferKey(PromoCampaignModel campaign) {
+    final code = campaign.offerCode?.trim().toLowerCase();
+    if (code == null || code.isEmpty) return campaign.id;
+    return jsonEncode([
+      campaign.sponsorType,
+      campaign.importadorId,
+      campaign.advertiserName?.trim().toLowerCase(),
+      code,
+    ]);
+  }
+
+  bool _homePromotionWasSeen(PromoCampaignModel campaign) =>
+      _seenHomePromotions.contains(campaign.id) ||
+      _seenHomePromotions.contains(_homeOfferKey(campaign));
+
+  Future<void> _loadSeenPromotions() async {
+    final profileId = widget.profile.id;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted || widget.profile.id != profileId) return;
+      setState(() {
+        _seenHomePromotions.addAll(
+          prefs.getStringList(_promotionSeenKey(profileId)) ?? const [],
+        );
+      });
+    } catch (_) {
+      // El contador funciona durante la sesión si el almacenamiento falla.
+    }
+  }
+
+  void _markHomePromotionSeen(PromoCampaignModel campaign, String profileId) {
+    if (!mounted ||
+        widget.profile.id != profileId ||
+        _homePromotionWasSeen(campaign)) {
+      return;
+    }
+    final key = _homeOfferKey(campaign);
+    setState(() => _seenHomePromotions.add(key));
+    unawaited(_saveSeenPromotion(profileId, key));
+  }
+
+  Future<void> _saveSeenPromotion(String profileId, String campaignId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = _promotionSeenKey(profileId);
+      final seen = {...?prefs.getStringList(key), campaignId};
+      await prefs.setStringList(key, seen.toList());
+    } catch (_) {
+      // La promoción permanece vista durante la sesión.
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    retailerTourSession.addListener(_onRetailerTourChanged);
     _data = _load();
+    unawaited(_loadSeenPromotions());
     if (widget.embedInDesktopShell) {
       MainShellTabController.registerAliadoHomeReload(() {
         _refresh();
@@ -105,6 +166,10 @@ class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
   @override
   void didUpdateWidget(covariant AliadoHomeDashboard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.profile.id != widget.profile.id) {
+      _seenHomePromotions.clear();
+      unawaited(_loadSeenPromotions());
+    }
     if (oldWidget.profile.id != widget.profile.id ||
         (!oldWidget.isActiveTab && widget.isActiveTab)) {
       _promoPopupTimer?.cancel();
@@ -132,7 +197,8 @@ class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
   }
 
   void _schedulePromoPopup(AliadoHomeData? data) {
-    if (!mounted || !widget.isActiveTab || _promoPopupCheckScheduled) return;
+    if (!mounted || !_canShowAutomaticPopup || _promoPopupCheckScheduled)
+      return;
     final popups = _activeHomePopups(data);
     if (popups.isEmpty) return;
     _promoPopupCheckScheduled = true;
@@ -146,9 +212,21 @@ class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
     });
   }
 
+  bool get _canShowAutomaticPopup =>
+      widget.isActiveTab && !isRetailerTourFor(widget.profile.id);
+
+  void _onRetailerTourChanged() {
+    if (isRetailerTourFor(widget.profile.id)) {
+      _promoPopupTimer?.cancel();
+      _promoPopupCheckScheduled = false;
+    } else if (widget.isActiveTab && !_promoPopupCheckScheduled) {
+      setState(() {});
+    }
+  }
+
   Future<void> _showPromoPopup(List<PromoCampaignModel> campaigns) async {
-    if (!mounted || _promoPopupOpen) return;
-    if (!widget.isActiveTab) {
+    if (!mounted) return;
+    if (!_canShowAutomaticPopup || _promoPopupOpen) {
       _promoPopupCheckScheduled = false;
       return;
     }
@@ -167,14 +245,23 @@ class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
       });
     if (popups.isEmpty) return;
     _promoPopupOpen = true;
+    final profileId = widget.profile.id;
     try {
       for (final campaign in popups) {
-        if (!mounted || !widget.isActiveTab) return;
+        if (!mounted ||
+            !_canShowAutomaticPopup ||
+            widget.profile.id != profileId) {
+          return;
+        }
         final shown = await showAliadoPromoPopupIfDue(
           context: context,
           campaign: campaign,
-          profileId: widget.profile.id,
-          onDismissed: () {},
+          profileId: profileId,
+          canPresent: () =>
+              mounted &&
+              _canShowAutomaticPopup &&
+              widget.profile.id == profileId,
+          onDismissed: () => _markHomePromotionSeen(campaign, profileId),
           onFilterImporter: campaign.filtersImporter ||
                   campaign.opensStore ||
                   campaign.opensProduct
@@ -185,11 +272,15 @@ class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
       }
     } finally {
       _promoPopupOpen = false;
+      if (mounted && _canShowAutomaticPopup && !_promoPopupCheckScheduled) {
+        setState(() {});
+      }
     }
   }
 
   @override
   void dispose() {
+    retailerTourSession.removeListener(_onRetailerTourChanged);
     _promoPopupTimer?.cancel();
     if (widget.embedInDesktopShell) {
       MainShellTabController.registerAliadoHomeReload(null);
@@ -199,7 +290,8 @@ class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
   }
 
   List<PromoCampaignModel> _activeHomePopups(AliadoHomeData? data) {
-    if (data == null || data.errors.contains('las promociones')) return const [];
+    if (data == null || data.errors.contains('las promociones'))
+      return const [];
     final popups = data.promotions
         .where((campaign) =>
             campaign.isPopup &&
@@ -216,19 +308,24 @@ class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
     return popups;
   }
 
-  Future<void> _openPopupLibrary(AliadoHomeData? data) async {
-    final popups = _activeHomePopups(data);
-    if (!mounted || popups.isEmpty || _promoPopupOpen) return;
-    _promoPopupOpen = true;
-    try {
-      await showAliadoPromoPopupLibrary(
-        context: context,
-        campaigns: popups,
-        onPromoCampaignSelected: _promotion,
-      );
-    } finally {
-      _promoPopupOpen = false;
+  List<PromoCampaignModel> _activeHomePromotions(AliadoHomeData? data) {
+    if (data == null || data.errors.contains('las promociones'))
+      return const [];
+    final offers = <String, PromoCampaignModel>{};
+    for (final campaign in data.promotions) {
+      if (!campaign.isActive ||
+          !campaign.isScheduleLive ||
+          !campaign.hasDisplayCreative ||
+          !(campaign.isBanner || campaign.isPopup)) {
+        continue;
+      }
+      final key = _homeOfferKey(campaign);
+      final existing = offers[key];
+      if (existing == null || (existing.isPopup && campaign.isBanner)) {
+        offers[key] = campaign;
+      }
     }
+    return offers.values.toList(growable: false);
   }
 
   void _catalog([CatalogFilters filters = CatalogFilters.empty]) =>
@@ -266,11 +363,9 @@ class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
   }) =>
       _catalog(CatalogFilters(
         category: group.label,
-        categoryAnyOf:
-            group.productIds.isEmpty ? group.values : const [],
+        categoryAnyOf: group.productIds.isEmpty ? group.values : const [],
         productIds: group.productIds,
-        includeBlankCategory:
-            includeBlankCategory && group.productIds.isEmpty,
+        includeBlankCategory: includeBlankCategory && group.productIds.isEmpty,
       ));
 
   Widget _categorySheetTitle(
@@ -307,96 +402,96 @@ class _AliadoHomeDashboardState extends State<AliadoHomeDashboard> {
       return;
     }
     showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-              child: SizedBox(
-            height: MediaQuery.sizeOf(sheetContext).height * .65,
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Row(children: [
-                        const Expanded(
-                            child: Text('Categorías',
-                                style: TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w700))),
-                        IconButton(
-                            tooltip: 'Cerrar categorías',
-                            onPressed: () => Navigator.pop(sheetContext),
-                            icon: const LucideIcon(LucideGlyph.close)),
-                      ])),
-                  Expanded(
-                      child: ListView(children: [
-                    for (final group in groups ?? data.categories)
-                      if (group.children.isEmpty)
-                        ListTile(
-                          leading: CatalogCategoryIcon(
-                            art: CatalogCategoryArt.forLabel(group.label),
-                            size: 24,
-                          ),
-                          title: _categorySheetTitle(
-                            catalogCategoryDisplayLabel(group.label),
-                            group,
-                            showCount: data.stockIndex.isNotEmpty,
-                          ),
-                          trailing: const _HomeAngle(),
-                          onTap: () {
-                            Navigator.pop(sheetContext);
-                            _openCategory(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (sheetContext) => SafeArea(
+                child: SizedBox(
+              height: MediaQuery.sizeOf(sheetContext).height * .65,
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: Row(children: [
+                          const Expanded(
+                              child: Text('Categorías',
+                                  style: TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w700))),
+                          IconButton(
+                              tooltip: 'Cerrar categorías',
+                              onPressed: () => Navigator.pop(sheetContext),
+                              icon: const LucideIcon(LucideGlyph.close)),
+                        ])),
+                    Expanded(
+                        child: ListView(children: [
+                      for (final group in groups ?? data.categories)
+                        if (group.children.isEmpty)
+                          ListTile(
+                            leading: CatalogCategoryIcon(
+                              art: CatalogCategoryArt.forLabel(group.label),
+                              size: 24,
+                            ),
+                            title: _categorySheetTitle(
+                              catalogCategoryDisplayLabel(group.label),
                               group,
-                              includeBlankCategory: includeBlankAccessories &&
-                                  group.label == 'Accesorios',
-                            );
-                          },
-                        )
-                      else
-                        ExpansionTile(
-                          leading: CatalogCategoryIcon(
-                            art: CatalogCategoryArt.forLabel(group.label),
-                            size: 24,
-                          ),
-                          title: _categorySheetTitle(
-                            catalogCategoryDisplayLabel(group.label),
-                            group,
-                            showCount: data.stockIndex.isNotEmpty,
-                          ),
-                          children: [
-                            for (final option in [group, ...group.children])
-                              ListTile(
-                                contentPadding:
-                                    const EdgeInsets.symmetric(horizontal: 32),
-                                leading: option.label ==
-                                        'Lubricantes y mantenimiento / Aceites'
-                                    ? const CatalogCategoryIcon(
-                                        art: CatalogCategoryArt.oil, size: 20)
-                                    : null,
-                                title: _categorySheetTitle(
-                                  identical(option, group)
-                                      ? 'Ver todo en ${catalogCategoryDisplayLabel(group.label)}'
-                                      : categoryLeaf(option.label),
-                                  option,
-                                  showCount: data.stockIndex.isNotEmpty,
-                                ),
-                                onTap: () {
-                                  Navigator.pop(sheetContext);
-                                  _openCategory(
+                              showCount: data.stockIndex.isNotEmpty,
+                            ),
+                            trailing: const _HomeAngle(),
+                            onTap: () {
+                              Navigator.pop(sheetContext);
+                              _openCategory(
+                                group,
+                                includeBlankCategory: includeBlankAccessories &&
+                                    group.label == 'Accesorios',
+                              );
+                            },
+                          )
+                        else
+                          ExpansionTile(
+                            leading: CatalogCategoryIcon(
+                              art: CatalogCategoryArt.forLabel(group.label),
+                              size: 24,
+                            ),
+                            title: _categorySheetTitle(
+                              catalogCategoryDisplayLabel(group.label),
+                              group,
+                              showCount: data.stockIndex.isNotEmpty,
+                            ),
+                            children: [
+                              for (final option in [group, ...group.children])
+                                ListTile(
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 32),
+                                  leading: option.label ==
+                                          'Lubricantes y mantenimiento / Aceites'
+                                      ? const CatalogCategoryIcon(
+                                          art: CatalogCategoryArt.oil, size: 20)
+                                      : null,
+                                  title: _categorySheetTitle(
+                                    identical(option, group)
+                                        ? 'Ver todo en ${catalogCategoryDisplayLabel(group.label)}'
+                                        : categoryLeaf(option.label),
                                     option,
-                                    includeBlankCategory:
-                                        includeBlankAccessories &&
-                                            identical(option, group) &&
-                                            group.label == 'Accesorios',
-                                  );
-                                },
-                              ),
-                          ],
-                        ),
-                  ])),
-                ]),
-          )));
+                                    showCount: data.stockIndex.isNotEmpty,
+                                  ),
+                                  onTap: () {
+                                    Navigator.pop(sheetContext);
+                                    _openCategory(
+                                      option,
+                                      includeBlankCategory:
+                                          includeBlankAccessories &&
+                                              identical(option, group) &&
+                                              group.label == 'Accesorios',
+                                    );
+                                  },
+                                ),
+                            ],
+                          ),
+                    ])),
+                  ]),
+            )));
   }
 
   @override

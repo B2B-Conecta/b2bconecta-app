@@ -11,14 +11,14 @@ import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 /// Barra móvil del administrador: módulos principales + «Más».
 ///
 /// Por defecto: Inicio · Pedidos · Reportes · Usuarios · Más
-/// (Valoraciones, Comisiones, Soporte van al sheet).
+/// (Valoraciones y Soporte van al sheet).
 class AdminMobileNav extends StatelessWidget {
   const AdminMobileNav({
     super.key,
     required this.currentIndex,
     required this.destinations,
     required this.onSelect,
-    this.primaryIndices = const [0, 1, 2, 5],
+    this.primaryIndices = const [0, 1, 2, 4],
     this.onOpenAccountMenu,
     this.onSignOut,
     this.navBadges,
@@ -107,7 +107,7 @@ class AdminMobileNav extends StatelessWidget {
     const signOut = -2;
     final onSignOut = this.onSignOut;
     final ordered = [...moreIdx]..sort((a, b) {
-        const order = ['Soporte', 'Comisiones', 'Valoraciones'];
+        const order = ['Soporte', 'Valoraciones'];
         return order
             .indexOf(destinations[a].label)
             .compareTo(order.indexOf(destinations[b].label));
@@ -152,8 +152,8 @@ class AdminMobileNav extends StatelessWidget {
                         if (onOpenAccountMenu != null)
                           AdminMobileRow(
                             icon: LucideGlyph.userRound,
-                            title: 'Mi cuenta y ajustes',
-                            subtitle: 'Perfil y preferencias',
+                            title: 'Perfil',
+                            subtitle: 'Datos de la cuenta y preferencias',
                             onTap: () => Navigator.pop(sheet, account),
                           ),
                         if (onSignOut != null) ...[
@@ -191,7 +191,6 @@ class AdminMobileNav extends StatelessWidget {
     final destination = destinations[index];
     final (icon, subtitle) = switch (destination.label) {
       'Soporte' => (LucideGlyph.headset, 'Reclamos y respuestas'),
-      'Comisiones' => (LucideGlyph.badgeDollarSign, 'Cortes y facturas'),
       'Valoraciones' => (LucideGlyph.star, 'Reseñas de pedidos'),
       _ => (
           destination.lucideIcon ?? LucideGlyph.ellipsis,

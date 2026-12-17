@@ -723,9 +723,7 @@ class _MobileReviewDetail extends StatelessWidget {
                   Text(
                       comment.isEmpty
                           ? 'Sin comentario escrito'
-                          : isImporter
-                              ? 'Comentario de la tienda'
-                              : 'Comentario del proveedor',
+                          : RatingPrivacyCopy.anonymousCommentHeading,
                       textAlign:
                           isImporter ? TextAlign.start : TextAlign.center,
                       style: TextStyle(color: theme.textSecondary)),

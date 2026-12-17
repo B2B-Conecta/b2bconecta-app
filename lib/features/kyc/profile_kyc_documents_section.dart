@@ -14,6 +14,7 @@ import 'package:motolink_pro_app/core/utils/document_pick_utils.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/layout/equal_height_card_row.dart';
 import 'aliado_profile_requirements_banner.dart';
 import 'kyc_document_preview_sheet.dart';
 import 'kyc_status_highlight_widgets.dart';
@@ -397,10 +398,7 @@ class ProfileKycDocumentsSectionState
               padding: EdgeInsets.only(
                 bottom: i + cols < types.length ? 8 : 0,
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: cells,
-              ),
+              child: EqualHeightCardRow(children: cells),
             ),
           );
         }

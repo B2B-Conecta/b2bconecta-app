@@ -3,19 +3,42 @@ import 'package:motolink_pro_app/features/catalog/catalog_seller_identity.dart';
 
 void main() {
   group('CatalogSellerIdentity', () {
-    test('displaySupplier usa marca plataforma cuando publishAsPlatform', () {
+    test('displaySupplier muestra Almacén [Estado] al minorista', () {
       expect(
         CatalogSellerIdentity.displaySupplier(
+          ownerBusinessName: 'Mayorista Norte',
+          ownerEstado: 'Lara',
+          publishAsPlatform: true,
+        ),
+        'Almacén Lara',
+      );
+      expect(
+        CatalogSellerIdentity.displaySupplier(
+          ownerBusinessName: 'Mayorista Norte',
+          ownerEstado: 'Distrito Capital',
+          publishAsPlatform: false,
+        ),
+        'Almacén Distrito Capital',
+      );
+      expect(
+        CatalogSellerIdentity.displaySupplier(
+          ownerBusinessName: 'Mayorista Norte',
+          ownerEstado: null,
+        ),
+        'Almacén',
+      );
+    });
+
+    test('operationalSupplier conserva nombre comercial o marca plataforma', () {
+      expect(
+        CatalogSellerIdentity.operationalSupplier(
           ownerBusinessName: 'Mayorista Norte',
           publishAsPlatform: true,
         ),
         CatalogSellerIdentity.platformBrand,
       );
-    });
-
-    test('displaySupplier conserva nombre comercial sin permiso', () {
       expect(
-        CatalogSellerIdentity.displaySupplier(
+        CatalogSellerIdentity.operationalSupplier(
           ownerBusinessName: 'Mayorista Norte',
           publishAsPlatform: false,
         ),

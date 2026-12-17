@@ -5,21 +5,26 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 import 'package:motolink_pro_app/app/app_scaffold_messenger.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_access.dart';
 import 'package:motolink_pro_app/core/notifications/notifications_service.dart';
 import 'package:motolink_pro_app/core/widgets/chat_conversation_widgets.dart';
 import '../../core/layout/app_breakpoints.dart';
+import '../direct_admin/direct_admin_chat.dart';
+import '../direct_admin/direct_admin_service.dart';
 import '../orders/shared/mobile_chat_widgets.dart';
 import '../orders/shared/order_message_attachment.dart';
 import '../orders/shared/order_message_pick.dart';
 import 'catalog_seller_identity.dart';
 import 'consultation_media.dart';
 
-/// El botón de la vitrina solo lo ve la tienda, y no sobre su propio usuario.
+/// CTA de consulta en vitrina: solo tienda, y no sobre su propio usuario.
+/// Las consultas nuevas van a B2B Conecta (sin chat abierto con el mayorista).
 bool showStoreSupplierChatButton({
   required String? viewerRole,
   required String? viewerId,
@@ -29,6 +34,49 @@ bool showStoreSupplierChatButton({
   final viewer = viewerId?.trim() ?? '';
   final importer = importerId.trim();
   return role == 'aliado' && viewer.isNotEmpty && viewer != importer;
+}
+
+/// Abre el chat privado con Administración, con contexto de almacén/producto.
+Future<void> openB2bCatalogConsultation(
+  BuildContext context, {
+  String? warehouseLabel,
+  StoreSupplierProductContext? aboutProduct,
+  String? seedBody,
+  PreparedOrderAttachment? photo,
+}) async {
+  final warehouse = warehouseLabel?.trim();
+  final product = aboutProduct?.label.trim();
+  final seed = seedBody?.trim();
+  final lines = <String>[
+    'Consulta de catálogo (intermediada por B2B Conecta)',
+    if (warehouse != null && warehouse.isNotEmpty) 'Almacén: $warehouse',
+    if (product != null && product.isNotEmpty) 'Producto: $product',
+    if (seed != null && seed.isNotEmpty) seed,
+  ];
+  final body = lines.join('\n');
+  final threadId = await DirectAdminService.open(null);
+  if (!context.mounted) return;
+  final key = const Uuid().v4();
+  if (photo != null) {
+    await DirectAdminService.sendMedia(
+      threadId,
+      key,
+      body.isEmpty ? 'Consulta de catálogo' : body,
+      null,
+      photo,
+    );
+  } else if (body.isNotEmpty) {
+    await DirectAdminService.send(threadId, key, body, null);
+  }
+  if (!context.mounted) return;
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => DirectAdminChat(
+        thread: threadId,
+        reference: product ?? warehouse,
+      ),
+    ),
+  );
 }
 
 class StoreSupplierThread {
@@ -49,17 +97,21 @@ class StoreSupplierThread {
   final String? importadorName;
   final String? aliadoLogo, importadorLogo;
 
-  String? logoFor(String? userId) =>
-      userId == aliadoId ? importadorLogo : aliadoLogo;
+  String? logoFor(String? userId) {
+    final mine = userId?.trim();
+    // H-02: el Importador opera con B2B Conecta y nunca ve logo ni nombre del minorista.
+    if (mine == importadorId) return null;
+    return mine == aliadoId ? importadorLogo : null;
+  }
 
   String titleFor(String? userId) {
     final mine = userId?.trim();
     if (mine == aliadoId) {
       final name = importadorName?.trim();
-      return (name == null || name.isEmpty) ? 'Proveedor' : name;
+      return (name == null || name.isEmpty) ? 'Almacén' : name;
     }
-    final name = aliadoName?.trim();
-    return (name == null || name.isEmpty) ? 'Tienda' : name;
+    // H-02: para el Importador toda consulta intermediada muestra B2B Conecta.
+    return 'B2B Conecta';
   }
 }
 
@@ -165,18 +217,22 @@ class StoreSupplierChatService {
         .select(
           'id, aliado_id, importador_id, '
           'aliado:profiles!store_supplier_threads_aliado_id_fkey(business_name,logo_storage_path), '
-          'importador:profiles!store_supplier_threads_importador_id_fkey(business_name,logo_storage_path,catalog_publish_as_platform)',
+          'importador:profiles!store_supplier_threads_importador_id_fkey(business_name,estado,logo_storage_path,catalog_publish_as_platform)',
         )
         .eq('id', id)
         .maybeSingle();
     if (row == null) return null;
+    final impId = row['importador_id']?.toString() ?? '';
+    final isViewerImporter =
+        SupabaseAccess.currentUserId != null &&
+            SupabaseAccess.currentUserId == impId;
     return StoreSupplierThread(
       id: row['id']?.toString() ?? id,
       aliadoId: row['aliado_id']?.toString() ?? '',
-      importadorId: row['importador_id']?.toString() ?? '',
-      aliadoName: _embeddedName(row['aliado']),
+      importadorId: impId,
+      aliadoName: isViewerImporter ? null : _embeddedName(row['aliado']),
       importadorName: _embeddedImporterDisplayName(row['importador']),
-      aliadoLogo: _embeddedLogo(row['aliado']),
+      aliadoLogo: isViewerImporter ? null : _embeddedLogo(row['aliado']),
       importadorLogo: _embeddedLogo(row['importador']),
     );
   }
@@ -357,7 +413,7 @@ class StoreSupplierChatService {
             .select(
               'id, aliado_id, importador_id, created_at, '
               'aliado:profiles!store_supplier_threads_aliado_id_fkey(business_name,logo_storage_path), '
-              'importador:profiles!store_supplier_threads_importador_id_fkey(business_name,logo_storage_path,catalog_publish_as_platform), '
+              'importador:profiles!store_supplier_threads_importador_id_fkey(business_name,estado,logo_storage_path,catalog_publish_as_platform), '
               '$relation($messageColumns)',
             )
             .order('id')
@@ -371,14 +427,18 @@ class StoreSupplierChatService {
               ? null
               : StoreSupplierMessage.fromJson(
                   Map<String, dynamic>.from(messages.first as Map));
+          final impId = row['importador_id'] as String;
+          final isViewerImporter =
+              SupabaseAccess.currentUserId != null &&
+                  SupabaseAccess.currentUserId == impId;
           result.add(StoreSupplierInboxItem(
             thread: StoreSupplierThread(
               id: row['id'] as String,
               aliadoId: row['aliado_id'] as String,
-              importadorId: row['importador_id'] as String,
-              aliadoName: _embeddedName(row['aliado']),
+              importadorId: impId,
+              aliadoName: isViewerImporter ? null : _embeddedName(row['aliado']),
               importadorName: _embeddedImporterDisplayName(row['importador']),
-              aliadoLogo: _embeddedLogo(row['aliado']),
+              aliadoLogo: isViewerImporter ? null : _embeddedLogo(row['aliado']),
               importadorLogo: _embeddedLogo(row['importador']),
             ),
             lastBody: latest?.body,
@@ -410,7 +470,7 @@ class StoreSupplierChatService {
     return null;
   }
 
-  /// Cara minorista: B2B Conecta si el mayorista publica bajo la marca.
+  /// Cara minorista: solo `Almacén [Estado]`.
   static String? _embeddedImporterDisplayName(dynamic raw) {
     Map<String, dynamic>? map;
     if (raw is Map) {
@@ -423,6 +483,7 @@ class StoreSupplierChatService {
         map['catalog_publish_as_platform']?.toString().toLowerCase() == 'true';
     final name = CatalogSellerIdentity.displaySupplier(
       ownerBusinessName: map['business_name']?.toString(),
+      ownerEstado: map['estado']?.toString(),
       publishAsPlatform: publish,
       fallback: '',
     );
@@ -470,6 +531,8 @@ class StoreSupplierChatScreen extends StatefulWidget {
     this.aboutProduct,
     this.embedded = false,
     this.onActivity,
+    this.isHiddenFromInbox = false,
+    this.onToggleInboxVisibility,
   });
 
   final String threadId;
@@ -478,6 +541,8 @@ class StoreSupplierChatScreen extends StatefulWidget {
   final StoreSupplierProductContext? aboutProduct;
   final bool embedded;
   final VoidCallback? onActivity;
+  final bool isHiddenFromInbox;
+  final Future<void> Function()? onToggleInboxVisibility;
 
   @override
   State<StoreSupplierChatScreen> createState() =>
@@ -485,31 +550,16 @@ class StoreSupplierChatScreen extends StatefulWidget {
 }
 
 class _StoreSupplierChatScreenState extends State<StoreSupplierChatScreen> {
-  final _ctrl = TextEditingController();
   StoreSupplierThread? _thread;
   List<StoreSupplierMessage> _items = const [];
   bool _loading = true;
-  bool _sending = false;
-  PreparedOrderAttachment? _photo;
-  String? _pendingMessageId;
-  bool _pickingPhoto = false;
   String? _error;
   StoreSupplierProductContext? _aboutProduct;
   RealtimeChannel? _channel;
 
-  String? get _myRole {
-    final uid = SupabaseAccess.currentUserId;
-    final thread = _thread;
-    if (uid == null || thread == null) return null;
-    if (uid == thread.aliadoId) return 'aliado';
-    if (uid == thread.importadorId) return 'importador';
-    return null;
-  }
-
   @override
   void initState() {
     super.initState();
-    _ctrl.addListener(_draftChanged);
     final about = widget.aboutProduct;
     if (about != null && about.id.trim().isNotEmpty) {
       _aboutProduct = about;
@@ -529,8 +579,6 @@ class _StoreSupplierChatScreenState extends State<StoreSupplierChatScreen> {
     _load();
   }
 
-  void _draftChanged() => _pendingMessageId = null;
-
   @override
   void dispose() {
     final channel = _channel;
@@ -538,7 +586,6 @@ class _StoreSupplierChatScreenState extends State<StoreSupplierChatScreen> {
     if (channel != null) {
       SupabaseAccess.unsubscribeChannel(channel);
     }
-    _ctrl.dispose();
     super.dispose();
   }
 
@@ -579,66 +626,23 @@ class _StoreSupplierChatScreenState extends State<StoreSupplierChatScreen> {
     }
   }
 
-  Future<void> _send() async {
-    final role = _myRole;
-    final text = _ctrl.text.trim().isEmpty && _photo != null
-        ? 'Foto de referencia'
-        : _ctrl.text.trim();
-    if (role == null || text.isEmpty || _sending) return;
-    setState(() => _sending = true);
+  Future<void> _openB2b() async {
+    final warehouse = _thread?.importadorName;
     try {
-      if (_photo != null) {
-        _pendingMessageId ??= newConsultationMessageId();
-        await StoreSupplierChatService.sendConsultation(
-            threadId: widget.threadId,
-            messageId: _pendingMessageId!,
-            authorRole: role,
-            body: text,
-            photo: _photo,
-            aboutProduct: _aboutProduct);
-      } else {
-        await StoreSupplierChatService.send(
-          threadId: widget.threadId,
-          authorRole: role,
-          body: text,
-          aboutProduct: _aboutProduct,
-        );
-      }
-      if (!mounted) return;
-      _ctrl.clear();
-      _photo = null;
-      _pendingMessageId = null;
-      await _load();
-      if (mounted) widget.onActivity?.call();
+      await openB2bCatalogConsultation(
+        context,
+        warehouseLabel: warehouse,
+        aboutProduct: _aboutProduct,
+      );
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo enviar. Inténtalo de nuevo.')),
+        const SnackBar(
+          content: Text(
+            'No se pudo abrir el chat con B2B Conecta. Inténtalo de nuevo.',
+          ),
+        ),
       );
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
-  }
-
-  Future<void> _pickPhoto(bool camera) async {
-    if (_sending || _pickingPhoto) return;
-    setState(() => _pickingPhoto = true);
-    try {
-      final photo = await prepareOrderChatImage(fromCamera: camera);
-      if (mounted && photo != null) {
-        setState(() {
-          _photo = photo;
-          _pendingMessageId = null;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text(
-                'No se pudo adjuntar la foto. Usa JPG, PNG o WEBP de hasta 8 MB.')));
-      }
-    } finally {
-      if (mounted) setState(() => _pickingPhoto = false);
     }
   }
 
@@ -646,54 +650,109 @@ class _StoreSupplierChatScreenState extends State<StoreSupplierChatScreen> {
   Widget build(BuildContext context) {
     final uid = SupabaseAccess.currentUserId;
     final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
+    final theme = B2BThemeExtension.of(context);
     final title = _thread?.titleFor(uid) ?? 'Mensajes';
-    final product = _aboutProduct;
     final latestProduct = _items.lastOrNull?.productLabel ?? '';
     final reference = _items.where((m) => m.authorRole == 'aliado').lastOrNull;
+    final chatActions = <Widget>[
+      GlassPopupMenuButton<String>(
+        tooltip: 'Opciones del chat',
+        onSelected: (value) {
+          if (value == 'refresh') {
+            _load();
+          } else if (value == 'visibility') {
+            final cb = widget.onToggleInboxVisibility;
+            if (cb != null) unawaited(cb());
+          }
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem<String>(
+            value: 'refresh',
+            enabled: !_loading,
+            child: const Text('Actualizar mensajes'),
+          ),
+          if (widget.onToggleInboxVisibility != null)
+            PopupMenuItem<String>(
+              value: 'visibility',
+              child: Text(
+                widget.isHiddenFromInbox
+                    ? 'Restaurar conversación'
+                    : 'Quitar de mi bandeja',
+              ),
+            ),
+        ],
+      ),
+    ];
     return Scaffold(
+      backgroundColor: mobile ? null : theme.surfaceCard,
       appBar: mobile
           ? MobileChatAppBar(
               title: title,
-              subtitle: 'Consulta de repuesto',
+              subtitle: 'Historial · solo lectura',
               showAvatar: _thread != null,
               logoPath: _thread?.logoFor(uid),
               automaticallyImplyLeading: !widget.embedded,
-              actions: [
-                  GlassPopupMenuButton<void>(
-                      tooltip: 'Opciones del chat',
-                      itemBuilder: (_) => [
-                            PopupMenuItem<void>(
-                                onTap: _load,
-                                enabled: !_loading,
-                                child: const Text('Actualizar mensajes'))
-                          ])
-                ])
+              actions: chatActions,
+            )
           : consultationAppBar(
+              context,
               automaticallyImplyLeading: !widget.embedded,
               title: title,
-              subtitle: 'Consulta de repuesto',
-              actions: [
-                  GlassPopupMenuButton<void>(
-                      tooltip: 'Opciones del chat',
-                      itemBuilder: (_) => [
-                            PopupMenuItem<void>(
-                                onTap: _load,
-                                enabled: !_loading,
-                                child: const Text('Actualizar mensajes'))
-                          ])
-                ]),
+              subtitle: 'Historial · solo lectura',
+              actions: chatActions,
+            ),
       body: SafeArea(
         top: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Divider(height: 1),
+            Divider(height: 1, color: theme.borderSubtle),
             Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+              child: Material(
+                color: theme.brandContainer,
+                borderRadius: BorderRadius.circular(10),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Las consultas nuevas las gestiona B2B Conecta. '
+                        'Este hilo queda solo para el historial.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.35,
+                          color: theme.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: _openB2b,
+                          icon: const MaterialLucideIcon(
+                            Icons.lock_outline,
+                            size: 16,
+                          ),
+                          label: const Text('Escribir a B2B Conecta'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            if (!widget.embedded)
+              Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Text('Disponible en Chats → Consultas',
-                    style:
-                        TextStyle(fontSize: 12, color: AppColors.brandLink))),
+                child: Text(
+                  'Historial en Chats → Consultas',
+                  style: TextStyle(fontSize: 12, color: theme.brand),
+                ),
+              ),
             if (latestProduct.isNotEmpty)
               Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -767,66 +826,11 @@ class _StoreSupplierChatScreenState extends State<StoreSupplierChatScreen> {
                               onRetry: _load,
                             )
                           : const ChatConversationNotice(
-                              title: 'Inicia la conversación',
-                              description: 'Escribe tu consulta aquí abajo.',
+                              title: 'Sin mensajes en el historial',
+                              description:
+                                  'Para una consulta nueva, usa «Escribir a B2B Conecta» arriba.',
                             ),
             ),
-            if (_photo != null)
-              Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Row(children: [
-                    Image.memory(_photo!.bytes,
-                        width: 64, height: 64, fit: BoxFit.cover),
-                    const SizedBox(width: 8),
-                    const Expanded(child: Text('Foto de referencia')),
-                    IconButton(
-                        tooltip: 'Quitar foto',
-                        onPressed: _sending
-                            ? null
-                            : () => setState(() {
-                                  _photo = null;
-                                  _pendingMessageId = null;
-                                }),
-                        icon: const MaterialLucideIcon(Icons.close))
-                  ])),
-            if (_myRole != null)
-              ChatComposer(
-                mobileStyle: mobile,
-                controller: _ctrl,
-                sending: _sending,
-                onSend: _send,
-                hasAttachment: _photo != null,
-                leading: GlassPopupMenuButton<bool>(
-                    tooltip: 'Adjuntar foto',
-                    enabled: !_sending && !_pickingPhoto,
-                    icon: const MaterialLucideIcon(Icons.attach_file),
-                    onSelected: _pickPhoto,
-                    itemBuilder: (_) => [
-                          const PopupMenuItem(
-                              value: false, child: Text('Agregar foto')),
-                          const PopupMenuItem(
-                              value: true, child: Text('Tomar foto'))
-                        ]),
-                contextNote: product == null || product.label.isEmpty
-                    ? null
-                    : Row(
-                        children: [
-                          const MaterialLucideIcon(Icons.inventory_2_outlined, size: 18),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text('Sobre ${product.label}',
-                                maxLines: 2, overflow: TextOverflow.ellipsis),
-                          ),
-                          IconButton(
-                            tooltip: 'Quitar el producto',
-                            onPressed: _sending
-                                ? null
-                                : () => setState(() => _aboutProduct = null),
-                            icon: const MaterialLucideIcon(Icons.close, size: 18),
-                          ),
-                        ],
-                      ),
-              ),
           ],
         ),
       ),

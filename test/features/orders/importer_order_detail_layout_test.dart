@@ -8,7 +8,6 @@ import 'package:motolink_pro_app/features/orders/shared/order_priority_controls.
 import 'package:motolink_pro_app/features/orders/shared/order_workspace.dart';
 import 'package:motolink_pro_app/features/orders/shared/orders_list_heading.dart';
 import 'package:motolink_pro_app/features/orders/shared/pedidos_scope_bar.dart';
-import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';

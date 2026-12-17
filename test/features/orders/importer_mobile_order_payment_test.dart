@@ -19,6 +19,8 @@ TransactionRequestModel _order(
   bool cash = false,
   bool freight = false,
   String? proof,
+  bool b2bPaid = false,
+  String orderStatus = 'en_preparacion',
 }) =>
     TransactionRequestModel.fromJson({
       'id': id,
@@ -26,7 +28,7 @@ TransactionRequestModel _order(
       'importador_id': owner,
       'product_id': 'product-$id',
       'checkout_group_id': 'sample-checkout',
-      'status': 'en_preparacion',
+      'status': orderStatus,
       'cantidad': 5,
       'precio_total_usd': 500,
       'precio_base_aliado_total': 500,
@@ -58,6 +60,7 @@ TransactionRequestModel _order(
       if (state == 'aprobado') 'pago_aprobado_at': '2026-11-21T12:00:00Z',
       if (state == 'rechazado')
         'pago_comprobante_rechazo_nota': 'No se distingue la referencia',
+      if (b2bPaid) 'proveedor_pago_confirmado_at': '2026-11-21T12:00:00Z',
     });
 
 void main() {
@@ -120,41 +123,37 @@ void main() {
   test('shortcuts follow actions permitted for these lines', () {
     expect(importerPaymentShortcut([_order('one', invoice: false)]),
         'Adjuntar factura');
-    expect(importerPaymentShortcut([_order('one', state: 'en_revision')]),
-        'Revisar comprobante');
+    expect(importerPaymentShortcut([_order('one')]), 'Factura y pago');
     expect(
-        importerPaymentShortcut(
-            [_order('one', state: 'en_revision', cash: true)]),
-        'Revisar pago en efectivo');
-    expect(importerPaymentShortcut([_order('one', state: 'aprobado')]), isNull);
+      importerPaymentShortcut([_order('one', b2bPaid: true)]),
+      'Ver pago de B2B',
+    );
     expect(
-        importerPaymentShortcut([
-          _order('one', state: 'en_revision', proof: 'first'),
-          _order('two', state: 'en_revision', proof: 'second')
-        ]),
-        isNull);
+      importerPaymentShortcut([
+        _order('one', invoice: false),
+        _order('two', invoice: false),
+      ]),
+      'Adjuntar factura',
+    );
   });
 
   test('invoice and proof priority follow the supplier payment state', () {
     final cases = {
-      ImporterOrderPaymentStatus.invoicePending: [_order('one', invoice: false)],
+      ImporterOrderPaymentStatus.invoicePending: [
+        _order('one', invoice: false),
+      ],
       ImporterOrderPaymentStatus.paymentPending: [_order('one')],
-      ImporterOrderPaymentStatus.inReview: [_order('one', state: 'en_revision')],
-      ImporterOrderPaymentStatus.confirmed: [_order('one', state: 'aprobado')],
-      ImporterOrderPaymentStatus.rejected: [_order('one', state: 'rechazado')],
+      ImporterOrderPaymentStatus.confirmed: [_order('one', b2bPaid: true)],
+      ImporterOrderPaymentStatus.cancelled: [
+        _order('one', orderStatus: 'rechazado', invoice: false),
+      ],
       ImporterOrderPaymentStatus.mixed: [
-        _order('one', state: 'aprobado'),
-        _order('two', state: 'en_revision'),
+        _order('one', b2bPaid: true),
+        _order('two'),
       ],
     };
     for (final entry in cases.entries) {
-      final status = ImporterOrderPaymentStatus.of(entry.value);
-      expect(status, entry.key);
-      expect(
-        status.reviewFirst,
-        entry.key != ImporterOrderPaymentStatus.invoicePending &&
-            entry.key != ImporterOrderPaymentStatus.paymentPending,
-      );
+      expect(ImporterOrderPaymentStatus.of(entry.value), entry.key);
     }
   });
 

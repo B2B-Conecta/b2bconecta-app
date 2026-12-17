@@ -1,16 +1,25 @@
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'order_list_colors.dart';
 import 'order_list_entry.dart';
+import 'order_logistic_summary.dart';
 import 'transaction_request_model.dart';
 import 'transaction_request_status.dart';
 
 /// The dispatch journey is independent from the negotiated payment schedule.
 class OrderDeliveryStepper extends StatelessWidget {
-  const OrderDeliveryStepper(
-      {super.key, required this.lines, this.horizontalCompact = false});
+  const OrderDeliveryStepper({
+    super.key,
+    required this.lines,
+    this.horizontalCompact = false,
+    this.viewerRole = AppHomeRole.aliado,
+    this.showMixedBanner = true,
+  });
   final List<TransactionRequestModel> lines;
   final bool horizontalCompact;
+  final AppHomeRole viewerRole;
+  final bool showMixedBanner;
 
   @override
   Widget build(BuildContext context) {
@@ -31,8 +40,8 @@ class OrderDeliveryStepper extends StatelessWidget {
             l.status == TransactionRequestStatus.pedidoListo)
         ? 2
         : phases.reduce((a, b) => a < b ? a : b);
-    final done =
-        lines.every((l) => l.status == TransactionRequestStatus.entregado);
+    final logistic = orderLogisticSummary(lines);
+    final done = logistic.isFullyDelivered;
     final mixed = lines.any((l) => l.status != lines.first.status);
     final pickup = lines.every((l) => l.customerPickup);
     final names = [
@@ -66,11 +75,21 @@ class OrderDeliveryStepper extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (mixed)
+              if (mixed && showMixedBanner)
                 Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Text(
-                        'Los productos tienen avances distintos. Revisa el historial.',
+                        () {
+                          if (logistic.isPartialDelivery) {
+                            return 'Entrega parcial · ${logistic.providerDeliveredCount} de ${logistic.providerTotalCount} proveedores entregados. Revisa el historial.';
+                          }
+                          if (logistic.hasStageDiscrepancy) {
+                            return viewerRole == AppHomeRole.administrador
+                                ? 'Seguimiento por revisar · hay partidas de este proveedor en etapas distintas. Revisa el historial.'
+                                : 'Seguimiento en curso · B2B Conecta está conciliando este envío.';
+                          }
+                          return 'Los productos tienen avances distintos. Revisa el historial.';
+                        }(),
                         style: TextStyle(
                             fontSize: 12,
                             height: 1.4,

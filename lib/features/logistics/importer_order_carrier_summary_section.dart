@@ -10,7 +10,7 @@ import 'carrier_eta_format.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_pickup_flow_copy.dart';
 import 'package:motolink_pro_app/features/orders/shared/b2b_order_panel_widgets.dart';
 
-/// Importador: paso 1 del flujo (decisión de transporte del aliado).
+/// Proveedor: paso 1 del flujo (transporte asignado por Administración).
 class ImporterOrderCarrierSummarySection extends StatelessWidget {
   const ImporterOrderCarrierSummarySection({
     super.key,

@@ -99,41 +99,48 @@ class ChatComposer extends StatelessWidget {
                 const SizedBox(width: 8),
                 ListenableBuilder(
                   listenable: controller,
-                  builder: (context, _) => Tooltip(
-                    message: 'Enviar mensaje',
-                    child: Material(
-                      color: AppColors.primaryAction,
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: sending ||
-                                (!hasAttachment &&
-                                    controller.text.trim().isEmpty)
-                            ? null
-                            : onSend,
-                        child: SizedBox(
-                          width: mobileStyle ? 48 : 40,
-                          height: mobileStyle ? 48 : 40,
-                          child: Center(
-                            child: sending
-                                ? SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: AppColors.white,
+                  builder: (context, _) {
+                    final sendBg =
+                        Theme.of(context).brightness == Brightness.dark
+                            ? theme.brand
+                            : AppColors.primaryAction;
+                    final onSendFg = Theme.of(context).colorScheme.onPrimary;
+                    return Tooltip(
+                      message: 'Enviar mensaje',
+                      child: Material(
+                        color: sendBg,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: sending ||
+                                  (!hasAttachment &&
+                                      controller.text.trim().isEmpty)
+                              ? null
+                              : onSend,
+                          child: SizedBox(
+                            width: mobileStyle ? 48 : 40,
+                            height: mobileStyle ? 48 : 40,
+                            child: Center(
+                              child: sending
+                                  ? SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: onSendFg,
+                                      ),
+                                    )
+                                  : MaterialLucideIcon(
+                                      Icons.send_rounded,
+                                      size: 18,
+                                      color: onSendFg,
                                     ),
-                                  )
-                                : MaterialLucideIcon(
-                                    Icons.send_rounded,
-                                    size: 18,
-                                    color: AppColors.white,
-                                  ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -271,6 +278,7 @@ class ChatMessageBubble extends StatelessWidget {
     required this.at,
     required this.child,
     this.author,
+    this.channelLabel,
     this.isAction = false,
     this.highlightAction = false,
     this.showDate = false,
@@ -281,6 +289,10 @@ class ChatMessageBubble extends StatelessWidget {
   final bool mine;
   final DateTime? at;
   final String? author;
+
+  /// Etiqueta de canal opcional (p. ej. hilos históricos o vistas sin encabezado por canal).
+  /// Hereda automáticamente contraste `onPrimary` en burbujas salientes azules.
+  final String? channelLabel;
   final bool isAction;
   final bool highlightAction;
   final bool showDate;
@@ -293,6 +305,8 @@ class ChatMessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onPrimary = Theme.of(context).colorScheme.onPrimary;
     final local = at?.toLocal();
     final formats = MaterialLocalizations.of(context);
     final time = local == null
@@ -307,20 +321,20 @@ class ChatMessageBubble extends StatelessWidget {
       final maxWidth = (constraints.maxWidth * (isAction ? 0.96 : 0.86))
           .clamp(0.0, 500.0)
           .toDouble();
+      final ownPrimary = mobileStyle && mine && (!isAction || highlightAction);
       final Color bubbleBg;
-      final ownMobile = mobileStyle && mine && (!isAction || highlightAction);
-      if (ownMobile) {
-        bubbleBg = const Color(0xFF004BDD);
+      if (ownPrimary) {
+        bubbleBg = isDark ? theme.brand : AppColors.primaryAction;
       } else if (isAction) {
         bubbleBg = theme.surfaceCard;
       } else if (mine) {
-        bubbleBg = mobileStyle ? const Color(0xFF004BDD) : theme.brandContainer;
+        bubbleBg = theme.brandContainer;
       } else {
-        bubbleBg =
-            mobileStyle && Theme.of(context).brightness == Brightness.light
-                ? const Color(0xFFE9EDF5)
-                : theme.surfaceSubtle;
+        bubbleBg = theme.surfaceSubtle;
       }
+      final Color primaryFg = ownPrimary ? onPrimary : theme.textPrimary;
+      final Color secondaryFg = ownPrimary ? onPrimary : theme.textSecondary;
+
       return Align(
         alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
         child: ConstrainedBox(
@@ -328,13 +342,13 @@ class ChatMessageBubble extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: bubbleBg,
-              border: mobileStyle && (!isAction || highlightAction)
+              border: ownPrimary
                   ? null
                   : isAction
                       ? Border.all(color: theme.borderSubtle)
                       : Border.all(
                           color: mine
-                              ? theme.brand.withOpacity(0.18)
+                              ? theme.brand.withOpacity(0.20)
                               : theme.borderSubtle,
                         ),
               borderRadius: BorderRadius.circular(isAction
@@ -355,17 +369,27 @@ class ChatMessageBubble extends StatelessWidget {
                       child: Text(
                         author!,
                         style: TextStyle(
-                          color: ownMobile
-                              ? const Color(0xFFE5EFFF)
-                              : theme.textSecondary,
+                          color: secondaryFg,
                           fontWeight: FontWeight.w700,
-                          fontSize: 11,
+                          fontSize: ownPrimary ? 11.5 : 11,
+                        ),
+                      ),
+                    ),
+                  if (channelLabel != null && channelLabel!.trim().isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        channelLabel!,
+                        style: TextStyle(
+                          color: secondaryFg,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 10.5,
                         ),
                       ),
                     ),
                   DefaultTextStyle.merge(
                     style: TextStyle(
-                      color: ownMobile ? Colors.white : theme.textPrimary,
+                      color: primaryFg,
                       fontSize: mobileStyle ? 15 : 13.5,
                       height: 1.35,
                     ),
@@ -379,11 +403,9 @@ class ChatMessageBubble extends StatelessWidget {
                             ? '${formatEsShortDate(local!)} · $time'
                             : time,
                         style: TextStyle(
-                          color: ownMobile
-                              ? const Color(0xFFE5EFFF)
-                              : mobileStyle
-                                  ? theme.textSecondary
-                                  : theme.textMuted,
+                          color: secondaryFg,
+                          fontWeight:
+                              ownPrimary ? FontWeight.w500 : FontWeight.w400,
                           fontSize: 11,
                         ),
                       ),

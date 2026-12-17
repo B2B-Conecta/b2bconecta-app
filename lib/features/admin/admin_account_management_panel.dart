@@ -35,6 +35,7 @@ import 'package:motolink_pro_app/features/admin/admin_users_chrome.dart';
 import 'package:motolink_pro_app/features/admin/owner_account_kyc_dossier_section.dart';
 import 'package:motolink_pro_app/features/admin/owner_entrepreneur_control_panel.dart';
 import 'package:motolink_pro_app/features/admin/users_data_table.dart';
+import 'package:motolink_pro_app/features/logistics/importer_carriers_screen.dart';
 
 enum _AccountListMode { cuentas, incompletos }
 
@@ -701,6 +702,11 @@ class _AdminAccountManagementPanelState
                 AdminActionRules.canReviewKyc(viewerRole: widget.viewer.role),
             actions: {
               'Editar expediente': () => _editAccount(profile),
+              if (profile.isImportador)
+                'Envíos y retiro': () => ImporterCarriersScreen.openForAdmin(
+                      context,
+                      importador: profile,
+                    ),
               if (_canOperate(profile) && _busyId != profile.id) ...{
                 if (profile.isDeactivated ||
                     profile.accountAccessStatus == AccountAccessStatus.rejected)

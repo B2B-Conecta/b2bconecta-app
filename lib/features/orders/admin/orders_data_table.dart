@@ -7,11 +7,11 @@ import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/orders/shared/admin_order_panel_utils.dart';
 import 'package:motolink_pro_app/features/orders/shared/aliado_order_grouping.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_financial_summary.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_list_entry.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_logistic_summary.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
-import 'package:motolink_pro_app/features/payments/pago_metodo.dart';
-import 'package:motolink_pro_app/features/payments/pago_revision_estado.dart';
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 
 /// Tabla corporativa de pedidos admin (`OrdersModule` / bandeja Pedidos).
@@ -266,20 +266,38 @@ class _OrderGroupRowState extends State<_OrderGroupRow> {
     final base = widget.zebra ? theme.tableRowOdd : theme.tableRowEven;
     final bg = highlight ? theme.surfaceSubtle : base;
 
-    final idCell = InkWell(
-      onTap: widget.onOpen,
-      borderRadius: BorderRadius.circular(6),
-      child: Text(
-        _shortId,
-        style: TextStyle(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w800,
-          color: theme.brand,
-          decoration: TextDecoration.underline,
-          decorationColor: theme.brand.withOpacity(0.35),
-        ),
-      ),
-    );
+    Widget idCell({required bool showCreatedDate}) => InkWell(
+          onTap: widget.onOpen,
+          borderRadius: BorderRadius.circular(6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _shortId,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: theme.brand,
+                  decoration: TextDecoration.underline,
+                  decorationColor: theme.brand.withOpacity(0.35),
+                ),
+              ),
+              // Solo Web / fila de tabla: fecha de creación bajo el folio.
+              if (showCreatedDate) ...[
+                const SizedBox(height: 2),
+                Text(
+                  entry.createdDateLabel,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: theme.textSecondary,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
 
     final clientCell = Row(
       children: [
@@ -404,12 +422,12 @@ class _OrderGroupRowState extends State<_OrderGroupRow> {
           label: 'Editar pedido',
           glyph: LucideGlyph.pencil,
         ),
-        if (widget.canCancel && widget.onCancel != null)
-          const B2bDataRowAction(
+        if (widget.onCancel != null)
+          B2bDataRowAction(
             id: 'cancel',
             label: 'Cancelar pedido',
             glyph: LucideGlyph.circlePause,
-            destructive: true,
+            destructive: widget.canCancel,
           ),
       ],
       onSelected: (id) {
@@ -445,14 +463,14 @@ class _OrderGroupRowState extends State<_OrderGroupRow> {
                   final compact = widget.forceMobileCard ||
                       constraints.maxWidth < AppBreakpoints.mobileMenu;
                   if (compact) {
-                    // Tarjeta ejecutiva móvil: ID+badges · taller/producto · monto.
+                    // Tarjeta compacta Web: conserva folio + fecha original una sola vez.
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Flexible(child: idCell),
+                            Flexible(child: idCell(showCreatedDate: true)),
                             const SizedBox(width: 8),
                             Flexible(
                               child: Wrap(
@@ -530,7 +548,7 @@ class _OrderGroupRowState extends State<_OrderGroupRow> {
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(flex: 2, child: idCell),
+                      Expanded(flex: 2, child: idCell(showCreatedDate: true)),
                       const SizedBox(width: 8),
                       Expanded(flex: 3, child: clientCell),
                       const SizedBox(width: 8),
@@ -568,68 +586,33 @@ class _PaymentStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    final r = group.first;
-    final pe = r.pagoEstadoRevisionEfectivo;
-    final metodo = r.pagoMetodo?.trim();
+    final summary = orderRetailerPaymentSummary(group);
 
-    String label;
-    Color fg;
-    Color bg;
-
-    if (group.any((l) => l.esPedidoMoroso)) {
-      label = 'Pendiente';
-      fg = theme.textPrimary;
-      bg = theme.surfaceSubtle;
-    } else if (pe == PagoRevisionEstado.aprobado ||
-        group.every((l) => l.pedidoEntregadoYPagado)) {
-      label = 'Aprobado';
-      fg = theme.successFg;
-      bg = theme.successBg;
-    } else if (metodo == PagoMetodo.pagoMovil) {
-      label = 'Pago Móvil';
-      fg = theme.brand;
-      bg = theme.brandContainer;
-    } else if (PagoMetodo.qualifiesForUsdDiscount(metodo)) {
-      label = 'Divisas';
-      fg = theme.brand;
-      bg = theme.brandContainer;
-    } else if (pe == PagoRevisionEstado.enRevision) {
-      label = 'En revisión';
-      fg = theme.brand;
-      bg = theme.brandContainer;
-    } else if (pe == PagoRevisionEstado.rechazado) {
-      label = 'Rechazado';
-      fg = Theme.of(context).colorScheme.error;
-      bg = theme.surfaceSubtle;
-    } else {
-      label = 'Pendiente';
-      fg = theme.textSecondary;
-      bg = theme.inputFill;
-    }
-
-    if (metodo != null &&
-        metodo.isNotEmpty &&
-        pe == PagoRevisionEstado.aprobado) {
-      // keep Aprobado as primary when already paid
-    } else if (metodo != null &&
-        metodo.isNotEmpty &&
-        pe != PagoRevisionEstado.aprobado &&
-        !group.any((l) => l.esPedidoMoroso) &&
-        pe != PagoRevisionEstado.enRevision &&
-        pe != PagoRevisionEstado.rechazado) {
-      if (metodo == PagoMetodo.pagoMovil) {
-        label = 'Pago Móvil';
-        fg = theme.brand;
-        bg = theme.brandContainer;
-      } else if (PagoMetodo.qualifiesForUsdDiscount(metodo)) {
-        label = 'Divisas';
-        fg = theme.brand;
-        bg = theme.brandContainer;
-      }
-    }
+    final (fg, bg) = switch (summary.state) {
+      OrderRetailerPaymentState.approved => (theme.successFg, theme.successBg),
+      OrderRetailerPaymentState.partialInReview ||
+      OrderRetailerPaymentState.partialRejected ||
+      OrderRetailerPaymentState.partialPending =>
+        (theme.warningFg, theme.warningBg),
+      OrderRetailerPaymentState.inReview => (theme.brand, theme.brandContainer),
+      OrderRetailerPaymentState.rejected => (
+          Theme.of(context).colorScheme.error,
+          theme.surfaceSubtle,
+        ),
+      OrderRetailerPaymentState.moroso => (
+          theme.warningFg,
+          theme.warningBg,
+        ),
+      OrderRetailerPaymentState.cancelled => (
+          theme.textMuted,
+          theme.surfaceSubtle,
+        ),
+      OrderRetailerPaymentState.pending =>
+        (theme.textSecondary, theme.inputFill),
+    };
 
     return B2bDataStatusBadge(
-      label: label,
+      label: summary.compactLabel,
       foreground: fg,
       background: bg,
     );
@@ -644,40 +627,47 @@ class _FulfillmentStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
+    final logistic = orderLogisticSummary(group);
     final status = group.map((r) => r.status).toSet().singleOrNull;
 
     late final String label;
     late final Color fg;
     late final Color bg;
 
-    switch (status) {
-      case TransactionRequestStatus.pendiente:
-        label = 'Nuevo en revisión';
-        fg = theme.brand;
-        bg = theme.brandContainer;
-      case TransactionRequestStatus.enPreparacion:
-      case TransactionRequestStatus.pedidoListo:
-      case TransactionRequestStatus.aprobadoAdmin:
-        label = 'En preparación';
-        fg = theme.brand;
-        bg = theme.brandContainer;
-      case TransactionRequestStatus.enTransito:
-      case TransactionRequestStatus.enviado:
-        label = 'En tránsito';
-        fg = theme.textPrimary;
-        bg = theme.surfaceSubtle;
-      case TransactionRequestStatus.entregado:
-        label = 'Entregado';
-        fg = theme.successFg;
-        bg = theme.successBg;
-      case TransactionRequestStatus.rechazado:
-        label = 'Cancelado';
-        fg = Theme.of(context).colorScheme.error;
-        bg = theme.surfaceSubtle;
-      default:
-        label = adminCheckoutGroupStatusLabel(group);
-        fg = theme.textSecondary;
-        bg = theme.inputFill;
+    if (logistic.hasStageDiscrepancy || logistic.isPartialDelivery) {
+      label = adminCheckoutGroupStatusLabel(group);
+      fg = theme.warningFg;
+      bg = theme.warningBg;
+    } else if (logistic.isFullyDelivered) {
+      label = 'Entregado';
+      fg = theme.successFg;
+      bg = theme.successBg;
+    } else if (logistic.isFullyCancelled) {
+      label = 'Cancelado';
+      fg = Theme.of(context).colorScheme.error;
+      bg = theme.surfaceSubtle;
+    } else {
+      switch (status) {
+        case TransactionRequestStatus.pendiente:
+          label = 'Nuevo en revisión';
+          fg = theme.brand;
+          bg = theme.brandContainer;
+        case TransactionRequestStatus.enPreparacion:
+        case TransactionRequestStatus.pedidoListo:
+        case TransactionRequestStatus.aprobadoAdmin:
+          label = 'En preparación';
+          fg = theme.brand;
+          bg = theme.brandContainer;
+        case TransactionRequestStatus.enTransito:
+        case TransactionRequestStatus.enviado:
+          label = 'En tránsito';
+          fg = theme.textPrimary;
+          bg = theme.surfaceSubtle;
+        default:
+          label = adminCheckoutGroupStatusLabel(group);
+          fg = theme.textSecondary;
+          bg = theme.inputFill;
+      }
     }
 
     return B2bDataStatusBadge(

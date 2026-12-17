@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
+import 'package:motolink_pro_app/core/notifications/order_notification_section.dart';
 import 'package:motolink_pro_app/features/payments/pago_metodo.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -21,6 +22,7 @@ import 'package:motolink_pro_app/features/orders/shared/moroso_order_visual.dart
 import 'package:motolink_pro_app/features/orders/shared/order_card_collapsible_layout.dart';
 import 'package:motolink_pro_app/features/orders/admin/transaction_request_admin_sections.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_chat_launch.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_logistic_summary.dart';
 
 /// Ficha compacta para aliado: resumen y detalle con importador y ciclo del envío.
 class AliadoExpandableOrderCard extends StatelessWidget {
@@ -43,6 +45,9 @@ class AliadoExpandableOrderCard extends StatelessWidget {
     this.compactDetail = false,
     this.viewerProfile,
     this.detailSectionsBuilder,
+    this.initialOrderLineId,
+    this.targetSection,
+    this.targetSectionSerial = 0,
   });
 
   final TransactionRequestModel request;
@@ -54,6 +59,9 @@ class AliadoExpandableOrderCard extends StatelessWidget {
   final bool compactDetail;
   final ProfileModel? viewerProfile;
   final AliadoDetailSectionsBuilder? detailSectionsBuilder;
+  final String? initialOrderLineId;
+  final OrderNotificationSection? targetSection;
+  final int targetSectionSerial;
   final VoidCallback onToggle;
   final String statusLabel;
 
@@ -173,6 +181,9 @@ class AliadoExpandableOrderCard extends StatelessWidget {
           viewerProfile: viewerProfile,
           onMessageProvider: openChat,
           sectionsBuilder: detailSectionsBuilder!,
+          initialOrderLineId: initialOrderLineId,
+          targetSection: targetSection,
+          targetSectionSerial: targetSectionSerial,
         ),
       );
     }
@@ -206,7 +217,7 @@ class AliadoExpandableOrderCard extends StatelessWidget {
                               children: [
                                 if (!workspaceDetail)
                                   SizedBox(height: sectionGap),
-                                if (expandedLeading != null) expandedLeading!,
+                                // Recepción va debajo del seguimiento (ver bloque Seguimiento).
                                 if (!useMultiImporterTabs &&
                                     expandedFooter != null) ...[
                                   if (!workspaceDetail)
@@ -246,7 +257,7 @@ class AliadoExpandableOrderCard extends StatelessWidget {
                                     SizedBox(height: sectionGap),
                                     if (consolidarDatosImportador)
                                       OrderCardCollapsibleSection(
-                                        title: 'Importador',
+                                        title: 'Almacén',
                                         subtitle: orderCardPartySubtitle(
                                           businessName:
                                               lines.first.displaySupplierName,
@@ -294,31 +305,18 @@ class AliadoExpandableOrderCard extends StatelessWidget {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          if (checkoutGroupMismoEstadoEnvio(
-                                              lines)) ...[
-                                            ..._checkoutGroupEtaBanners(lines),
-                                            CourierTimelineWidget(
-                                              request: lines.first,
-                                              compact: true,
-                                              viewerRole: AppHomeRole.aliado,
-                                              showHeading: false,
-                                              embedded: true,
-                                            ),
-                                            ..._postTimelineBloquesAliado(
-                                              lines: lines,
-                                              consolidarDatosImportador:
-                                                  consolidarDatosImportador,
-                                            ),
-                                          ] else
-                                            ..._postTimelineBloquesAliado(
-                                              lines: lines,
-                                              consolidarDatosImportador:
-                                                  consolidarDatosImportador,
-                                              timelinePorLinea: true,
-                                            ),
+                                          ..._aliadoProviderTracking(
+                                            lines: lines,
+                                            consolidarDatosImportador:
+                                                consolidarDatosImportador,
+                                          ),
                                         ],
                                       ),
                                     ),
+                                    if (expandedLeading != null) ...[
+                                      SizedBox(height: sectionGap),
+                                      expandedLeading!,
+                                    ],
                                   ] else ...[
                                     SizedBox(height: sectionGap),
                                     AliadoMultiImporterOrderTabs(
@@ -330,7 +328,7 @@ class AliadoExpandableOrderCard extends StatelessWidget {
                                   ],
                                 ] else ...[
                                   OrderCardCollapsibleSection(
-                                    title: 'Importador',
+                                    title: 'Almacén',
                                       subtitle: orderCardPartySubtitle(
                                           businessName: r.displaySupplierName,
                                         ),
@@ -395,6 +393,10 @@ class AliadoExpandableOrderCard extends StatelessWidget {
                                       ],
                                     ),
                                   ),
+                                  if (expandedLeading != null) ...[
+                                    SizedBox(height: sectionGap),
+                                    expandedLeading!,
+                                  ],
                                 ],
                               ],
                             ),
@@ -428,55 +430,73 @@ class _AliadoOrderSurface extends StatelessWidget {
       : Card(margin: margin, clipBehavior: clipBehavior, child: child);
 }
 
-/// Tras el timeline: contacto por importador (si no está unificado arriba) y bloques de recogida por línea en tránsito.
-/// En carrito multi-importador los productos están en cada pestaña de proveedor.
-List<Widget> _postTimelineBloquesAliado({
+/// Un bloque de seguimiento por proveedor (alias de almacén), con partidas debajo.
+List<Widget> _aliadoProviderTracking({
   required List<TransactionRequestModel> lines,
   required bool consolidarDatosImportador,
-  bool timelinePorLinea = false,
 }) {
+  final byProvider = orderLinesByProvider(lines);
   final out = <Widget>[];
-  if (timelinePorLinea) {
-    for (var i = 0; i < lines.length; i++) {
-      if (out.isNotEmpty) {
-        out.add(Divider(height: 1, color: AppColors.borderSubtle));
-        out.add(const SizedBox(height: 12));
-      }
-      if (!consolidarDatosImportador) {
-        out.add(TransactionRequestImporterContactSection(
-          request: lines[i],
-          embedded: true,
-        ));
-        out.add(const SizedBox(height: 12));
-      }
-      out.add(AliadoTransitEtaBanner(request: lines[i]));
-      out.add(const SizedBox(height: 8));
-      out.add(
-        CourierTimelineWidget(
-          request: lines[i],
-          compact: true,
-          viewerRole: AppHomeRole.aliado,
-          showHeading: false,
-          embedded: true,
-        ),
-      );
+  var index = 0;
+  for (final group in byProvider.values) {
+    if (index > 0) {
+      out.add(Divider(height: 1, color: AppColors.borderSubtle));
+      out.add(const SizedBox(height: 12));
     }
-  } else {
+    index++;
+    final ref = providerGroupReferenceLine(group);
+    final summary = orderLogisticSummary(group);
+    final stageLabel = summary.labelForRole(AppHomeRole.aliado);
+
     if (!consolidarDatosImportador) {
-      for (var i = 0; i < lines.length; i++) {
-        if (i > 0) {
-          out.add(Divider(height: 1, color: AppColors.borderSubtle));
-          out.add(const SizedBox(height: 12));
-        }
-        out.add(TransactionRequestImporterContactSection(
-          request: lines[i],
-          embedded: true,
+      out.add(TransactionRequestImporterContactSection(
+        request: ref,
+        embedded: true,
+      ));
+      out.add(const SizedBox(height: 12));
+    }
+
+    if (byProvider.length > 1 || summary.hasStageDiscrepancy) {
+      out.add(Text(
+        byProvider.length > 1 ? ref.displaySupplierName : 'Esta entrega',
+        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+      ));
+      out.add(const SizedBox(height: 4));
+      out.add(Text(
+        stageLabel,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textSecondary,
+        ),
+      ));
+      if (summary.hasStageDiscrepancy) {
+        out.add(const SizedBox(height: 4));
+        out.add(Text(
+          'Seguimiento en curso · B2B Conecta está conciliando este envío.',
+          style: TextStyle(
+            fontSize: 11.5,
+            height: 1.35,
+            color: AppColors.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
         ));
       }
-      if (lines.isNotEmpty) {
-        out.add(const SizedBox(height: 12));
-      }
+      out.add(const SizedBox(height: 8));
     }
+
+    out.add(AliadoTransitEtaBanner(request: ref));
+    out.add(const SizedBox(height: 8));
+    out.add(
+      CourierTimelineWidget(
+        request: ref,
+        groupLines: group,
+        compact: true,
+        viewerRole: AppHomeRole.aliado,
+        showHeading: false,
+        embedded: true,
+      ),
+    );
   }
   return out;
 }
@@ -568,7 +588,7 @@ String _checkoutGroupResumen(List<TransactionRequestModel> lines) {
   final uds = lines.fold<int>(0, (a, r) => a + r.cantidad);
   final imp = lines.length;
   final buf = StringBuffer(
-    '$imp ${imp == 1 ? "importador" : "importadores"} · $uds uds · '
+    '$imp ${imp == 1 ? "almacén" : "almacenes"} · $uds uds · '
     '${orderAmountSummary(lines)}',
   );
   final bsVals =
@@ -612,25 +632,3 @@ List<Widget> _checkoutGroupEtaChips(List<TransactionRequestModel> lines) {
   ];
 }
 
-/// Banners ETA por proveedor (carrito expandido, mismo estado o varios).
-List<Widget> _checkoutGroupEtaBanners(List<TransactionRequestModel> lines) {
-  final porImp = groupCheckoutLinesByImportador(lines);
-  final out = <Widget>[];
-  for (final chunk in porImp) {
-    if (chunk.isEmpty) continue;
-    final ref = chunk.first;
-    if (!AliadoTransitEtaBanner.shouldShow(ref)) continue;
-    if (out.isNotEmpty) out.add(const SizedBox(height: 8));
-    out.add(
-      AliadoTransitEtaBanner(
-        request: ref,
-        importerName: ref.displaySupplierName,
-      ),
-    );
-  }
-  if (out.isEmpty) return const [];
-  return [
-    ...out,
-    const SizedBox(height: 12),
-  ];
-}

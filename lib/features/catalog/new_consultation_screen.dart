@@ -2,8 +2,11 @@ import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/widgets/desktop_workflow.dart';
+import 'package:uuid/uuid.dart';
 import '../../app/theme/app_theme.dart';
 import '../../core/widgets/lucide_icon.dart';
+import '../direct_admin/direct_admin_chat.dart';
+import '../direct_admin/direct_admin_service.dart';
 import '../orders/shared/order_message_pick.dart';
 import 'catalog_filters.dart';
 import 'consultation_media.dart';
@@ -91,19 +94,35 @@ class _NewConsultationScreenState extends State<NewConsultationScreen> {
       if (widget.sendOverride != null) {
         thread = await widget.sendOverride!(supplier, _text.text.trim(),
             _model.text.trim(), _photo, _messageId);
+        if (!mounted) return;
+        Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+            builder: (_) => StoreSupplierChatScreen(threadId: thread)));
+        return;
+      }
+      // Intermediación: consulta a B2B Conecta (sin chat abierto con el almacén).
+      final lines = <String>[
+        'Consulta de catálogo · ${supplier.displayName}',
+        if (_model.text.trim().isNotEmpty)
+          'Código o modelo: ${_model.text.trim()}',
+        _text.text.trim(),
+      ];
+      final body = lines.where((l) => l.trim().isNotEmpty).join('\n');
+      thread = await DirectAdminService.open(null);
+      final key = _messageId.trim().isEmpty ? const Uuid().v4() : _messageId;
+      final photo = _photo;
+      if (photo != null) {
+        await DirectAdminService.sendMedia(
+            thread, key, body.isEmpty ? 'Consulta de catálogo' : body, null, photo);
       } else {
-        thread = await StoreSupplierChatService.openOrCreate(
-            importadorId: supplier.id);
-        await StoreSupplierChatService.sendConsultation(
-            threadId: thread,
-            messageId: _messageId,
-            body: _text.text,
-            model: _model.text,
-            photo: _photo);
+        await DirectAdminService.send(
+            thread, key, body.isEmpty ? 'Consulta de catálogo' : body, null);
       }
       if (!mounted) return;
       Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-          builder: (_) => StoreSupplierChatScreen(threadId: thread)));
+          builder: (_) => DirectAdminChat(
+                thread: thread,
+                reference: supplier.displayName,
+              )));
     } catch (_) {
       if (mounted) {
         setState(() => _error =
@@ -386,8 +405,8 @@ class _NewConsultationScreenState extends State<NewConsultationScreen> {
                                                   child: Text(!_choosing
                                                       ? 'La consulta no genera un pedido.'
                                                       : _supplier == null
-                                                          ? 'Elige un proveedor para enviar la consulta.'
-                                                          : 'Se enviará solo a ${_supplier!.displayName}.'))
+                                                          ? 'Elige el almacén de referencia para la consulta.'
+                                                          : 'B2B Conecta recibe la consulta (ref. ${_supplier!.displayName}).'))
                                             ])),
                                         const SizedBox(height: 16),
                                         FilledButton.icon(

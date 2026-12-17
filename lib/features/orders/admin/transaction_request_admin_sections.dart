@@ -123,7 +123,7 @@ class TransactionRequestPartiesContactSection extends StatelessWidget {
           loadApprovedDocuments: false,
         ),
         DirectContactButton(merchant: line.ownerId, request: line.id, reference: line.checkoutGroupId,
-          label: 'Contactar mayorista en privado'),
+          label: 'Chat privado Admin ↔ mayorista'),
       ],
     ];
 
@@ -134,7 +134,7 @@ class TransactionRequestPartiesContactSection extends StatelessWidget {
         children: [
           aliadoProfile,
           DirectContactButton(merchant: r.aliadoId, request: r.id, reference: r.checkoutGroupId,
-            label: 'Contactar minorista en privado'),
+            label: 'Chat privado Admin ↔ minorista'),
           for (final card in importadorCards) ...[
             SizedBox(height: gap),
             card,
@@ -157,7 +157,7 @@ class TransactionRequestPartiesContactSection extends StatelessWidget {
         const SizedBox(height: 10),
         aliadoProfile,
           DirectContactButton(merchant: r.aliadoId, request: r.id, reference: r.checkoutGroupId,
-            label: 'Contactar minorista en privado'),
+            label: 'Chat privado Admin ↔ minorista'),
         for (final card in importadorCards) ...[
           const SizedBox(height: 10),
           card,
@@ -194,6 +194,59 @@ class TransactionRequestAliadoContactSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = request;
+    final theme = B2BThemeExtension.of(context);
+    // H-01 / H-02: en pedidos intermediados la contraparte visible para el
+    // Importador es B2B Conecta (sin nombre, RIF, teléfono, dirección ni mapa).
+    if (r.esPedidoIntermediado) {
+      final mediatedCard = Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: theme.surfaceSubtle,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: theme.borderSubtle),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'B2B Conecta',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                color: theme.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Contraparte intermediaria del pedido. Coordina retiro, despacho y pagos únicamente por el canal privado con B2B Conecta.',
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.35,
+                color: theme.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      );
+      if (embedded) return mediatedCard;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Contraparte del pedido',
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 13,
+              color: theme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          mediatedCard,
+        ],
+      );
+    }
+
     final profile = TransactionRequestCounterpartyProfileSection(
       profileId: r.aliadoId,
       partyLabel: 'Tienda minorista',
@@ -739,6 +792,7 @@ class TransactionRequestEvidenceDocumentsSection extends StatelessWidget {
     final r = request;
     final chips = <Widget>[];
 
+    // Compra al mayorista
     if (r.hasProveedorFactura && r.proveedorFacturaStoragePath != null) {
       final path = r.proveedorFacturaStoragePath!.trim();
       chips.add(
@@ -751,8 +805,50 @@ class TransactionRequestEvidenceDocumentsSection extends StatelessWidget {
           icon: const Icon(Icons.receipt_long_outlined, size: 18),
           label: Text(
             r.proveedorFacturaFileName?.trim().isNotEmpty == true
-                ? 'Factura proveedor · ${r.proveedorFacturaFileName}'
-                : 'Factura proveedor',
+                ? 'Compra · Factura mayorista · ${r.proveedorFacturaFileName}'
+                : 'Compra · Factura mayorista',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      );
+    }
+    if (r.hasProveedorPagoComprobante &&
+        r.proveedorPagoComprobanteStoragePath != null) {
+      final path = r.proveedorPagoComprobanteStoragePath!.trim();
+      chips.add(
+        OutlinedButton.icon(
+          onPressed: () => _launchSignedOrderDoc(
+            context,
+            () => SupabaseService.createSignedUrlForOrderInvoice(path),
+            fileName: r.proveedorPagoComprobanteFileName,
+          ),
+          icon: const Icon(Icons.payments_outlined, size: 18),
+          label: Text(
+            r.proveedorPagoComprobanteFileName?.trim().isNotEmpty == true
+                ? 'Compra · Pago a mayorista · ${r.proveedorPagoComprobanteFileName}'
+                : 'Compra · Comprobante pago a mayorista',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      );
+    }
+    // Venta al minorista
+    if (r.hasFacturaB2bArchivo && r.facturaB2bStoragePath != null) {
+      final path = r.facturaB2bStoragePath!.trim();
+      chips.add(
+        OutlinedButton.icon(
+          onPressed: () => _launchSignedOrderDoc(
+            context,
+            () => SupabaseService.createSignedUrlForOrderInvoice(path),
+            fileName: r.facturaB2bFileName,
+          ),
+          icon: const Icon(Icons.description_outlined, size: 18),
+          label: Text(
+            r.facturaB2bFileName?.trim().isNotEmpty == true
+                ? 'Venta · Factura B2B · ${r.facturaB2bFileName}'
+                : 'Venta · Factura B2B',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -771,8 +867,8 @@ class TransactionRequestEvidenceDocumentsSection extends StatelessWidget {
           icon: const Icon(Icons.account_balance_outlined, size: 18),
           label: Text(
             r.comprobantePagoFileName?.trim().isNotEmpty == true
-                ? 'Comprobante de pago · ${r.comprobantePagoFileName}'
-                : 'Comprobante de pago',
+                ? 'Venta · Pago tienda · ${r.comprobantePagoFileName}'
+                : 'Venta · Comprobante de la tienda',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -955,9 +1051,18 @@ class TransactionRequestLifecycleSection extends StatelessWidget {
                       thickness: 0.5,
                       color: AppColors.borderSubtle),
                   _TimelineRow(
-                    label: 'Factura importador a la tienda minorista',
+                    label: 'Factura del mayorista (compra)',
                     value: _facturaImportadorTimeline(r),
                     isDone: r.hasProveedorFactura,
+                  ),
+                  Divider(
+                      height: 16,
+                      thickness: 0.5,
+                      color: AppColors.borderSubtle),
+                  _TimelineRow(
+                    label: 'Factura B2B liberada a la tienda (venta)',
+                    value: _facturaB2bTimeline(r),
+                    isDone: r.hasFacturaB2bParaMinorista,
                   ),
                   Divider(
                       height: 16,
@@ -1026,6 +1131,20 @@ class TransactionRequestLifecycleSection extends StatelessWidget {
     if (!r.hasProveedorFactura) return '—';
     final fn = r.proveedorFacturaFileName?.trim();
     final t = formatEsShortDateTime(r.proveedorFacturaSubmittedAt);
+    if (fn != null && fn.isNotEmpty) return '$fn\n$t';
+    return t;
+  }
+
+  static String _facturaB2bTimeline(TransactionRequestModel r) {
+    if (!r.hasFacturaB2bParaMinorista) {
+      if (r.hasFacturaB2bArchivo) return 'Adjuntada · pendiente de liberar';
+      if (r.facturaB2bLiberacionAmbiguoHistorico) {
+        return 'Histórico ambiguo (sin archivo B2B propio)';
+      }
+      return '—';
+    }
+    final fn = r.facturaB2bFileName?.trim();
+    final t = formatEsShortDateTime(r.facturaB2bLiberadaAt);
     if (fn != null && fn.isNotEmpty) return '$fn\n$t';
     return t;
   }

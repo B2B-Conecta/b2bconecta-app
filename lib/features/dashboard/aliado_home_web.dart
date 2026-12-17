@@ -297,7 +297,7 @@ extension _AliadoHomeWeb on _AliadoHomeDashboardState {
             theme,
             icon: LucideGlyph.messageCircle,
             title: '¿No encuentras un repuesto?',
-            subtitle: 'Consulta con un almacén',
+            subtitle: 'Consulta con B2B Conecta',
             action: 'Consultar',
             onTap: () => CatalogRouteLock.push(
                 context,

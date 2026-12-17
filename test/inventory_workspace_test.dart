@@ -213,13 +213,16 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      final first = tester.getRect(find.text('Tienda A'));
-      final second =
-          tester.getRect(find.text('Distribuidora con un nombre muy largo'));
+      expect(find.text('Tienda A'), findsNothing);
+      expect(find.text('Distribuidora con un nombre muy largo'), findsNothing);
+      final cards = find.textContaining('B2B Conecta');
+      expect(cards, findsNWidgets(2));
+      final first = tester.getRect(cards.at(0));
+      final second = tester.getRect(cards.at(1));
       expect(first.left, 38);
       expect(second.left, first.left);
       final row = find
-          .ancestor(of: find.text('Tienda A'), matching: find.byType(InkWell))
+          .ancestor(of: cards.at(0), matching: find.byType(InkWell))
           .first;
       expect(tester.getSize(row).width, layout.$1 - 60);
       expect(tester.takeException(), isNull);
@@ -409,15 +412,15 @@ void main() {
       ));
       await tester.pumpAndSettle();
       await tapGuideButton('Siguiente');
-      expect(find.text('Paso 2 de 10'), findsOneWidget);
+      expect(find.text('Paso 2 de 9'), findsOneWidget);
       expect(tools.hitTestable(), findsOneWidget);
       await tester.tap(tools);
       await tester.pumpAndSettle();
       expect(find.text('Herramientas de inventario'), findsOneWidget);
-      expect(find.text('Paso 2 de 10'), findsNothing);
+      expect(find.text('Paso 2 de 9'), findsNothing);
       await tester.tap(find.byTooltip('Cerrar herramientas'));
       await tester.pumpAndSettle();
-      expect(find.text('Paso 2 de 10'), findsOneWidget);
+      expect(find.text('Paso 2 de 9'), findsOneWidget);
       await tester.tap(tools.hitTestable());
       await tester.pumpAndSettle();
       final bulk = find.text('Publicar o pausar varios');
@@ -431,7 +434,7 @@ void main() {
       );
       await tester.tap(bulk);
       await tester.pumpAndSettle();
-      expect(find.text('Paso 2 de 10'), findsNothing);
+      expect(find.text('Paso 2 de 9'), findsNothing);
       final checkbox = find.byType(Checkbox).hitTestable().first;
       await tester.tap(checkbox);
       await tester.pumpAndSettle();
@@ -439,17 +442,17 @@ void main() {
       expect(find.text('Pausar').hitTestable(), findsOneWidget);
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
-      expect(find.text('Paso 2 de 10'), findsOneWidget);
+      expect(find.text('Paso 2 de 9'), findsOneWidget);
       expect(tools.hitTestable(), findsOneWidget);
       await tapGuideButton('Siguiente');
-      expect(find.text('Paso 3 de 10'), findsOneWidget);
+      expect(find.text('Paso 3 de 9'), findsOneWidget);
       expect(find.text('Repuesto 2').hitTestable(), findsNothing);
       await tester.tap(tools.hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('Importar catálogo').hitTestable(), findsOneWidget);
       await tester.tap(find.byTooltip('Cerrar herramientas'));
       await tester.pumpAndSettle();
-      expect(find.text('Paso 3 de 10'), findsOneWidget);
+      expect(find.text('Paso 3 de 9'), findsOneWidget);
       expect(
           requests.skip(requestCount).where((r) => r.method != 'GET'), isEmpty);
       await tapGuideButton('Saltar');
@@ -620,7 +623,7 @@ void main() {
                 profile: ProfileModel(id: 'supplier', role: 'importador')))));
     await tester.pumpAndSettle();
     expect(find.text('Pedidos por confirmar'), findsOneWidget);
-    expect(find.text('Comisiones por pagar'), findsOneWidget);
+    expect(find.text('Comisiones por pagar'), findsNothing);
     expect(find.text('Salud de inventario'), findsOneWidget);
     expect(find.byType(InventoryProductTile), findsNothing);
     await tester.tap(find.text('Ver productos'));
@@ -948,7 +951,8 @@ void main() {
     await tester.tap(find.text('Abrir buscador'));
     await tester.pumpAndSettle();
     final sheet = find.byType(BottomSheet);
-    expect(find.text('Comisiones por pagar').hitTestable(), findsOneWidget);
+    expect(find.text('Comisiones por pagar').hitTestable(), findsNothing);
+    expect(find.text('Inventario').hitTestable(), findsOneWidget);
     expect(tester.getSize(sheet).height, lessThan(310));
 
     keyboardInset.value = 450;
@@ -1042,11 +1046,7 @@ void main() {
       expect(selected, ImporterShellTabs.pedidos);
       expect(MainShellTabController.consumeImporterPedidosExploreFilter(),
           'nuevos');
-      await tester.tap(find.text('Comisiones por pagar'));
-      await tester.pump();
-      expect(selected, ImporterShellTabs.perfil);
-      expect(MainShellTabController.consumeImporterCommissionPreferPendiente(),
-          isTrue);
+      expect(find.text('Comisiones por pagar'), findsNothing);
       await tester.tap(find.byTooltip('Actualizar resumen'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -1072,16 +1072,12 @@ void main() {
                           value: '1000',
                           icon: Icons.inbox_outlined),
                       ImporterPriorityAction(
-                          label: 'Comisiones por pagar',
-                          value: '20',
-                          icon: Icons.receipt_long_outlined),
-                      ImporterPriorityAction(
                           label: 'Tiendas activas',
                           value: '99999',
                           icon: Icons.storefront_outlined),
                     ]))))));
     expect(find.text('Pedidos por confirmar'), findsOneWidget);
-    expect(find.text('Comisiones por pagar'), findsOneWidget);
+    expect(find.text('Tiendas activas'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -1269,9 +1265,7 @@ void main() {
     expect(
         MainShellTabController.consumeImporterPedidosExploreFilter(), 'nuevos');
     MainShellTabController.navigateToImporterPendingCommissions();
-    expect(selected, ImporterShellTabs.perfil);
-    expect(MainShellTabController.consumeImporterCommissionPreferPendiente(),
-        isTrue);
+    expect(selected, ImporterShellTabs.pedidos);
     MainShellTabController.navigateToImporterInventoryForNotification();
     expect(selected, ImporterShellTabs.inventario);
     MainShellTabController.navigateToImporterHomeForNotification();

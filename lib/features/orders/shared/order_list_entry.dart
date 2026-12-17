@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
@@ -5,10 +6,21 @@ import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'aliado_order_grouping.dart';
 import 'importer_order_date.dart';
 import 'order_card_direct_summary.dart';
+import 'order_flow_copy/order_vocab.dart';
 import 'order_status_label.dart';
+import 'order_financial_summary.dart';
+import 'order_logistic_summary.dart';
 import 'transaction_request_model.dart';
 import 'transaction_request_status.dart';
 import 'order_list_colors.dart';
+
+/// Override solo para pruebas de widgets (Web con ancho móvil vs nativo iOS/Android).
+@visibleForTesting
+bool? debugOverrideIsWebOrderList;
+
+/// `true` en ejecución Web (escritorio, Web compacto y Web con ancho móvil).
+/// En iOS/Android nativo devuelve `false` para preservar la presentación nativa.
+bool get isWebOrderListRuntime => debugOverrideIsWebOrderList ?? kIsWeb;
 
 /// Read-only projection: amounts always retain the order's agreed currency.
 class OrderListEntry {
@@ -21,7 +33,12 @@ class OrderListEntry {
   String get key => checkoutGroupExpandKey(lines);
   String get reference {
     final id = lines.first.checkoutGroupId?.trim();
-    final value = id == null || id.isEmpty ? lines.first.id : id;
+    final orig = lines.first.originalCheckoutGroupId?.trim();
+    final value = (id != null && id.isNotEmpty)
+        ? id
+        : (orig != null && orig.isNotEmpty)
+            ? orig
+            : lines.first.id;
     return '#${value.substring(0, value.length < 8 ? value.length : 8).toUpperCase()}';
   }
 
@@ -32,14 +49,14 @@ class OrderListEntry {
 
   /// Cabecera de columna según quién mira el listado.
   String get partyColumnLabel => switch (viewerRole) {
-        AppHomeRole.aliado => 'Proveedor',
-        AppHomeRole.importador => 'Tienda',
+        AppHomeRole.aliado => 'Almacén',
+        AppHomeRole.importador => 'Contraparte',
         AppHomeRole.administrador => 'Partes',
       };
 
   IconData get partyIcon => switch (viewerRole) {
-        AppHomeRole.aliado => Icons.storefront_outlined,
-        AppHomeRole.importador => Icons.store_outlined,
+        AppHomeRole.aliado => Icons.warehouse_outlined,
+        AppHomeRole.importador => Icons.handshake_outlined,
         AppHomeRole.administrador => Icons.groups_outlined,
       };
 
@@ -79,6 +96,27 @@ class OrderListEntry {
   }
 
   int get quantity => lines.fold(0, (sum, l) => sum + l.cantidad);
+
+  /// Creación original del pedido (mínimo `created_at` del grupo).
+  DateTime? get createdAt {
+    DateTime? earliest;
+    for (final line in lines) {
+      final d = line.createdAt;
+      if (d == null) continue;
+      if (earliest == null || d.isBefore(earliest)) earliest = d;
+    }
+    return earliest;
+  }
+
+  /// Fecha de creación en formato de la app (`dd/MM/yyyy`).
+  String get createdDateLabel {
+    final value = createdAt;
+    return value == null
+        ? 'Sin fecha'
+        : ImporterOrderDate.formatFechaPedido(value);
+  }
+
+  /// Fecha usada en tarjetas/filtros (cierre si cerrado; creación si activo).
   String get date {
     final value = ImporterOrderDate.fechaGrupoParaFiltro(lines);
     return value == null
@@ -112,21 +150,38 @@ class OrderListEntry {
       ? formatBsLabel(
           lines.fold<double>(0, (sum, l) => sum + l.precioTotalBsUi!))
       : null;
-  bool get needsAttention =>
-      lines.any((l) => l.qtyAdjustmentPendienteAliado || l.esPedidoMoroso);
+  bool get needsAttention => viewerRole == AppHomeRole.importador
+      ? lines.any((l) => l.qtyAdjustmentPendienteAliado)
+      : lines.any((l) => l.qtyAdjustmentPendienteAliado || l.esPedidoMoroso);
   bool get awaitingConfirmation =>
       lines.any((l) => l.status == TransactionRequestStatus.pendiente);
   String get status {
     if (lines.any((l) => l.qtyAdjustmentPendienteAliado)) {
       return 'Revisar cantidad';
     }
-    if (lines.any((l) => l.esPedidoMoroso)) return 'Pago pendiente';
-    if (lines.every((l) => l.pedidoEntregadoYPagado)) return 'Completado';
+    if (viewerRole == AppHomeRole.importador) {
+      if (orderGroupFullyDeliveredAndSupplierPaid(lines)) {
+        return 'Completado';
+      }
+    } else {
+      if (lines.any((l) => l.esPedidoMoroso)) return 'Pago pendiente';
+      if (orderGroupFullyDeliveredAndPaid(lines)) return 'Completado';
+    }
+    final logistic =
+        orderLogisticStatusLabelCompact(lines, role: viewerRole);
+    if (logistic == 'Entrega parcial' ||
+        logistic.startsWith('Entrega parcial') ||
+        logistic == 'Anulado' ||
+        logistic == 'Entregado' ||
+        logistic == 'En curso' ||
+        logistic == 'Seguimiento por revisar') {
+      return logistic;
+    }
     if (lines.any((l) => l.status != lines.first.status)) {
-      return 'Varios estados';
+      return logistic;
     }
     if (awaitingConfirmation && viewerRole == AppHomeRole.aliado) {
-      return 'Esperando al proveedor';
+      return OrderVocab.aliadoEsperandoB2b;
     }
     return orderStatusLabel(lines.first.status);
   }
@@ -136,15 +191,20 @@ class OrderListEntry {
 
   Color _preferredStatusColor(BuildContext context) {
     if (needsAttention) return Theme.of(context).colorScheme.error;
-    if (lines.every((l) => l.status == TransactionRequestStatus.rechazado)) {
+    final logistic = orderLogisticSummary(lines);
+    if (logistic.isFullyCancelled) {
       return OrderListColors.of(context).secondary;
     }
-    if (lines.every((l) => l.status == TransactionRequestStatus.entregado)) {
+    if (logistic.label == 'Entregado') {
       return Theme.of(context).brightness == Brightness.dark
           ? Colors.green.shade300
           : Color.lerp(AppColors.successGreen, AppColors.black, .06)!;
     }
-    if (lines.every((l) => l.status == TransactionRequestStatus.pendiente)) {
+    if (logistic.hasStageDiscrepancy ||
+        logistic.isPartialDelivery ||
+        logistic.label == 'En curso' ||
+        logistic.label == 'Por confirmar' ||
+        lines.every((l) => l.status == TransactionRequestStatus.pendiente)) {
       return Theme.of(context).brightness == Brightness.dark
           ? AppColors.warningAmberOnDark
           : AppColors.warningAmber;

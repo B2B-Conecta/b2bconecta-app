@@ -9,7 +9,7 @@ import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/profile/profile_service.dart';
 
 /// % de publicación global para importadores con permisos Admin de catálogo plataforma.
-/// La condición de envío vive solo en Envíos y retiro → Política de envío.
+/// Condiciones comerciales del catálogo bajo marca B2B Conecta.
 class ImporterPlatformCatalogCommercialCard extends StatefulWidget {
   const ImporterPlatformCatalogCommercialCard({
     super.key,
@@ -135,8 +135,8 @@ class _ImporterPlatformCatalogCommercialCardState
           const SizedBox(height: 4),
           Text(
             'Aplica de forma global a tus productos bajo los permisos '
-            'habilitados desde Administración. La condición de envío se '
-            'configura en Envíos y retiro.',
+            'habilitados desde Administración. La condición de envío y el '
+            'despacho los gestiona B2B Conecta.',
             style: TextStyle(
               fontSize: 13,
               height: 1.4,

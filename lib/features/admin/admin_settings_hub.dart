@@ -8,13 +8,12 @@ import 'package:motolink_pro_app/core/widgets/theme_mode_bubble.dart';
 import 'package:motolink_pro_app/features/admin/admin_mobile_profile.dart';
 import 'package:motolink_pro_app/features/admin/admin_settings_tab.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_chrome.dart';
-import 'package:motolink_pro_app/features/admin/commissions_settings_tab.dart';
 import 'package:motolink_pro_app/features/admin/notifications_settings_tab.dart';
 import 'package:motolink_pro_app/features/admin/profile_settings_tab.dart';
 import 'package:motolink_pro_app/features/admin/security_settings_tab.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 
-/// Hub de cuenta y preferencias admin: Perfil · Notificaciones · Seguridad · Comisiones.
+/// Hub de cuenta y preferencias admin: Perfil · Notificaciones · Seguridad.
 class AdminSettingsHub extends StatefulWidget {
   const AdminSettingsHub({
     super.key,
@@ -52,7 +51,6 @@ class _AdminSettingsHubState extends State<AdminSettingsHub> {
     (AdminSettingsTab.perfil, LucideGlyph.user),
     (AdminSettingsTab.notificaciones, LucideGlyph.bell),
     (AdminSettingsTab.seguridad, LucideGlyph.shieldCheck),
-    (AdminSettingsTab.comisiones, LucideGlyph.badgeDollarSign),
   ];
 
   @override
@@ -90,8 +88,6 @@ class _AdminSettingsHubState extends State<AdminSettingsHub> {
         return const NotificationPreferencesTab();
       case AdminSettingsTab.seguridad:
         return const SecuritySettingsTab();
-      case AdminSettingsTab.comisiones:
-        return const B2BCommissionsBillingTab();
     }
   }
 

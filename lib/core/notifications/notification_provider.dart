@@ -6,9 +6,11 @@ import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'in_app_notification_model.dart';
 import 'notifications_service.dart';
 import 'notification_deep_link.dart';
+import 'order_notification_section.dart';
 import 'push_notification_service.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'kyc_notification_match.dart';
+import 'importer_mediated_notification_copy.dart';
 import 'retailer_notification_copy.dart';
 
 class NotificationProvider extends ChangeNotifier {
@@ -28,22 +30,42 @@ class NotificationProvider extends ChangeNotifier {
   /// Instancia del shell (badges de chat en Pedidos / modal).
   static NotificationProvider? active;
 
-  List<InAppNotificationModel> get items => List<InAppNotificationModel>.unmodifiable(_items);
+  /// Avisos exclusivos del módulo Comisiones (retirado de la UI).
+  static bool isRetiredCommissionType(String type) {
+    final t = type.trim().toLowerCase();
+    return t == 'comision' || t.startsWith('comision_');
+  }
+
+  List<InAppNotificationModel> get items => List<InAppNotificationModel>.unmodifiable(
+        _items.where((n) => !isRetiredCommissionType(n.type)),
+      );
   bool get isLoading => _loading;
   bool get isReady => _ready;
-  int get unreadCount => _items.where((n) => !n.isRead).length;
+  int get unreadCount =>
+      items.where((n) => !n.isRead).length;
 
   bool get _maskSupplierIdentity => homeRole == AppHomeRole.aliado;
+  bool get _maskRetailerIdentity => homeRole == AppHomeRole.importador;
 
   InAppNotificationModel _forDisplay(InAppNotificationModel n) {
-    if (!_maskSupplierIdentity) return n;
-    final pair = RetailerNotificationCopy.sanitizePair(
-      title: n.title,
-      body: n.body,
-      forRetailer: true,
-    );
-    if (pair.$1 == n.title && pair.$2 == n.body) return n;
-    return n.copyWith(title: pair.$1, body: pair.$2);
+    if (_maskSupplierIdentity) {
+      final pair = RetailerNotificationCopy.sanitizePair(
+        title: n.title,
+        body: n.body,
+        forRetailer: true,
+      );
+      if (pair.$1 == n.title && pair.$2 == n.body) return n;
+      return n.copyWith(title: pair.$1, body: pair.$2);
+    }
+    if (_maskRetailerIdentity) {
+      final pair = ImporterMediatedNotificationCopy.sanitizePair(
+        title: n.title,
+        body: n.body,
+      );
+      if (pair.$1 == n.title && pair.$2 == n.body) return n;
+      return n.copyWith(title: pair.$1, body: pair.$2);
+    }
+    return n;
   }
 
   /// El recordatorio y la alerta manual no suman al badge de mensajes reales.
@@ -73,6 +95,11 @@ class NotificationProvider extends ChangeNotifier {
         return !n.isRead && countsTowardMessageBadge(n.type);
       }).length;
 
+  /// No leídos del ciclo de vida de pedidos (cualquier etapa, no solo «Por gestionar»).
+  int get unreadOrderNotificationCount => items
+      .where((n) => !n.isRead && isOrderLifecycleNotificationType(n.type))
+      .length;
+
   /// No leídos de reclamos de soporte (`type = soporte`).
   int get unreadSupportCount => _items.where((n) {
         return !n.isRead && n.type.trim() == 'soporte';
@@ -88,8 +115,15 @@ class NotificationProvider extends ChangeNotifier {
             t.contains('kyc');
       }).length;
 
-  int unreadMensajeCountFor(Iterable<String> relatedIds) {
-    return unreadMensajeCount(items: _items, relatedIds: relatedIds);
+  int unreadMensajeCountFor(
+    Iterable<String> relatedIds, {
+    String? audience,
+  }) {
+    return unreadMensajeCount(
+      items: _items,
+      relatedIds: relatedIds,
+      audience: audience,
+    );
   }
 
   int unreadDirectChatCountFor(String threadId) => _items.where((n) =>
@@ -99,16 +133,22 @@ class NotificationProvider extends ChangeNotifier {
   static int unreadMensajeCount({
     required Iterable<InAppNotificationModel> items,
     required Iterable<String> relatedIds,
+    String? audience,
   }) {
     final ids = relatedIds
         .map((e) => e.trim())
         .where((e) => e.isNotEmpty)
         .toSet();
     if (ids.isEmpty) return 0;
+    final expectedAudience = audience?.trim();
     return items.where((n) {
       if (n.isRead || n.type.trim() != 'mensaje') return false;
       final rid = n.relatedId?.trim();
-      return rid != null && ids.contains(rid);
+      if (rid == null || !ids.contains(rid)) return false;
+      if (expectedAudience != null && expectedAudience.isNotEmpty) {
+        return n.channelAudience?.trim() == expectedAudience;
+      }
+      return true;
     }).length;
   }
 
@@ -125,6 +165,8 @@ class NotificationProvider extends ChangeNotifier {
       await _enrichOrderContext();
       _channel = SupabaseService.subscribeToMyNotifications(
         onInsert: _onRealtimeInsert,
+        onUpdate: _onRealtimeUpdate,
+        onDelete: _onRealtimeDelete,
       );
       _ready = true;
     } finally {
@@ -137,7 +179,7 @@ class NotificationProvider extends ChangeNotifier {
     final list = await SupabaseService.fetchMyNotifications(limit: 120);
     _items
       ..clear()
-      ..addAll(list);
+      ..addAll(list.map(_forDisplay));
     await _refreshPrivateUnread();
     await _enrichOrderContext();
     notifyListeners();
@@ -233,6 +275,7 @@ class NotificationProvider extends ChangeNotifier {
       type: n.type,
       relatedId: n.relatedId,
       title: n.title,
+      channelAudience: n.channelAudience,
     );
   }
 
@@ -242,6 +285,12 @@ class NotificationProvider extends ChangeNotifier {
       if (!identical(active, this)) return;
     }
     final display = _forDisplay(n);
+    final existingIdx = _items.indexWhere((e) => e.id == display.id);
+    if (existingIdx >= 0) {
+      _items[existingIdx] = display;
+      notifyListeners();
+      return;
+    }
     _items.insert(0, display);
     _enrichOrderContext();
     notifyListeners();
@@ -258,6 +307,30 @@ class NotificationProvider extends ChangeNotifier {
       relatedId: n.relatedId,
       notificationId: n.id,
     );
+  }
+
+  void _onRealtimeUpdate(InAppNotificationModel n) {
+    final display = _forDisplay(n);
+    final idx = _items.indexWhere((e) => e.id == display.id);
+    if (idx < 0) {
+      _items.insert(0, display);
+    } else {
+      final prev = _items[idx];
+      _items[idx] = display.copyWith(
+        productName: display.productName ?? prev.productName,
+        aliadoBusinessName:
+            display.aliadoBusinessName ?? prev.aliadoBusinessName,
+      );
+    }
+    notifyListeners();
+  }
+
+  void _onRealtimeDelete(String notificationId) {
+    final before = _items.length;
+    _items.removeWhere((e) => e.id == notificationId);
+    if (_items.length != before) {
+      notifyListeners();
+    }
   }
 
   Future<void> _enrichOrderContext() async {

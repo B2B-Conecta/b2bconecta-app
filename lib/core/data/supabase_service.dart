@@ -39,6 +39,7 @@ import 'package:motolink_pro_app/features/logistics/importer_carrier_driver_mode
 import 'package:motolink_pro_app/features/logistics/importer_carrier_model.dart';
 import 'package:motolink_pro_app/features/logistics/importer_pickup_location_model.dart';
 import 'package:motolink_pro_app/features/logistics/logistics_service.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_message_audience.dart';
 import 'package:motolink_pro_app/features/orders/shared/orders_service.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_message_model.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
@@ -96,9 +97,13 @@ class SupabaseService {
       NotificationsService.markAllNotificationsAsRead();
 
   static Future<void> markNotificationsReadForRelatedOrder(
-          String transactionRequestId) =>
+    String transactionRequestId, {
+    String? audience,
+  }) =>
       NotificationsService.markNotificationsReadForRelatedOrder(
-          transactionRequestId);
+        transactionRequestId,
+        audience: audience,
+      );
 
   static Future<void> deleteOldNotifications({
     int olderThanDays = 30,
@@ -134,15 +139,25 @@ class SupabaseService {
 
   static RealtimeChannel subscribeToMyNotifications({
     required void Function(InAppNotificationModel notification) onInsert,
+    void Function(InAppNotificationModel notification)? onUpdate,
+    void Function(String notificationId)? onDelete,
   }) =>
-      NotificationsService.subscribeToMyNotifications(onInsert: onInsert);
+      NotificationsService.subscribeToMyNotifications(
+        onInsert: onInsert,
+        onUpdate: onUpdate,
+        onDelete: onDelete,
+      );
 
   static RealtimeChannel subscribeToTransactionRequestMessages({
     required String transactionRequestId,
     required void Function() onInsert,
+    String? audience,
   }) =>
       OrdersService.subscribeToTransactionRequestMessages(
-          transactionRequestId: transactionRequestId, onInsert: onInsert);
+        transactionRequestId: transactionRequestId,
+        onInsert: onInsert,
+        audience: audience,
+      );
 
   static RealtimeChannel subscribeToMyProfileAccess({
     required void Function() onAccessActive,
@@ -984,6 +999,19 @@ class SupabaseService {
           transitEtaDays: transitEtaDays,
           transitEtaHours: transitEtaHours);
 
+  static Future<void> adminAvanzaPedidoEstado({
+    required String requestId,
+    required String nextStatus,
+    int transitEtaDays = 0,
+    int transitEtaHours = 0,
+  }) =>
+      OrdersService.adminAvanzaPedidoEstado(
+        requestId: requestId,
+        nextStatus: nextStatus,
+        transitEtaDays: transitEtaDays,
+        transitEtaHours: transitEtaHours,
+      );
+
   static Future<void> adminMarcaPedidoEnTransito({
     required String requestId,
     int transitEtaDays = 0,
@@ -1002,22 +1030,35 @@ class SupabaseService {
           requestId: requestId, urlOrNull: urlOrNull);
 
   static Future<List<TransactionRequestMessageModel>>
-      fetchTransactionRequestMessages(String transactionRequestId) =>
-          OrdersService.fetchTransactionRequestMessages(transactionRequestId);
+      fetchTransactionRequestMessages(
+    String transactionRequestId, {
+    String? audience,
+  }) =>
+          OrdersService.fetchTransactionRequestMessages(
+            transactionRequestId,
+            audience: audience,
+          );
 
   static Future<List<TransactionRequestMessageModel>>
       fetchTransactionRequestMessagesForRequests(
-    List<String> transactionRequestIds,
-  ) =>
+    List<String> transactionRequestIds, {
+    String? audience,
+  }) =>
           OrdersService.fetchTransactionRequestMessagesForRequests(
-              transactionRequestIds);
+            transactionRequestIds,
+            audience: audience,
+          );
 
   static List<RealtimeChannel> subscribeToTransactionRequestMessagesMany({
     required List<String> transactionRequestIds,
     required void Function() onInsert,
+    String? audience,
   }) =>
       OrdersService.subscribeToTransactionRequestMessagesMany(
-          transactionRequestIds: transactionRequestIds, onInsert: onInsert);
+        transactionRequestIds: transactionRequestIds,
+        onInsert: onInsert,
+        audience: audience,
+      );
 
   static Future<List<KycApprovedAliadoModel>>
       listKycApprovedAliadosForImportador() =>
@@ -1045,9 +1086,13 @@ class SupabaseService {
   static Future<void> insertTransactionRequestMessageAsAdmin({
     required String transactionRequestId,
     required String body,
+    String? audience,
   }) =>
       OrdersService.insertTransactionRequestMessageAsAdmin(
-          transactionRequestId: transactionRequestId, body: body);
+        transactionRequestId: transactionRequestId,
+        body: body,
+        audience: audience ?? OrderMessageAudience.adminAliado,
+      );
 
   static Future<String> createSignedUrlForOrderMessageAttachment(
     String storagePath,
@@ -1062,6 +1107,7 @@ class SupabaseService {
     required String fileName,
     required String mime,
     required String kind,
+    String? audience,
   }) =>
       OrdersService.sendOrderChatAttachment(
         transactionRequestId: transactionRequestId,
@@ -1071,6 +1117,232 @@ class SupabaseService {
         fileName: fileName,
         mime: mime,
         kind: kind,
+        audience: audience,
+      );
+
+  static Future<Map<String, dynamic>> adminProponeReservaPedido({
+    required String requestId,
+    required DateTime venceFecha,
+  }) =>
+      OrdersService.adminProponeReservaPedido(
+        requestId: requestId,
+        venceFecha: venceFecha,
+      );
+
+  static Future<Map<String, dynamic>> importadorRespondeReservaPropuesta({
+    required String proposalId,
+    required String decision,
+    String? motivo,
+  }) =>
+      OrdersService.importadorRespondeReservaPropuesta(
+        proposalId: proposalId,
+        decision: decision,
+        motivo: motivo,
+      );
+
+  static Future<Map<String, dynamic>> adminConfirmaRecepcionFacturaProveedor({
+    required String requestId,
+  }) =>
+      OrdersService.adminConfirmaRecepcionFacturaProveedor(
+        requestId: requestId,
+      );
+
+  static Future<Map<String, dynamic>> adminUploadFacturaProveedorAsistida({
+    required String requestId,
+    required List<int> bytes,
+    required String fileName,
+  }) =>
+      OrdersService.adminUploadFacturaProveedorAsistida(
+        requestId: requestId,
+        bytes: bytes,
+        fileName: fileName,
+      );
+
+  static Future<Map<String, dynamic>> importadorRespondePagoB2b({
+    required String requestId,
+    required String decision,
+    String? motivo,
+    String? submissionId,
+  }) =>
+      OrdersService.importadorRespondePagoB2b(
+        requestId: requestId,
+        decision: decision,
+        motivo: motivo,
+        submissionId: submissionId,
+      );
+
+  static Future<Map<String, dynamic>> adminSetPedidoReserva({
+    required String requestId,
+    required DateTime venceAt,
+    String? nota,
+    String? cotizacionVigenciaNota,
+  }) =>
+      OrdersService.adminSetPedidoReserva(
+        requestId: requestId,
+        venceAt: venceAt,
+        nota: nota,
+        cotizacionVigenciaNota: cotizacionVigenciaNota,
+      );
+
+  static Future<Map<String, dynamic>> adminClearPedidoReserva({
+    required String requestId,
+  }) =>
+      OrdersService.adminClearPedidoReserva(requestId: requestId);
+
+  static Future<Map<String, dynamic>> adminSetProveedorPagoCondicion({
+    required String requestId,
+    required String condicion,
+    String? nota,
+    String? hito,
+    DateTime? hitoFecha,
+  }) =>
+      OrdersService.adminSetProveedorPagoCondicion(
+        requestId: requestId,
+        condicion: condicion,
+        nota: nota,
+        hito: hito,
+        hitoFecha: hitoFecha,
+      );
+
+  static Future<Map<String, dynamic>> adminConfirmaPagoProveedor({
+    required String requestId,
+    String? nota,
+    String? referencia,
+    String? comprobanteStoragePath,
+    String? comprobanteFileName,
+  }) =>
+      OrdersService.adminConfirmaPagoProveedor(
+        requestId: requestId,
+        nota: nota,
+        referencia: referencia,
+        comprobanteStoragePath: comprobanteStoragePath,
+        comprobanteFileName: comprobanteFileName,
+      );
+
+  static Future<({String path, String fileName})>
+      adminUploadProveedorPagoComprobante({
+    required String requestId,
+    required List<int> bytes,
+    required String fileName,
+  }) =>
+      OrdersService.adminUploadProveedorPagoComprobante(
+        requestId: requestId,
+        bytes: bytes,
+        fileName: fileName,
+      );
+
+  static Future<Map<String, dynamic>> adminClearPagoProveedorConfirmacion({
+    required String requestId,
+  }) =>
+      OrdersService.adminClearPagoProveedorConfirmacion(requestId: requestId);
+
+  static Future<Map<String, dynamic>> importadorConfirmaPagoB2b({
+    required String requestId,
+  }) =>
+      OrdersService.importadorConfirmaPagoB2b(requestId: requestId);
+
+  static Future<Map<String, dynamic>> importadorReportaDiferenciaPagoB2b({
+    required String requestId,
+    required String motivo,
+  }) =>
+      OrdersService.importadorReportaDiferenciaPagoB2b(
+        requestId: requestId,
+        motivo: motivo,
+      );
+
+  static Future<Map<String, dynamic>> adminSetMinoristaPagoCondicion({
+    required String requestId,
+    required String condicion,
+    String? nota,
+  }) =>
+      OrdersService.adminSetMinoristaPagoCondicion(
+        requestId: requestId,
+        condicion: condicion,
+        nota: nota,
+      );
+
+  static Future<({String path, String fileName})> adminUploadFacturaB2bArchivo({
+    required String requestId,
+    required List<int> bytes,
+    required String fileName,
+  }) =>
+      OrdersService.adminUploadFacturaB2bArchivo(
+        requestId: requestId,
+        bytes: bytes,
+        fileName: fileName,
+      );
+
+  static Future<Map<String, dynamic>> adminLiberaFacturaB2b({
+    required String requestId,
+    String? nota,
+  }) =>
+      OrdersService.adminLiberaFacturaB2b(
+        requestId: requestId,
+        nota: nota,
+      );
+
+  static Future<Map<String, dynamic>> adminConfirmaCobroMinorista({
+    required String requestId,
+    String? nota,
+  }) =>
+      OrdersService.adminConfirmaCobroMinorista(
+        requestId: requestId,
+        nota: nota,
+      );
+
+  static Future<Map<String, dynamic>> adminRegistraEntregaFallida({
+    required String requestId,
+    String? nota,
+  }) =>
+      OrdersService.adminRegistraEntregaFallida(
+        requestId: requestId,
+        nota: nota,
+      );
+
+  static Future<List<Map<String, dynamic>>> adminListOrderIncidents({
+    String? requestId,
+    bool onlyOpen = true,
+  }) =>
+      OrdersService.adminListOrderIncidents(
+        requestId: requestId,
+        onlyOpen: onlyOpen,
+      );
+
+  static Future<Map<String, dynamic>> adminResuelveOrderIncident({
+    required String incidentId,
+    String? nota,
+  }) =>
+      OrdersService.adminResuelveOrderIncident(
+        incidentId: incidentId,
+        nota: nota,
+      );
+
+  static Future<List<ImporterCarrierModel>>
+      adminListImporterCarriersForPedido(String requestId) =>
+          LogisticsService.adminListImporterCarriersForPedido(requestId);
+
+  static Future<void> adminSelectCarrierForPedido({
+    required String requestId,
+    required String carrierId,
+    String? driverId,
+    String? fletePagoModo,
+    String? nota,
+  }) =>
+      OrdersService.adminSelectCarrierForPedido(
+        requestId: requestId,
+        carrierId: carrierId,
+        driverId: driverId,
+        fletePagoModo: fletePagoModo,
+        nota: nota,
+      );
+
+  static Future<void> adminSkipCarrierForPedido({
+    required String requestId,
+    String? nota,
+  }) =>
+      OrdersService.adminSkipCarrierForPedido(
+        requestId: requestId,
+        nota: nota,
       );
 
   static Future<void> adminAnulaPedidoPorMotolink({

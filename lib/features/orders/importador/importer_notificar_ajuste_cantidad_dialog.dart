@@ -420,7 +420,6 @@ class _AdjustmentFormState extends State<_AdjustmentForm> {
   Widget _header(B2BThemeExtension theme) {
     final line = widget.lines.first;
     final ref = line.id.length <= 8 ? line.id : line.id.substring(0, 8);
-    final store = line.aliadoBusinessName?.trim();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
       child: Row(
@@ -439,8 +438,8 @@ class _AdjustmentFormState extends State<_AdjustmentForm> {
                   ),
                 ),
                 const SizedBox(height: 2),
-            Text(
-                  'Ref. $ref · ${store == null || store.isEmpty ? 'Tienda' : store}',
+                Text(
+                  'Ref. $ref · B2B Conecta',
                   style: TextStyle(color: theme.textSecondary, fontSize: 13),
                 ),
               ],
@@ -761,7 +760,8 @@ class _AdjustmentFormState extends State<_AdjustmentForm> {
                   'Variación',
                   '${variation >= 0 ? '+' : ''}${formatRefAmount(variation)} $currency',
                 ),
-                _meta(theme, 'Flete', shipping.shippingSummaryLabel),
+                if (shipping.esPedidoHistoricoPreMediacion)
+                  _meta(theme, 'Flete', shipping.shippingSummaryLabel),
               ],
             ),
             if (current && issues.isEmpty) _banner(theme, theme.successBg, theme.successFg, LucideGlyph.check, 'Mínimos cubiertos'),

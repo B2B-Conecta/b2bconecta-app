@@ -1,12 +1,15 @@
 import 'transaction_request_model.dart';
 
-/// Clave de «1 pedido» en bandeja/badge: carrito (`checkout_group_id`) o línea suelta.
+/// Clave de «1 pedido» en bandeja/badge: carrito (`checkout_group_id` o histórico `original_checkout_group_id`) o línea suelta.
 String checkoutOrderBucketKey({
   required String id,
   String? checkoutGroupId,
+  String? originalCheckoutGroupId,
 }) {
   final g = checkoutGroupId?.trim();
   if (g != null && g.isNotEmpty) return 'g:$g';
+  final orig = originalCheckoutGroupId?.trim();
+  if (orig != null && orig.isNotEmpty) return 'g:$orig';
   return 'i:${id.trim()}';
 }
 
@@ -38,6 +41,7 @@ List<List<TransactionRequestModel>> groupAliadoOrdersByCheckout(
     final key = checkoutOrderBucketKey(
       id: r.id,
       checkoutGroupId: r.checkoutGroupId,
+      originalCheckoutGroupId: r.originalCheckoutGroupId,
     );
     if (!buckets.containsKey(key)) {
       keyOrder.add(key);
@@ -70,8 +74,8 @@ List<List<TransactionRequestModel>> groupCheckoutLinesByImportador(
   final order = <String>[];
 
   for (final r in lines) {
-    final k = r.ownerId.trim();
-    if (k.isEmpty) continue;
+    final raw = r.ownerId.trim();
+    final k = raw.isEmpty ? r.id : raw;
     if (!byImp.containsKey(k)) {
       order.add(k);
       byImp[k] = <TransactionRequestModel>[];
@@ -88,5 +92,6 @@ String checkoutGroupExpandKey(List<TransactionRequestModel> group) {
   return checkoutOrderBucketKey(
     id: group.first.id,
     checkoutGroupId: group.first.checkoutGroupId,
+    originalCheckoutGroupId: group.first.originalCheckoutGroupId,
   );
 }

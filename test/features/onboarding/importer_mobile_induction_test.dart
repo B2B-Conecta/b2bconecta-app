@@ -118,7 +118,7 @@ void main() {
       expect(tester.element(find.byType(Scaffold)), same(screen));
       expect(find.text('Opciones de inicio'), findsOneWidget);
       expect(
-        tester.getTopLeft(find.text('Paso 1 de 10')).dy,
+        tester.getTopLeft(find.text('Paso 1 de 9')).dy,
         greaterThan(140),
       );
 
@@ -132,17 +132,17 @@ void main() {
       await tester.tap(find.text('Herramientas'));
       await tester.pumpAndSettle();
       expect(openedTools, 1);
-      expect(find.text('Paso 2 de 10'), findsNothing);
+      expect(find.text('Paso 2 de 9'), findsNothing);
       await tester.tap(find.text('Cerrar herramientas'));
       await tester.pumpAndSettle();
-      expect(find.text('Paso 2 de 10'), findsOneWidget);
+      expect(find.text('Paso 2 de 9'), findsOneWidget);
 
       await tester.tap(find.text('Anterior'));
       await tester.pumpAndSettle();
-      expect(find.text('Paso 1 de 10'), findsOneWidget);
+      expect(find.text('Paso 1 de 9'), findsOneWidget);
       await tester.tap(find.text('Saltar'));
       await tester.pumpAndSettle();
-      expect(find.text('Paso 1 de 10'), findsNothing);
+      expect(find.text('Paso 1 de 9'), findsNothing);
 
       final context = tester.element(find.byType(ImporterWebTourLayer));
       await ImporterWebInduction.showIfNeeded(
@@ -154,7 +154,7 @@ void main() {
       expect(ImporterWebInduction.isActive, isFalse);
       await tester.tap(find.text('Ver inducción'));
       await tester.pumpAndSettle();
-      expect(find.text('Paso 1 de 10'), findsOneWidget);
+      expect(find.text('Paso 1 de 9'), findsOneWidget);
       const remainingSteps = [
         'Disponibilidad del producto',
         'Carga masiva',
@@ -163,14 +163,13 @@ void main() {
         'Valoraciones',
         'Datos del perfil',
         'Condiciones mínimas',
-        'Envíos y retiro',
         'Alertas y notificaciones',
       ];
       for (final (index, title) in remainingSteps.indexed) {
         await tester.ensureVisible(find.text('Siguiente'));
         await tester.tap(find.text('Siguiente'));
         await tester.pumpAndSettle();
-        expect(find.text('Paso ${index + 2} de 10'), findsOneWidget);
+        expect(find.text('Paso ${index + 2} de 9'), findsOneWidget);
         expect(find.text(title), findsOneWidget);
       }
       await tester.ensureVisible(find.text('Listo'));

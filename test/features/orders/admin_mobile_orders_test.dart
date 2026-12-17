@@ -464,7 +464,13 @@ void main() {
 
     expect(find.text('#AAAA0001'), findsNothing);
     expect(find.text('120.00 REF'), findsOneWidget);
-    expect(find.text('Varios estados'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(OrdersDataTable),
+        matching: find.text('En curso'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('#GRUPO001'));
     await tester.pumpAndSettle();
 
@@ -555,7 +561,7 @@ void main() {
           find.byType(AdminMobileOrderSummary));
       expect(card.entry.lines, hasLength(2));
       expect(card.entry.amount, '120.00 REF');
-      expect(card.entry.status, 'Varios estados');
+      expect(card.entry.status, 'En curso');
       await tester.tap(find.byType(AdminMobileOrderSummary));
       await tester.pumpAndSettle();
       expect(find.text('Pedido #GRUPO001'), findsOneWidget);

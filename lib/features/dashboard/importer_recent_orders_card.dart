@@ -214,7 +214,12 @@ class _MobileRecentOrderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    final buyer = order.aliadoBusinessName?.trim();
+    final product = (order.productName ?? '').trim();
+    final refId = (order.checkoutGroupId ?? order.id).trim();
+    final shortRef = refId.length > 8 ? refId.substring(0, 8) : refId;
+    final label = product.isNotEmpty
+        ? 'B2B Conecta · $product'
+        : 'B2B Conecta · #${shortRef.toUpperCase()}';
     final (background, foreground) = switch (order.status) {
       TransactionRequestStatus.entregado => (
           theme.successBg,
@@ -265,7 +270,9 @@ class _MobileRecentOrderRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      buyer == null || buyer.isEmpty ? 'Tienda' : buyer,
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 3),
@@ -329,9 +336,12 @@ class _RecentOrderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    final buyer = (order.aliadoBusinessName ?? '').trim().isEmpty
-        ? 'Tienda'
-        : order.aliadoBusinessName!.trim();
+    final product = (order.productName ?? '').trim();
+    final refId = (order.checkoutGroupId ?? order.id).trim();
+    final shortRef = refId.length > 8 ? refId.substring(0, 8) : refId;
+    final buyer = product.isNotEmpty
+        ? 'B2B Conecta · $product'
+        : 'B2B Conecta · #${shortRef.toUpperCase()}';
     final amount = order.totalRef ?? order.precioTotal;
     final status = order.statusLabelEs();
     final amountLabel = 'USD ${formatRefAmount(amount)}';

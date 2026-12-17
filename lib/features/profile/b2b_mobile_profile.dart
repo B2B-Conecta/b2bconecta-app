@@ -5,7 +5,6 @@ import '../../app/main_shell_tab.dart';
 import '../../app/theme/app_theme.dart';
 import '../../app/theme/b2b_theme_extension.dart';
 import '../../core/auth/auth_service.dart';
-import '../../core/data/supabase_service.dart';
 import '../../core/widgets/admin_copy_notice.dart';
 import '../../core/widgets/aliado_branded_header.dart';
 import '../../core/widgets/confirm_device_sign_out.dart';
@@ -15,8 +14,6 @@ import '../cart/min_order_currency.dart';
 import '../kyc/authorization_status_section.dart';
 import '../kyc/account_access_status.dart';
 import '../kyc/kyc_status.dart';
-import '../commissions/importer_commission_settlements_section.dart';
-import '../logistics/importer_carriers_screen.dart';
 import '../onboarding/importer_web_induction.dart';
 import '../onboarding/retailer_induction.dart';
 import 'account_profile_section.dart';
@@ -95,62 +92,15 @@ class B2bMobileProfile extends StatefulWidget {
 class B2bMobileProfileState extends State<B2bMobileProfile> {
   bool _panelOpen = false;
   final _profileUpdates = ValueNotifier<int>(0);
-  Future<String?>? _deliverySummary;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.profile.isImportador) {
-      MainShellTabController.registerMobileImporterCommissions(
-          _openCommissions);
-    }
-    if (widget.profile.isImportador && widget.isActive) {
-      _deliverySummary = _fetchDeliverySummary();
-    }
-  }
 
   @override
   void didUpdateWidget(covariant B2bMobileProfile oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.profile.isImportador &&
-        widget.isActive &&
-        (!oldWidget.isActive || oldWidget.profile.id != widget.profile.id)) {
-      _deliverySummary = _fetchDeliverySummary();
-    }
     if (oldWidget.profile != widget.profile) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _profileUpdates.value++;
       });
     }
-  }
-
-  Future<String?> _fetchDeliverySummary() async {
-    try {
-      final counts = await Future.wait([
-        SupabaseService.listMyImporterCarriers().then(
-            (carriers) => carriers.where((carrier) => carrier.isActive).length),
-        SupabaseService.listMyImporterPickupLocations()
-            .then((points) => points.where((point) => point.isActive).length),
-      ]);
-      final carriers = counts[0];
-      final pickupPoints = counts[1];
-      return '$carriers ${carriers == 1 ? 'transportista' : 'transportistas'}'
-          ' · $pickupPoints ${pickupPoints == 1 ? 'punto' : 'puntos'} de retiro';
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<void> _openDelivery() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => const ImporterCarriersScreen()),
-    );
-    if (!mounted) return;
-    final summary = _fetchDeliverySummary();
-    setState(() {
-      _deliverySummary = summary;
-    });
-    await widget.onSaved();
   }
 
   Widget _businessSection(BuildContext context) {
@@ -181,38 +131,14 @@ class B2bMobileProfileState extends State<B2bMobileProfile> {
             ),
           ),
         ),
-        _divider(context),
-        ImporterTourAnchor(
-          target: ImporterTourTarget.shippingSettings,
-          advanceOnTap: false,
-          child: FutureBuilder<String?>(
-            future: _deliverySummary,
-            builder: (context, snapshot) => _shortcut(
-              context,
-              icon: LucideGlyph.truck,
-              label: 'Envíos y retiros',
-              subtitle: snapshot.data ??
-                  'Transportistas, puntos de retiro y política de envío',
-              onTap: _openDelivery,
-            ),
-          ),
-        ),
       ],
     );
   }
 
   @override
   void dispose() {
-    if (widget.profile.isImportador) {
-      MainShellTabController.registerMobileImporterCommissions(null);
-    }
     _profileUpdates.dispose();
     super.dispose();
-  }
-
-  void _openCommissions() {
-    _showPanel(
-        'Comisiones', (_) => const ImporterCommissionSettlementsSection());
   }
 
   // The shell uses the same section indices for incoming notification links.
@@ -935,13 +861,6 @@ class B2bMobileProfileState extends State<B2bMobileProfile> {
                       label: 'Atención al cliente',
                       onTap: widget.onSupport),
                   if (importer) ...[
-                    _divider(context),
-                    _shortcut(
-                      context,
-                      icon: LucideGlyph.percent,
-                      label: 'Comisiones',
-                      onTap: _openCommissions,
-                    ),
                     _divider(context),
                     appearance,
                   ],

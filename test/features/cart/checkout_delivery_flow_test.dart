@@ -113,15 +113,16 @@ void main() {
           });
       await press(tester, 'Continuar con la entrega →');
       await press(tester, 'Retiro en tienda · Sede Valencia');
-      expect(find.text('6.00 USD estimados'), findsWidgets);
+      expect(find.textContaining('B2B Conecta asignará el transporte'),
+          findsWidgets);
       await press(tester, 'Revisar pedido →');
-      expect(find.text('666.00 REF'), findsWidgets);
+      expect(find.text('660.00 REF'), findsWidgets);
       await press(tester, 'Retiro sin costo');
       await press(tester, 'Cambiar entrega');
       await press(tester, 'Revisar pedido →');
       await press(tester, 'Confirmar pedido');
       expect(submitted?.pickups, {'one': 'pickup-one'});
-      expect(submitted?.carriers.keys, orderedEquals(['two']));
+      expect(submitted?.carriers, isEmpty);
       expect(submitted?.deliveryBySupplier, {
         'one': {'mode': 'PICKUP', 'location_id': 'pickup-one'}
       });
@@ -143,7 +144,7 @@ void main() {
             .onPressed,
         isNull);
     failing = false;
-    await press(tester, 'Reintentar transporte');
+    await press(tester, 'Reintentar entrega');
     expect(
         tester
             .widget<FilledButton>(

@@ -11,9 +11,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:motolink_pro_app/app/config/brand_copy.dart';
 import 'package:motolink_pro_app/app/firebase_options.dart';
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
+import 'importer_mediated_notification_copy.dart';
 import 'kyc_notification_match.dart';
+import 'notification_provider.dart';
 import 'push_lock_screen_copy.dart';
 import 'notification_deep_link.dart';
+import 'retailer_notification_copy.dart';
 import 'package:motolink_pro_app/core/notifications/web_push_service.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 
@@ -338,20 +341,35 @@ class PushNotificationService with WidgetsBindingObserver {
     final n = message.notification;
     final data = message.data;
     final type = data['type']?.toString() ?? 'mensaje';
-    final rawTitle = PushLockScreenCopy.titleFor(
-      type,
-      BrandCopy.display(n?.title ?? data['title']?.toString() ?? BrandCopy.name),
+    var title = BrandCopy.display(
+      n?.title ?? data['title']?.toString() ?? BrandCopy.name,
     );
+    var body = BrandCopy.display(n?.body ?? data['body']?.toString() ?? '');
+    final role = NotificationProvider.active?.homeRole;
+    if (role == AppHomeRole.importador) {
+      final pair = ImporterMediatedNotificationCopy.sanitizePair(
+        title: title,
+        body: body,
+      );
+      title = pair.$1;
+      body = pair.$2;
+    } else if (role == AppHomeRole.aliado) {
+      final pair = RetailerNotificationCopy.sanitizePair(
+        title: title,
+        body: body,
+        forRetailer: true,
+      );
+      title = pair.$1;
+      body = pair.$2;
+    }
+    final rawTitle = PushLockScreenCopy.titleFor(type, title);
     final accessApproved = isAliadoAccessApprovedNotification(
       type: type,
       title: rawTitle,
     );
     showLocalBanner(
       title: accessApproved ? 'Acceso validado' : rawTitle,
-      body: PushLockScreenCopy.bodyFor(
-        type,
-        BrandCopy.display(n?.body ?? data['body']?.toString() ?? ''),
-      ),
+      body: PushLockScreenCopy.bodyFor(type, body),
       type: type,
       relatedId: data['related_id']?.toString(),
       notificationId: data['notification_id']?.toString(),

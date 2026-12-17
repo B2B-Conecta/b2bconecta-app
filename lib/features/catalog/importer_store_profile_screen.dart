@@ -393,19 +393,14 @@ class _ImporterStoreProfileScreenState
       return;
     }
     try {
-      final threadId = await StoreSupplierChatService.openOrCreate(
-        importadorId: widget.importerId,
-      );
-      if (!mounted) return;
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) => StoreSupplierChatScreen(threadId: threadId),
-        ),
+      await openB2bCatalogConsultation(
+        context,
+        warehouseLabel: _profile?.displayName,
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo abrir el mensaje: $e')),
+        SnackBar(content: Text('No se pudo abrir la consulta: $e')),
       );
     }
   }
@@ -740,7 +735,7 @@ class _ImporterStoreProfileScreenState
                 fontSize: 15,
                 fontWeight: FontWeight.w700)),
         icon: const LucideIcon(LucideGlyph.messageCircle, size: 20),
-        label: const Text('Consultar almacén'));
+        label: const Text('Consultar a B2B'));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Material(
           color: supplierPanelColor(context),

@@ -80,7 +80,7 @@ class MobileSupplierPaymentQuote {
 
 bool supplierPaymentEditable(List<TransactionRequestModel> lines) =>
     lines.isNotEmpty &&
-    lines.any((l) => l.hasProveedorFactura) &&
+    lines.any((l) => l.hasFacturaB2bParaMinorista) &&
     lines.every((l) =>
         TransactionRequestStatus.aliadoDeclaracionPagoMultietapa
             .contains(l.status) &&
@@ -101,7 +101,7 @@ String supplierPaymentStatus(List<TransactionRequestModel> lines) {
   if (lines.any((l) =>
       l.pagoEstadoRevisionEfectivo == PagoRevisionEstado.enRevision ||
       l.hasComprobantePago)) return 'Pendiente de revisión';
-  return lines.any((l) => l.hasProveedorFactura)
+  return lines.any((l) => l.hasFacturaB2bParaMinorista)
       ? 'Pendiente de pago'
       : 'Esperando factura';
 }

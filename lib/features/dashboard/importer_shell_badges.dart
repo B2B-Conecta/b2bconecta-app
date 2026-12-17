@@ -4,17 +4,24 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:motolink_pro_app/core/data/supabase_access.dart';
+import 'package:motolink_pro_app/core/notifications/notification_provider.dart';
 import 'package:motolink_pro_app/features/orders/shared/orders_service.dart';
 import 'package:motolink_pro_app/core/layout/shell/shell_nav_badge.dart';
 
-/// Badge del rail importador: pedidos en `pendiente`.
+/// Badge del rail importador / aliado: pedidos con acción pendiente.
 enum ImporterShellBadgeKey { pedidos }
 
-/// Contador en vivo de pedidos por confirmar (Realtime + sondeo).
+/// Contador en vivo de pedidos con acción pendiente (Realtime + sondeo).
 class ImporterShellBadges extends ChangeNotifier {
-  ImporterShellBadges({this.retailer = false});
+  ImporterShellBadges({
+    this.retailer = false,
+    NotificationProvider? notifications,
+  }) : _notifications = notifications {
+    _notifications?.addListener(_onNotifications);
+  }
 
   final bool retailer;
+  final NotificationProvider? _notifications;
   bool _disposed = false;
   Timer? _poll;
   Timer? _debounce;
@@ -63,6 +70,11 @@ class ImporterShellBadges extends ChangeNotifier {
     _channel = channel;
   }
 
+  void _onNotifications() {
+    if (_disposed) return;
+    _scheduleRefresh();
+  }
+
   void _scheduleRefresh() {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 280), () {
@@ -85,6 +97,7 @@ class ImporterShellBadges extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _notifications?.removeListener(_onNotifications);
     _poll?.cancel();
     _debounce?.cancel();
     final channel = _channel;

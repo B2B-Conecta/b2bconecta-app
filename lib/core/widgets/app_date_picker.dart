@@ -1,7 +1,6 @@
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
-import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/widgets/ios_chrome.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
@@ -33,7 +32,7 @@ const _weekdayNames = <String>[
 
 const _weekdayInitials = <String>['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
-/// Calendario de filtros: español, semana desde el lunes y color de marca.
+/// Calendario B2B: español, semana desde el lunes y tokens de marca.
 Future<DateTime?> showAppDatePicker({
   required BuildContext context,
   required DateTime initialDate,
@@ -56,6 +55,47 @@ Future<DateTime?> showAppDatePicker({
       helpText: helpText,
     ),
   );
+}
+
+/// Selector de hora B2B (12 h), mismo glass dialog que el calendario.
+Future<TimeOfDay?> showAppTimePicker({
+  required BuildContext context,
+  required TimeOfDay initialTime,
+  String helpText = 'Hora',
+}) {
+  return _showGlassDateDialog<TimeOfDay>(
+    context: context,
+    builder: (ctx) => _AppTimePickerDialog(
+      initialTime: initialTime,
+      helpText: helpText,
+    ),
+  );
+}
+
+/// Fecha + hora en secuencia (calendario → hora), coherente con el tema.
+Future<DateTime?> showAppDateTimePicker({
+  required BuildContext context,
+  required DateTime initialDateTime,
+  required DateTime firstDate,
+  required DateTime lastDate,
+  String dateHelpText = 'Fecha',
+  String timeHelpText = 'Hora',
+}) async {
+  final date = await showAppDatePicker(
+    context: context,
+    initialDate: initialDateTime,
+    firstDate: firstDate,
+    lastDate: lastDate,
+    helpText: dateHelpText,
+  );
+  if (date == null || !context.mounted) return null;
+  final time = await showAppTimePicker(
+    context: context,
+    initialTime: TimeOfDay.fromDateTime(initialDateTime),
+    helpText: timeHelpText,
+  );
+  if (time == null) return null;
+  return DateTime(date.year, date.month, date.day, time.hour, time.minute);
 }
 
 DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
@@ -209,6 +249,7 @@ class _AppDateRangeDialogState extends State<_AppDateRangeDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
     return _GlassDateDialogSurface(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 400),
@@ -218,9 +259,13 @@ class _AppDateRangeDialogState extends State<_AppDateRangeDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              Text(
                 'Fechas',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: theme.textPrimary,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
@@ -228,7 +273,7 @@ class _AppDateRangeDialogState extends State<_AppDateRangeDialog> {
                 style: TextStyle(
                   fontSize: 13,
                   height: 1.35,
-                  color: AppColors.textSecondary,
+                  color: theme.textSecondary,
                 ),
               ),
               const SizedBox(height: 12),
@@ -404,6 +449,7 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
     final year = _visibleMonth.year;
     final month = _visibleMonth.month;
     final firstWeekday = DateTime(year, month, 1).weekday;
@@ -425,16 +471,16 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.textSecondary,
+                  color: theme.textSecondary,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 _headline,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
-                  color: AppColors.brand,
+                  color: theme.brand,
                 ),
               ),
               const SizedBox(height: 12),
@@ -446,7 +492,7 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
+                        color: theme.textPrimary,
                       ),
                     ),
                   ),
@@ -455,14 +501,14 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
                     onPressed: _canGoBack ? () => _shiftMonth(-1) : null,
                     visualDensity: VisualDensity.compact,
                     icon: const MaterialLucideIcon(Icons.chevron_left),
-                    color: AppColors.brand,
+                    color: theme.brand,
                   ),
                   IconButton(
                     tooltip: 'Mes siguiente',
                     onPressed: _canGoForward ? () => _shiftMonth(1) : null,
                     visualDensity: VisualDensity.compact,
                     icon: const MaterialLucideIcon(Icons.chevron_right),
-                    color: AppColors.brand,
+                    color: theme.brand,
                   ),
                 ],
               ),
@@ -476,7 +522,7 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.textSecondary,
+                          color: theme.textSecondary,
                         ),
                       ),
                     ),
@@ -505,15 +551,17 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
                         : null,
                     customBorder: const CircleBorder(),
                     child: Center(
-                      child: Container(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
                         width: 32,
                         height: 32,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: selected ? AppColors.brand : null,
+                          color: selected ? theme.brand : null,
                           shape: BoxShape.circle,
                           border: !selected && today
-                              ? Border.all(color: AppColors.brand)
+                              ? Border.all(color: theme.brand, width: 1.5)
                               : null,
                         ),
                         child: Text(
@@ -522,10 +570,10 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: !enabled
-                                ? AppColors.textMuted
+                                ? theme.textMuted
                                 : selected
-                                    ? AppColors.white
-                                    : AppColors.textPrimary,
+                                    ? theme.surfaceCard
+                                    : theme.textPrimary,
                           ),
                         ),
                       ),
@@ -541,10 +589,17 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
                 children: [
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
+                    style: TextButton.styleFrom(
+                      foregroundColor: theme.textSecondary,
+                    ),
                     child: const Text('Cancelar'),
                   ),
                   FilledButton(
                     onPressed: () => Navigator.of(context).pop(_selected),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: theme.brand,
+                      foregroundColor: theme.surfaceCard,
+                    ),
                     child: const Text(
                       'Aceptar',
                       style: TextStyle(fontWeight: FontWeight.w800),
@@ -553,6 +608,294 @@ class _AppDatePickerDialogState extends State<_AppDatePickerDialog> {
                 ],
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AppTimePickerDialog extends StatefulWidget {
+  const _AppTimePickerDialog({
+    required this.initialTime,
+    required this.helpText,
+  });
+
+  final TimeOfDay initialTime;
+  final String helpText;
+
+  @override
+  State<_AppTimePickerDialog> createState() => _AppTimePickerDialogState();
+}
+
+class _AppTimePickerDialogState extends State<_AppTimePickerDialog> {
+  late int _hour12;
+  late int _minute;
+  late bool _isPm;
+
+  @override
+  void initState() {
+    super.initState();
+    final h = widget.initialTime.hour;
+    _isPm = h >= 12;
+    _hour12 = h % 12 == 0 ? 12 : h % 12;
+    _minute = widget.initialTime.minute;
+  }
+
+  TimeOfDay get _resolved {
+    var hour24 = _hour12 % 12;
+    if (_isPm) hour24 += 12;
+    return TimeOfDay(hour: hour24, minute: _minute);
+  }
+
+  String get _preview {
+    final min = _minute.toString().padLeft(2, '0');
+    return '$_hour12:$min ${_isPm ? 'PM' : 'AM'}';
+  }
+
+  void _nudgeHour(int delta) {
+    setState(() {
+      var next = _hour12 + delta;
+      if (next > 12) next = 1;
+      if (next < 1) next = 12;
+      _hour12 = next;
+    });
+  }
+
+  void _nudgeMinute(int delta) {
+    setState(() {
+      var next = _minute + delta;
+      if (next >= 60) next = 0;
+      if (next < 0) next = 55;
+      // Snap to 5-minute steps for cleaner UX.
+      _minute = ((next / 5).round() * 5) % 60;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    return _GlassDateDialogSurface(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 320),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.helpText,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: theme.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _preview,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  color: theme.brand,
+                  letterSpacing: 0.4,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: _TimeWheelColumn(
+                      label: 'Hora',
+                      value: '$_hour12',
+                      onMinus: () => _nudgeHour(-1),
+                      onPlus: () => _nudgeHour(1),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 18),
+                    child: Text(
+                      ':',
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: _TimeWheelColumn(
+                      label: 'Min',
+                      value: _minute.toString().padLeft(2, '0'),
+                      onMinus: () => _nudgeMinute(-5),
+                      onPlus: () => _nudgeMinute(5),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: _AmPmChip(
+                      label: 'AM',
+                      selected: !_isPm,
+                      onTap: () => setState(() => _isPm = false),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _AmPmChip(
+                      label: 'PM',
+                      selected: _isPm,
+                      onTap: () => setState(() => _isPm = true),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              OverflowBar(
+                alignment: MainAxisAlignment.end,
+                overflowAlignment: OverflowBarAlignment.end,
+                spacing: 4,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: TextButton.styleFrom(
+                      foregroundColor: theme.textSecondary,
+                    ),
+                    child: const Text('Cancelar'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.of(context).pop(_resolved),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: theme.brand,
+                      foregroundColor: theme.surfaceCard,
+                    ),
+                    child: const Text(
+                      'Aceptar',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TimeWheelColumn extends StatelessWidget {
+  const _TimeWheelColumn({
+    required this.label,
+    required this.value,
+    required this.onMinus,
+    required this.onPlus,
+  });
+
+  final String label;
+  final String value;
+  final VoidCallback onMinus;
+  final VoidCallback onPlus;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    return Column(
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: theme.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        IconButton(
+          onPressed: onPlus,
+          tooltip: 'Subir',
+          style: IconButton.styleFrom(
+            foregroundColor: theme.brand,
+            backgroundColor: theme.brandContainer,
+          ),
+          icon: const MaterialLucideIcon(Icons.keyboard_arrow_up, size: 22),
+        ),
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            color: theme.inputFill,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: theme.border),
+          ),
+          child: Text(
+            value,
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: theme.textPrimary,
+            ),
+          ),
+        ),
+        IconButton(
+          onPressed: onMinus,
+          tooltip: 'Bajar',
+          style: IconButton.styleFrom(
+            foregroundColor: theme.brand,
+            backgroundColor: theme.brandContainer,
+          ),
+          icon: const MaterialLucideIcon(Icons.keyboard_arrow_down, size: 22),
+        ),
+      ],
+    );
+  }
+}
+
+class _AmPmChip extends StatelessWidget {
+  const _AmPmChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: selected ? theme.brand : theme.inputFill,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? theme.brand : theme.border,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: selected ? theme.surfaceCard : theme.textPrimary,
+            ),
           ),
         ),
       ),

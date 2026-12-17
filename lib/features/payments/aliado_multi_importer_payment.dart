@@ -37,7 +37,8 @@ AliadoImportadorPagoFase fasePagoBloqueImportador(
   );
   if (!puedePagar) return AliadoImportadorPagoFase.enCurso;
 
-  final tieneFacturaProveedor = chunk.any((r) => r.hasProveedorFactura);
+  final tieneFacturaProveedor =
+      chunk.any((r) => r.hasFacturaB2bParaMinorista);
 
   if (!tieneFacturaProveedor) {
     return AliadoImportadorPagoFase.esperandoFacturaProveedor;
@@ -60,7 +61,7 @@ bool bloqueImportadorPagoConfirmado(List<TransactionRequestModel> chunk) =>
 String fasePagoBloqueLabelEs(AliadoImportadorPagoFase fase) {
   switch (fase) {
     case AliadoImportadorPagoFase.esperandoFacturaProveedor:
-      return 'Esperando factura del proveedor';
+      return 'Esperando factura de B2B';
     case AliadoImportadorPagoFase.pendientePago:
       return 'Tu pago pendiente';
     case AliadoImportadorPagoFase.comprobanteEnRevision:

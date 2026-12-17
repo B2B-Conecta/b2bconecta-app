@@ -18,7 +18,6 @@ import 'package:motolink_pro_app/core/layout/shell/shell_destination.dart';
 import 'package:motolink_pro_app/core/layout/shell/shell_nav_badge.dart';
 import 'package:motolink_pro_app/features/admin/admin_settings_hub.dart';
 import 'package:motolink_pro_app/features/admin/admin_mobile_profile.dart';
-import 'package:motolink_pro_app/features/commissions/admin_commission_settlements_panel.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/reputation/admin_order_ratings_panel.dart';
 import 'package:motolink_pro_app/features/support/admin_support_tickets_panel.dart';
@@ -246,69 +245,7 @@ void main() {
       await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
 
-      await open('Comisiones');
-      expect(find.text('Pendiente de cobro'), findsOneWidget);
-      expect(find.text('REF 116.00'), findsNWidgets(2));
-      await tester.tap(find.byTooltip('Filtros de cortes').hitTestable());
-      await tester.pumpAndSettle();
-      final filters = find.byType(BottomSheet);
-      expect(tester.takeException(), isNull, reason: 'Al abrir filtros');
-      final supplier = find.byType(AdminGlassSelect<String?>).hitTestable();
-      await tester.tap(supplier);
-      await tester.pumpAndSettle();
-      final option =
-          find.widgetWithText(MenuItemButton, 'Importadora Valencia');
-      expect(tester.takeException(), isNull, reason: 'Al abrir mayoristas');
-      expect(option.hitTestable(), findsOneWidget);
-      await tester.tap(option.hitTestable());
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull, reason: 'Al elegir mayorista');
-      final applyFilters = find.text('Aplicar filtros');
-      final scroll = find.descendant(
-        of: filters,
-        matching: find.byWidgetPredicate((widget) =>
-            widget is Scrollable && widget.axisDirection == AxisDirection.down),
-      );
-      await tester.scrollUntilVisible(applyFilters.hitTestable(), 120,
-          scrollable: scroll);
-      expect(
-          tester.getBottomLeft(filters).dy -
-              tester.getBottomLeft(applyFilters).dy,
-          lessThan(60));
-      await tester.tap(applyFilters.hitTestable());
-      await tester.pumpAndSettle();
-      expect(filters, findsNothing);
-      expect(tester.takeException(), isNull, reason: 'Al aplicar filtros');
-      expect(find.text('Mayorista de prueba'), findsNothing);
-      final clearFilters = find.widgetWithText(TextButton, 'Quitar filtros');
-      expect(clearFilters, findsOneWidget);
-      await tester.ensureVisible(clearFilters);
-      await tester.pumpAndSettle();
-      await tester.tap(clearFilters.hitTestable());
-      await tester.pumpAndSettle();
-      final period = find.text('23/11 – 29/11');
-      await tester.ensureVisible(period);
-      await tester.pumpAndSettle();
-      await tester.tap(period.hitTestable());
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('16/11 – 22/11 · 2026'));
-      await tester.pumpAndSettle();
-      expect(find.text('REF 58.00'), findsNWidgets(2));
-      expect(find.text('Corte anterior'), findsOneWidget);
-      expect(find.text('Importadora Valencia'), findsNothing);
-      final incomeTab = find.text('Ingresos');
-      await tester.ensureVisible(incomeTab);
-      await tester.pumpAndSettle();
-      await tester.tap(incomeTab.hitTestable());
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull, reason: 'Al abrir Ingresos');
-      expect(find.text('Ingresos cobrados'), findsOneWidget);
-      await tester.tap(find.text('Configuración').hitTestable());
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull, reason: 'Al abrir Configuración');
-      expect(find.text('Configuración de comisiones'), findsOneWidget);
-      await tester.tap(find.byTooltip('Volver'));
-      await tester.pumpAndSettle();
+      expect(find.text('Comisiones'), findsNothing);
 
       await open('Valoraciones');
       expect(tester.takeException(), isNull, reason: 'Al abrir Valoraciones');
@@ -419,14 +356,7 @@ void main() {
       await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Comisiones'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Comisiones').hitTestable());
-      await tester.pumpAndSettle();
-      expect(find.text('Método de pago y cuenta asociada'), findsOneWidget);
-      expect(find.text('Ver historial completo en Comisiones'), findsOneWidget);
-      await tester.tap(find.byTooltip('Volver'));
-      await tester.pumpAndSettle();
+      expect(find.text('Comisiones'), findsNothing);
 
       final profileSignOut = find.ancestor(
         of: find.text('Cerrar sesión'),
@@ -540,11 +470,7 @@ class _PreviewShellState extends State<_PreviewShell> {
             )
           : switch (_page) {
               3 => AdminOrderRatingsPanel(mobile: true, onMobileBack: _back),
-              4 => frame(
-                  'Comisiones',
-                  const AdminCommissionSettlementsPanel(
-                      viewerRole: 'administrador', mobile: true)),
-              6 => AdminSupportTicketsPanel(onMobileBack: _back),
+              5 => AdminSupportTicketsPanel(onMobileBack: _back),
               _ => const SizedBox.shrink(),
             },
       bottomNavigationBar: AdminMobileNav(
@@ -556,7 +482,6 @@ class _PreviewShellState extends State<_PreviewShell> {
             'Pedidos',
             'Reportes',
             'Valoraciones',
-            'Comisiones',
             'Usuarios',
             'Soporte'
           ])

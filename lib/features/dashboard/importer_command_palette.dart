@@ -6,14 +6,12 @@ import 'package:flutter/services.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_access.dart';
-import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
-import 'package:motolink_pro_app/features/kyc/kyc_approved_aliado_model.dart';
 
-enum _HitKind { action, order, sku, store }
+enum _HitKind { action, order, sku }
 
-const importerSearchHint = 'Pedidos, SKU o tienda…';
+const importerSearchHint = 'Pedidos, productos o SKU…';
 
 class _Hit {
   const _Hit({
@@ -31,7 +29,7 @@ class _Hit {
   final VoidCallback onOpen;
 }
 
-/// Paleta ⌘K del importador: pedidos, SKUs y tiendas compradoras.
+/// Paleta ⌘K del importador: pedidos y SKUs.
 Future<void> showImporterCommandPalette(BuildContext context) {
   final theme = B2BThemeExtension.of(context);
   final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
@@ -163,16 +161,6 @@ class _PaletteState extends State<_Palette> {
             MainShellTabController.navigateToImporterInventory();
           },
         ),
-        _Hit(
-          kind: _HitKind.action,
-          title: 'Comisiones por pagar',
-          subtitle: 'Cortes emitidos pendientes de pago',
-          glyph: LucideGlyph.badgeDollarSign,
-          onOpen: () {
-            Navigator.of(context, rootNavigator: true).pop();
-            MainShellTabController.navigateToImporterPendingCommissions();
-          },
-        ),
       ];
 
   void _onChanged(String value) {
@@ -212,12 +200,10 @@ class _PaletteState extends State<_Palette> {
     final results = await Future.wait<Object?>([
       _orders(uid, needle),
       _skus(uid, like),
-      _stores(needle),
     ]);
     return [
       ...results[0] as List<_Hit>,
       ...results[1] as List<_Hit>,
-      ...results[2] as List<_Hit>,
     ];
   }
 
@@ -226,7 +212,7 @@ class _PaletteState extends State<_Palette> {
       final rows = await SupabaseAccess.client
           .from('transaction_requests')
           .select(
-            'id, status, total_ref, aliado:profiles!transaction_requests_aliado_id_fkey(business_name)',
+            'id, checkout_group_id, status, total_ref, products(name, sku)',
           )
           .eq('importador_id', uid)
           .order('created_at', ascending: false)
@@ -235,19 +221,27 @@ class _PaletteState extends State<_Palette> {
       for (final raw in rows as List<dynamic>) {
         final map = Map<String, dynamic>.from(raw as Map);
         final id = map['id']?.toString() ?? '';
-        final aliado = map['aliado'];
-        final name = aliado is Map
-            ? aliado['business_name']?.toString().trim() ?? ''
-            : '';
+        final cg = map['checkout_group_id']?.toString().trim() ?? '';
+        final refSource = cg.isNotEmpty ? cg : id;
+        final shortRef = refSource.length >= 8
+            ? refSource.substring(0, 8).toUpperCase()
+            : refSource.toUpperCase();
+        final prod = map['products'];
+        final prodName =
+            prod is Map ? prod['name']?.toString().trim() ?? '' : '';
+        final prodSku = prod is Map ? prod['sku']?.toString().trim() ?? '' : '';
         final status = map['status']?.toString() ?? '';
-        final hay = '$id $name $status'.toLowerCase();
+        final hay = '$id $shortRef $prodName $prodSku $status b2b conecta'
+            .toLowerCase();
         if (!hay.contains(needle)) continue;
         final total = map['total_ref'];
         final amount = total is num ? total.toStringAsFixed(2) : '—';
         hits.add(_Hit(
           kind: _HitKind.order,
-          title: name.isEmpty ? 'Pedido' : name,
-          subtitle: '$status · USD $amount',
+          title: prodName.isEmpty
+              ? 'Pedido #$shortRef · B2B Conecta'
+              : '$prodName · #$shortRef',
+          subtitle: 'B2B Conecta · $status · USD $amount',
           glyph: LucideGlyph.handbag,
           onOpen: () {
             Navigator.of(context, rootNavigator: true).pop();
@@ -290,32 +284,6 @@ class _PaletteState extends State<_Palette> {
             );
           }(),
       ];
-    } catch (_) {
-      return const [];
-    }
-  }
-
-  Future<List<_Hit>> _stores(String needle) async {
-    try {
-      final rows = await SupabaseService.listKycApprovedAliadosForImportador();
-      final hits = <_Hit>[];
-      for (final KycApprovedAliadoModel store in rows) {
-        final name = store.displayName;
-        final rif = store.rif ?? '';
-        if (!'$name $rif'.toLowerCase().contains(needle)) continue;
-        hits.add(_Hit(
-          kind: _HitKind.store,
-          title: name,
-          subtitle: rif.isEmpty ? 'Tienda compradora' : rif,
-          glyph: LucideGlyph.store,
-          onOpen: () {
-            Navigator.of(context, rootNavigator: true).pop();
-            MainShellTabController.navigateToImporterPedidosSearch(name);
-          },
-        ));
-        if (hits.length == 5) break;
-      }
-      return hits;
     } catch (_) {
       return const [];
     }

@@ -1,16 +1,26 @@
+import 'dart:async';
+
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:motolink_pro_app/core/data/supabase_access.dart';
+import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import '../shared/order_priority_controls.dart';
 import 'package:flutter/material.dart';
 
 import 'aliado_pedidos_filters_draft.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_header_search.dart';
+import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/features/orders/shared/aliado_order_grouping.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_financial_summary.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_logistic_summary.dart';
 import 'package:motolink_pro_app/core/notifications/notification_related_order_match.dart';
+import 'package:motolink_pro_app/core/notifications/order_notification_section.dart';
 import 'package:motolink_pro_app/features/payments/motolink_volume_discount.dart';
 import 'aliado_importador_factura_section.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_flow_copy/order_actions_flow_copy.dart';
@@ -23,6 +33,8 @@ import 'mobile_cancel_order_screen.dart';
 import 'aliado_expandable_order_card.dart';
 import 'aliado_order_detail_view.dart';
 import 'aliado_confirmar_recepcion_section.dart';
+import 'aliado_order_cod_banner.dart';
+import 'aliado_order_transport_status.dart';
 import 'package:motolink_pro_app/features/reputation/aliado_experience_utils.dart';
 import 'package:motolink_pro_app/features/payments/aliado_order_pago_section.dart';
 import 'package:motolink_pro_app/features/payments/mobile_supplier_payment_screen.dart';
@@ -75,6 +87,11 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
   DateTime? _dateTo;
   String? _entregaBusyId;
   String? _cancelarBusyId;
+  RealtimeChannel? _ordersChannel;
+  Timer? _realtimeDebounce;
+  String? _initialOrderLineId;
+  OrderNotificationSection? _targetNotificationSection;
+  int _targetSectionSerial = 0;
 
   static List<OrderStatusFilterOption> get _statusOptions =>
       TransactionRequestStatus.distinctFilterStatuses(
@@ -99,11 +116,43 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
     MainShellTabController.registerPedidosNotificationDeepLink(
       _onNotificationPedidosDeepLink,
     );
+    _subscribeOrdersRealtime();
     _load();
+  }
+
+  void _subscribeOrdersRealtime() {
+    if (_ordersChannel != null) return;
+    final uid = SupabaseAccess.currentUserId;
+    if (uid == null) return;
+    final channel = SupabaseAccess.client.channel('aliado-pedidos-status-$uid');
+    channel.onPostgresChanges(
+      event: PostgresChangeEvent.all,
+      schema: 'public',
+      table: 'transaction_requests',
+      filter: PostgresChangeFilter(
+        type: PostgresChangeFilterType.eq,
+        column: 'aliado_id',
+        value: uid,
+      ),
+      callback: (_) {
+        _realtimeDebounce?.cancel();
+        _realtimeDebounce = Timer(const Duration(milliseconds: 320), () {
+          if (mounted) unawaited(_load(silent: true));
+        });
+      },
+    );
+    channel.subscribe();
+    _ordersChannel = channel;
   }
 
   @override
   void dispose() {
+    _realtimeDebounce?.cancel();
+    final channel = _ordersChannel;
+    _ordersChannel = null;
+    if (channel != null) {
+      unawaited(SupabaseAccess.unsubscribeChannel(channel));
+    }
     MainShellTabController.registerPedidosReload(null);
     MainShellTabController.registerPedidosNotificationDeepLink(null);
     _searchCtrl.dispose();
@@ -150,11 +199,15 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
         _statusFilter = null;
         _morosoOnly = false;
         _pendingOnly = false;
-        _scope = switch (match.status) {
-          TransactionRequestStatus.entregado => PedidosListScope.entregados,
-          TransactionRequestStatus.rechazado => PedidosListScope.cancelados,
-          _ => PedidosListScope.enCurso,
-        };
+        final fullGroup = _allOrderGroups
+            .where((g) => g.any((l) => l.id == match.id))
+            .firstOrNull;
+        final logistic = orderLogisticSummary(fullGroup ?? [match]);
+        _scope = logistic.isFullyDelivered
+            ? PedidosListScope.entregados
+            : logistic.isFullyCancelled
+                ? PedidosListScope.cancelados
+                : PedidosListScope.enCurso;
       } else {
         _statusFilter = null;
         _morosoOnly = false;
@@ -180,7 +233,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
     showOrderChatNotice(orderChatUnavailableMessage);
   }
 
-  bool _tryApplyExpandFromPendingNotification() {
+  bool _tryApplyExpandFromPendingNotification({bool reportMissing = false}) {
     final pending = MainShellTabController.peekPendingNotificationRelatedId();
     if (pending == null) return false;
     final candidates =
@@ -190,14 +243,80 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
     final match =
         candidates.where((row) => row.id == pending.trim()).firstOrNull ??
             findTransactionForNotificationRelatedId(candidates, pending);
-    if (match == null) return false;
+    if (match == null) {
+      if (reportMissing && !_loading && mounted) {
+        MainShellTabController.consumePendingNotificationRelatedId();
+        MainShellTabController.consumePendingNotificationSection();
+        MainShellTabController.consumePendingNotificationChannelAudience();
+        MainShellTabController.consumePendingOpenOrderChat();
+        if (MainShellTabController.peekPendingOpenOrderFromChat()) {
+          MainShellTabController.consumePendingOpenOrderFromChat();
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(
+              'El pedido del aviso ya no está disponible en tu cuenta.',
+            ),
+          ),
+        );
+      }
+      return false;
+    }
     final openChat = MainShellTabController.consumePendingOpenOrderChat();
+    final targetSection =
+        MainShellTabController.consumePendingNotificationSection();
+    MainShellTabController.consumePendingNotificationChannelAudience();
     MainShellTabController.consumePendingNotificationRelatedId();
     if (MainShellTabController.peekPendingOpenOrderFromChat()) {
       MainShellTabController.consumePendingOpenOrderFromChat();
     }
-    setState(() => _expandedRequestId = match.id);
-    if (openChat) {
+    final fullGroup = _allOrderGroups
+        .where((g) => g.any((l) => l.id == match.id))
+        .firstOrNull;
+    final targetLines = fullGroup ?? [match];
+    final supplierChunk = targetLines
+        .where((l) => l.ownerId == match.ownerId)
+        .toList(growable: false);
+    final effectiveChunk = supplierChunk.isEmpty ? [match] : supplierChunk;
+
+    OrderNotificationSection? effectiveSection = targetSection;
+    String? fallbackMessage;
+    if ((targetSection == OrderNotificationSection.invoice ||
+            targetSection == OrderNotificationSection.payment) &&
+        effectiveChunk.every(
+          (l) =>
+              l.status == TransactionRequestStatus.rechazado &&
+              !l.hasFacturaB2bParaMinorista &&
+              !l.hasComprobantePago,
+        )) {
+      effectiveSection = OrderNotificationSection.tracking;
+      fallbackMessage =
+          'La sección de pago o factura ya no está disponible para este pedido. Se abrió la ficha autorizada.';
+    }
+
+    setState(() {
+      _expandedRequestId =
+          fullGroup != null ? checkoutGroupExpandKey(fullGroup) : match.id;
+      _initialOrderLineId = match.id;
+      _targetNotificationSection = effectiveSection;
+      _targetSectionSerial++;
+    });
+
+    if (fallbackMessage != null) {
+      final msg = fallbackMessage;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(msg),
+          ),
+        );
+      });
+    }
+
+    if (openChat || effectiveSection == OrderNotificationSection.chat) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         openOrderChatForNotification(
@@ -217,7 +336,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
       return;
     }
     _prepareAliadoFiltersForNotificationDeepLink();
-    _tryApplyExpandFromPendingNotification();
+    _tryApplyExpandFromPendingNotification(reportMissing: true);
     MainShellTabController.consumePendingNotificationType();
   }
 
@@ -420,18 +539,47 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
     );
   }
 
-  List<TransactionRequestModel> get _filtered {
-    final list = TransactionRequestFilterUtils.apply(
-      _rows,
-      searchQuery: _searchCtrl.text,
-      statusFilter: _statusFilter,
-      morosoOnly: _morosoOnly,
-      dateFrom: _dateFrom,
-      dateTo: _dateTo,
-      useOrderPanelDate: true,
-    );
-    list.sort(ImporterOrderDate.compareByFechaReciente);
-    return list;
+  /// Agrupa siempre por identidad estable del pedido antes de aplicar filtros.
+  List<List<TransactionRequestModel>> get _allOrderGroups {
+    final sorted = List<TransactionRequestModel>.of(_rows)
+      ..sort(ImporterOrderDate.compareByFechaReciente);
+    return groupAliadoOrdersByCheckout(sorted);
+  }
+
+  bool _groupMatchesBaseFilters(List<TransactionRequestModel> group) {
+    if (_dateFrom != null || _dateTo != null) {
+      final inRange = TransactionRequestFilterUtils.apply(
+        group,
+        searchQuery: '',
+        statusFilter: null,
+        dateFrom: _dateFrom,
+        dateTo: _dateTo,
+        useOrderPanelDate: true,
+      );
+      if (inRange.isEmpty) return false;
+    }
+    if (_morosoOnly && !group.any((r) => r.esPedidoMoroso)) return false;
+    if (_statusFilter != null &&
+        _statusFilter!.isNotEmpty &&
+        !group.any((r) => r.status == _statusFilter)) {
+      return false;
+    }
+    final query = _searchCtrl.text.trim();
+    if (query.isNotEmpty &&
+        !group.any((line) =>
+            TransactionRequestFilterUtils.matchesSearch(line, query))) {
+      return false;
+    }
+    return true;
+  }
+
+  List<TransactionRequestModel>? get _selectedFullGroup {
+    final key = _expandedRequestId;
+    if (key == null) return null;
+    for (final group in _allOrderGroups) {
+      if (_isSelectedGroup(group)) return group;
+    }
+    return null;
   }
 
   void _toggleExpand(String id) {
@@ -440,8 +588,12 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
     });
   }
 
-  bool _isSelectedGroup(List<TransactionRequestModel> group) =>
-      group.any((line) => line.id == _expandedRequestId);
+  bool _isSelectedGroup(List<TransactionRequestModel> group) {
+    final key = _expandedRequestId;
+    if (key == null) return false;
+    return checkoutGroupExpandKey(group) == key ||
+        group.any((line) => line.id == key);
+  }
 
   Future<void> _abrirValoracionTrasCancelacionAliado(
     BuildContext context,
@@ -546,17 +698,20 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
       final pagoPendienteAntes =
           chunk.any((r) => r.pagoMotolinkPendienteEnTransito);
       final cg = checkoutGroupId?.trim();
-      if (cg != null && cg.isNotEmpty) {
+      final owner = chunk.first.ownerId.trim();
+      if (cg != null && cg.isNotEmpty && owner.isNotEmpty) {
+        // Una escritura por pedido × proveedor (todas las partidas confirmables).
         await SupabaseService.aliadoMarcarPedidosEntregadosImportadorEnGrupo(
           checkoutGroupId: cg,
-          importadorId: chunk.first.ownerId,
+          importadorId: owner,
         );
       } else {
-        for (final r in chunk) {
-          if (r.puedeConfirmarRecepcionAliado) {
-            await SupabaseService.aliadoMarcarPedidoEntregado(r.id);
-          }
-        }
+        // Sin grupo: la RPC de una partida hace fan-out a hermanas del mismo proveedor.
+        final anchor = chunk.firstWhere(
+          (r) => r.puedeConfirmarRecepcionAliado,
+          orElse: () => chunk.first,
+        );
+        await SupabaseService.aliadoMarcarPedidoEntregado(anchor.id);
       }
       MainShellTabController.notifyImporterInventoryReload();
       if (!context.mounted) return;
@@ -636,9 +791,19 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
 
   String _labelGrupo(List<TransactionRequestModel> g) {
     if (g.isEmpty) return '';
+    final logistic = orderLogisticStatusLabelCompact(
+      g,
+      role: AppHomeRole.aliado,
+    );
+    if (logistic == 'Entregado' ||
+        logistic == 'Anulado' ||
+        logistic == 'En curso' ||
+        logistic.startsWith('Entrega parcial')) {
+      return logistic;
+    }
     final st0 = g.first.status;
     if (g.every((r) => r.status == st0)) return _label(g.first);
-    return 'Varios estados';
+    return logistic;
   }
 
   bool _grupoPuedeCancelar(List<TransactionRequestModel> g) {
@@ -650,7 +815,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
     BuildContext context,
     List<TransactionRequestModel> g,
   ) {
-    final cg = g.first.checkoutGroupId?.trim();
+    final cg = (g.first.checkoutGroupId ?? g.first.originalCheckoutGroupId)?.trim();
     final bloques = aliadoRecepcionBloquesDesdePedido(
       lines: g,
       lineaPuedeConfirmar: (r) => r.puedeConfirmarRecepcionAliado,
@@ -664,14 +829,17 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
         checkoutGroupId: cg,
       ),
     );
+    final confirmed = aliadoRecepcionConfirmadas(g);
     final hasChange = g.any((line) => line.postventaResolucion == 'cambio');
-    if (!hasChange) {
-      return AliadoConfirmarRecepcionSection(bloques: bloques);
-    }
+    final recepcion = AliadoConfirmarRecepcionSection(
+      bloques: bloques,
+      confirmedLines: confirmed,
+    );
+    if (!hasChange) return recepcion;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AliadoConfirmarRecepcionSection(bloques: bloques),
+        recepcion,
         OrderReplacementTracker(
           lines: g,
           allowImporterAdvance: false,
@@ -723,16 +891,26 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
               ),
               SizedBox(height: sectionGap),
             ],
-            _AliadoShippingCostSummary(request: r),
+            AliadoOrderCodBanner(lines: [r]),
+            if (r.esPagoContraEntrega) SizedBox(height: sectionGap),
+            AliadoOrderTransportStatus(lines: [r]),
+            if (MediaQuery.sizeOf(context).width >=
+                AppBreakpoints.mobileMenu) ...[
+              SizedBox(height: sectionGap),
+              _AliadoShippingCostSummary(request: r),
+            ],
             SizedBox(height: sectionGap),
             OrderCardCollapsibleSection(
               title: OrderVocab.seccionPagoFactura,
               subtitle: pagoSubtitle?.isNotEmpty == true
                   ? pagoSubtitle!
                   : OrderPaymentFlowCopy.aliadoSeccionPagoSubtitulo,
-              infoMessage: OrderSectionHelp.pagoAliadoMetodo,
+              infoMessage: r.esPagoContraEntrega
+                  ? OrderSectionHelp.pagoAliadoContraEntrega
+                  : OrderSectionHelp.pagoAliadoMetodo,
               initiallyExpanded:
-                  r.hasProveedorFactura && !r.pedidoEntregadoYPagado,
+                  r.hasFacturaB2bParaMinorista &&
+                      !orderGroupFullyDeliveredAndPaid([r]),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -762,7 +940,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
             SizedBox(height: sectionGap),
             OrderCardCollapsibleSection(
               title: 'Mensajes',
-              subtitle: 'Hilo con el importador y B2B Conecta',
+              subtitle: 'Hilo con B2B Conecta',
               infoMessage: OrderSectionHelp.chatPedido,
               initiallyExpanded: false,
               child: Column(
@@ -854,14 +1032,22 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
           ),
           const SizedBox(height: 10),
         ],
-        _AliadoShippingCostSummary(request: chunk.first),
+        AliadoOrderCodBanner(lines: chunk),
+        if (chunk.any((l) => l.esPagoContraEntrega)) const SizedBox(height: 10),
+        AliadoOrderTransportStatus(lines: chunk),
+        if (MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu) ...[
+          const SizedBox(height: 10),
+          _AliadoShippingCostSummary(request: chunk.first),
+        ],
         const SizedBox(height: 10),
         OrderCardCollapsibleSection(
           title: 'Pago e factura',
           subtitle: fasePagoBloqueLabelEs(fasePagoBloqueImportador(chunk)),
-          infoMessage: OrderSectionHelp.pagoAliadoMetodo,
-          initiallyExpanded: chunk
-              .any((l) => l.hasProveedorFactura && !l.pedidoEntregadoYPagado),
+          infoMessage: chunk.any((l) => l.esPagoContraEntrega)
+              ? OrderSectionHelp.pagoAliadoContraEntrega
+              : OrderSectionHelp.pagoAliadoMetodo,
+          initiallyExpanded: chunk.any((l) => l.hasFacturaB2bParaMinorista) &&
+              !orderGroupFullyDeliveredAndPaid(chunk),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -929,7 +1115,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
           subtitle: chunk.length > 1
               ? OrderActionsFlowCopy.carritoChatImportador(
                   chunk.first.displaySupplierName)
-              : 'Hilo con el importador y B2B Conecta',
+              : 'Hilo con B2B Conecta',
           infoMessage: OrderSectionHelp.chatPedido,
           initiallyExpanded: false,
           child: Column(
@@ -1121,17 +1307,24 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
                 )));
         if (mounted) _refreshExpandedCard();
       },
-      attention: chunk.any((l) => l.qtyAdjustmentPendienteAliado)
-          ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              ..._quantityProposals(chunk),
-            ])
-          : null,
+      attention: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AliadoOrderCodBanner(lines: chunk),
+          if (chunk.any((l) => l.esPagoContraEntrega)) const SizedBox(height: 10),
+          AliadoOrderTransportStatus(lines: chunk),
+          if (chunk.any((l) => l.qtyAdjustmentPendienteAliado)) ...[
+            const SizedBox(height: 10),
+            ..._quantityProposals(chunk),
+          ],
+        ],
+      ),
       receipt: _buildRecepcionLeading(context, chunk),
       deliveryActions:
           deliveryActions ? _AliadoShippingCostSummary(request: r) : null,
       paymentStatus: fasePagoBloqueLabelEs(fasePagoBloqueImportador(chunk)),
-      paymentOpen:
-          chunk.any((l) => l.hasProveedorFactura && !l.pedidoEntregadoYPagado),
+      paymentOpen: chunk.any((l) => l.hasFacturaB2bParaMinorista) &&
+          !orderGroupFullyDeliveredAndPaid(chunk),
       payment:
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         AliadoImportadorFacturaSection(lines: chunk, compact: true),
@@ -1203,9 +1396,11 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
   }) {
     final primary = g.first;
     final expanded = _isSelectedGroup(g);
-    final selectionId = expanded ? _expandedRequestId! : primary.id;
+    final selectionId =
+        expanded ? _expandedRequestId! : checkoutGroupExpandKey(g);
     final isMulti = g.length > 1;
-    final checkoutGroupId = g.first.checkoutGroupId?.trim();
+    final checkoutGroupId =
+        (g.first.checkoutGroupId ?? g.first.originalCheckoutGroupId)?.trim();
     final cgForBundle = (checkoutGroupId != null && checkoutGroupId.isNotEmpty)
         ? checkoutGroupId
         : null;
@@ -1214,6 +1409,9 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
       workspaceDetail: workspaceDetail,
       compactDetail: workspaceDetail && widget.brandedHeaderBuilder != null,
       viewerProfile: _profile,
+      initialOrderLineId: expanded ? _initialOrderLineId : null,
+      targetSection: expanded ? _targetNotificationSection : null,
+      targetSectionSerial: expanded ? _targetSectionSerial : 0,
       detailSectionsBuilder: workspaceDetail
           ? (ctx, chunk, index, total) =>
               _detailSections(ctx, chunk, index, total, cgForBundle)
@@ -1257,9 +1455,6 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
     );
   }
 
-  bool _esEnCurso(String status) =>
-      TransactionRequestStatus.aliadoPedidosEnCurso.contains(status);
-
   void _selectScope(PedidosListScope scope) {
     setState(() {
       _expandedRequestId = null;
@@ -1277,7 +1472,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
   }) =>
       AliadoHeaderSearch(
         controller: _searchCtrl,
-        hint: 'Buscar pedido o proveedor…',
+        hint: 'Buscar pedido o almacén…',
         searchLabel: 'Buscar pedidos',
         filterLabel: 'Filtros de pedidos',
         filterCount: _currentFiltersDraft().activePanelFilterCount,
@@ -1357,46 +1552,28 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
       ));
     }
 
-    final filtered = _filtered;
     final filterBadge = _currentFiltersDraft().activePanelFilterCount;
     final activeFilterChips = _buildActiveFilterChipsRow();
-    final enCursoGroups = groupAliadoOrdersByCheckout(
-      filtered.where((r) => _esEnCurso(r.status)).toList(),
-    );
-    final entregadosGroups = groupAliadoOrdersByCheckout(
-      filtered
-          .where((r) => r.status == TransactionRequestStatus.entregado)
-          .toList(),
-    );
-    final canceladosGroups = groupAliadoOrdersByCheckout(
-      filtered
-          .where((r) => r.status == TransactionRequestStatus.rechazado)
-          .toList(),
-    );
-    final cerradosGroups = groupAliadoOrdersByCheckout(
-      filtered.where((r) => !_esEnCurso(r.status)).toList(),
-    );
-    var visibleGroups = filterOrderGroupsBySignals(
-      switch (_scope) {
-        PedidosListScope.todos => [...enCursoGroups, ...cerradosGroups],
-        PedidosListScope.enCurso => enCursoGroups,
-        PedidosListScope.entregados => entregadosGroups,
-        PedidosListScope.cancelados => canceladosGroups,
-      },
+    final baseGroups = filterOrderGroupsBySignals(
+      _allOrderGroups.where(_groupMatchesBaseFilters).toList(),
       creditOnly: _creditOnly,
       replacementOnly: _replacementOnly,
     );
-    final pendingCount = filterOrderGroupsBySignals(
-      [...enCursoGroups, ...cerradosGroups],
-      creditOnly: _creditOnly,
-      replacementOnly: _replacementOnly,
-    ).where((g) => OrderListEntry(g).awaitingConfirmation).length;
+    final pendingCount = baseGroups
+        .where((g) => OrderListEntry(g).awaitingConfirmation)
+        .length;
+    var visibleGroups =
+        baseGroups.where((g) => orderGroupMatchesScope(g, _scope)).toList();
     if (_pendingOnly) {
       visibleGroups = visibleGroups
           .where((g) => OrderListEntry(g).awaitingConfirmation)
           .toList();
     }
     if (_pendingFirst) visibleGroups = prioritizePendingOrders(visibleGroups);
+    final selectedFullGroup = _selectedFullGroup;
+    final selectedGroupKey = selectedFullGroup == null
+        ? null
+        : checkoutGroupExpandKey(selectedFullGroup);
     final branded = widget.brandedHeaderBuilder != null;
     return OrderWorkspace(
       headerBuilder: !branded
@@ -1407,9 +1584,9 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
                 detailOpen ? 0 : progress,
               ),
       groups: visibleGroups,
-      // Un checkout puede tener una tarjeta en curso y otra con líneas cerradas.
-      groupKey: (group) => group.first.id,
-      selectedKey: visibleGroups.where(_isSelectedGroup).firstOrNull?.first.id,
+      groupKey: checkoutGroupExpandKey,
+      selectedKey: selectedGroupKey,
+      selectedGroup: selectedFullGroup,
       onSelect: (key) {
         FocusScope.of(context).unfocus();
         setState(() => _expandedRequestId = key);
@@ -1442,7 +1619,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
             softStyle: true,
             searchController: _searchCtrl,
             onSearchChanged: (_) => setState(() {}),
-            hintText: 'Buscar producto, código o proveedor…',
+            hintText: 'Buscar producto, código o almacén…',
             padding: const EdgeInsets.only(bottom: 8),
             onFilters: _openPedidosFiltersSheet,
             activeFilterCount: filterBadge,
@@ -1611,7 +1788,7 @@ class _PasarelaPagoMotoLinkCardState extends State<_PasarelaPagoMotoLinkCard> {
                         Text(
                           discountPreview != null && discountPreview.applies
                               ? 'Monto con descuento: ${formatRefAmount(montoMostrar)} $currency'
-                              : 'Monto de este importador: ${formatRefAmount(montoMostrar)} $currency',
+                              : 'Monto a B2B Conecta: ${formatRefAmount(montoMostrar)} $currency',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
@@ -1642,11 +1819,11 @@ class _PasarelaPagoMotoLinkCardState extends State<_PasarelaPagoMotoLinkCard> {
                       const SizedBox(height: 4),
                       Text(
                         widget.singleComprobantePorProveedor
-                            ? 'Un solo comprobante cubre todas las líneas de este importador; '
-                                'el importador lo revisa una vez.'
+                            ? 'Un solo comprobante cubre todas las líneas de este almacén; '
+                                'B2B Conecta lo revisa una vez.'
                             : widget.lineCount > 1
-                                ? 'Registre el pago de cada línea de este importador.'
-                                : 'Método y comprobante para este importador.',
+                                ? 'Registre el pago de cada línea de este almacén.'
+                                : 'Método y comprobante para B2B Conecta.',
                         style: TextStyle(
                           fontSize: 11,
                           height: 1.35,
@@ -1667,7 +1844,7 @@ class _PasarelaPagoMotoLinkCardState extends State<_PasarelaPagoMotoLinkCard> {
   }
 }
 
-/// Resumen de flete definido por el proveedor (sin selección de agencias).
+/// Resumen de flete intermediado por B2B (sin selección de agencias).
 class _AliadoShippingCostSummary extends StatelessWidget {
   const _AliadoShippingCostSummary({required this.request});
 
@@ -1677,7 +1854,7 @@ class _AliadoShippingCostSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = request.shippingConfigured
         ? request.shippingSummaryLabel
-        : 'El proveedor definirá si el flete va incluido o el monto adicional.';
+        : 'B2B Conecta definirá si el flete va incluido o el monto adicional.';
     final grandUsd = request.grandTotalUsd;
     final grandBs = request.grandTotalBs;
 

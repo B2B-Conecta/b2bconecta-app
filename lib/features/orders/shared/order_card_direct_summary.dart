@@ -14,7 +14,7 @@ import 'package:motolink_pro_app/features/orders/shared/transaction_request_mode
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'package:motolink_pro_app/features/profile/profile_role_labels.dart';
 
-enum OrderCardPartyKind { retailer, wholesaler }
+enum OrderCardPartyKind { retailer, wholesaler, intermediary }
 
 /// Contraparte visible en la ficha compacta (sin teléfono, RIF ni correo).
 class OrderCardRelatedParty {
@@ -34,9 +34,11 @@ class OrderCardRelatedParty {
   final String? locationLine;
   final bool showEntrepreneurBadge;
 
-  IconData get icon => kind == OrderCardPartyKind.retailer
-      ? Icons.storefront_outlined
-      : Icons.inventory_2_outlined;
+  IconData get icon => switch (kind) {
+        OrderCardPartyKind.retailer => Icons.storefront_outlined,
+        OrderCardPartyKind.wholesaler => Icons.inventory_2_outlined,
+        OrderCardPartyKind.intermediary => Icons.handshake_outlined,
+      };
 }
 
 /// Partida de producto siempre visible en la ficha.
@@ -117,34 +119,54 @@ List<OrderCardRelatedParty> orderCardRelatedParties({
     }
   }
 
-  void addWholesalers() {
+  void addWholesalers({required bool maskCommercialIdentity}) {
     final seen = <String>{};
     for (final r in lines) {
       final id = r.ownerId.trim();
       if (id.isEmpty || !seen.add(id)) continue;
-      final name = r.ownerBusinessName?.trim();
+      final display = maskCommercialIdentity
+          ? r.displaySupplierName.trim()
+          : r.operationalSupplierName.trim();
       parties.add(
         OrderCardRelatedParty(
           kind: OrderCardPartyKind.wholesaler,
-          roleLabel: ProfileRoleLabels.labelEs('importador'),
-          displayName: (name != null && name.isNotEmpty)
-              ? name
+          roleLabel: maskCommercialIdentity
+              ? 'Almacén'
               : ProfileRoleLabels.labelEs('importador'),
-          logoStoragePath: r.ownerLogoStoragePath,
-          locationLine: _locationLine(r.ownerCiudad, r.ownerEstado),
+          displayName: display.isNotEmpty
+              ? display
+              : (maskCommercialIdentity
+                  ? 'Almacén'
+                  : ProfileRoleLabels.labelEs('importador')),
+          // Minorista: sin logo ni ciudad del proveedor.
+          logoStoragePath:
+              maskCommercialIdentity ? null : r.ownerLogoStoragePath,
+          locationLine: maskCommercialIdentity
+              ? null
+              : _locationLine(r.ownerCiudad, r.ownerEstado),
         ),
       );
     }
   }
 
+  void addB2bIntermediary() {
+    parties.add(
+      const OrderCardRelatedParty(
+        kind: OrderCardPartyKind.intermediary,
+        roleLabel: 'Intermediario',
+        displayName: 'B2B Conecta',
+      ),
+    );
+  }
+
   switch (viewerRole) {
     case AppHomeRole.aliado:
-      addWholesalers();
+      addWholesalers(maskCommercialIdentity: true);
     case AppHomeRole.importador:
-      addRetailers();
+      addB2bIntermediary();
     case AppHomeRole.administrador:
       addRetailers();
-      addWholesalers();
+      addWholesalers(maskCommercialIdentity: false);
   }
   return parties;
 }

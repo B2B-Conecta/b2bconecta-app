@@ -196,9 +196,9 @@ class _AliadoFleteSeparadoSectionState extends State<AliadoFleteSeparadoSection>
       case PagoRevisionEstado.pendiente:
         return 'Pendiente';
       case PagoRevisionEstado.enRevision:
-        return 'En revisión por el importador';
+        return 'En revisión por B2B Conecta';
       case PagoRevisionEstado.aprobado:
-        return 'Confirmado por el importador';
+        return 'Confirmado por B2B Conecta';
       case PagoRevisionEstado.rechazado:
         return 'No aceptado · puede enviar otro';
       default:

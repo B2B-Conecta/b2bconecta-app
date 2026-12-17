@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'transaction_request_model.dart';
 import 'transaction_request_status.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
-import 'importer_order_advance.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/layout/list_page_bar.dart';
 import 'package:motolink_pro_app/features/orders/importador/importer_pedidos_filters_draft.dart';
@@ -12,7 +11,6 @@ import 'importer_order_date.dart';
 import 'transaction_request_filter_utils.dart';
 import 'package:motolink_pro_app/features/orders/importador/importer_expandable_order_card.dart';
 import 'package:motolink_pro_app/features/orders/importador/importer_pedidos_filters_sheet.dart';
-import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'order_list_filter_bar.dart';
 
 /// Solicitudes para este producto (bandeja vacía sin flujo «validado broker»).
@@ -123,49 +121,6 @@ class _ProductValidatedOrdersListState extends State<ProductValidatedOrdersList>
     });
   }
 
-  Future<void> _advance(
-    BuildContext context,
-    TransactionRequestModel r,
-    String next,
-  ) async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    final ok = await advanceImporterOrderGroup(
-      context,
-      lines: [r],
-      nextStatus: next,
-    );
-    if (!mounted) return;
-    if (!ok) return;
-    if (next == TransactionRequestStatus.enPreparacion) {
-      MainShellTabController.navigateToPedidosTab();
-      MainShellTabController.notifyImporterPedidosReload();
-    }
-    messenger?.showSnackBar(
-      SnackBar(
-        content: Text(
-          next == TransactionRequestStatus.enTransito
-              ? 'Pedido marcado en tránsito. La tienda ya ve el tiempo de llegada.'
-              : 'Estado actualizado.',
-        ),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-    await _reloadAfterAdvance();
-  }
-
-  Future<void> _reloadAfterAdvance() async {
-    try {
-      final rows = await SupabaseService.fetchValidatedTransactionRequestsForProduct(
-        widget.productId,
-      );
-      if (!mounted) return;
-      setState(() => _rows = rows);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _error = e.toString());
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     if (_loading && _rows.isEmpty) {
@@ -198,7 +153,7 @@ class _ProductValidatedOrdersListState extends State<ProductValidatedOrdersList>
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
-                  'No hay solicitudes aprobadas por B2B Conecta pendientes de tu primera acción para este producto.',
+                  'No hay solicitudes de B2B Conecta para este producto.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppColors.textSecondary),
                 ),
@@ -268,10 +223,6 @@ class _ProductValidatedOrdersListState extends State<ProductValidatedOrdersList>
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                         onRefresh: _load,
                         itemBuilder: (r) {
-                            final next =
-                                TransactionRequestStatus.nextForImporter(
-                              r.status,
-                            );
                             final headline = TransactionRequestStatus
                                 .importerOperationalHeadline(r.status);
                             return ImporterExpandableOrderCard(
@@ -281,15 +232,9 @@ class _ProductValidatedOrdersListState extends State<ProductValidatedOrdersList>
                               statusLabel:
                                   r.statusLabelEs(),
                               operationalHeadline: headline,
-                              nextStatus: next,
-                              nextActionLabel: next != null
-                                  ? TransactionRequestStatus.actionLabelForNext(
-                                      next,
-                                    )
-                                  : null,
-                              onAdvance: next != null
-                                  ? () => _advance(context, r, next)
-                                  : null,
+                              nextStatus: null,
+                              nextActionLabel: null,
+                              onAdvance: null,
                             );
                         },
                       ),

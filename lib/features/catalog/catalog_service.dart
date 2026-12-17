@@ -407,7 +407,7 @@ class CatalogService {
         .eq('is_active', true);
     final rows = response as List<dynamic>;
     final parts = rows
-        .map((row) => PartModel.fromJson(row as Map<String, dynamic>))
+        .map(_partFromCatalogRow)
         .where((part) =>
             part.id.isNotEmpty &&
             part.combinedMinimum?.id == seed.combinedMinimum?.id)
@@ -687,8 +687,7 @@ class CatalogService {
         final list = response as List<dynamic>;
         final parts = collapseProductVariants([
           for (final row in list)
-            if (row is Map)
-              PartModel.fromJson(Map<String, dynamic>.from(row)),
+            if (row is Map) _partFromCatalogRow(row),
         ]).where((part) => part.id.isNotEmpty && part.id != current.id);
         final ordered = orderPartsByIds(
           orderedIds: orderedIds,
@@ -882,7 +881,7 @@ class CatalogService {
     if (rows.isEmpty) return const [];
 
     final parts = collapseProductVariants([
-      for (final row in rows.values) PartModel.fromJson(row),
+      for (final row in rows.values) _partFromCatalogRow(row),
     ]);
     final discounts = await fetchActivePromoProductDiscounts();
     return applyPromoDiscountsToParts(parts, discounts);
@@ -1314,7 +1313,7 @@ class CatalogService {
       params: <String, dynamic>{'p_id': id},
     );
     if (res is! Map) return null;
-    final part = PartModel.fromJson(Map<String, dynamic>.from(res));
+    final part = _partFromCatalogRow(res);
     if (!part.isActive || part.id.isEmpty) return null;
     return part;
   }
@@ -1341,17 +1340,17 @@ class CatalogService {
     if (raw is List) {
       for (final row in raw) {
         if (row is! Map) continue;
-        final part = PartModel.fromJson(Map<String, dynamic>.from(row));
+        final part = _partFromCatalogRow(row);
         if (part.isActive && part.id.isNotEmpty) products.add(part);
       }
     }
-    final name = map['business_name']?.toString().trim() ?? '';
-    final logo = map['logo_storage_path']?.toString().trim();
+    final estado = map['estado']?.toString();
+    final name = CatalogSellerIdentity.warehouseLabel(estado: estado);
     return (
-      name: name.isEmpty ? 'Proveedor' : name,
-      estado: map['estado']?.toString(),
-      ciudad: map['ciudad']?.toString(),
-      logoStoragePath: (logo == null || logo.isEmpty) ? null : logo,
+      name: name,
+      estado: estado,
+      ciudad: null,
+      logoStoragePath: null,
       products: products,
     );
   }
@@ -1369,7 +1368,7 @@ class CatalogService {
           .eq('id', id)
           .maybeSingle();
       if (row == null) return null;
-      final part = PartModel.fromJson(Map<String, dynamic>.from(row));
+      final part = _partFromCatalogRow(row);
       if (part.isActive) return part;
       final uid = SupabaseAccess.client.auth.currentUser?.id;
       if (uid != null && part.ownerId == uid) return part;
@@ -1442,7 +1441,7 @@ class CatalogService {
       if (profile == null) return const <PartModel>[];
       final byId = <String, PartModel>{};
       for (final row in rows) {
-        final part = PartModel.fromJson(Map<String, dynamic>.from(row));
+        final part = _partFromCatalogRow(row);
         if (!catalogPartBelongsToImporterStore(
           importerId: owner,
           ownerId: part.ownerId,

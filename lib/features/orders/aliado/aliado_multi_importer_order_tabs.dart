@@ -12,6 +12,7 @@ import 'package:motolink_pro_app/features/orders/shared/moroso_order_visual.dart
 import 'package:motolink_pro_app/features/orders/shared/order_flow_copy/order_vocab.dart';
 import 'package:motolink_pro_app/features/orders/importador/importer_aliado_solicitud_section.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_card_collapsible_layout.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_flow_copy/order_actions_flow_copy.dart';
 import 'package:motolink_pro_app/features/profile/profile_section_helpers.dart';
 import 'package:motolink_pro_app/features/orders/admin/transaction_request_admin_sections.dart';
 
@@ -40,7 +41,7 @@ class AliadoPedidoMaestroHeader extends StatelessWidget {
         .toSet();
     final estadoMaestro = ranks.length <= 1
         ? orderListStatusLabel(allLines.first, aliadoViewer: true)
-        : 'Avance distinto por proveedor';
+        : OrderActionsFlowCopy.carritoMultiAvanceDistinto;
 
     return Container(
       width: double.infinity,
@@ -80,7 +81,7 @@ class AliadoPedidoMaestroHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Carrito con $nImp importadores · '
+                      'Carrito con $nImp almacenes · '
                       '${orderAmountSummary(allLines)}'
                       '${refCorta != null ? ' · ref. $refCorta' : ''}',
                       style: TextStyle(
@@ -128,7 +129,7 @@ class AliadoPedidoMaestroHeader extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Pagos confirmados: $pagados de $nImp proveedores',
+            'Pagos confirmados: $pagados de $nImp almacenes',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
@@ -183,9 +184,9 @@ class _AliadoMultiImporterOrderTabsState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _SectionHeading(
-          title: 'Proveedor',
+          title: 'Almacén',
           subtitle:
-              'Toque un importador para ver envío, productos, factura y pago.',
+              'Toque un almacén para ver envío, productos, factura y pago.',
         ),
         const SizedBox(height: 10),
         _ImporterChipRow(
@@ -455,7 +456,7 @@ class _AliadoImporterUnifiedPanel extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Proveedor $importerIndex de $importerTotal · $name',
+                  'Almacén $importerIndex de $importerTotal · $name',
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 14,
@@ -516,7 +517,7 @@ class _AliadoImporterUnifiedPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: kOrderCardSectionGap),
                 OrderCardCollapsibleSection(
-                  title: 'Importador',
+                  title: 'Almacén',
                   subtitle: orderCardPartySubtitle(
                     businessName: ref.displaySupplierName,
                   ),

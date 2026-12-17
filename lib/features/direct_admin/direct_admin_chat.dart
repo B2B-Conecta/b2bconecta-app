@@ -19,6 +19,7 @@ import '../orders/shared/order_message_media.dart';
 import '../orders/shared/order_message_pick.dart';
 import '../../core/layout/app_breakpoints.dart';
 import '../../core/widgets/lucide_icon.dart';
+import '../orders/shared/chat_inbox_visibility.dart';
 import '../orders/shared/mobile_chat_widgets.dart';
 import 'direct_admin_service.dart';
 
@@ -92,24 +93,40 @@ class _ContactState extends State<DirectContactButton> {
 }
 
 class DirectAdminChat extends StatefulWidget {
-  const DirectAdminChat(
-      {super.key,
-      required this.thread,
-      this.request,
-      this.reference,
-      this.embedded = false});
+  const DirectAdminChat({
+    super.key,
+    required this.thread,
+    this.request,
+    this.reference,
+    this.embedded = false,
+    this.isHiddenFromInbox,
+    this.onToggleInboxVisibility,
+  });
   final String thread;
   final String? request;
   final String? reference;
   final bool embedded;
+  final bool? isHiddenFromInbox;
+  final Future<void> Function(BuildContext chatContext, String title)?
+      onToggleInboxVisibility;
   @override
   State<DirectAdminChat> createState() => _ChatState();
 }
 
+enum _DirectChatAction { refresh, toggleInboxVisibility }
+
 class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
   final draft = TextEditingController();
   final scroll = ScrollController();
-  late final String? user = DirectAdminService.user;
+  late final String? user = _safeCurrentUser();
+
+  static String? _safeCurrentUser() {
+    try {
+      return DirectAdminService.user;
+    } catch (_) {
+      return null;
+    }
+  }
   late String? request = widget.request;
   List<ChatRow> rows = [];
   ChatRow? contact;
@@ -119,6 +136,107 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
   String? sendKey;
   PreparedOrderAttachment? attachment;
   bool picking = false;
+  bool _localHidden = false;
+  bool _togglingVisibility = false;
+
+  bool get _effectiveHidden => widget.isHiddenFromInbox ?? _localHidden;
+
+  Future<void> _syncLocalHidden() async {
+    if (widget.isHiddenFromInbox != null) return;
+    try {
+      final hidden = await ChatInboxVisibilityService.isHiddenOnServer(
+        kind: ChatInboxThreadKind.directAdmin,
+        threadKey: widget.thread,
+      );
+      if (mounted) setState(() => _localHidden = hidden);
+    } catch (_) {
+      // Optional standalone state.
+    }
+  }
+
+  Future<void> _handleVisibilityToggle(String label) async {
+    if (_togglingVisibility) return;
+    final external = widget.onToggleInboxVisibility;
+    if (external != null) {
+      await external(context, label);
+      return;
+    }
+    setState(() => _togglingVisibility = true);
+    try {
+      if (_effectiveHidden) {
+        await ChatInboxVisibilityService.restore(
+          kind: ChatInboxThreadKind.directAdmin,
+          threadKey: widget.thread,
+        );
+        if (!mounted) return;
+        setState(() => _localHidden = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Conversación restaurada en tu bandeja.'),
+          ),
+        );
+      } else {
+        final confirmed = await confirmHideConversationFromInbox(
+          context,
+          conversationLabel: label,
+          isOrderThread: false,
+        );
+        if (!confirmed || !mounted) return;
+        await ChatInboxVisibilityService.hide(
+          kind: ChatInboxThreadKind.directAdmin,
+          threadKey: widget.thread,
+        );
+        if (!mounted) return;
+        setState(() => _localHidden = true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Conversación quitada de tu bandeja.'),
+          ),
+        );
+        if (!widget.embedded) {
+          Navigator.of(context).maybePop();
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No se pudo actualizar la visibilidad del chat.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _togglingVisibility = false);
+    }
+  }
+
+  Widget _directChatMenu(String label) =>
+      GlassPopupMenuButton<_DirectChatAction>(
+        tooltip: 'Opciones del chat',
+        onSelected: (action) {
+          if (action == _DirectChatAction.refresh) {
+            unawaited(refresh());
+          } else if (action == _DirectChatAction.toggleInboxVisibility) {
+            unawaited(_handleVisibilityToggle(label));
+          }
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            value: _DirectChatAction.refresh,
+            enabled: !busy,
+            child: const Text('Actualizar mensajes'),
+          ),
+          PopupMenuItem(
+            value: _DirectChatAction.toggleInboxVisibility,
+            enabled: !_togglingVisibility,
+            child: Text(
+              _effectiveHidden
+                  ? 'Restaurar conversación'
+                  : 'Quitar de mi bandeja',
+            ),
+          ),
+        ],
+      );
 
   Future<void> pick(String kind) async {
     if (sending || picking) return;
@@ -148,7 +266,7 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
   bool get visible =>
       mounted &&
       user != null &&
-      user == DirectAdminService.user &&
+      user == _safeCurrentUser() &&
       ModalRoute.of(context)?.isCurrent == true &&
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
@@ -157,9 +275,14 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     scroll.addListener(markVisible);
-    WidgetsBinding.instance.addPostFrameCallback((_) => refresh());
-    channel = DirectAdminService.subscribe(widget.thread, () => refresh());
-    timer = Timer.periodic(const Duration(seconds: 15), (_) => refresh());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(refresh());
+      unawaited(_syncLocalHidden());
+    });
+    if (user != null) {
+      channel = DirectAdminService.subscribe(widget.thread, () => refresh());
+      timer = Timer.periodic(const Duration(seconds: 15), (_) => refresh());
+    }
   }
 
   @override
@@ -175,7 +298,7 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
       if (info.isEmpty) throw StateError('Acceso');
       final page = await DirectAdminService.messages(widget.thread,
           before: older && rows.isNotEmpty ? rows.last['seq'] as int : null);
-      if (!mounted || user != DirectAdminService.user) return;
+      if (!mounted || user != _safeCurrentUser()) return;
       final merged = {for (final m in rows) m['seq'] as int: m};
       // More than one page arrived while offline. Start a contiguous window.
       final gap = !older &&
@@ -272,7 +395,7 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
     final isAdminContact = contact?['role'] == 'administrador';
     final name = contact?['name']?.toString() ?? '';
     final title = isAdminContact ? 'Administración B2B Conecta' : name;
-    if (user != DirectAdminService.user) return const SizedBox.shrink();
+    if (user != _safeCurrentUser()) return const SizedBox.shrink();
     final role = switch (contact?['role']) {
       'aliado' => 'Minorista',
       'importador' => 'Mayorista',
@@ -315,6 +438,9 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
                                 style: Theme.of(context).textTheme.bodySmall),
                           ]),
                     ])),
+                _directChatMenu(
+                  title.isEmpty ? 'Mensaje directo' : title,
+                ),
               ]),
             )),
       Divider(height: 1, color: theme.borderSubtle),
@@ -462,7 +588,9 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
                         maxLength: 4000,
                         onChanged: (_) => sendKey = null,
                         decoration: InputDecoration(
-                            hintText: 'Escribe un mensaje privado',
+                            hintText: !isAdminContact && title.isNotEmpty
+                                ? 'Mensaje privado a $title…'
+                                : 'Escribe un mensaje privado',
                             counterText: '',
                             border: mobile
                                 ? OutlineInputBorder(
@@ -498,6 +626,9 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
         appBar: MobileChatAppBar(
           title: title.isEmpty ? 'Mensaje directo' : title,
           subtitle: 'Chat privado',
+          actions: [
+            _directChatMenu(title.isEmpty ? 'Mensaje directo' : title),
+          ],
         ),
         body: SafeArea(top: false, child: conversation),
       );

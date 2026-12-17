@@ -287,12 +287,7 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                                 n.body,
                                 style: const TextStyle(fontSize: 12.5),
                               ),
-                              if ((n.productName != null &&
-                                      n.productName!.trim().isNotEmpty) ||
-                                  (n.aliadoBusinessName != null &&
-                                      n.aliadoBusinessName!
-                                          .trim()
-                                          .isNotEmpty)) ...[
+                              if (_orderContextLine(n).isNotEmpty) ...[
                                 const SizedBox(height: 4),
                                 Text(
                                   _orderContextLine(n),
@@ -477,7 +472,8 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
 
   String _orderContextLine(InAppNotificationModel n) {
     final p = n.productName?.trim();
-    final a = n.aliadoBusinessName?.trim();
+    // H-02: el Importador nunca ve identidad comercial de la tienda minorista.
+    final a = widget.importer ? null : n.aliadoBusinessName?.trim();
     if (p != null && p.isNotEmpty && a != null && a.isNotEmpty) {
       return 'Producto: $p · Tienda minorista: $a';
     }

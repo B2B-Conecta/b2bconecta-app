@@ -6,6 +6,7 @@ import '../../app/theme/b2b_theme_extension.dart';
 import '../../core/layout/app_breakpoints.dart';
 import '../../core/utils/app_date_format.dart';
 import '../../core/widgets/lucide_icon.dart';
+import '../orders/shared/chat_inbox_visibility.dart';
 import 'direct_admin_chat.dart';
 import 'direct_admin_service.dart';
 
@@ -24,20 +25,60 @@ class DirectAdminInbox extends StatefulWidget {
     super.key,
     required this.admin,
     this.others,
+    this.hiddenOthers,
     this.query = '',
     this.showSearch = false,
     this.listHeader,
     this.initialUnreadOnly = false,
     this.refreshRevision = 0,
+    this.lockedRole,
+    this.initialSelectedThreadId,
+    this.onResolvedInitialRole,
+    this.onRoleUnreadsChanged,
+    this.visibility,
+    this.showHidden = false,
+    this.onToggleShowHidden,
+    this.onToggleDirectVisibility,
+    this.onRefreshVisibility,
+    this.directLoader,
   });
 
   final bool admin;
   final List<OtherChat>? others;
+  final List<OtherChat>? hiddenOthers;
   final String query;
   final bool showSearch;
   final Widget? listHeader;
   final bool initialUnreadOnly;
   final int refreshRevision;
+
+  /// Rol bloqueado desde las pastillas superiores de Admin (`'aliado'` | `'importador'`).
+  final String? lockedRole;
+
+  /// Hilo directo a abrir automáticamente (p. ej. al tocar una notificación).
+  final String? initialSelectedThreadId;
+
+  /// Avisa el rol real de [initialSelectedThreadId] si la notificación no traía `channel_audience`.
+  final ValueChanged<String>? onResolvedInitialRole;
+
+  /// Reporta no leídos de directos separados por rol para mostrar badges en las pastillas Admin.
+  final void Function(int aliadoUnread, int importadorUnread)?
+      onRoleUnreadsChanged;
+
+  /// Estado compartido de conversaciones quitadas de la bandeja del usuario.
+  final ChatInboxVisibilityState? visibility;
+  final bool showHidden;
+  final ValueChanged<bool>? onToggleShowHidden;
+  final Future<void> Function(
+    BuildContext chatContext,
+    String threadId,
+    String title, {
+    required bool embedded,
+  })? onToggleDirectVisibility;
+  final Future<void> Function()? onRefreshVisibility;
+
+  /// Cargador inyectable opcional de hilos directos (pruebas).
+  final Future<List<ChatRow>> Function()? directLoader;
 
   @override
   State<DirectAdminInbox> createState() => _InboxState();
@@ -48,57 +89,256 @@ class _InboxState extends State<DirectAdminInbox> {
   String? _role, _selected, _error;
   OtherChat? _selectedOther;
   late bool _unreadOnly = widget.initialUnreadOnly;
+  ChatInboxVisibilityState _localVisibility = ChatInboxVisibilityState.empty;
+  bool _localShowHidden = false;
   bool _loading = true;
   bool _busy = false;
+  bool _appliedInitialSelection = false;
   String _desktopQuery = '';
   Timer? _timer;
-  late final _user = DirectAdminService.user;
+  late final String? _user =
+      widget.directLoader != null ? null : DirectAdminService.user;
+
+  String? get _effectiveRole => widget.lockedRole ?? _role;
+  ChatInboxVisibilityState get _visibility =>
+      widget.visibility ?? _localVisibility;
+  bool get _showHidden =>
+      widget.onToggleShowHidden != null ? widget.showHidden : _localShowHidden;
+
+  void _setShowHidden(bool value) {
+    if (widget.onToggleShowHidden != null) {
+      setState(() {
+        _selected = null;
+        _selectedOther = null;
+      });
+      widget.onToggleShowHidden!(value);
+      return;
+    }
+    setState(() {
+      _localShowHidden = value;
+      _selected = null;
+      _selectedOther = null;
+    });
+  }
+
+  bool _isDirectHidden(String threadId) =>
+      _visibility.isHidden(ChatInboxThreadKind.directAdmin, threadId);
+
+  Future<void> _toggleDirectVisibility(
+    BuildContext chatContext,
+    String threadId,
+    String title, {
+    bool popOnHide = false,
+  }) async {
+    final external = widget.onToggleDirectVisibility;
+    if (external != null) {
+      final wasHidden = _isDirectHidden(threadId);
+      await external(chatContext, threadId, title, embedded: !popOnHide);
+      if (!mounted) return;
+      if (_selected == threadId && _isDirectHidden(threadId) != wasHidden) {
+        setState(() => _selected = null);
+      }
+      return;
+    }
+    final hidden = _isDirectHidden(threadId);
+    if (hidden) {
+      await ChatInboxVisibilityService.restore(
+        kind: ChatInboxThreadKind.directAdmin,
+        threadKey: threadId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _localVisibility = _localVisibility.withRestored(
+          ChatInboxThreadKind.directAdmin,
+          threadId,
+        );
+        if (_selected == threadId) _selected = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Conversación restaurada en tu bandeja.')),
+      );
+      if (popOnHide && chatContext.mounted) {
+        Navigator.of(chatContext).maybePop();
+      }
+      return;
+    }
+    final confirmed = await confirmHideConversationFromInbox(
+      chatContext,
+      conversationLabel: title,
+      isOrderThread: false,
+    );
+    if (!confirmed || !mounted) return;
+    await ChatInboxVisibilityService.hide(
+      kind: ChatInboxThreadKind.directAdmin,
+      threadKey: threadId,
+    );
+    if (!mounted) return;
+    setState(() {
+      _localVisibility = _localVisibility.withHidden(
+        ChatInboxThreadKind.directAdmin,
+        threadId,
+      );
+      if (_selected == threadId) _selected = null;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Conversación quitada de tu bandeja.')),
+    );
+    if (popOnHide && chatContext.mounted) {
+      Navigator.of(chatContext).maybePop();
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    if (_user == null) {
+    if (_user == null && widget.directLoader == null) {
       _loading = false;
       return;
     }
     unawaited(_load());
-    _timer = Timer.periodic(const Duration(seconds: 8), (_) {
-      if (ModalRoute.of(context)?.isCurrent == true &&
-          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-        unawaited(_load());
-      }
-    });
+    if (widget.directLoader == null) {
+      _timer = Timer.periodic(const Duration(seconds: 8), (_) {
+        if (ModalRoute.of(context)?.isCurrent == true &&
+            WidgetsBinding.instance.lifecycleState ==
+                AppLifecycleState.resumed) {
+          unawaited(_load());
+        }
+      });
+    }
   }
 
   @override
   void didUpdateWidget(DirectAdminInbox oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.refreshRevision != oldWidget.refreshRevision && _user != null) {
+    if (widget.lockedRole != oldWidget.lockedRole ||
+        widget.showHidden != oldWidget.showHidden) {
+      _selected = null;
+      _selectedOther = null;
+    }
+    if (widget.initialSelectedThreadId != oldWidget.initialSelectedThreadId &&
+        widget.initialSelectedThreadId != null) {
+      _appliedInitialSelection = false;
+      _tryApplyInitialSelection();
+    }
+    if (widget.visibility != oldWidget.visibility) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _reportRoleUnreads(_rows);
+      });
+    }
+    if (widget.refreshRevision != oldWidget.refreshRevision &&
+        (_user != null || widget.directLoader != null)) {
       unawaited(_load());
     }
+  }
+
+  void _reportRoleUnreads(List<ChatRow> rows) {
+    final cb = widget.onRoleUnreadsChanged;
+    if (cb == null) return;
+    var aliado = 0;
+    var importador = 0;
+    for (final row in rows) {
+      final id = row['id']?.toString() ?? '';
+      if (_isDirectHidden(id)) continue;
+      final count = (row['unread'] as int?) ?? 0;
+      if (count <= 0) continue;
+      if (row['role'] == 'aliado') {
+        aliado += count;
+      } else if (row['role'] == 'importador') {
+        importador += count;
+      }
+    }
+    cb(aliado, importador);
+  }
+
+  void _tryApplyInitialSelection() {
+    if (_appliedInitialSelection) return;
+    final targetId = widget.initialSelectedThreadId?.trim();
+    if (targetId == null || targetId.isEmpty) return;
+    final row = _rows.where((r) => r['id'] == targetId).firstOrNull;
+    if (row == null) return;
+    _appliedInitialSelection = true;
+    final role = row['role']?.toString().trim();
+    if (role != null &&
+        role.isNotEmpty &&
+        widget.lockedRole != null &&
+        role != widget.lockedRole) {
+      widget.onResolvedInitialRole?.call(role);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final wide =
+          MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
+      if (wide) {
+        setState(() {
+          _selected = targetId;
+          _selectedOther = null;
+        });
+      } else {
+        await Navigator.of(context).push<void>(MaterialPageRoute(
+          builder: (_) => DirectAdminChat(
+            thread: targetId,
+            isHiddenFromInbox: _isDirectHidden(targetId),
+            onToggleInboxVisibility: (chatContext, label) =>
+                _toggleDirectVisibility(
+              chatContext,
+              targetId,
+              label,
+              popOnHide: true,
+            ),
+          ),
+        ));
+        if (mounted) unawaited(_load());
+      }
+    });
   }
 
   Future<void> _load() async {
     if (_busy) return;
     _busy = true;
     try {
-      final result = <String, ChatRow>{};
-      for (var offset = 0; mounted; offset += 50) {
-        final page = await DirectAdminService.inbox(offset: offset);
-        for (final row in page) {
-          result[row['id'] as String] = row;
+      final List<ChatRow> list;
+      if (widget.directLoader != null) {
+        list = await widget.directLoader!();
+      } else {
+        final result = <String, ChatRow>{};
+        for (var offset = 0; mounted; offset += 50) {
+          final page = await DirectAdminService.inbox(offset: offset);
+          for (final row in page) {
+            result[row['id'] as String] = row;
+          }
+          if (page.length < 50) break;
         }
-        if (page.length < 50) break;
+        list = result.values.toList();
       }
-      if (mounted && _user == DirectAdminService.user) {
+      ChatInboxVisibilityState? loadedVisibility;
+      if (widget.onRefreshVisibility != null) {
+        try {
+          await widget.onRefreshVisibility!();
+        } catch (_) {
+          // Keep current visibility if refresh fails.
+        }
+      } else if (widget.visibility == null && widget.directLoader == null) {
+        try {
+          loadedVisibility =
+              await ChatInboxVisibilityService.fetchForCurrentUser();
+        } catch (_) {
+          // Keep previous local visibility state if offline.
+        }
+      }
+      if (mounted &&
+          (widget.directLoader != null || _user == DirectAdminService.user)) {
         setState(() {
-          _rows = result.values.toList();
+          _rows = list;
+          if (loadedVisibility != null) _localVisibility = loadedVisibility;
           _error = null;
         });
+        _reportRoleUnreads(list);
+        _tryApplyInitialSelection();
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = 'No se pudieron cargar los directos.');
+      }
     } finally {
       _busy = false;
       if (mounted) setState(() => _loading = false);
@@ -132,23 +372,34 @@ class _InboxState extends State<DirectAdminInbox> {
     required LucideGlyph glyph,
     required bool selected,
     required VoidCallback onTap,
+    bool mayoristaAccent = false,
   }) {
     final theme = B2BThemeExtension.of(context);
+    final accentFg = theme.brand;
+    final accentBg = theme.brandContainer;
     return ListTile(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 10),
       selected: selected,
-      selectedTileColor: theme.brandContainer,
-      tileColor: unread > 0 ? theme.brandContainer : null,
+      selectedTileColor: accentBg,
+      tileColor: unread > 0 ? accentBg.withOpacity(0.55) : null,
       leading: CircleAvatar(
-        backgroundColor: theme.brandContainer,
-        child: LucideIcon(glyph, color: theme.brand, size: 18),
+        backgroundColor: accentBg,
+        child: LucideIcon(glyph, color: accentFg, size: 18),
       ),
       title: Text(title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w600)),
-      subtitle: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+          style: TextStyle(
+            fontWeight: unread > 0 ? FontWeight.w700 : FontWeight.w600,
+            color: theme.textPrimary,
+          )),
+      subtitle: Text(
+        subtitle,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: theme.textSecondary),
+      ),
       trailing: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -157,7 +408,11 @@ class _InboxState extends State<DirectAdminInbox> {
             Text(formatEsShortDate(at.toLocal()),
                 style: TextStyle(color: theme.textSecondary, fontSize: 11)),
           if (unread > 0)
-            Badge(backgroundColor: theme.brand, label: Text('$unread')),
+            Badge(
+              backgroundColor: accentFg,
+              textColor: theme.surfaceCard,
+              label: Text('$unread'),
+            ),
         ],
       ),
       onTap: onTap,
@@ -166,30 +421,62 @@ class _InboxState extends State<DirectAdminInbox> {
 
   @override
   Widget build(BuildContext context) {
-    if (_user != DirectAdminService.user) return const SizedBox.shrink();
+    if (widget.directLoader == null && _user != DirectAdminService.user) {
+      return const SizedBox.shrink();
+    }
     final theme = B2BThemeExtension.of(context);
     final query =
         (widget.showSearch ? _desktopQuery : widget.query).trim().toLowerCase();
     bool matches(String title, String subtitle, int unread) =>
         (!_unreadOnly || unread > 0) &&
         '$title $subtitle'.toLowerCase().contains(query);
-    final filtered = _rows.where((row) =>
-        (_role == null || _role == row['role']) &&
-        matches(_title(row), _subtitle(row), row['unread'] as int));
+    final roleFilter = _effectiveRole;
+    final roleScopedDirect = _rows.where(
+      (row) => roleFilter == null || roleFilter == row['role'],
+    );
+    final hiddenDirectCount = roleScopedDirect
+        .where((row) => _isDirectHidden(row['id']?.toString() ?? ''))
+        .length;
+    final hiddenOthersList = widget.hiddenOthers ?? const <OtherChat>[];
+    final totalHiddenCount = hiddenDirectCount + hiddenOthersList.length;
+
+    final filtered = roleScopedDirect.where((row) {
+      final id = row['id']?.toString() ?? '';
+      final hidden = _isDirectHidden(id);
+      if (hidden != _showHidden) return false;
+      return matches(_title(row), _subtitle(row), (row['unread'] as int?) ?? 0);
+    });
+
+    final activeOthersSource = _showHidden
+        ? hiddenOthersList
+        : (widget.others ?? const <OtherChat>[]);
+
+    // Si la conversación seleccionada ya no pertenece a la lista activa, límpiala.
+    final activeSelectedDirect = _selected == null
+        ? null
+        : filtered.where((r) => r['id'] == _selected).firstOrNull;
+    final activeOther = _selectedOther == null
+        ? null
+        : activeOthersSource
+            .where((c) => c.id == _selectedOther!.id)
+            .firstOrNull;
+    final isMayorista = roleFilter == 'importador';
 
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth >= AppBreakpoints.mobileMenu;
-      final merged = <({DateTime? at, Widget tile})>[
+      final merged = <({DateTime? at, int unread, Widget tile})>[
         for (final row in filtered)
           (
             at: DateTime.tryParse(row['updated_at'] as String? ?? ''),
+            unread: (row['unread'] as int?) ?? 0,
             tile: _tile(
               title: _title(row),
               subtitle: _subtitle(row),
               at: DateTime.tryParse(row['updated_at'] as String? ?? ''),
-              unread: row['unread'] as int,
+              unread: (row['unread'] as int?) ?? 0,
               glyph: LucideGlyph.lockKeyhole,
-              selected: wide && _selected == row['id'],
+              selected: wide && activeSelectedDirect?['id'] == row['id'],
+              mayoristaAccent: row['role'] == 'importador',
               onTap: () async {
                 final id = row['id'] as String;
                 if (wide) {
@@ -200,23 +487,35 @@ class _InboxState extends State<DirectAdminInbox> {
                   return;
                 }
                 await Navigator.of(context).push<void>(MaterialPageRoute(
-                  builder: (_) => DirectAdminChat(thread: id),
+                  builder: (_) => DirectAdminChat(
+                    thread: id,
+                    isHiddenFromInbox: _isDirectHidden(id),
+                    onToggleInboxVisibility: (chatContext, label) =>
+                        _toggleDirectVisibility(
+                      chatContext,
+                      id,
+                      label,
+                      popOnHide: true,
+                    ),
+                  ),
                 ));
                 if (mounted) unawaited(_load());
               },
             ),
           ),
-        for (final chat in widget.others ?? const <OtherChat>[])
+        for (final chat in activeOthersSource)
           if (matches(chat.title, chat.subtitle, chat.unread))
             (
               at: chat.at,
+              unread: chat.unread,
               tile: _tile(
                 title: chat.title,
                 subtitle: chat.subtitle,
                 at: chat.at,
                 unread: chat.unread,
                 glyph: LucideGlyph.messageCircle,
-                selected: wide && _selectedOther?.id == chat.id,
+                selected: wide && activeOther?.id == chat.id,
+                mayoristaAccent: isMayorista,
                 onTap: () {
                   if (!wide) return chat.open();
                   setState(() {
@@ -226,15 +525,21 @@ class _InboxState extends State<DirectAdminInbox> {
                 },
               ),
             ),
-      ]..sort((a, b) => (b.at?.millisecondsSinceEpoch ?? 0)
-          .compareTo(a.at?.millisecondsSinceEpoch ?? 0));
+      ]..sort((a, b) {
+          if (a.unread > 0 && b.unread == 0) return -1;
+          if (a.unread == 0 && b.unread > 0) return 1;
+          return (b.at?.millisecondsSinceEpoch ?? 0)
+              .compareTo(a.at?.millisecondsSinceEpoch ?? 0);
+        });
 
       final filters = Wrap(
         spacing: 8,
         runSpacing: 4,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          if (widget.admin && widget.others == null)
+          if (widget.admin &&
+              widget.others == null &&
+              widget.lockedRole == null)
             for (final pair in const [
               ('importador', 'Mayoristas'),
               ('aliado', 'Minoristas'),
@@ -245,9 +550,18 @@ class _InboxState extends State<DirectAdminInbox> {
                 onSelected: (on) => setState(() => _role = on ? pair.$1 : null),
               ),
           FilterChip(
+            visualDensity: VisualDensity.compact,
             label: const Text('No leídos'),
             selected: _unreadOnly,
             onSelected: (on) => setState(() => _unreadOnly = on),
+          ),
+          FilterChip(
+            visualDensity: VisualDensity.compact,
+            label: Text(
+              totalHiddenCount > 0 ? 'Quitadas ($totalHiddenCount)' : 'Quitadas',
+            ),
+            selected: _showHidden,
+            onSelected: _setShowHidden,
           ),
           if (!widget.admin && _user != null) const DirectContactButton(),
         ],
@@ -267,11 +581,21 @@ class _InboxState extends State<DirectAdminInbox> {
                         child: TextField(
                           onChanged: (query) =>
                               setState(() => _desktopQuery = query),
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             hintText: 'Buscar conversaciones…',
                             prefixIcon:
-                                LucideIcon(LucideGlyph.search, size: 18),
+                                const LucideIcon(LucideGlyph.search, size: 18),
                             isDense: true,
+                            filled: true,
+                            fillColor: theme.inputFill,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: theme.borderSubtle),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(color: theme.borderSubtle),
+                            ),
                           ),
                         ),
                       ),
@@ -281,6 +605,7 @@ class _InboxState extends State<DirectAdminInbox> {
                         icon: const LucideIcon(LucideGlyph.refreshCw, size: 18),
                       ),
                     ]),
+                  if (widget.showSearch) const SizedBox(height: 8),
                   filters,
                   if (_error != null)
                     Align(
@@ -300,7 +625,12 @@ class _InboxState extends State<DirectAdminInbox> {
               child: Center(
                 child: _loading
                     ? const CircularProgressIndicator()
-                    : const Text('Sin conversaciones para esta vista.'),
+                    : Text(
+                        _showHidden
+                            ? 'No tienes conversaciones quitadas.'
+                            : 'Sin conversaciones para esta vista.',
+                        style: TextStyle(color: theme.textSecondary),
+                      ),
               ),
             ),
           SliverPadding(
@@ -308,7 +638,11 @@ class _InboxState extends State<DirectAdminInbox> {
             sliver: SliverList.separated(
               itemCount: merged.length,
               itemBuilder: (_, index) => merged[index].tile,
-              separatorBuilder: (_, __) => const Divider(height: 1, indent: 64),
+              separatorBuilder: (_, __) => Divider(
+                height: 1,
+                indent: 64,
+                color: theme.borderSubtle,
+              ),
             ),
           ),
         ],
@@ -321,6 +655,7 @@ class _InboxState extends State<DirectAdminInbox> {
               children: [widget.listHeader!, Expanded(child: scroll)],
             );
       if (!wide) return list;
+      final selectedDirectId = activeSelectedDirect?['id'] as String?;
       return Row(
         children: [
           SizedBox(
@@ -328,13 +663,25 @@ class _InboxState extends State<DirectAdminInbox> {
               child: list),
           VerticalDivider(width: 1, color: theme.borderSubtle),
           Expanded(
-            child: _selectedOther?.conversation() ??
-                (_selected == null
-                    ? const Center(child: Text('Selecciona una conversación'))
+            child: activeOther?.conversation() ??
+                (selectedDirectId == null
+                    ? Center(
+                        child: Text(
+                          'Selecciona una conversación',
+                          style: TextStyle(color: theme.textSecondary),
+                        ),
+                      )
                     : DirectAdminChat(
-                        key: ValueKey(_selected),
-                        thread: _selected!,
+                        key: ValueKey(selectedDirectId),
+                        thread: selectedDirectId,
                         embedded: true,
+                        isHiddenFromInbox: _isDirectHidden(selectedDirectId),
+                        onToggleInboxVisibility: (chatContext, label) =>
+                            _toggleDirectVisibility(
+                              chatContext,
+                              selectedDirectId,
+                              label,
+                            ),
                       )),
           ),
         ],

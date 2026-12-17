@@ -28,7 +28,6 @@ import 'theme/b2b_theme_extension.dart';
 import 'theme/theme_controller.dart';
 import 'package:motolink_pro_app/core/layout/aliado_bottom_nav.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
-import 'package:motolink_pro_app/features/commissions/admin_commission_settlements_panel.dart';
 import 'package:motolink_pro_app/core/layout/admin_desktop_shell.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_nav.dart';
 import 'package:motolink_pro_app/core/layout/admin_shell_drawer.dart';
@@ -164,6 +163,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         initialUnreadOnly: unreadOnly,
       ));
     });
+    MainShellTabController.registerMessageInboxTargetOpener((target) {
+      if (!mounted) return;
+      unawaited(showOrderChatInboxSheet(
+        context: context,
+        homeRole: widget.homeRole,
+        initialUnreadOnly: target.unreadOnly,
+        launchTarget: target,
+      ));
+    });
     PushNotificationService.instance.registerTapHandler(_onPushNotificationTap);
     unawaited(PushNotificationService.instance.registerForCurrentUser());
     MainShellTabController.register((index) {
@@ -200,7 +208,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         profile: AliadoShellTabs.perfil,
         onReputation: _openAliadoReputation,
       );
-      _aliadoOrderBadges = ImporterShellBadges(retailer: true);
+      _aliadoOrderBadges = ImporterShellBadges(
+        retailer: true,
+        notifications: _notifications,
+      );
       unawaited(_aliadoOrderBadges!.start());
       unawaited(_loadAliadoFavorites());
     } else if (widget.homeRole == AppHomeRole.importador) {
@@ -225,7 +236,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       unawaited(SupabaseService.touchMyPresence());
     });
     if (widget.homeRole == AppHomeRole.importador) {
-      _importerShellBadges = ImporterShellBadges();
+      _importerShellBadges = ImporterShellBadges(notifications: _notifications);
       unawaited(_importerShellBadges!.start());
       unawaited(_ackDailyStoreNotice());
     }
@@ -584,7 +595,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           id: AdminReportsHubSection.referidos,
           label: 'Referidos',
           title: 'Referidos',
-          subtitle: 'Red de referidos y comisiones de captación.',
+          subtitle: 'Red de referidos y captación.',
         ),
         ShellDestination(
           icon: Icons.assignment_return_outlined,
@@ -605,15 +616,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       label: 'Valoraciones',
       title: 'Valoraciones',
       subtitle: 'Tienda minorista ↔ importador',
-    ),
-    AdminShellDestination(
-      icon: Icons.payments_outlined,
-      selectedIcon: Icons.payments,
-      lucideIcon: LucideGlyph.zap,
-      badgeKey: AdminShellBadgeKey.configuracion,
-      label: 'Comisiones',
-      title: 'Comisiones',
-      subtitle: 'Devengo · cortes · facturación',
     ),
     AdminShellDestination(
       icon: Icons.manage_accounts_outlined,
@@ -818,7 +820,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         mobile: mobileHomeHeader != null,
         onMobileBack: _leaveAdminMoreDestination,
       ),
-      AdminCommissionSettlementsPanel(viewerRole: _profile.role, mobile: mobileHomeHeader != null),
       AdminUsersHubPanel(
         viewer: _profile,
         section: _adminUsersSection,
@@ -870,7 +871,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (badges == null) return;
     if (index == MainShellTabController.adminPedidosTabIndex &&
         badges.activeOrders > 0) {
-      MainShellTabController.requestAdminPedidosPendingOnly();
+      final fromNotification =
+          MainShellTabController.peekPendingNotificationRelatedId() != null ||
+              MainShellTabController.peekPendingNotificationType() != null;
+      if (!fromNotification) {
+        MainShellTabController.requestAdminPedidosPendingOnly();
+      }
       return;
     }
     if (index == MainShellTabController.adminUsersTabIndex &&
@@ -1197,11 +1203,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
     if (i == ImporterShellTabs.pedidos && role == AppHomeRole.importador) {
       final pending = _importerShellBadges?.pendingOrders ?? 0;
-      final desktop =
-          MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
-      final fromNotification = desktop &&
-          (MainShellTabController.peekPendingNotificationRelatedId() != null ||
-              MainShellTabController.peekPendingNotificationType() != null);
+      final fromNotification =
+          MainShellTabController.peekPendingNotificationRelatedId() != null ||
+              MainShellTabController.peekPendingNotificationType() != null;
       if (!fromNotification && pending > 0) {
         MainShellTabController.setImporterPedidosPreferNuevosFilter(true);
       }
@@ -1464,7 +1468,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 shellSearch: shellSearch,
                 importerAccountMenu: role == AppHomeRole.importador,
                 searchHint: role == AppHomeRole.importador
-                    ? 'Buscar pedidos, SKU o tiendas…'
+                    ? 'Buscar pedidos, productos o SKU…'
                     : null,
               ),
             ),

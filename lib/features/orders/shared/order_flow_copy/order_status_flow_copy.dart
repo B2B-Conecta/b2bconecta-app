@@ -46,13 +46,15 @@ abstract final class OrderStatusFlowCopy {
         TransactionRequestStatus.entregado => 'Pedido cerrado',
         TransactionRequestStatus.rechazado => '—',
         TransactionRequestStatus.pedidoListo =>
-          'Listo para recolección · transporte y punto de retiro',
+          'Listo · seguimiento en solo lectura · B2B Conecta marca el tránsito',
         TransactionRequestStatus.enTransito ||
         TransactionRequestStatus.enviado =>
           'En tránsito · la tienda minorista confirma la recepción',
-        TransactionRequestStatus.enPreparacion => 'En preparación',
-        TransactionRequestStatus.pendiente => 'Nuevo pedido',
-        _ => 'Pedido activo',
+        TransactionRequestStatus.enPreparacion =>
+          'En preparación · B2B Conecta gestiona el avance',
+        TransactionRequestStatus.pendiente =>
+          'Nuevo pedido · B2B Conecta marcará la preparación',
+        _ => 'Pedido activo · seguimiento en solo lectura',
       };
 
   static String aliadoTrackingHeadline(
@@ -63,9 +65,9 @@ abstract final class OrderStatusFlowCopy {
   }) =>
       switch (status) {
         TransactionRequestStatus.pendiente =>
-          'Solicitud enviada · el importador la revisará',
+          'Solicitud enviada · ${OrderVocab.b2b} la revisará',
         TransactionRequestStatus.enPreparacion =>
-          'El importador prepara su pedido',
+          '${OrderVocab.b2b} prepara su pedido',
         TransactionRequestStatus.pedidoListo =>
           'Mercancía lista · defina el transporte',
         TransactionRequestStatus.enTransito ||
@@ -75,9 +77,9 @@ abstract final class OrderStatusFlowCopy {
         TransactionRequestStatus.rechazado => () {
           if (canceladoPorAliado) return 'Solicitud cancelada por usted';
           if (canceladoPorImportador) {
-            return 'Pedido cancelado por el importador';
+            return 'Pedido cancelado por ${OrderVocab.b2b}';
           }
-          if (anuladoPorMotolink) return 'Pedido anulado por B2B Conecta';
+          if (anuladoPorMotolink) return 'Pedido anulado por ${OrderVocab.b2b}';
           return 'Pedido rechazado';
         }(),
         _ => '—',
@@ -89,9 +91,9 @@ abstract final class OrderStatusFlowCopy {
   /// Qué puede hacer ahora la tienda, visible sin abrir la ficha.
   static String aliadoCollapsedHint(String status) => switch (status) {
         TransactionRequestStatus.pendiente =>
-          'El proveedor confirma el stock. Abra el detalle para ver el pedido o cancelarlo.',
+          '${OrderVocab.b2b} confirma el stock. Abra el detalle para ver el pedido o cancelarlo.',
         TransactionRequestStatus.enPreparacion =>
-          'El proveedor prepara los productos. Abra el detalle para ver el avance.',
+          '${OrderVocab.b2b} prepara los productos. Abra el detalle para ver el avance.',
         TransactionRequestStatus.pedidoListo =>
           'La mercancía está lista. Abra el detalle para elegir el transporte.',
         TransactionRequestStatus.enTransito ||
@@ -104,21 +106,24 @@ abstract final class OrderStatusFlowCopy {
         _ => 'Abra el detalle para ver el seguimiento.',
       };
 
-  /// Qué puede hacer ahora el proveedor, visible sin abrir la ficha.
+  /// Proveedor: seguimiento en solo lectura; el avance lo marca B2B Conecta.
   static String importerCollapsedHint(String status) => switch (status) {
         TransactionRequestStatus.pendiente =>
-          'Revise el pedido y use el botón azul para pasarlo a preparación.',
+          'Pedido en revisión. B2B Conecta marcará la preparación; usted puede adjuntar factura y consultar el chat.',
         TransactionRequestStatus.enPreparacion =>
-          'Cuando termine de alistar, use el botón azul para marcarlo listo.',
+          'En preparación. B2B Conecta marcará «listo» cuando corresponda; revise factura y disponibilidad.',
         TransactionRequestStatus.pedidoListo =>
-          'En el detalle defina el retiro y luego márquelo en tránsito.',
+          'Listo para recolección. B2B Conecta marca el tránsito; defina flete o punto de retiro si aplica.',
         TransactionRequestStatus.enTransito ||
         TransactionRequestStatus.enviado =>
-          'La tienda confirma la recepción. El detalle muestra la guía.',
+          'En tránsito. La tienda confirma la recepción. El detalle muestra el seguimiento.',
         TransactionRequestStatus.entregado =>
           'Pedido recibido. Si la tienda reporta un producto, en el detalle puede cambiarlo o dejarlo como crédito.',
         TransactionRequestStatus.rechazado =>
           'Este pedido no sigue. Abra el detalle para ver el motivo.',
-        _ => 'Abra el detalle para continuar el pedido.',
+        _ => 'Abra el detalle para ver el seguimiento del pedido.',
       };
+
+  static const importerStatusReadOnlyBanner =
+      'Estados del pedido: solo lectura. B2B Conecta marca el avance del fulfillment.';
 }

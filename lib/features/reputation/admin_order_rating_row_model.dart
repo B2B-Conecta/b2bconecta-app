@@ -77,6 +77,20 @@ class AdminOrderRatingRowModel {
   String get raterLabelEs =>
       raterRole == 'aliado' ? 'Tienda minorista → importador' : 'Importador → tienda minorista';
 
+  /// Quien emitió la valoración (identidad solo para Admin).
+  String get authorName {
+    final name = raterRole == 'aliado' ? aliadoName : importadorName;
+    final trimmed = name.trim();
+    return trimmed.isEmpty ? 'Sin nombre' : trimmed;
+  }
+
+  /// Negocio que recibió la valoración.
+  String get rateeBusinessName {
+    final name = raterRole == 'aliado' ? importadorName : aliadoName;
+    final trimmed = name.trim();
+    return trimmed.isEmpty ? 'Sin nombre' : trimmed;
+  }
+
   bool get isBucketV2 => questionnaireVersion == 'bucket_v2';
 
   bool get hasVisibleComment =>

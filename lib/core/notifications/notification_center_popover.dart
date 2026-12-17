@@ -10,6 +10,7 @@ import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/notifications/in_app_notification_model.dart';
 import 'package:motolink_pro_app/core/notifications/notification_center_sheet.dart';
 import 'package:motolink_pro_app/core/notifications/notification_provider.dart';
+import 'package:motolink_pro_app/core/notifications/order_notification_section.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 
 enum _NotifFilter { all, unread, orders, kycUsers }
@@ -153,16 +154,7 @@ class NotificationCenterPopover extends StatefulWidget {
 class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
   _NotifFilter _filter = _NotifFilter.all;
 
-  bool _isOrderType(String type) {
-    final t = type.trim().toLowerCase();
-    return t.contains('pedido') ||
-        t.contains('order') ||
-        t == 'nuevo_pedido' ||
-        t == 'order_created' ||
-        t == 'order_updated' ||
-        t == 'mensaje_pedido' ||
-        t == 'chat_pedido';
-  }
+  bool _isOrderType(String type) => isOrderLifecycleNotificationType(type);
 
   bool _isKycUserType(String type) {
     final t = type.trim().toLowerCase();

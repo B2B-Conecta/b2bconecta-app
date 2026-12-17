@@ -86,7 +86,7 @@ class _MobileCancelOrderScreenState extends State<MobileCancelOrderScreen> {
         }
         if (!line.aliadoPuedeCancelarHastaFacturaProveedor) {
           throw StateError(line.tieneProveedorFacturaEmitida
-              ? 'El proveedor ya adjuntó su factura para ${line.productName ?? 'este producto'}. No se puede cancelar.'
+              ? 'B2B Conecta ya adjuntó su factura para ${line.productName ?? 'este producto'}. No se puede cancelar.'
               : 'El estado de ${line.productName ?? 'este producto'} cambió. Vuelve al pedido para revisarlo.');
         }
         await widget.cancelLine(line, _reason.text.trim());
@@ -109,9 +109,9 @@ class _MobileCancelOrderScreenState extends State<MobileCancelOrderScreen> {
       final message = error is StateError
           ? error.message.toString()
           : raw.contains('factura')
-              ? 'El proveedor ya adjuntó su factura. Revisa el pedido antes de continuar.'
+              ? 'B2B Conecta ya adjuntó su factura. Revisa el pedido antes de continuar.'
               : raw.contains('propuesta de cantidad')
-                  ? 'Responde primero a la propuesta de cantidad del proveedor.'
+                  ? 'Responde primero a la propuesta de cantidad de B2B.'
                   : 'No se pudo completar la cancelación. Reintenta para comprobar el estado y continuar.';
       setState(() {
         _saving = false;
@@ -208,7 +208,7 @@ class _MobileCancelOrderScreenState extends State<MobileCancelOrderScreen> {
                               fontWeight: FontWeight.w800,
                               color: theme.textPrimary)),
                       const SizedBox(height: 8),
-                      const Text('El proveedor podrá ver el motivo.',
+                      const Text('B2B Conecta podrá ver el motivo.',
                           textAlign: TextAlign.center),
                       const SizedBox(height: 20),
                     ],
@@ -246,7 +246,7 @@ class _MobileCancelOrderScreenState extends State<MobileCancelOrderScreen> {
                             : null),
                     if (!_confirmed)
                       const MobileOrderActionNotice(
-                          'Puedes cancelar antes de que el proveedor adjunte su factura. Se cancelarán únicamente los productos que aparecen aquí.'),
+                          'Puedes cancelar antes de que B2B Conecta adjunte su factura. Se cancelarán únicamente los productos que aparecen aquí.'),
                     if (_error != null)
                       MobileOrderActionNotice(_error!, error: true),
                     if (!_confirmed)

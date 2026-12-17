@@ -16,8 +16,10 @@ import '../orders/shared/order_document_preview.dart';
 import '../../core/utils/stored_file_actions.dart';
 import '../../core/utils/upload_file_guard.dart';
 import '../../core/utils/ves_amount_format.dart';
+import '../orders/shared/order_flow_copy/order_vocab.dart';
 import '../orders/shared/transaction_request_model.dart';
 import '../orders/shared/order_payment_pricing.dart';
+import '../orders/aliado/aliado_order_cod_banner.dart';
 import 'mobile_supplier_payment_model.dart';
 import 'pago_metodo.dart';
 import 'pago_revision_estado.dart';
@@ -352,21 +354,23 @@ class _MobileSupplierPaymentScreenState
     try {
       final path = proof
           ? line.comprobantePagoStoragePath
-          : line.proveedorFacturaStoragePath;
+          : line.facturaB2bStoragePath;
       if (path == null) return;
       final name = (proof
               ? line.comprobantePagoFileName
-              : line.proveedorFacturaFileName) ??
-          (proof ? 'Comprobante' : 'Factura');
+              : line.facturaB2bFileName) ??
+          (proof ? 'Comprobante' : 'Factura B2B');
       if (download) {
-        final url = await SupabaseService.createSignedUrlForOrderInvoice(path);
+        final url = proof
+            ? await SupabaseService.createSignedUrlForComprobantePago(path)
+            : await SupabaseService.createSignedUrlForOrderInvoice(path);
         await downloadStoredFile(url, name);
       } else if (!mounted) {
         return;
       } else if (proof) {
         await showOrderPaymentProofPreview(context, line);
       } else {
-        await showOrderInvoicePreview(context, line);
+        await showOrderFacturaB2bPreview(context, line);
       }
     } catch (_) {
       if (mounted) {
@@ -471,7 +475,8 @@ class _MobileSupplierPaymentScreenState
 
   String _supplierSentenceName(String? name) {
     final value = (name ?? '').trim();
-    final subject = value.isEmpty ? 'este proveedor' : value;
+    // Cara minorista: Almacén [Estado]; sin razón social del proveedor.
+    final subject = value.isEmpty ? 'este almacén' : value;
     return subject.endsWith('.')
         ? subject.substring(0, subject.length - 1)
         : subject;
@@ -496,10 +501,10 @@ class _MobileSupplierPaymentScreenState
     if (_step != 0 || _hasSubmission) return null;
     if (_canEdit && _quote.methods.isNotEmpty) return null;
     if (!_canEdit) {
-      return 'Se habilita cuando el proveedor adjunte la factura.';
+      return 'Se habilita cuando ${OrderVocab.b2b} adjunte la factura.';
     }
     if (_quote.methods.isEmpty) {
-      return 'Este pedido no tiene un método compatible. Consulta al proveedor.';
+      return 'Este pedido no tiene un método compatible. Consulta a ${OrderVocab.b2bShort}.';
     }
     return null;
   }
@@ -672,12 +677,18 @@ class _MobileSupplierPaymentScreenState
   List<Widget> _invoice({Widget? primaryBeforeSummary}) {
     final invoices = <String, TransactionRequestModel>{
       for (final l in _lines)
-        if (l.hasProveedorFactura) l.proveedorFacturaStoragePath!: l
+        if (l.hasFacturaB2bParaMinorista) l.facturaB2bStoragePath!: l
     };
+    final contraEntrega = _lines.any((l) => l.esPagoContraEntrega);
     return [
+      AliadoOrderCodBanner(lines: _lines),
+      if (contraEntrega) const SizedBox(height: 4),
       if (invoices.isEmpty)
         _notice(
-            'El proveedor aún no adjunta su factura. Podrás registrar el pago cuando esté disponible.'),
+          contraEntrega
+              ? '${OrderVocab.b2b} aún no envía la factura o confirmación. Con pago contra entrega, abone al recibir.'
+              : OrderVocab.aliadoEsperaFacturaB2b,
+        ),
       for (final line in invoices.values)
         _panel(
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -688,15 +699,15 @@ class _MobileSupplierPaymentScreenState
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                  Text(line.proveedorFacturaFileName ?? 'Factura del proveedor',
+                  Text(line.facturaB2bFileName ?? OrderVocab.facturaB2b,
                       style: const TextStyle(
                           fontWeight: FontWeight.w800, fontSize: 16)),
                   _paymentBadge(),
-                  if (line.proveedorFacturaSubmittedAt != null)
+                  if (line.facturaB2bLiberadaAt != null)
                     Padding(
                         padding: const EdgeInsets.only(top: 5),
                         child: Text(
-                            'Recibida: ${formatEsShortDate(line.proveedorFacturaSubmittedAt!)}',
+                            'Disponible: ${formatEsShortDate(line.facturaB2bLiberadaAt!)}',
                             style: TextStyle(
                                 fontSize: 12, color: _theme.textSecondary))),
                 ]))
@@ -727,7 +738,7 @@ class _MobileSupplierPaymentScreenState
         const Divider(height: 18),
         _row('Productos',
             '${formatRefAmount(_quote.productTotal)} ${_quote.bolivares ? 'REF' : 'USD'}'),
-        _row('Importe al proveedor', _money(_quote.payable), strong: true),
+        _row(OrderVocab.aliadoImporteB2b, _money(_quote.payable), strong: true),
         if (_quote.bolivares && _quote.rate != null)
           Text(
               'Tasa aplicada: Bs ${formatTasaBcvDisplay(_quote.rate!, fractionDigits: 4)} por REF',
@@ -746,7 +757,7 @@ class _MobileSupplierPaymentScreenState
       if (_hasSubmission) _registeredPayment(),
       if (_quote.methods.isEmpty)
         _notice(
-            'El proveedor no tiene métodos compatibles con la moneda del pedido. Consúltalo antes de pagar.',
+            '${OrderVocab.b2b} no tiene métodos compatibles con la moneda del pedido. Consúltalo antes de pagar.',
             warning: true),
     ];
   }
@@ -764,8 +775,8 @@ class _MobileSupplierPaymentScreenState
           'Transferencia desde tu cuenta en bolívares.',
         PagoMetodo.zelleDivisas => 'Pago en USD a la cuenta indicada.',
         PagoMetodo.usdt => 'Confirma la red y la dirección antes de enviar.',
-        PagoMetodo.efectivo => 'Entrega según lo acordado con el proveedor.',
-        _ => 'Sigue las instrucciones del proveedor.',
+        PagoMetodo.efectivo => 'Entrega según lo acordado con ${OrderVocab.b2b}.',
+        _ => 'Sigue las instrucciones de ${OrderVocab.b2b}.',
       };
   List<Widget> _methods() {
     final methods = _quote.methods;
@@ -827,7 +838,7 @@ class _MobileSupplierPaymentScreenState
           const SizedBox(height: 10),
           if (details == null || details.isEmpty)
             const Text(
-                'El proveedor aún no registró los datos de este método. Confírmalos por chat antes de pagar.')
+                '${OrderVocab.b2b} aún no registró los datos de este método. Confírmalos por chat antes de pagar.')
           else ...[
             for (final item
                 in details.split('\n').where((s) => s.trim().isNotEmpty))
@@ -850,11 +861,11 @@ class _MobileSupplierPaymentScreenState
           ],
         ])),
       _notice(_method == PagoMetodo.efectivo
-          ? 'Entrega el efectivo según lo acordado con el proveedor. Luego registra el pago; la foto es opcional.'
-          : 'Realiza el pago desde tu banco o aplicación y luego adjunta el comprobante. B2B Conecta no realiza la transferencia.'),
+          ? 'Entrega el efectivo según lo acordado con ${OrderVocab.b2b}. Luego registra el pago; la foto es opcional.'
+          : 'Realiza el pago desde tu banco o aplicación y luego adjunta el comprobante. ${OrderVocab.b2b} no realiza la transferencia.'),
       if (_quote.payable == null)
         _notice(
-            'Este pedido no tiene una tasa BCV aplicada. Consulta al proveedor antes de transferir.',
+            'Este pedido no tiene una tasa BCV aplicada. Consulta a ${OrderVocab.b2bShort} antes de transferir.',
             warning: true),
     ];
   }
@@ -983,7 +994,7 @@ class _MobileSupplierPaymentScreenState
                     .abs() >
                 .009)
           _notice(
-              'El monto declarado difiere del importe del pedido. El proveedor deberá revisar la diferencia.',
+              'El monto declarado difiere del importe del pedido. ${OrderVocab.b2b} deberá revisar la diferencia.',
               warning: true),
         ExpansionTile(
             title: const Text('Agregar una nota'),
@@ -996,11 +1007,11 @@ class _MobileSupplierPaymentScreenState
                   maxLines: 3,
                   maxLength: 1000,
                   decoration: const InputDecoration(
-                      labelText: 'Nota para el proveedor'),
+                      labelText: 'Nota para ${OrderVocab.b2b}'),
                   onChanged: (_) => _draftChanged())
             ]),
         _notice(_method == PagoMetodo.efectivo
-            ? 'La foto es opcional. El proveedor confirmará cuando reciba el efectivo.'
+            ? 'La foto es opcional. ${OrderVocab.b2b} confirmará cuando reciba el efectivo.'
             : 'Revisa el archivo, la referencia y el monto antes de enviarlos. Adjuntar un archivo no confirma el pago.'),
       ];
   List<Widget> _state() {
@@ -1059,10 +1070,10 @@ class _MobileSupplierPaymentScreenState
       Center(
           child: Text(
               confirmed
-                  ? 'El proveedor confirmó la recepción.'
+                  ? '${OrderVocab.b2b} confirmó la recepción.'
                   : rejected
                       ? 'Consulta el motivo y corrige los datos.'
-                      : 'El proveedor debe verificar que recibió tu pago.',
+                      : '${OrderVocab.b2b} debe verificar que recibió tu pago.',
               textAlign: TextAlign.center)),
       const SizedBox(height: 14),
       Center(
@@ -1078,7 +1089,7 @@ class _MobileSupplierPaymentScreenState
                   confirmed ? _theme.successBg : _theme.warningBg)),
       const SizedBox(height: 12),
       _panel(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(_ref.proveedorFacturaFileName ?? 'Pago al proveedor',
+        Text(_ref.facturaB2bFileName ?? 'Pago a ${OrderVocab.b2b}',
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
         _row('Importe del pedido', _money(_quote.payable)),
         if (declaration['amount'] is num)
@@ -1095,7 +1106,7 @@ class _MobileSupplierPaymentScreenState
           _row('Nota', declaration['note'].toString()),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 4, children: [
-          if (_ref.hasProveedorFactura)
+          if (_ref.hasFacturaB2bParaMinorista)
             OutlinedButton.icon(
                 onPressed: () => _file(_ref),
                 icon: const MaterialLucideIcon(Icons.description_outlined, size: 18),
@@ -1119,13 +1130,13 @@ class _MobileSupplierPaymentScreenState
             connected: true,
             completedConnection: confirmed || rejected),
         _timeline(
-            rejected ? 'Revisión rechazada' : 'Revisión del proveedor',
+            rejected ? 'Revisión rechazada' : 'Revisión de ${OrderVocab.b2b}',
             confirmed || rejected,
             confirmed
-                ? 'El proveedor completó la revisión.'
+                ? '${OrderVocab.b2b} completó la revisión.'
                 : rejected
                     ? 'Necesita una corrección.'
-                    : 'Pendiente de que el proveedor confirme.',
+                    : 'Pendiente de que ${OrderVocab.b2b} confirme.',
             connected: true,
             completedConnection: confirmed,
             attention: rejected),
@@ -1133,14 +1144,14 @@ class _MobileSupplierPaymentScreenState
             'Pago confirmado',
             confirmed,
             _ref.pagoAprobadoAt == null
-                ? 'Aparecerá cuando el proveedor lo confirme.'
+                ? 'Aparecerá cuando ${OrderVocab.b2b} lo confirme.'
                 : formatEsShortDateTime(_ref.pagoAprobadoAt)),
       ])),
       if (rejected)
         _notice(
             _ref.pagoComprobanteRechazoNota?.trim().isNotEmpty == true
                 ? _ref.pagoComprobanteRechazoNota!
-                : 'El proveedor rechazó el comprobante. Corrígelo o consulta por chat.',
+                : '${OrderVocab.b2b} rechazó el comprobante. Corrígelo o consulta por chat.',
             warning: true),
       if (widget.loadLines != null)
         OutlinedButton.icon(
@@ -1162,7 +1173,7 @@ class _MobileSupplierPaymentScreenState
                 ? 'Corregir comprobante'
                 : 'Corregir datos o comprobante')),
       _notice(
-          'Enviar el comprobante no confirma el pago. El estado cambia cuando el proveedor lo aprueba o rechaza.'),
+          'Enviar el comprobante no confirma el pago. El estado cambia cuando ${OrderVocab.b2b} lo aprueba o rechaza.'),
     ];
   }
 
@@ -1409,7 +1420,7 @@ class _MobileSupplierPaymentScreenState
                                                 Icons.chat_bubble_outline,
                                                 size: 20),
                                             label: const Text(
-                                                'Consultar al proveedor')),
+                                                OrderVocab.aliadoConsultarB2b)),
                                         const SizedBox(height: 20),
                                       ],
                                     ]))))),

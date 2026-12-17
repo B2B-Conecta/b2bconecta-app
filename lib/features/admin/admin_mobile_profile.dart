@@ -40,11 +40,6 @@ class AdminMobileProfile extends StatelessWidget {
       LucideGlyph.shieldCheck,
       'Contraseña y sesiones',
     ),
-    (
-      AdminSettingsTab.comisiones,
-      LucideGlyph.badgeDollarSign,
-      'Método de cobro e historial',
-    ),
   ];
 
   String get _name {

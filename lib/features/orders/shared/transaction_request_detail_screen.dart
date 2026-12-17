@@ -1,5 +1,10 @@
-import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:motolink_pro_app/core/data/supabase_access.dart';
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'package:motolink_pro_app/features/logistics/pickup_location_mode.dart';
@@ -19,7 +24,8 @@ import 'order_flow_copy/order_vocab.dart';
 import 'order_pickup_flow_copy.dart';
 import 'package:motolink_pro_app/features/reputation/order_rating_eligibility.dart';
 import 'order_card_collapsible_layout.dart';
-import 'package:motolink_pro_app/features/commissions/order_commission_summary.dart';
+import 'order_financial_summary.dart';
+import 'order_logistic_summary.dart';
 import 'package:motolink_pro_app/features/orders/admin/transaction_request_admin_sections.dart';
 
 class TransactionRequestDetailScreen extends StatefulWidget {
@@ -51,12 +57,72 @@ class _DetailLoad {
 
 class _TransactionRequestDetailScreenState
     extends State<TransactionRequestDetailScreen> {
-  late Future<_DetailLoad?> _future;
+  _DetailLoad? _cached;
+  bool _loading = true;
+  Object? _error;
+  RealtimeChannel? _ordersChannel;
+  Timer? _realtimeDebounce;
 
   @override
   void initState() {
     super.initState();
-    _future = _loadDetail();
+    _subscribeRealtime();
+    unawaited(_refresh());
+  }
+
+  void _subscribeRealtime() {
+    if (_ordersChannel != null) return;
+    final channel = SupabaseAccess.client.channel(
+      'order-detail-realtime-${widget.requestId}-$hashCode',
+    );
+    channel.onPostgresChanges(
+      event: PostgresChangeEvent.all,
+      schema: 'public',
+      table: 'transaction_requests',
+      callback: (_) {
+        _realtimeDebounce?.cancel();
+        _realtimeDebounce = Timer(const Duration(milliseconds: 320), () {
+          if (mounted) unawaited(_refresh(silent: true));
+        });
+      },
+    );
+    channel.subscribe();
+    _ordersChannel = channel;
+  }
+
+  @override
+  void dispose() {
+    _realtimeDebounce?.cancel();
+    final ch = _ordersChannel;
+    _ordersChannel = null;
+    if (ch != null) {
+      unawaited(SupabaseAccess.unsubscribeChannel(ch));
+    }
+    super.dispose();
+  }
+
+  Future<void> _refresh({bool silent = false}) async {
+    if (!silent && _cached == null) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    try {
+      final loaded = await _loadDetail();
+      if (!mounted) return;
+      setState(() {
+        _cached = loaded;
+        _loading = false;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e;
+        _loading = false;
+      });
+    }
   }
 
   Future<_DetailLoad?> _loadDetail() async {
@@ -84,19 +150,18 @@ class _TransactionRequestDetailScreenState
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
-      body: FutureBuilder<_DetailLoad?>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+      body: Builder(
+        builder: (context) {
+          if (_loading && _cached == null) {
             return const Center(
               child: CircularProgressIndicator(color: AppColors.brand),
             );
           }
-          if (snapshot.hasError) {
+          if (_error != null && _cached == null) {
             return _stateText(
-                'No se pudo cargar el pedido.\n${snapshot.error}');
+                'No se pudo cargar el pedido.\n$_error');
           }
-          final data = snapshot.data;
+          final data = _cached;
           if (data == null) {
             return _stateText(
               'No encontramos este pedido o no tienes permisos para verlo.',
@@ -105,12 +170,21 @@ class _TransactionRequestDetailScreenState
           final r = data.primary;
           final lines = data.lines;
           final isGroup = lines.length > 1;
-          final anyEntregadoPagado = lines.any((x) => x.pedidoEntregadoYPagado);
-          final anyPagoPendienteTrasEntrega =
-              lines.any((x) => x.pagoMotolinkPendienteTrasEntrega);
-          final anyPagoRiesgo = lines.any(
-            (x) => x.pagoPendienteRiesgoCuentaTresDiasHabiles,
-          );
+          final anyEntregadoPagado =
+              widget.homeRole == AppHomeRole.importador
+                  ? orderGroupFullyDeliveredAndSupplierPaid(lines)
+                  : orderGroupFullyDeliveredAndPaid(lines);
+          final isMediatedImporter =
+              widget.homeRole == AppHomeRole.importador &&
+                  lines.every((l) => l.esPedidoIntermediado);
+          final anyPagoPendienteTrasEntrega = isMediatedImporter
+              ? false
+              : lines.any((x) => x.pagoMotolinkPendienteTrasEntrega);
+          final anyPagoRiesgo = isMediatedImporter
+              ? false
+              : lines.any(
+                  (x) => x.pagoPendienteRiesgoCuentaTresDiasHabiles,
+                );
           final anyPedidoListo = lines.any(_mostrarBannerPedidoListo);
           final isAliadoOrAdmin = widget.homeRole == AppHomeRole.aliado ||
               widget.homeRole == AppHomeRole.administrador;
@@ -194,7 +268,9 @@ class _TransactionRequestDetailScreenState
                       )
                       .aliadoCancelacionMotivo!
                       .trim(),
-                  title: 'Pedido cancelado por la tienda minorista',
+                  title: isMediatedImporter
+                      ? 'Pedido cancelado en B2B Conecta'
+                      : 'Pedido cancelado por la tienda minorista',
                   tone: _NoteCardTone.warning,
                 ),
                 const SizedBox(height: 12),
@@ -422,9 +498,12 @@ class _TransactionRequestDetailScreenState
     } else {
       title = r.tituloFichaPrincipalPedido;
     }
-    final statusSet = lines.map((e) => e.status).toSet();
-    final estadoChip = isGroup && statusSet.length > 1
-        ? 'Varios estados'
+    final logistic = orderLogisticStatusLabelCompact(
+      lines,
+      role: widget.homeRole,
+    );
+    final estadoChip = isGroup && lines.map((e) => e.status).toSet().length > 1
+        ? logistic
         : (r.esPedidoMoroso
             ? '${r.statusLabelEs(aliadoViewer: widget.homeRole == AppHomeRole.aliado)} · ${OrderVocab.chipPagoPendiente}'
             : r.statusLabelEs(
@@ -522,10 +601,9 @@ class _TransactionRequestDetailScreenState
         ),
         const SizedBox(height: kOrderCardSectionGap),
         OrderCardCollapsibleSection(
-          title: 'Importador',
+          title: 'Almacén',
           subtitle: orderCardPartySubtitle(
-            businessName: r.ownerBusinessName,
-            ciudad: r.ownerCiudad,
+            businessName: r.displaySupplierName,
             estado: r.ownerEstado,
           ),
           child: TransactionRequestImporterContactSection(
@@ -562,19 +640,6 @@ class _TransactionRequestDetailScreenState
             showImporterGroupHeaders: isGroup,
           ),
         ),
-        if (orderCardCommissionSubtitle(lines) != null) ...[
-          const SizedBox(height: kOrderCardSectionGap),
-          OrderCardCollapsibleSection(
-            title: 'Comisión B2B Conecta',
-            subtitle: orderCardCommissionSubtitle(lines),
-            infoMessage:
-                'Comisión devengada o estimada según el estado del pedido.',
-            child: OrderCommissionSummary(
-              lines: orderLinesEligibleForCommission(lines),
-              suppressOuterTitle: true,
-            ),
-          ),
-        ],
         if (expLine != null) ...[
           const SizedBox(height: kOrderCardSectionGap),
           OrderCardCollapsibleSection(
@@ -587,9 +652,7 @@ class _TransactionRequestDetailScreenState
             child: TransactionRequestAliadoExperienceAdminSection(
               request: expLine,
               hideSectionTitle: true,
-              onMutated: () => setState(() {
-                _future = _loadDetail();
-              }),
+              onMutated: () => unawaited(_refresh(silent: true)),
             ),
           ),
           if (lineaElegibleValoracionImportador(expLine)) ...[
@@ -599,9 +662,7 @@ class _TransactionRequestDetailScreenState
               subtitle: 'A la tienda minorista de este pedido',
               child: TransactionRequestImporterRatingAdminSection(
                 request: expLine,
-                onMutated: () => setState(() {
-                  _future = _loadDetail();
-                }),
+                onMutated: () => unawaited(_refresh(silent: true)),
               ),
             ),
           ],
@@ -619,15 +680,17 @@ class _TransactionRequestDetailScreenState
           child: PickupLocationDisplaySection(request: refLine),
         ),
       ],
-      const SizedBox(height: kOrderCardSectionGap),
-      OrderCardCollapsibleSection(
-        title: 'Entrega',
-        subtitle: refLine.destinoEntregaLineaCompactaEs,
-        child: TransactionRequestDestinoEntregaSection(
-          request: refLine,
-          hideSectionTitle: true,
+      if (isAliado || isAdmin) ...[
+        const SizedBox(height: kOrderCardSectionGap),
+        OrderCardCollapsibleSection(
+          title: 'Entrega',
+          subtitle: refLine.destinoEntregaLineaCompactaEs,
+          child: TransactionRequestDestinoEntregaSection(
+            request: refLine,
+            hideSectionTitle: true,
+          ),
         ),
-      ),
+      ],
       const SizedBox(height: kOrderCardSectionGap),
       OrderCardCollapsibleSection(
         title: 'Seguimiento',
@@ -664,81 +727,92 @@ class _TransactionRequestDetailScreenState
     List<TransactionRequestModel> lines, {
     required bool aliadoViewer,
   }) {
-    final isGroup = lines.length > 1;
-    final r = lines.first;
-    if (isGroup && checkoutGroupMismoEstadoEnvio(lines)) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ..._detailEtaBanners(lines),
-          CourierTimelineWidget(
-            request: lines.first,
-            compact: true,
-            viewerRole: widget.homeRole,
-            showHeading: false,
-          ),
-          if (lines.length > 1)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                _flowItemsCaption(lines),
-                style: TextStyle(
-                  fontSize: 11,
-                  height: 1.35,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-            ),
-        ],
-      );
-    }
-    if (isGroup) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var i = 0; i < lines.length; i++) ...[
-            if (i > 0) const SizedBox(height: 12),
-            Text(
-              _timelineLineLabelForDetail(lines[i]),
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 12,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            if (AliadoTransitEtaBanner.shouldShow(lines[i])) ...[
-              const SizedBox(height: 6),
-              AliadoTransitEtaBanner(
-                request: lines[i],
-                importerName: lines[i].ownerBusinessName,
-              ),
-            ],
-            const SizedBox(height: 6),
-            CourierTimelineWidget(
-              request: lines[i],
-              compact: true,
-              viewerRole: widget.homeRole,
-              showHeading: false,
-            ),
-          ],
-        ],
-      );
-    }
+    if (lines.isEmpty) return const SizedBox.shrink();
+    final byProvider = orderLinesByProvider(lines);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (AliadoTransitEtaBanner.shouldShow(r)) ...[
-          AliadoTransitEtaBanner(request: r),
-          const SizedBox(height: 8),
+        for (final (index, group) in byProvider.values.indexed) ...[
+          if (index > 0) const SizedBox(height: 14),
+          ..._detailProviderTimeline(group, aliadoViewer: aliadoViewer),
         ],
-        CourierTimelineWidget(
-          request: r,
-          compact: true,
-          viewerRole: widget.homeRole,
-          showHeading: false,
-        ),
       ],
     );
+  }
+
+  List<Widget> _detailProviderTimeline(
+    List<TransactionRequestModel> group, {
+    required bool aliadoViewer,
+  }) {
+    final ref = providerGroupReferenceLine(group);
+    final summary = orderLogisticSummary(group);
+    final stage = summary.labelForRole(
+      aliadoViewer ? AppHomeRole.aliado : widget.homeRole,
+    );
+    return [
+      if (group.length > 1 || summary.hasStageDiscrepancy) ...[
+        Text(
+          stage,
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 12.5,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        if (summary.hasStageDiscrepancy &&
+            widget.homeRole != AppHomeRole.administrador) ...[
+          const SizedBox(height: 4),
+          Text(
+            'Seguimiento en curso · B2B Conecta está conciliando este envío.',
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.35,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+        if (summary.hasStageDiscrepancy &&
+            widget.homeRole == AppHomeRole.administrador) ...[
+          const SizedBox(height: 4),
+          Text(
+            'Seguimiento por revisar',
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.35,
+              fontWeight: FontWeight.w700,
+              color: AppColors.warningAmber,
+            ),
+          ),
+        ],
+        const SizedBox(height: 6),
+      ],
+      ..._detailEtaBanners(group, homeRole: widget.homeRole),
+      if (AliadoTransitEtaBanner.shouldShow(ref)) ...[
+        AliadoTransitEtaBanner(
+          request: ref,
+          importerName: _etaImporterLabel(ref),
+        ),
+        const SizedBox(height: 8),
+      ],
+      CourierTimelineWidget(
+        request: ref,
+        groupLines: group,
+        compact: true,
+        viewerRole: widget.homeRole,
+        showHeading: false,
+      ),
+    ];
+  }
+
+  /// Minorista: Almacén [Estado]. Admin/importador: nombre comercial.
+  String? _etaImporterLabel(TransactionRequestModel line) {
+    if (widget.homeRole == AppHomeRole.aliado) {
+      final n = line.displaySupplierName.trim();
+      return n.isEmpty ? null : n;
+    }
+    final n = line.ownerBusinessName?.trim();
+    return (n != null && n.isNotEmpty) ? n : null;
   }
 
   Widget _masInformacionSection(
@@ -747,7 +821,6 @@ class _TransactionRequestDetailScreenState
     List<TransactionRequestModel> lines,
   ) {
     final hasNota = r.notasAdmin != null && r.notasAdmin!.trim().isNotEmpty;
-    final isGroup = lines.length > 1;
     final colors = OrderListColors.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -791,72 +864,17 @@ class _TransactionRequestDetailScreenState
               PickupLocationDisplaySection(request: r),
               const SizedBox(height: 14),
             ],
-            TransactionRequestDestinoEntregaSection(
-              request: r,
-            ),
-            const SizedBox(height: 14),
-            if (isGroup && checkoutGroupMismoEstadoEnvio(lines)) ...[
-              ..._detailEtaBanners(lines),
-              CourierTimelineWidget(
-                request: lines.first,
-                viewerRole: widget.homeRole,
-              ),
-              if (lines.length > 1)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    _flowItemsCaption(lines),
-                    style: TextStyle(
-                      fontSize: 11,
-                      height: 1.35,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ),
-            ] else if (isGroup) ...[
-              Text(
-                'Seguimiento del envío',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              for (var i = 0; i < lines.length; i++) ...[
-                if (i > 0) const SizedBox(height: 12),
-                Text(
-                  _timelineLineLabelForDetail(lines[i]),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                if (AliadoTransitEtaBanner.shouldShow(lines[i])) ...[
-                  const SizedBox(height: 6),
-                  AliadoTransitEtaBanner(
-                    request: lines[i],
-                    importerName: lines[i].ownerBusinessName,
-                  ),
-                ],
-                const SizedBox(height: 6),
-                CourierTimelineWidget(
-                  request: lines[i],
-                  viewerRole: widget.homeRole,
-                  showHeading: false,
-                ),
-              ],
-            ] else ...[
-              if (AliadoTransitEtaBanner.shouldShow(r)) ...[
-                AliadoTransitEtaBanner(request: r),
-                const SizedBox(height: 12),
-              ],
-              CourierTimelineWidget(
+            if (widget.homeRole == AppHomeRole.aliado ||
+                widget.homeRole == AppHomeRole.administrador) ...[
+              TransactionRequestDestinoEntregaSection(
                 request: r,
-                viewerRole: widget.homeRole,
               ),
+              const SizedBox(height: 14),
             ],
+            _detailTimelineBlock(
+              lines,
+              aliadoViewer: widget.homeRole == AppHomeRole.aliado,
+            ),
             if (hasNota) ...[
               const SizedBox(height: 14),
               _noteCard(
@@ -869,36 +887,6 @@ class _TransactionRequestDetailScreenState
         ),
       ),
     );
-  }
-
-  String _flowItemsCaption(List<TransactionRequestModel> lines) {
-    final uid = SupabaseService.currentUserId;
-    switch (widget.homeRole) {
-      case AppHomeRole.importador:
-        return 'Ítems en este flujo: ${tituloCheckoutGrupoImportador(lines, uid)}';
-      case AppHomeRole.aliado:
-        return 'Ítems en este flujo: ${tituloCheckoutGrupoAliado(lines)}';
-      case AppHomeRole.administrador:
-        return 'Ítems en este flujo: ${tituloCheckoutGrupoAliado(lines)}';
-    }
-  }
-
-  String _timelineLineLabelForDetail(TransactionRequestModel line) {
-    final uid = SupabaseService.currentUserId;
-    switch (widget.homeRole) {
-      case AppHomeRole.importador:
-        return line.etiquetaGestionLineaImportador(uid);
-      case AppHomeRole.aliado:
-        return line.etiquetaGestionLineaAliado();
-      case AppHomeRole.administrador:
-        final imp = line.ownerBusinessName?.trim();
-        final p = line.productName?.trim();
-        if (p != null && p.isNotEmpty && imp != null && imp.isNotEmpty) {
-          if (p.contains(imp)) return p;
-          return '$p · $imp';
-        }
-        return p ?? imp ?? line.id.substring(0, 8);
-    }
   }
 
   Widget _summaryReferenceBlock(TransactionRequestModel r) {
@@ -1028,17 +1016,23 @@ class _TransactionRequestDetailScreenState
   }
 }
 
-List<Widget> _detailEtaBanners(List<TransactionRequestModel> lines) {
+List<Widget> _detailEtaBanners(
+  List<TransactionRequestModel> lines, {
+  required AppHomeRole homeRole,
+}) {
   final out = <Widget>[];
   for (final chunk in groupCheckoutLinesByImportador(lines)) {
     if (chunk.isEmpty) continue;
     final ref = chunk.first;
     if (!AliadoTransitEtaBanner.shouldShow(ref)) continue;
     if (out.isNotEmpty) out.add(const SizedBox(height: 8));
+    final label = homeRole == AppHomeRole.aliado
+        ? ref.displaySupplierName
+        : (ref.ownerBusinessName?.trim() ?? '');
     out.add(
       AliadoTransitEtaBanner(
         request: ref,
-        importerName: ref.ownerBusinessName,
+        importerName: label.isEmpty ? null : label,
       ),
     );
   }

@@ -79,7 +79,9 @@ void main() {
         expect(find.text('Revisa los productos y el siguiente paso del envío.'),
             findsNothing);
         expect(find.byType(TextField), findsOneWidget);
-        expect(find.text('Entrega de prueba'), findsOneWidget);
+        // En pedidos intermediados se retiran «Costo de envío» / «Coordinación de envío».
+        expect(find.text('Entrega de prueba'), findsNothing);
+        expect(find.text('Retiro y despacho'), findsOneWidget);
         await tester.ensureVisible(find.text('Confirmar pedido'));
         await tester.tap(find.text('Confirmar pedido'));
         expect(advanced, isTrue);
@@ -152,9 +154,9 @@ void main() {
               expanded: true,
               onToggle: close,
               statusLabel: 'Por confirmar',
-              nextStatus: TransactionRequestStatus.enPreparacion,
-              nextActionLabel: 'Marcar en preparación',
-              onAdvance: () => advanced = true,
+              nextStatus: null,
+              nextActionLabel: null,
+              onAdvance: null,
               onOpenPayment: () => Navigator.of(context).push<void>(
                 MaterialPageRoute(
                   builder: (_) => ImporterMobileOrderPaymentScreen(
@@ -194,22 +196,16 @@ void main() {
     expect(header, findsNothing);
     expect(find.byTooltip('Mensajes del pedido'), findsOneWidget);
     expect(find.text('Detalle de escritorio'), findsNothing);
-    final action = find.text('Marcar en preparación');
-    expect(action, findsOneWidget);
-    final button = tester.widget<FilledButton>(
-      find.ancestor(of: action, matching: find.byType(FilledButton)),
+    expect(find.text('Marcar en preparación'), findsNothing);
+    expect(
+      find.textContaining('solo lectura'),
+      findsWidgets,
     );
-    expect(button.style?.elevation?.resolve({}), greaterThan(0));
-    final actionPosition = tester.getCenter(action);
     final detailScroll = find.byKey(
       const ValueKey('importer-mobile-order-detail-#ORDER-0'),
     );
     final navTop = tester.getTopLeft(find.byType(AliadoBottomNav)).dy;
     expect(tester.getBottomLeft(detailScroll).dy, greaterThan(navTop));
-    expect(tester.getBottomLeft(action).dy, lessThan(navTop));
-    await tester.drag(detailScroll, const Offset(0, -220));
-    await tester.pumpAndSettle();
-    expect(tester.getCenter(action), actionPosition);
     await tester.ensureVisible(find.text('Pago y factura'));
     await tester.tap(find.text('Pago y factura'));
     await tester.pumpAndSettle();
@@ -217,8 +213,7 @@ void main() {
     expect(find.byType(ImporterMobileOrderPaymentScreen), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(action);
-    expect(advanced, isTrue);
+    expect(advanced, isFalse);
     await tester.tap(find.byTooltip('Volver a pedidos'));
     await tester.pumpAndSettle();
     expect(find.byType(AliadoHeaderSearch), findsOneWidget);

@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:motolink_pro_app/app/config/terms_config.dart';
+import 'package:motolink_pro_app/app/importer_shell_tabs.dart';
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/widgets/aliado_branded_header.dart';
@@ -288,11 +289,12 @@ void main() {
     await pumpMobileProfile(tester, key: key, role: 'importador');
     expectCenteredSignOut(tester);
     expect(find.text('Mínimo 50 REF · 3 métodos de pago'), findsOneWidget);
-    expect(find.text('1 transportista · 1 punto de retiro'), findsOneWidget);
+    expect(find.text('Envíos y retiros'), findsNothing);
+    expect(find.text('1 transportista · 1 punto de retiro'), findsNothing);
     expect(find.text('Activa'), findsOneWidget);
     expect(find.text('Documentos KYC'), findsNothing);
     expect(find.text('Ver reputación'), findsNothing);
-    expect(find.text('Comisiones'), findsOneWidget);
+    expect(find.text('Comisiones'), findsNothing);
 
     await tester.tap(find.text('Configuración comercial'));
     await tester.pumpAndSettle();
@@ -306,26 +308,28 @@ void main() {
     await tester.tap(find.byTooltip('Cerrar'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Envíos y retiros'));
-    await tester.pumpAndSettle();
-    expect(find.text('Transporte Delta'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(find.text('1 transportista · 1 punto de retiro'), findsOneWidget);
-
     key.currentState!.openSection(1);
     await tester.pumpAndSettle();
     expect(find.byTooltip('Cerrar'), findsOneWidget);
     await tester.tap(find.byTooltip('Cerrar'));
     await tester.pumpAndSettle();
 
+    var selectedTab = -1;
+    MainShellTabController.register((index) => selectedTab = index);
+    MainShellTabController.registerB2BNavigation(
+      home: ImporterShellTabs.inicio,
+      pedidos: ImporterShellTabs.pedidos,
+      reputation: ImporterShellTabs.reputacion,
+      profile: ImporterShellTabs.perfil,
+    );
     MainShellTabController
         .navigateToImporterCommissionSettlementsForNotification();
-    // The real shell schedules this frame when it selects Perfil.
     tester.binding.scheduleFrame();
     await tester.pumpAndSettle();
-    expect(find.text('Cortes de comisión B2B Conecta'), findsOneWidget);
+    expect(selectedTab, ImporterShellTabs.pedidos);
+    expect(find.text('Cortes de comisión B2B Conecta'), findsNothing);
     expect(tester.takeException(), isNull);
+    MainShellTabController.unregister();
   });
 
   testWidgets(
@@ -395,8 +399,7 @@ void main() {
       expect(find.text('Cambiar foto'), findsOneWidget);
       expect(find.text('Datos fiscales y dirección'), findsOneWidget);
       expect(find.text('Guardar cambios'), findsOneWidget);
-      expect(find.text('Comisiones'),
-          role == 'importador' ? findsOneWidget : findsNothing);
+      expect(find.text('Comisiones'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }

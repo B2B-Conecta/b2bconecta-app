@@ -20,7 +20,7 @@ void main() {
     expect(result, [mixed, pending, transit, closed]);
     expect(result.first, same(mixed));
     expect(OrderListEntry(mixed).status, 'Varios estados');
-    expect(OrderListEntry(pending).status, 'Esperando al proveedor');
+    expect(OrderListEntry(pending).status, 'Esperando a B2B');
     expect(OrderListEntry(pending, viewerRole: AppHomeRole.importador).status,
         'Por confirmar');
     expect(OrderListEntry(closed).awaitingConfirmation, isFalse);

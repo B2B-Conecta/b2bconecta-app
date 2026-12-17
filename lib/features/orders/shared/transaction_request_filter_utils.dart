@@ -6,7 +6,11 @@ import 'importer_order_date.dart';
 abstract final class TransactionRequestFilterUtils {
   TransactionRequestFilterUtils._();
 
-  static bool matchesSearch(TransactionRequestModel r, String raw) {
+  static bool matchesSearch(
+    TransactionRequestModel r,
+    String raw, {
+    bool includeAliadoIdentity = true,
+  }) {
     final q = raw.trim().toLowerCase();
     if (q.isEmpty) return true;
     bool has(String? x) => x != null && x.toLowerCase().contains(q);
@@ -15,12 +19,15 @@ abstract final class TransactionRequestFilterUtils {
     final shortId = id.replaceAll('-', '');
     final shortGroup = group.replaceAll('-', '');
     final qCompact = q.replaceAll(RegExp(r'[#\s-]'), '');
+    final allowAliado =
+        includeAliadoIdentity || r.esPedidoHistoricoPreMediacion;
     return has(r.productName) ||
         has(r.productSku) ||
-        has(r.aliadoBusinessName) ||
+        (allowAliado && has(r.aliadoBusinessName)) ||
         has(r.ownerBusinessName) ||
-        has(r.aliadoRif) ||
+        (allowAliado && has(r.aliadoRif)) ||
         has(r.ownerRif) ||
+        (!includeAliadoIdentity && 'b2b conecta'.contains(q)) ||
         id.contains(q) ||
         group.contains(q) ||
         (qCompact.isNotEmpty &&
@@ -55,8 +62,17 @@ abstract final class TransactionRequestFilterUtils {
     DateTime? dateFrom,
     DateTime? dateTo,
     bool useOrderPanelDate = false,
+    bool includeAliadoIdentity = true,
   }) {
-    var list = rows.where((r) => matchesSearch(r, searchQuery)).toList();
+    var list = rows
+        .where(
+          (r) => matchesSearch(
+            r,
+            searchQuery,
+            includeAliadoIdentity: includeAliadoIdentity,
+          ),
+        )
+        .toList();
     if (statusFilter != null && statusFilter.isNotEmpty) {
       list = list
           .where(

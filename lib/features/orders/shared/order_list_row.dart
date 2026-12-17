@@ -12,7 +12,7 @@ import 'transaction_request_status.dart';
 class OrderListColumnsHeader extends StatelessWidget {
   const OrderListColumnsHeader({
     super.key,
-    this.partyLabel = 'Proveedor',
+    this.partyLabel = 'Almacén',
   });
 
   final String partyLabel;
@@ -164,9 +164,24 @@ class _OrderListRowState extends State<OrderListRow> {
                 height: 1.3,
                 color: colors.ink)),
         const SizedBox(height: 6),
-        Text(
-            '${entry.reference} · ${entry.products.length > 1 ? '${entry.products.length} productos · ' : ''}${entry.quantity} ${entry.quantity == 1 ? 'unidad' : 'unidades'}',
-            style: TextStyle(fontSize: 12, color: colors.secondary)),
+        // Web (tabla): folio + fecha de creación debajo; meta de unidades aparte.
+        if (widget.table) ...[
+          Text(entry.reference,
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: colors.secondary)),
+          const SizedBox(height: 2),
+          Text(entry.createdDateLabel,
+              style: TextStyle(fontSize: 11, color: colors.secondary)),
+          const SizedBox(height: 2),
+          Text(
+              '${entry.products.length > 1 ? '${entry.products.length} productos · ' : ''}${entry.quantity} ${entry.quantity == 1 ? 'unidad' : 'unidades'}',
+              style: TextStyle(fontSize: 12, color: colors.secondary)),
+        ] else
+          Text(
+              '${entry.reference} · ${entry.products.length > 1 ? '${entry.products.length} productos · ' : ''}${entry.quantity} ${entry.quantity == 1 ? 'unidad' : 'unidades'}',
+              style: TextStyle(fontSize: 12, color: colors.secondary)),
         if (entry.awaitingConfirmation || entry.needsAttention) ...[
           const SizedBox(height: 6),
           Align(
@@ -181,11 +196,6 @@ class _OrderListRowState extends State<OrderListRow> {
                           : 'Requiere atención',
             ),
           ),
-        ],
-        if (widget.table) ...[
-          const SizedBox(height: 4),
-          Text(entry.date,
-              style: TextStyle(fontSize: 11, color: colors.secondary)),
         ],
       ])),
     ]);
@@ -292,7 +302,7 @@ class _OrderListRowState extends State<OrderListRow> {
                                                 OrderStatusTag(entry: entry)),
                                         const SizedBox(width: 12),
                                         Expanded(
-                                            child: Text(entry.date,
+                                            child: Text(entry.createdDateLabel,
                                                 textAlign: TextAlign.right,
                                                 style: TextStyle(
                                                     fontSize: 11,
@@ -479,8 +489,14 @@ class _RetailerCardContents extends StatelessWidget {
             Flexible(child: OrderStatusTag(entry: entry, compact: true)),
             const SizedBox(width: 8),
             Tooltip(
-              message: entry.date,
-              child: Text(entry.compactDate, style: meta),
+              message:
+                  isWebOrderListRuntime ? entry.createdDateLabel : entry.date,
+              child: Text(
+                isWebOrderListRuntime
+                    ? entry.createdDateLabel
+                    : entry.compactDate,
+                style: meta,
+              ),
             ),
           ],
         ),

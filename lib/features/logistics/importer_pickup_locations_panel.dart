@@ -3,6 +3,7 @@ import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'importer_pickup_location_model.dart';
+import 'logistics_service.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/data/supabase_access.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
@@ -77,11 +78,18 @@ class _ImporterPickupLocationsPanelState
                       ])));
       if (confirmed != true || !mounted) return;
       setState(() => _loading = true);
-      await SupabaseAccess.client.rpc('set_customer_pickup_offer', params: {
-        'p_location_id': location.id,
-        'p_enabled': enabled,
-        'p_instructions': instructions
-      });
+      final scoped = LogisticsService.managedImportadorId?.trim();
+      await SupabaseAccess.client.rpc(
+        scoped != null && scoped.isNotEmpty
+            ? 'admin_set_customer_pickup_offer'
+            : 'set_customer_pickup_offer',
+        params: {
+          if (scoped != null && scoped.isNotEmpty) 'p_importador_id': scoped,
+          'p_location_id': location.id,
+          'p_enabled': enabled,
+          'p_instructions': instructions,
+        },
+      );
       await _load();
     } catch (_) {
       if (mounted) {

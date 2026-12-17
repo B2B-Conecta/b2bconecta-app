@@ -7,6 +7,7 @@ import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/segmented_filter_bar.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
+import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/profile/profile_service.dart';
 import 'envio_politica.dart';
 import 'logistics_service.dart';
@@ -40,9 +41,16 @@ const _estadosVenezuela = <String>[
 
 /// Política de flete de vitrina (incluido / cobro adicional). Sin catálogo de agencias.
 class ImporterEnvioPoliticaPanel extends StatefulWidget {
-  const ImporterEnvioPoliticaPanel({super.key, this.mobilePadding});
+  const ImporterEnvioPoliticaPanel({
+    super.key,
+    this.mobilePadding,
+    this.seedProfile,
+  });
 
   final EdgeInsets? mobilePadding;
+
+  /// Perfil del proveedor cuando Administración gestiona la política.
+  final ProfileModel? seedProfile;
 
   @override
   State<ImporterEnvioPoliticaPanel> createState() =>
@@ -81,7 +89,18 @@ class _ImporterEnvioPoliticaPanelState
       _loadFailed = false;
     });
     try {
-      final profile = await ProfileService.fetchMyProfile();
+      ProfileModel? profile = widget.seedProfile;
+      final managedId = LogisticsService.managedImportadorId?.trim();
+      if (profile == null ||
+          (managedId != null &&
+              managedId.isNotEmpty &&
+              profile.id != managedId)) {
+        if (managedId != null && managedId.isNotEmpty) {
+          profile = await ProfileService.fetchProfileById(managedId);
+        } else {
+          profile = await ProfileService.fetchMyProfile();
+        }
+      }
       if (!mounted) return;
       final tipo = EnvioPolitica.normalize(profile?.envioTipo);
       final minimo = profile?.montoMinimoEnvioGratis;

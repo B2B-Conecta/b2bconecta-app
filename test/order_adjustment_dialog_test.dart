@@ -97,7 +97,8 @@ void main() {
       expect(find.text('Agregar de mi catálogo'), findsOneWidget);
       expect(find.byKey(const Key('adjust-footer')), findsOneWidget);
       expect(find.textContaining('Ref. linea-un'), findsOneWidget);
-      expect(find.textContaining('Moto Repuestos Centro'), findsOneWidget);
+      expect(find.textContaining('B2B Conecta'), findsOneWidget);
+      expect(find.textContaining('Moto Repuestos Centro'), findsNothing);
       await tester.tap(find.byTooltip('Cerrar'));
       await tester.pumpAndSettle();
     }

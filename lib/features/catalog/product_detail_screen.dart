@@ -169,28 +169,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   Future<void> _askAboutProduct() async {
     if (!_canAskAboutProduct) return;
-    final owner = part.ownerId!.trim();
     try {
-      final threadId = await StoreSupplierChatService.openOrCreate(
-        importadorId: owner,
-      );
-      if (!mounted) return;
-      await Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(
-          builder: (_) => StoreSupplierChatScreen(
-            threadId: threadId,
-            aboutProduct: StoreSupplierProductContext(
-              id: part.id,
-              name: part.nombre,
-              sku: part.sku,
-            ),
-          ),
+      await openB2bCatalogConsultation(
+        context,
+        warehouseLabel: part.displaySupplierName,
+        aboutProduct: StoreSupplierProductContext(
+          id: part.id,
+          name: part.nombre,
+          sku: part.sku,
         ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo abrir la pregunta: $e')),
+        SnackBar(content: Text('No se pudo abrir la consulta: $e')),
       );
     }
   }

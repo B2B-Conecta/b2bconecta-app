@@ -16,6 +16,9 @@ import 'package:motolink_pro_app/features/orders/shared/stock_insufficient_excep
 import 'package:motolink_pro_app/features/orders/shared/pedidos_suspendidos_morosidad_exception.dart';
 import 'package:motolink_pro_app/features/payments/pago_revision_estado.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_message_attachment.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_message_audience.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_reservation_proposal.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_supplier_payment_submission.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_message_model.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
@@ -34,39 +37,227 @@ class OrdersService {
         .eq('id', id)
         .maybeSingle());
     if (row == null) return null;
-    return TransactionRequestModel.fromJson(Map<String, dynamic>.from(row));
+    final map = Map<String, dynamic>.from(row as Map);
+    _sanitizeRowForCurrentViewer(map);
+    return TransactionRequestModel.fromJson(map);
   }
 
-  /// Filas del mismo carrito (`checkout_group_id`) que [requestId], orden cronológico. Sin grupo → una sola fila.
+  /// Campos internos de la operación B2B ↔ Aliado + destino final de entrega.
+  /// El Importador no los recibe en pedidos intermediados.
+  static const _trAliadoDocsAndDeliveryFields = '''
+    factura_b2b_storage_path,
+    factura_b2b_file_name,
+    factura_b2b_uploaded_at,
+    factura_b2b_liberada_at,
+    factura_b2b_liberada_por,
+    factura_b2b_liberada_nota,
+    pago_metodo,
+    pago_declaracion,
+    comprobante_pago_storage_path,
+    comprobante_pago_file_name,
+    comprobante_pago_submitted_at,
+    pago_estado_revision,
+    pago_comprobante_rechazo_nota,
+    pago_aprobado_at,
+    destino_entrega_usa_perfil,
+    customer_delivery_mode,
+    customer_pickup_location_id,
+    customer_delivery_snapshot,
+    destino_entrega_texto,
+    destino_entrega_maps_url,
+    minorista_pago_condicion,
+    minorista_pago_condicion_nota,
+    minorista_pago_condicion_at,
+    minorista_pago_condicion_por,
+    flete_comprobante_pago_storage_path,
+    flete_comprobante_pago_file_name,
+    flete_comprobante_submitted_at,
+    flete_pago_estado_revision,
+    flete_comprobante_rechazo_nota,
+    flete_pago_aprobado_at,''';
+
+  static bool _isHistoricalPreMediationRow(Map<String, dynamic> row) {
+    final status = row['status']?.toString().trim();
+    if (status != TransactionRequestStatus.entregado &&
+        status != TransactionRequestStatus.rechazado) {
+      return false;
+    }
+    final hasLib = row['factura_b2b_liberada_at'] != null &&
+        row['factura_b2b_liberada_at'].toString().trim().isNotEmpty;
+    final hasB2bFile =
+        (row['factura_b2b_storage_path']?.toString().trim() ?? '').isNotEmpty;
+    final hasProvCond =
+        (row['proveedor_pago_condicion']?.toString().trim() ?? '').isNotEmpty;
+    final hasProvComp =
+        (row['proveedor_pago_comprobante_storage_path']?.toString().trim() ??
+                '')
+            .isNotEmpty;
+    final hasReserva = row['reserva_confirmada_at'] != null &&
+        row['reserva_confirmada_at'].toString().trim().isNotEmpty;
+    final hasTransp = row['transporte_asignacion_at'] != null &&
+        row['transporte_asignacion_at'].toString().trim().isNotEmpty;
+    return hasLib &&
+        !hasB2bFile &&
+        !hasProvCond &&
+        !hasProvComp &&
+        !hasReserva &&
+        !hasTransp;
+  }
+
+  /// Privacidad por rol en lecturas compartidas (p. ej. por ID / grupo).
+  static void _sanitizeRowForCurrentViewer(Map<String, dynamic> row) {
+    _stripProveedorDocsIfViewerIsAliado(row);
+    _stripUnreleasedFacturaB2bIfViewerIsAliado(row);
+    _stripAliadoDocsAndIdentityIfViewerIsImportador(row);
+  }
+
+  /// Privacidad: el minorista no recibe metadatos de la compra al mayorista.
+  static void _stripProveedorDocsIfViewerIsAliado(Map<String, dynamic> row) {
+    final uid = SupabaseAccess.currentUserId;
+    final aliadoId = row['aliado_id']?.toString();
+    if (uid == null || aliadoId == null || aliadoId != uid) return;
+    for (final key in const [
+      'factura_url',
+      'reserva_propuesta_id',
+      'reserva_propuesta_estado',
+      'reserva_propuesta_vence_at',
+      'reserva_propuesta_respondida_at',
+      'reserva_propuesta_rechazo_nota',
+      'proveedor_factura_storage_path',
+      'proveedor_factura_file_name',
+      'proveedor_factura_submitted_at',
+      'proveedor_factura_uploaded_by',
+      'proveedor_factura_uploaded_by_role',
+      'proveedor_factura_revisada_at',
+      'proveedor_factura_revisada_por',
+      'proveedor_pago_condicion',
+      'proveedor_pago_condicion_nota',
+      'proveedor_pago_condicion_at',
+      'proveedor_pago_condicion_por',
+      'proveedor_pago_hito',
+      'proveedor_pago_hito_fecha',
+      'proveedor_pago_confirmado_at',
+      'proveedor_pago_confirmado_por',
+      'proveedor_pago_confirmado_nota',
+      'proveedor_pago_referencia',
+      'proveedor_pago_comprobante_storage_path',
+      'proveedor_pago_comprobante_file_name',
+      'proveedor_pago_submission_id',
+      'proveedor_pago_revision_estado',
+      'proveedor_pago_revision_at',
+      'proveedor_pago_revision_por',
+      'proveedor_pago_revision_nota',
+      'proveedor_pago_comprobante_prev_storage_path',
+      'proveedor_pago_comprobante_prev_file_name',
+    ]) {
+      row[key] = null;
+    }
+  }
+
+  /// Privacidad: el aliado no recibe ruta/metadatos de `factura_b2b` antes de su liberación.
+  static void _stripUnreleasedFacturaB2bIfViewerIsAliado(
+    Map<String, dynamic> row,
+  ) {
+    final uid = SupabaseAccess.currentUserId;
+    final aliadoId = row['aliado_id']?.toString();
+    if (uid == null || aliadoId == null || aliadoId != uid) return;
+    final liberada = row['factura_b2b_liberada_at']?.toString().trim() ?? '';
+    if (liberada.isNotEmpty) return;
+    row['factura_b2b_storage_path'] = null;
+    row['factura_b2b_file_name'] = null;
+    row['factura_b2b_uploaded_at'] = null;
+  }
+
+  /// Privacidad: en pedidos intermediados el importador no recibe documentos B2B↔Aliado,
+  /// identidad comercial del aliado ni su dirección final de entrega.
+  static void _stripAliadoDocsAndIdentityIfViewerIsImportador(
+    Map<String, dynamic> row,
+  ) {
+    final uid = SupabaseAccess.currentUserId;
+    final importadorId = row['importador_id']?.toString();
+    if (uid == null || importadorId == null || importadorId != uid) return;
+    row['aliado'] = null;
+    if (_isHistoricalPreMediationRow(row)) return;
+    for (final key in const [
+      'factura_b2b_storage_path',
+      'factura_b2b_file_name',
+      'factura_b2b_uploaded_at',
+      'factura_b2b_liberada_at',
+      'factura_b2b_liberada_por',
+      'factura_b2b_liberada_nota',
+      'pago_metodo',
+      'pago_declaracion',
+      'comprobante_pago_storage_path',
+      'comprobante_pago_file_name',
+      'comprobante_pago_submitted_at',
+      'pago_estado_revision',
+      'pago_comprobante_rechazo_nota',
+      'pago_aprobado_at',
+      'efectivo_respaldo_storage_path',
+      'efectivo_respaldo_file_name',
+      'efectivo_respaldo_submitted_at',
+      'minorista_pago_condicion',
+      'minorista_pago_condicion_nota',
+      'minorista_pago_condicion_at',
+      'minorista_pago_condicion_por',
+      'flete_comprobante_pago_storage_path',
+      'flete_comprobante_pago_file_name',
+      'flete_comprobante_submitted_at',
+      'flete_pago_estado_revision',
+      'flete_comprobante_rechazo_nota',
+      'flete_pago_aprobado_at',
+      'destino_entrega_usa_perfil',
+      'destino_entrega_texto',
+      'destino_entrega_maps_url',
+      'admin_ruta_maps_url',
+      'aliado_entrepreneur_badge',
+      'customer_delivery_mode',
+      'customer_pickup_location_id',
+      'customer_delivery_snapshot',
+    ]) {
+      row[key] = null;
+    }
+  }
+
+  /// Filas del mismo carrito (`checkout_group_id` / `original_checkout_group_id`) que [requestId], orden cronológico. Sin grupo → una sola fila.
   static Future<List<TransactionRequestModel>>
       fetchCheckoutGroupLinesForTransactionRequest(String requestId) async {
     final primary = await fetchTransactionRequestById(requestId);
     if (primary == null) return const [];
-    final cg = primary.checkoutGroupId?.trim();
+    final cg = (primary.checkoutGroupId?.trim().isNotEmpty == true
+            ? primary.checkoutGroupId
+            : primary.originalCheckoutGroupId)
+        ?.trim();
     if (cg == null || cg.isEmpty) return [primary];
     final response = await _readOrders((fields) => SupabaseAccess.client
         .from('transaction_requests')
         .select(fields)
-        .eq('checkout_group_id', cg)
+        .or('checkout_group_id.eq.$cg,original_checkout_group_id.eq.$cg')
         .order('created_at', ascending: true));
     final list = response as List<dynamic>;
-    return list
-        .map((row) => TransactionRequestModel.fromJson(
-              Map<String, dynamic>.from(row as Map),
-            ))
-        .toList();
+    final rows = list.map((row) {
+      final map = Map<String, dynamic>.from(row as Map);
+      _sanitizeRowForCurrentViewer(map);
+      return TransactionRequestModel.fromJson(map);
+    }).toList();
+    return rows.isEmpty ? [primary] : rows;
   }
 
   /// Realtime: nuevos mensajes en el hilo de un pedido (misma tabla que inserta el chat).
+  /// Si [audience] se indica, ignora inserciones de otros canales privados.
   static RealtimeChannel subscribeToTransactionRequestMessages({
     required String transactionRequestId,
     required void Function() onInsert,
+    String? audience,
   }) {
     final id = transactionRequestId.trim();
     if (id.isEmpty) {
       throw ArgumentError('transactionRequestId vacío');
     }
-    final channel = SupabaseAccess.client.channel('trm:req:$id');
+    final expectedAudience = audience?.trim();
+    final unique = DateTime.now().microsecondsSinceEpoch;
+    final channel = SupabaseAccess.client
+        .channel('trm:req:$id:${expectedAudience ?? 'all'}:$unique');
     channel.onPostgresChanges(
       event: PostgresChangeEvent.insert,
       schema: 'public',
@@ -76,13 +267,63 @@ class OrdersService {
         column: 'transaction_request_id',
         value: id,
       ),
-      callback: (_) => onInsert(),
+      callback: (payload) {
+        if (expectedAudience != null && expectedAudience.isNotEmpty) {
+          final incoming =
+              payload.newRecord['audience']?.toString().trim() ?? '';
+          if (incoming.isNotEmpty &&
+              incoming != expectedAudience &&
+              incoming != OrderMessageAudience.shared) {
+            return;
+          }
+        }
+        onInsert();
+      },
     );
     channel.subscribe();
     return channel;
   }
 
-  static String _trSelectMotoconecta({bool includeBuyerAccess = false}) => '''
+  /// Campos internos de compra (mayorista ↔ B2B). El aliado no los recibe.
+  static const _trProveedorDocFields = '''
+    reserva_propuesta_id,
+    reserva_propuesta_estado,
+    reserva_propuesta_vence_at,
+    reserva_propuesta_respondida_at,
+    reserva_propuesta_rechazo_nota,
+    proveedor_factura_storage_path,
+    proveedor_factura_file_name,
+    proveedor_factura_submitted_at,
+    proveedor_factura_uploaded_by,
+    proveedor_factura_uploaded_by_role,
+    proveedor_factura_revisada_at,
+    proveedor_factura_revisada_por,
+    proveedor_pago_condicion,
+    proveedor_pago_condicion_nota,
+    proveedor_pago_condicion_at,
+    proveedor_pago_condicion_por,
+    proveedor_pago_hito,
+    proveedor_pago_hito_fecha,
+    proveedor_pago_confirmado_at,
+    proveedor_pago_confirmado_por,
+    proveedor_pago_confirmado_nota,
+    proveedor_pago_referencia,
+    proveedor_pago_comprobante_storage_path,
+    proveedor_pago_comprobante_file_name,
+    proveedor_pago_submission_id,
+    proveedor_pago_revision_estado,
+    proveedor_pago_revision_at,
+    proveedor_pago_revision_por,
+    proveedor_pago_revision_nota,
+    proveedor_pago_comprobante_prev_storage_path,
+    proveedor_pago_comprobante_prev_file_name,''';
+
+  static String _trSelectMotoconecta({
+    bool includeBuyerAccess = false,
+    bool includeProveedorDocs = true,
+    bool includeAliadoDocsAndDelivery = true,
+  }) =>
+      '''
     id,
     aliado_id,
     importador_id,
@@ -109,25 +350,10 @@ class OrdersService {
     qty_adjustment_offered,
     qty_adjustment_note,
     qty_adjustment_solicitada_snapshot,
-    factura_url,
-    proveedor_factura_storage_path,
-    proveedor_factura_file_name,
-    proveedor_factura_submitted_at,
+    ${includeProveedorDocs ? 'factura_url,' : ''}
+    ${includeProveedorDocs ? _trProveedorDocFields : ''}
+    ${includeAliadoDocsAndDelivery ? _trAliadoDocsAndDeliveryFields : ''}
     tiempo_estimado_envio,
-    pago_metodo,
-    pago_declaracion,
-    comprobante_pago_storage_path,
-    comprobante_pago_file_name,
-    comprobante_pago_submitted_at,
-    pago_estado_revision,
-    pago_comprobante_rechazo_nota,
-    pago_aprobado_at,
-    destino_entrega_usa_perfil,
-    customer_delivery_mode,
-    customer_pickup_location_id,
-    customer_delivery_snapshot,
-    destino_entrega_texto,
-    destino_entrega_maps_url,
     checkout_group_id,
     original_checkout_group_id,
     discount_rules,
@@ -180,20 +406,27 @@ class OrdersService {
     pickup_maps_url,
     pickup_location_id,
     pickup_carrier_id,
+    reserva_confirmada_at,
+    reserva_vence_at,
+    reserva_confirmada_por,
+    reserva_nota,
+    cotizacion_vigencia_nota,
+    transporte_asignacion_nota,
+    transporte_asignacion_at,
+    transporte_asignacion_por,
+    entrega_fallida_at,
+    entrega_fallida_nota,
+    entrega_fallida_por,
+    incidencia_entrega_fallida_abierta,
+    incidencia_sin_cobro_abierta,
     flete_factura_storage_path,
     flete_factura_file_name,
     flete_factura_submitted_at,
     flete_pago_metodo,
-    flete_comprobante_pago_storage_path,
-    flete_comprobante_pago_file_name,
-    flete_comprobante_submitted_at,
-    flete_pago_estado_revision,
-    flete_comprobante_rechazo_nota,
-    flete_pago_aprobado_at,
     created_at,
     updated_at,
     aliado_entrepreneur_badge,
-    aliado:profiles!transaction_requests_aliado_id_fkey ( business_name, estado, ciudad, logo_storage_path, kyc_status, catalog_verified_at${includeBuyerAccess ? ', account_access_status, deactivated_at' : ''} ),
+    ${includeAliadoDocsAndDelivery ? 'aliado:profiles!transaction_requests_aliado_id_fkey ( business_name, estado, ciudad, logo_storage_path, kyc_status, catalog_verified_at${includeBuyerAccess ? ', account_access_status, deactivated_at' : ''} ),' : ''}
     importer_carrier:importer_carriers!transaction_requests_importer_carrier_id_fkey ( company_name, contact_phone, flete_pago_modo, accepted_pago_metodos, pago_metodo_instrucciones ),
     importador:profiles!transaction_requests_importador_id_fkey ( business_name, estado, ciudad, logo_storage_path, kyc_status, catalog_verified_at, catalog_publish_as_platform, source_supplier_segmentation, accepted_pago_metodos, pago_solo_divisas )
   ''';
@@ -228,38 +461,60 @@ class OrdersService {
 
   /// Completa RIF/teléfono/dirección vía RPC (no van en SELECT directo de profiles).
   static Future<List<Map<String, dynamic>>> _enrichOrderRowsWithContacts(
-    List<dynamic> raw,
-  ) async {
+    List<dynamic> raw, {
+    bool includeAliadoContact = true,
+    bool includeImportadorContact = true,
+  }) async {
     final rows = raw
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList(growable: false);
     final ids = <String>{};
     for (final row in rows) {
-      final a = row['aliado_id']?.toString().trim();
-      final i = row['importador_id']?.toString().trim();
-      if (a != null && a.isNotEmpty) ids.add(a);
-      if (i != null && i.isNotEmpty) ids.add(i);
+      if (includeAliadoContact) {
+        final a = row['aliado_id']?.toString().trim();
+        if (a != null && a.isNotEmpty) ids.add(a);
+      }
+      if (includeImportadorContact) {
+        final i = row['importador_id']?.toString().trim();
+        if (i != null && i.isNotEmpty) ids.add(i);
+      }
     }
     if (ids.isEmpty) return rows;
     final contacts = await ProfileService.fetchProfilesContact(ids);
     for (final row in rows) {
-      final a = row['aliado_id']?.toString().trim();
-      final i = row['importador_id']?.toString().trim();
-      if (a != null) _mergeProfileContactIntoEmbed(row, 'aliado', contacts[a]);
-      if (i != null) {
-        _mergeProfileContactIntoEmbed(row, 'importador', contacts[i]);
+      if (includeAliadoContact) {
+        final a = row['aliado_id']?.toString().trim();
+        if (a != null) _mergeProfileContactIntoEmbed(row, 'aliado', contacts[a]);
+      }
+      if (includeImportadorContact) {
+        final i = row['importador_id']?.toString().trim();
+        if (i != null) {
+          _mergeProfileContactIntoEmbed(row, 'importador', contacts[i]);
+        }
       }
     }
     return rows;
   }
 
-  static Future<T> _withOrderContacts<T>(T result) async {
+  static Future<T> _withOrderContacts<T>(
+    T result, {
+    bool includeAliadoContact = true,
+    bool includeImportadorContact = true,
+  }) async {
     if (result is List) {
-      final enriched = await _enrichOrderRowsWithContacts(result);
+      final enriched = await _enrichOrderRowsWithContacts(
+        result,
+        includeAliadoContact: includeAliadoContact,
+        includeImportadorContact: includeImportadorContact,
+      );
       return enriched as T;
     }
     if (result is Map) {
-      final enriched = await _enrichOrderRowsWithContacts([result]);
+      final enriched = await _enrichOrderRowsWithContacts(
+        [result],
+        includeAliadoContact: includeAliadoContact,
+        includeImportadorContact: includeImportadorContact,
+      );
       return enriched.first as T;
     }
     return result;
@@ -269,11 +524,23 @@ class OrdersService {
   static Future<T> _readOrders<T>(
     Future<T> Function(String fields) query, {
     bool includeBuyerAccess = false,
+    bool includeProveedorDocs = true,
+    bool includeAliadoDocsAndDelivery = true,
+    bool includeAliadoContact = true,
+    bool includeImportadorContact = true,
   }) async {
-    var fields = _trSelectMotoconecta(includeBuyerAccess: includeBuyerAccess);
+    var fields = _trSelectMotoconecta(
+      includeBuyerAccess: includeBuyerAccess,
+      includeProveedorDocs: includeProveedorDocs,
+      includeAliadoDocsAndDelivery: includeAliadoDocsAndDelivery,
+    );
     for (var attempt = 0; attempt < 5; attempt++) {
       try {
-        return await _withOrderContacts(await query(fields));
+        return await _withOrderContacts(
+          await query(fields),
+          includeAliadoContact: includeAliadoContact,
+          includeImportadorContact: includeImportadorContact,
+        );
       } on PostgrestException catch (error) {
         var code = error.code;
         var message = error.message;
@@ -307,12 +574,39 @@ class OrdersService {
               .replaceFirst('customer_delivery_mode,', '')
               .replaceFirst('customer_pickup_location_id,', '')
               .replaceFirst('customer_delivery_snapshot,', '');
+        } else if ([
+          'reserva_propuesta_id',
+          'reserva_propuesta_estado',
+          'reserva_propuesta_vence_at',
+          'reserva_propuesta_respondida_at',
+          'reserva_propuesta_rechazo_nota',
+          'proveedor_factura_uploaded_by',
+          'proveedor_factura_uploaded_by_role',
+          'proveedor_factura_revisada_at',
+          'proveedor_factura_revisada_por',
+          'proveedor_pago_submission_id',
+        ].any(message.contains)) {
+          fields = fields
+              .replaceFirst('reserva_propuesta_id,', '')
+              .replaceFirst('reserva_propuesta_estado,', '')
+              .replaceFirst('reserva_propuesta_vence_at,', '')
+              .replaceFirst('reserva_propuesta_respondida_at,', '')
+              .replaceFirst('reserva_propuesta_rechazo_nota,', '')
+              .replaceFirst('proveedor_factura_uploaded_by,', '')
+              .replaceFirst('proveedor_factura_uploaded_by_role,', '')
+              .replaceFirst('proveedor_factura_revisada_at,', '')
+              .replaceFirst('proveedor_factura_revisada_por,', '')
+              .replaceFirst('proveedor_pago_submission_id,', '');
         } else {
           rethrow;
         }
       }
     }
-    return _withOrderContacts(await query(fields));
+    return _withOrderContacts(
+      await query(fields),
+      includeAliadoContact: includeAliadoContact,
+      includeImportadorContact: includeImportadorContact,
+    );
   }
 
   /// Solicitudes del aliado autenticado (todas).
@@ -321,17 +615,22 @@ class OrdersService {
     final uid = SupabaseAccess.currentUserId;
     if (uid == null) return [];
 
-    final response = await _readOrders((fields) => SupabaseAccess.client
-        .from('transaction_requests')
-        .select(fields)
-        .eq('aliado_id', uid)
-        .order('created_at', ascending: false));
+    final response = await _readOrders(
+      (fields) => SupabaseAccess.client
+          .from('transaction_requests')
+          .select(fields)
+          .eq('aliado_id', uid)
+          .order('created_at', ascending: false),
+      includeProveedorDocs: false,
+      includeImportadorContact: false,
+    );
 
     final list = response as List<dynamic>;
-    return list
-        .map((row) => TransactionRequestModel.fromJson(
-            Map<String, dynamic>.from(row as Map)))
-        .toList();
+    return list.map((row) {
+      final map = Map<String, dynamic>.from(row as Map);
+      _stripUnreleasedFacturaB2bIfViewerIsAliado(map);
+      return TransactionRequestModel.fromJson(map);
+    }).toList();
   }
 
   /// Aliado: pedidos en curso y cerrados (pestaña Pedidos).
@@ -340,21 +639,26 @@ class OrdersService {
     final uid = SupabaseAccess.currentUserId;
     if (uid == null) return [];
 
-    final response = await _readOrders((fields) => SupabaseAccess.client
-        .from('transaction_requests')
-        .select(fields)
-        .eq('aliado_id', uid)
-        .inFilter(
-          'status',
-          TransactionRequestStatus.motoconectaAliadoPedidosActivosYCerrados,
-        )
-        .order('updated_at', ascending: false));
+    final response = await _readOrders(
+      (fields) => SupabaseAccess.client
+          .from('transaction_requests')
+          .select(fields)
+          .eq('aliado_id', uid)
+          .inFilter(
+            'status',
+            TransactionRequestStatus.motoconectaAliadoPedidosActivosYCerrados,
+          )
+          .order('updated_at', ascending: false),
+      includeProveedorDocs: false,
+      includeImportadorContact: false,
+    );
 
     final list = response as List<dynamic>;
-    return list
-        .map((row) => TransactionRequestModel.fromJson(
-            Map<String, dynamic>.from(row as Map)))
-        .toList();
+    return list.map((row) {
+      final map = Map<String, dynamic>.from(row as Map);
+      _stripUnreleasedFacturaB2bIfViewerIsAliado(map);
+      return TransactionRequestModel.fromJson(map);
+    }).toList();
   }
 
   /// No aplica en MotoConecta (no hay pestaña «Validados» broker).
@@ -369,20 +673,25 @@ class OrdersService {
     final uid = SupabaseAccess.currentUserId;
     if (uid == null) return [];
 
-    final response = await _readOrders((fields) => SupabaseAccess.client
-        .from('transaction_requests')
-        .select(fields)
-        .eq('importador_id', uid)
-        .inFilter(
-          'status',
-          TransactionRequestStatus.motoconectaAdminOperationalActive,
-        )
-        .order('updated_at', ascending: false));
+    final response = await _readOrders(
+      (fields) => SupabaseAccess.client
+          .from('transaction_requests')
+          .select(fields)
+          .eq('importador_id', uid)
+          .inFilter(
+            'status',
+            TransactionRequestStatus.motoconectaAdminOperationalActive,
+          )
+          .order('updated_at', ascending: false),
+      includeAliadoDocsAndDelivery: false,
+      includeAliadoContact: false,
+    );
     final list = response as List<dynamic>;
-    return list
-        .map((row) => TransactionRequestModel.fromJson(
-            Map<String, dynamic>.from(row as Map)))
-        .toList();
+    return list.map((row) {
+      final map = Map<String, dynamic>.from(row as Map);
+      _sanitizeRowForCurrentViewer(map);
+      return TransactionRequestModel.fromJson(map);
+    }).toList();
   }
 
   /// Importador: sin `sub_orders` en MotoConecta.
@@ -397,23 +706,28 @@ class OrdersService {
     final uid = SupabaseAccess.currentUserId;
     if (uid == null) return [];
 
-    final response = await _readOrders((fields) {
-      final query = SupabaseAccess.client
-          .from('transaction_requests')
-          .select(fields)
-          .eq('importador_id', uid)
-          .inFilter(
-            'status',
-            TransactionRequestStatus.motoconectaImporterOrdersUnifiedStatuses,
-          )
-          .order('updated_at', ascending: false);
-      return limit == null ? query : query.limit(limit);
-    });
+    final response = await _readOrders(
+      (fields) {
+        final query = SupabaseAccess.client
+            .from('transaction_requests')
+            .select(fields)
+            .eq('importador_id', uid)
+            .inFilter(
+              'status',
+              TransactionRequestStatus.motoconectaImporterOrdersUnifiedStatuses,
+            )
+            .order('updated_at', ascending: false);
+        return limit == null ? query : query.limit(limit);
+      },
+      includeAliadoDocsAndDelivery: false,
+      includeAliadoContact: false,
+    );
     final list = response as List<dynamic>;
-    return list
-        .map((row) => TransactionRequestModel.fromJson(
-            Map<String, dynamic>.from(row as Map)))
-        .toList();
+    return list.map((row) {
+      final map = Map<String, dynamic>.from(row as Map);
+      _sanitizeRowForCurrentViewer(map);
+      return TransactionRequestModel.fromJson(map);
+    }).toList();
   }
 
   /// No aplica en MotoConecta (sin estado «validado broker» por producto).
@@ -1136,16 +1450,29 @@ class OrdersService {
     );
   }
 
-  /// Importador: `pedido_listo` → `en_transito` con ETA obligatorio (días 0–365, horas 0–23).
+  /// Importador: avance bloqueado (flujo intermediado por B2B Conecta).
   static Future<void> importerMarcaPedidoEnTransito({
     required String requestId,
     required int transitEtaDays,
     required int transitEtaHours,
   }) async {
+    throw StateError(
+      'El avance del estado del pedido lo gestiona B2B Conecta.',
+    );
+  }
+
+  /// B2B Conecta: avanza fulfillment (preparación / listo / tránsito).
+  static Future<void> adminAvanzaPedidoEstado({
+    required String requestId,
+    required String nextStatus,
+    int transitEtaDays = 0,
+    int transitEtaHours = 0,
+  }) async {
     await SupabaseAccess.client.rpc(
-      'importer_marca_pedido_en_transito',
+      'admin_avanza_pedido_estado',
       params: <String, dynamic>{
         'p_request_id': requestId,
+        'p_next_status': nextStatus,
         'p_transit_eta_days': transitEtaDays,
         'p_transit_eta_hours': transitEtaHours,
       },
@@ -1159,13 +1486,11 @@ class OrdersService {
     int transitEtaDays = 0,
     int transitEtaHours = 0,
   }) async {
-    await SupabaseAccess.client.rpc(
-      'admin_marca_pedido_en_transito',
-      params: <String, dynamic>{
-        'p_request_id': requestId,
-        'p_transit_eta_days': transitEtaDays,
-        'p_transit_eta_hours': transitEtaHours,
-      },
+    await adminAvanzaPedidoEstado(
+      requestId: requestId,
+      nextStatus: TransactionRequestStatus.enTransito,
+      transitEtaDays: transitEtaDays,
+      transitEtaHours: transitEtaHours,
     );
   }
 
@@ -1218,7 +1543,7 @@ class OrdersService {
   }
 
   static const _trMessagesSelect =
-      'id, transaction_request_id, author_id, author_role, body, attachments, created_at';
+      'id, transaction_request_id, author_id, author_role, body, attachments, audience, created_at';
   static const _trMessagesSelectLegacy =
       'id, transaction_request_id, author_id, author_role, body, created_at';
 
@@ -1251,44 +1576,120 @@ class OrdersService {
     return result;
   }
 
+  /// Último mensaje por `(transaction_request_id, audience)` respetando RLS.
+  /// Clave del mapa: `'$requestId|$audience'`.
+  static Future<Map<String, TransactionRequestMessageModel>>
+      fetchOrderChatPreviewsByAudience(Iterable<String> requestIds) async {
+    final ids = requestIds
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet()
+        .toList();
+    if (ids.isEmpty) return const {};
+    final result = <String, TransactionRequestMessageModel>{};
+    try {
+      for (var start = 0; start < ids.length; start += 100) {
+        final batch = ids.skip(start).take(100).toList();
+        final rows = await retryOnJwtIssuedAtFuture(
+          () async => await SupabaseAccess.client.rpc(
+            'fetch_order_chat_previews_by_audience',
+            params: {'p_request_ids': batch},
+          ),
+        );
+        for (final raw in rows as List) {
+          final msg = TransactionRequestMessageModel.fromJson(
+            Map<String, dynamic>.from(raw as Map),
+          );
+          if (msg.transactionRequestId.isEmpty) continue;
+          result['${msg.transactionRequestId}|${msg.audience}'] = msg;
+        }
+      }
+      return result;
+    } on PostgrestException catch (e) {
+      // Fallback si el RPC aún no está desplegado en un entorno.
+      if (e.code != 'PGRST202' && !e.message.contains('fetch_order_chat_previews_by_audience')) {
+        rethrow;
+      }
+      final legacy = await fetchOrderChatPreviews(ids);
+      for (final entry in legacy.entries) {
+        result['${entry.key}|${entry.value.audience}'] = entry.value;
+      }
+      return result;
+    }
+  }
+
   static Future<List<TransactionRequestMessageModel>>
-      fetchTransactionRequestMessages(String transactionRequestId) async {
+      fetchTransactionRequestMessages(
+    String transactionRequestId, {
+    String? audience,
+  }) async {
     if (transactionRequestId.isEmpty) return [];
+    final channel = audience?.trim();
 
     return retryOnJwtIssuedAtFuture(() async {
-      final response = await _selectMessages(
-        (columns) => SupabaseAccess.client
+      final response = await _selectMessages((columns) {
+        var q = SupabaseAccess.client
             .from('transaction_request_messages')
             .select(columns)
-            .eq('transaction_request_id', transactionRequestId)
-            .order('created_at', ascending: true),
-      );
-      return _messagesFromRows(response);
+            .eq('transaction_request_id', transactionRequestId);
+        if (channel != null && channel.isNotEmpty) {
+          q = q.inFilter('audience', <String>[
+            channel,
+            OrderMessageAudience.shared,
+          ]);
+        }
+        return q.order('created_at', ascending: true);
+      });
+      final items = _messagesFromRows(response);
+      if (channel != null && channel.isNotEmpty) {
+        return items
+            .where((m) =>
+                m.audience == channel ||
+                m.audience == OrderMessageAudience.shared)
+            .toList();
+      }
+      return items;
     });
   }
 
   /// Mensajes de varias líneas del mismo carrito/importador, ordenados por fecha.
   static Future<List<TransactionRequestMessageModel>>
       fetchTransactionRequestMessagesForRequests(
-    List<String> transactionRequestIds,
-  ) async {
+    List<String> transactionRequestIds, {
+    String? audience,
+  }) async {
     final ids = transactionRequestIds
         .map((e) => e.trim())
         .where((e) => e.isNotEmpty)
         .toList();
     if (ids.isEmpty) return [];
     if (ids.length == 1) {
-      return fetchTransactionRequestMessages(ids.single);
+      return fetchTransactionRequestMessages(ids.single, audience: audience);
     }
+    final channel = audience?.trim();
     return retryOnJwtIssuedAtFuture(() async {
-      final response = await _selectMessages(
-        (columns) => SupabaseAccess.client
+      final response = await _selectMessages((columns) {
+        var q = SupabaseAccess.client
             .from('transaction_request_messages')
             .select(columns)
-            .inFilter('transaction_request_id', ids)
-            .order('created_at', ascending: true),
-      );
-      return _messagesFromRows(response);
+            .inFilter('transaction_request_id', ids);
+        if (channel != null && channel.isNotEmpty) {
+          q = q.inFilter('audience', <String>[
+            channel,
+            OrderMessageAudience.shared,
+          ]);
+        }
+        return q.order('created_at', ascending: true);
+      });
+      final items = _messagesFromRows(response);
+      if (channel != null && channel.isNotEmpty) {
+        return items
+            .where((m) =>
+                m.audience == channel ||
+                m.audience == OrderMessageAudience.shared)
+            .toList();
+      }
+      return items;
     });
   }
 
@@ -1298,7 +1699,9 @@ class OrdersService {
     try {
       return await query(_trMessagesSelect);
     } on PostgrestException catch (e) {
-      final missing = e.code == '42703' || e.message.contains('attachments');
+      final missing = e.code == '42703' ||
+          e.message.contains('attachments') ||
+          e.message.contains('audience');
       if (!missing) rethrow;
       return query(_trMessagesSelectLegacy);
     }
@@ -1320,6 +1723,7 @@ class OrdersService {
   static List<RealtimeChannel> subscribeToTransactionRequestMessagesMany({
     required List<String> transactionRequestIds,
     required void Function() onInsert,
+    String? audience,
   }) {
     final out = <RealtimeChannel>[];
     for (final raw in transactionRequestIds) {
@@ -1329,6 +1733,7 @@ class OrdersService {
         subscribeToTransactionRequestMessages(
           transactionRequestId: id,
           onInsert: onInsert,
+          audience: audience,
         ),
       );
     }
@@ -1340,6 +1745,7 @@ class OrdersService {
     required String body,
     List<OrderMessageAttachment> attachments = const [],
     String? messageId,
+    String audience = OrderMessageAudience.adminImportador,
   }) =>
       _insertTransactionRequestMessage(
         transactionRequestId: transactionRequestId,
@@ -1347,7 +1753,574 @@ class OrdersService {
         body: body,
         attachments: attachments,
         messageId: messageId,
+        audience: audience,
       );
+
+  /// Administración: propone fecha de vencimiento de reserva (convención America/Caracas 23:59:59)
+  /// y envía tarjeta interactiva al chat privado Admin ↔ Importador del grupo exacto.
+  static Future<Map<String, dynamic>> adminProponeReservaPedido({
+    required String requestId,
+    required DateTime venceFecha,
+  }) async {
+    final raw = await SupabaseAccess.client.rpc(
+      'admin_propone_reserva_pedido',
+      params: <String, dynamic>{
+        'p_request_id': requestId,
+        'p_vence_fecha': OrderReservationProposal.toIsoDate(venceFecha),
+      },
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return <String, dynamic>{};
+  }
+
+  /// Importador: acepta o rechaza la propuesta vigente de reserva de su grupo.
+  static Future<Map<String, dynamic>> importadorRespondeReservaPropuesta({
+    required String proposalId,
+    required String decision,
+    String? motivo,
+  }) async {
+    final raw = await SupabaseAccess.client.rpc(
+      'importador_responde_reserva_propuesta',
+      params: <String, dynamic>{
+        'p_proposal_id': proposalId,
+        'p_decision': decision,
+        'p_motivo': motivo,
+      },
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return <String, dynamic>{};
+  }
+
+  /// Propuestas de reserva persistidas por IDs de propuesta o líneas de pedido del grupo.
+  static Future<List<OrderReservationProposal>> fetchOrderReservationProposals({
+    List<String> proposalIds = const [],
+    List<String> anchorRequestIds = const [],
+    String? checkoutGroupId,
+    String? importadorId,
+  }) async {
+    try {
+      final byId = <String, OrderReservationProposal>{};
+      final cleanPropIds = proposalIds
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toSet()
+          .toList();
+      if (cleanPropIds.isNotEmpty) {
+        final rows = await SupabaseAccess.client
+            .from('order_reservation_proposals')
+            .select()
+            .inFilter('id', cleanPropIds)
+            .order('created_at', ascending: false);
+        for (final raw in rows as List) {
+          final p = OrderReservationProposal.fromJson(
+            Map<String, dynamic>.from(raw as Map),
+          );
+          if (p.id.isNotEmpty) byId[p.id] = p;
+        }
+      }
+      final cleanGroup = checkoutGroupId?.trim();
+      final cleanImp = importadorId?.trim();
+      if (cleanGroup != null &&
+          cleanGroup.isNotEmpty &&
+          cleanImp != null &&
+          cleanImp.isNotEmpty) {
+        final rows = await SupabaseAccess.client
+            .from('order_reservation_proposals')
+            .select()
+            .eq('checkout_group_id', cleanGroup)
+            .eq('importador_id', cleanImp)
+            .order('created_at', ascending: false);
+        for (final raw in rows as List) {
+          final p = OrderReservationProposal.fromJson(
+            Map<String, dynamic>.from(raw as Map),
+          );
+          if (p.id.isNotEmpty) byId[p.id] = p;
+        }
+      }
+      final cleanAnchors = anchorRequestIds
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toSet()
+          .toList();
+      if (cleanAnchors.isNotEmpty) {
+        final rows = await SupabaseAccess.client
+            .from('order_reservation_proposals')
+            .select()
+            .inFilter('anchor_request_id', cleanAnchors)
+            .order('created_at', ascending: false);
+        for (final raw in rows as List) {
+          final p = OrderReservationProposal.fromJson(
+            Map<String, dynamic>.from(raw as Map),
+          );
+          if (p.id.isNotEmpty) byId[p.id] = p;
+        }
+      }
+      final list = byId.values.toList()
+        ..sort((a, b) => (b.proposedAt ?? DateTime(1970))
+            .compareTo(a.proposedAt ?? DateTime(1970)));
+      return list;
+    } on PostgrestException catch (e) {
+      if (e.code == '42P01' || e.message.contains('order_reservation_proposals')) {
+        return const [];
+      }
+      rethrow;
+    }
+  }
+
+  /// Administración: confirma recepción/revisión de la factura del importador (no registra pago).
+  static Future<Map<String, dynamic>> adminConfirmaRecepcionFacturaProveedor({
+    required String requestId,
+  }) async {
+    final raw = await SupabaseAccess.client.rpc(
+      'admin_confirma_recepcion_factura_proveedor',
+      params: <String, dynamic>{'p_request_id': requestId},
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return <String, dynamic>{};
+  }
+
+  /// Administración: carga asistida de la factura del importador (conserva autoría real B2B).
+  static Future<Map<String, dynamic>> adminUploadFacturaProveedorAsistida({
+    required String requestId,
+    required List<int> bytes,
+    required String fileName,
+  }) async {
+    final uid = SupabaseAccess.currentUserId;
+    if (uid == null) throw StateError('No hay sesión activa.');
+
+    final ext = SupabaseAccess.profileDocExtension(fileName);
+    if (!SupabaseAccess.isAllowedProfileDocExtension(ext)) {
+      throw ArgumentError('Formato no permitido. Use PDF, JPG o PNG.');
+    }
+
+    var safeBase = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_').trim();
+    if (safeBase.isEmpty) safeBase = 'factura_importador.$ext';
+
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final path = 'admin_factura_proveedor/$requestId/${stamp}_$safeBase';
+    final contentType = SupabaseAccess.mimeForProfileDocExtension(ext);
+    await SupabaseAccess.client.storage
+        .from(SupabaseAccess.orderInvoicesBucket)
+        .uploadBinary(
+          path,
+          Uint8List.fromList(bytes),
+          fileOptions: FileOptions(
+            contentType: contentType,
+            upsert: true,
+          ),
+        );
+
+    final raw = await SupabaseAccess.client.rpc(
+      'admin_adjunta_factura_proveedor_asistida',
+      params: <String, dynamic>{
+        'p_request_id': requestId,
+        'p_storage_path': path,
+        'p_file_name': fileName.trim(),
+      },
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return <String, dynamic>{};
+  }
+
+  /// Envíos persistidos de comprobante B2B → proveedor (conserva evidencia previa).
+  static Future<List<OrderSupplierPaymentSubmission>>
+      fetchOrderSupplierPaymentSubmissions({
+    List<String> anchorRequestIds = const [],
+    String? checkoutGroupId,
+    String? importadorId,
+  }) async {
+    try {
+      final byId = <String, OrderSupplierPaymentSubmission>{};
+      final cleanGroup = checkoutGroupId?.trim();
+      final cleanImp = importadorId?.trim();
+      if (cleanGroup != null &&
+          cleanGroup.isNotEmpty &&
+          cleanImp != null &&
+          cleanImp.isNotEmpty) {
+        final rows = await SupabaseAccess.client
+            .from('order_supplier_payment_submissions')
+            .select()
+            .eq('checkout_group_id', cleanGroup)
+            .eq('importador_id', cleanImp)
+            .order('submitted_at', ascending: false);
+        for (final raw in rows as List) {
+          final s = OrderSupplierPaymentSubmission.fromJson(
+            Map<String, dynamic>.from(raw as Map),
+          );
+          if (s.id.isNotEmpty) byId[s.id] = s;
+        }
+      }
+      final cleanAnchors = anchorRequestIds
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toSet()
+          .toList();
+      if (cleanAnchors.isNotEmpty) {
+        final rows = await SupabaseAccess.client
+            .from('order_supplier_payment_submissions')
+            .select()
+            .inFilter('anchor_request_id', cleanAnchors)
+            .order('submitted_at', ascending: false);
+        for (final raw in rows as List) {
+          final s = OrderSupplierPaymentSubmission.fromJson(
+            Map<String, dynamic>.from(raw as Map),
+          );
+          if (s.id.isNotEmpty) byId[s.id] = s;
+        }
+      }
+      final list = byId.values.toList()
+        ..sort((a, b) => (b.submittedAt ?? DateTime(1970))
+            .compareTo(a.submittedAt ?? DateTime(1970)));
+      return list;
+    } on PostgrestException catch (e) {
+      if (e.code == '42P01' ||
+          e.message.contains('order_supplier_payment_submissions')) {
+        return const [];
+      }
+      rethrow;
+    }
+  }
+
+  /// Importador: confirma recepción del pago o rechaza el comprobante vigente.
+  static Future<Map<String, dynamic>> importadorRespondePagoB2b({
+    required String requestId,
+    required String decision,
+    String? motivo,
+    String? submissionId,
+  }) async {
+    final raw = await SupabaseAccess.client.rpc(
+      'importador_responde_pago_b2b',
+      params: <String, dynamic>{
+        'p_request_id': requestId,
+        'p_decision': decision,
+        'p_motivo': motivo,
+        'p_submission_id': submissionId,
+      },
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return <String, dynamic>{};
+  }
+
+  /// Administración: confirma reserva del mayorista y fija vencimiento (por proveedor del carrito).
+  static Future<Map<String, dynamic>> adminSetPedidoReserva({
+    required String requestId,
+    required DateTime venceAt,
+    String? nota,
+    String? cotizacionVigenciaNota,
+  }) async {
+    final raw = await SupabaseAccess.client.rpc(
+      'admin_set_pedido_reserva',
+      params: <String, dynamic>{
+        'p_request_id': requestId,
+        'p_vence_at': venceAt.toUtc().toIso8601String(),
+        'p_nota': nota,
+        'p_cotizacion_vigencia_nota': cotizacionVigenciaNota,
+      },
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return <String, dynamic>{};
+  }
+
+  static Future<Map<String, dynamic>> adminClearPedidoReserva({
+    required String requestId,
+  }) async {
+    final raw = await SupabaseAccess.client.rpc(
+      'admin_clear_pedido_reserva',
+      params: <String, dynamic>{'p_request_id': requestId},
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return <String, dynamic>{};
+  }
+
+  /// Administración: condición de pago al proveedor (por proveedor del carrito).
+  static Future<Map<String, dynamic>> adminSetProveedorPagoCondicion({
+    required String requestId,
+    required String condicion,
+    String? nota,
+    String? hito,
+    DateTime? hitoFecha,
+  }) async {
+    final raw = await SupabaseAccess.client.rpc(
+      'admin_set_proveedor_pago_condicion',
+      params: <String, dynamic>{
+        'p_request_id': requestId,
+        'p_condicion': condicion,
+        'p_nota': nota,
+        'p_hito': hito,
+        'p_hito_fecha': hitoFecha?.toUtc().toIso8601String(),
+      },
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return <String, dynamic>{};
+  }
+
+  static Future<Map<String, dynamic>> adminConfirmaPagoProveedor({
+    required String requestId,
+    String? nota,
+    String? referencia,
+    String? comprobanteStoragePath,
+    String? comprobanteFileName,
+  }) async {
+    final raw = await SupabaseAccess.client.rpc(
+      'admin_confirma_pago_proveedor',
+      params: <String, dynamic>{
+        'p_request_id': requestId,
+        'p_nota': nota,
+        'p_referencia': referencia,
+        'p_comprobante_path': comprobanteStoragePath,
+        'p_comprobante_file_name': comprobanteFileName,
+      },
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return <String, dynamic>{};
+  }
+
+  /// Mayorista confirma recepción del pago B2B → proveedor.
+  static Future<Map<String, dynamic>> importadorConfirmaPagoB2b({
+    required String requestId,
+  }) async {
+    final raw = await SupabaseAccess.client.rpc(
+      'importador_confirma_pago_b2b',
+      params: <String, dynamic>{'p_request_id': requestId},
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return <String, dynamic>{};
+  }
+
+  /// Mayorista reporta diferencia en el comprobante B2B → proveedor.
+  static Future<Map<String, dynamic>> importadorReportaDiferenciaPagoB2b({
+    required String requestId,
+    required String motivo,
+  }) async {
+    final raw = await SupabaseAccess.client.rpc(
+      'importador_reporta_diferencia_pago_b2b',
+      params: <String, dynamic>{
+        'p_request_id': requestId,
+        'p_motivo': motivo,
+      },
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return <String, dynamic>{};
+  }
+
+  /// Sube comprobante Admin de pago al proveedor (no visible al minorista).
+  static Future<({String path, String fileName})>
+      adminUploadProveedorPagoComprobante({
+    required String requestId,
+    required List<int> bytes,
+    required String fileName,
+  }) async {
+    final uid = SupabaseAccess.currentUserId;
+    if (uid == null) throw StateError('No hay sesión activa.');
+
+    final ext = SupabaseAccess.profileDocExtension(fileName);
+    if (!SupabaseAccess.isAllowedProfileDocExtension(ext)) {
+      throw ArgumentError('Formato no permitido. Use PDF, JPG o PNG.');
+    }
+
+    var safeBase = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_').trim();
+    if (safeBase.isEmpty) safeBase = 'comprobante_pago.$ext';
+
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final path = 'admin_proveedor_pago/$requestId/${stamp}_$safeBase';
+    final contentType = SupabaseAccess.mimeForProfileDocExtension(ext);
+    await SupabaseAccess.client.storage
+        .from(SupabaseAccess.orderInvoicesBucket)
+        .uploadBinary(
+          path,
+          Uint8List.fromList(bytes),
+          fileOptions: FileOptions(
+            contentType: contentType,
+            upsert: true,
+          ),
+        );
+    return (path: path, fileName: fileName.trim());
+  }
+
+  static Future<Map<String, dynamic>> adminClearPagoProveedorConfirmacion({
+    required String requestId,
+  }) async {
+    final raw = await SupabaseAccess.client.rpc(
+      'admin_clear_pago_proveedor_confirmacion',
+      params: <String, dynamic>{'p_request_id': requestId},
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return <String, dynamic>{};
+  }
+
+  /// Administración: cobro a la tienda (anticipado / contra entrega).
+  static Future<Map<String, dynamic>> adminSetMinoristaPagoCondicion({
+    required String requestId,
+    required String condicion,
+    String? nota,
+  }) async {
+    final raw = await SupabaseAccess.client.rpc(
+      'admin_set_minorista_pago_condicion',
+      params: <String, dynamic>{
+        'p_request_id': requestId,
+        'p_condicion': condicion,
+        'p_nota': nota,
+      },
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return <String, dynamic>{};
+  }
+
+  /// Administración: envía/libera la factura B2B a la tienda.
+  /// Sube el archivo de factura B2B (carpeta factura_b2b/{requestId}/).
+  static Future<({String path, String fileName})> adminUploadFacturaB2bArchivo({
+    required String requestId,
+    required List<int> bytes,
+    required String fileName,
+  }) async {
+    final uid = SupabaseAccess.currentUserId;
+    if (uid == null) throw StateError('No hay sesión activa.');
+
+    final ext = SupabaseAccess.profileDocExtension(fileName);
+    if (!SupabaseAccess.isAllowedProfileDocExtension(ext)) {
+      throw ArgumentError('Formato no permitido. Use PDF, JPG o PNG.');
+    }
+
+    var safeBase = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_').trim();
+    if (safeBase.isEmpty) safeBase = 'factura_b2b.$ext';
+
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final path = 'factura_b2b/$requestId/${stamp}_$safeBase';
+    final contentType = SupabaseAccess.mimeForProfileDocExtension(ext);
+    await SupabaseAccess.client.storage
+        .from(SupabaseAccess.orderInvoicesBucket)
+        .uploadBinary(
+          path,
+          Uint8List.fromList(bytes),
+          fileOptions: FileOptions(
+            contentType: contentType,
+            upsert: true,
+          ),
+        );
+
+    final raw = await SupabaseAccess.client.rpc(
+      'admin_adjuntar_factura_b2b',
+      params: <String, dynamic>{
+        'p_request_id': requestId,
+        'p_storage_path': path,
+        'p_file_name': fileName.trim(),
+      },
+    );
+    if (raw is! Map) {
+      throw StateError('No se pudo registrar la factura B2B.');
+    }
+    return (path: path, fileName: fileName.trim());
+  }
+
+  static Future<Map<String, dynamic>> adminLiberaFacturaB2b({
+    required String requestId,
+    String? nota,
+  }) async {
+    final raw = await SupabaseAccess.client.rpc(
+      'admin_libera_factura_b2b',
+      params: <String, dynamic>{
+        'p_request_id': requestId,
+        'p_nota': nota,
+      },
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return <String, dynamic>{};
+  }
+
+  static Future<Map<String, dynamic>> adminConfirmaCobroMinorista({
+    required String requestId,
+    String? nota,
+  }) async {
+    final raw = await SupabaseAccess.client.rpc(
+      'admin_confirma_cobro_minorista',
+      params: <String, dynamic>{
+        'p_request_id': requestId,
+        'p_nota': nota,
+      },
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return <String, dynamic>{};
+  }
+
+  static Future<Map<String, dynamic>> adminRegistraEntregaFallida({
+    required String requestId,
+    String? nota,
+  }) async {
+    final raw = await SupabaseAccess.client.rpc(
+      'admin_registra_entrega_fallida',
+      params: <String, dynamic>{
+        'p_request_id': requestId,
+        'p_nota': nota,
+      },
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return <String, dynamic>{};
+  }
+
+  static Future<List<Map<String, dynamic>>> adminListOrderIncidents({
+    String? requestId,
+    bool onlyOpen = true,
+  }) async {
+    final raw = await SupabaseAccess.client.rpc(
+      'admin_list_order_incidents',
+      params: <String, dynamic>{
+        'p_request_id': requestId,
+        'p_only_open': onlyOpen,
+      },
+    );
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  static Future<Map<String, dynamic>> adminResuelveOrderIncident({
+    required String incidentId,
+    String? nota,
+  }) async {
+    final raw = await SupabaseAccess.client.rpc(
+      'admin_resuelve_order_incident',
+      params: <String, dynamic>{
+        'p_incident_id': incidentId,
+        'p_nota': nota,
+      },
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return <String, dynamic>{};
+  }
+
+  static Future<void> adminSelectCarrierForPedido({
+    required String requestId,
+    required String carrierId,
+    String? driverId,
+    String? fletePagoModo,
+    String? nota,
+  }) async {
+    await SupabaseAccess.client.rpc(
+      'admin_select_carrier_for_pedido',
+      params: <String, dynamic>{
+        'p_request_id': requestId,
+        'p_carrier_id': carrierId,
+        'p_driver_id': driverId,
+        'p_flete_pago_modo': fletePagoModo,
+        'p_nota': nota,
+      },
+    );
+  }
+
+  static Future<void> adminSkipCarrierForPedido({
+    required String requestId,
+    String? nota,
+  }) async {
+    await SupabaseAccess.client.rpc(
+      'admin_skip_carrier_for_pedido',
+      params: <String, dynamic>{
+        'p_request_id': requestId,
+        'p_nota': nota,
+      },
+    );
+  }
 
   static Future<Map<String, dynamic>?> fetchOrderPostventaCaso({
     required String transactionRequestId,
@@ -1454,7 +2427,7 @@ class OrdersService {
         .map(
           (row) => AliadoCreditBalance(
             aliadoId: row['aliado_id']?.toString() ?? '',
-            aliadoName: row['aliado_name']?.toString() ?? 'Tienda',
+            aliadoName: 'B2B Conecta',
             remaining: double.tryParse(row['remaining']?.toString() ?? '') ?? 0,
           ),
         )
@@ -1545,6 +2518,7 @@ class OrdersService {
     required String body,
     List<OrderMessageAttachment> attachments = const [],
     String? messageId,
+    String audience = OrderMessageAudience.adminAliado,
   }) =>
       _insertTransactionRequestMessage(
         transactionRequestId: transactionRequestId,
@@ -1552,6 +2526,7 @@ class OrdersService {
         body: body,
         attachments: attachments,
         messageId: messageId,
+        audience: audience,
       );
 
   static Future<void> insertTransactionRequestMessageAsAdmin({
@@ -1559,6 +2534,7 @@ class OrdersService {
     required String body,
     List<OrderMessageAttachment> attachments = const [],
     String? messageId,
+    String audience = OrderMessageAudience.adminAliado,
   }) =>
       _insertTransactionRequestMessage(
         transactionRequestId: transactionRequestId,
@@ -1566,6 +2542,7 @@ class OrdersService {
         body: body,
         attachments: attachments,
         messageId: messageId,
+        audience: audience,
       );
 
   static Future<String> createSignedUrlForOrderMessageAttachment(
@@ -1587,6 +2564,7 @@ class OrdersService {
     required String fileName,
     required String mime,
     required String kind,
+    String? audience,
   }) async {
     final orderId = transactionRequestId.trim();
     if (orderId.isEmpty) {
@@ -1632,6 +2610,8 @@ class OrdersService {
         body: body,
         attachments: [attachment],
         messageId: messageId,
+        audience: audience ??
+            OrderMessageAudience.defaultForAuthorRole(authorRole),
       );
     } catch (e) {
       try {
@@ -1649,6 +2629,7 @@ class OrdersService {
     required String body,
     List<OrderMessageAttachment> attachments = const [],
     String? messageId,
+    String? audience,
   }) async {
     final uid = SupabaseAccess.currentUserId;
     if (uid == null) throw StateError('No hay sesión activa.');
@@ -1664,11 +2645,18 @@ class OrdersService {
       throw OrderMessageLimitException('Un mensaje admite un solo video.');
     }
 
+    // Intermediación: nuevos mensajes solo en canales privados (shared = legado).
+    final channel = OrderMessageAudience.normalizeForCompose(
+      audience,
+      authorRole,
+    );
+
     final row = <String, dynamic>{
       'transaction_request_id': transactionRequestId,
       'author_id': uid,
       'author_role': authorRole,
       'body': text,
+      'audience': channel,
     };
     if (attachments.isNotEmpty) {
       row['attachments'] = attachments.map((a) => a.toJson()).toList();
@@ -1857,30 +2845,9 @@ class OrdersService {
     required String newStatus,
     List<String>? batchIds,
   }) async {
-    final ids = (batchIds != null && batchIds.length > 1)
-        ? batchIds
-            .map((e) => e.trim())
-            .where((e) => e.isNotEmpty)
-            .toSet()
-            .toList()
-        : <String>[id];
-
-    final rows = await SupabaseAccess.client
-        .from('transaction_requests')
-        .update({
-          'status': newStatus,
-          'updated_at': DateTime.now().toUtc().toIso8601String(),
-        })
-        .inFilter('id', ids)
-        .select('id');
-    final list = rows as List<dynamic>?;
-    if (list == null || list.isEmpty) {
-      throw StateError(
-        'No se actualizó ninguna fila. Revisa que la migración de trazabilidad esté '
-        'aplicada en Supabase, que el pedido sea de tu inventario y que la transición '
-        'sea válida (aprobado → en preparación → …).',
-      );
-    }
+    throw StateError(
+      'El avance del estado del pedido lo gestiona B2B Conecta.',
+    );
   }
 
   /// Obtiene repuestos desde [products] con paginacion.

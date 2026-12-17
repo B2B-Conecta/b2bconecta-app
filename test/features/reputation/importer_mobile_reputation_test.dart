@@ -149,10 +149,16 @@ void main() {
       await tester.tap(allReviews);
       await tester.pumpAndSettle();
       expect(find.text('Valoraciones recibidas'), findsOneWidget);
-      final newest = find.text('Aliado de Caracas');
-      final older = find.text('Aliado de Valencia');
+      expect(find.text('Valoración anónima'), findsWidgets);
+      // Escala grande: ListView lazy; viewport alto temporal para ambas filas.
+      tester.view.physicalSize = Size(width, 1600);
+      await tester.pumpAndSettle();
+      final newest = find.text('Llegó bien protegido.');
+      final older = find.text('Buen empaque.');
       expect(
           tester.getTopLeft(newest).dy, lessThan(tester.getTopLeft(older).dy));
+      tester.view.physicalSize = Size(width, 844);
+      await tester.pumpAndSettle();
 
       final fourStars = find.widgetWithText(ChoiceChip, '4 estrellas');
       await tester.ensureVisible(fourStars);
@@ -160,12 +166,14 @@ void main() {
       await tester.tap(fourStars);
       await tester.pumpAndSettle();
       expect(newest, findsNothing);
+      expect(older, findsOneWidget);
       await tester.tap(older);
       await tester.pumpAndSettle();
 
       expect(find.text('Detalle de la valoración'), findsOneWidget);
-      expect(find.text('Comentario de la tienda'), findsOneWidget);
+      expect(find.text('Comentario'), findsOneWidget);
       expect(find.text('Buen empaque.'), findsOneWidget);
+      expect(find.text('Valoración anónima'), findsWidgets);
       await _reveal(tester, find.text('Socio B2B'));
       final back = find.text('Volver a valoraciones');
       await _reveal(tester, back);
@@ -200,5 +208,5 @@ Map<String, Object> _rating(
       'comment': comment,
       'answers': {for (final id in _criteria.keys) id: score},
       'submitted_at': date,
-      'aliado_label': 'Aliado de $city',
+      'aliado_label': 'Valoración anónima',
     };

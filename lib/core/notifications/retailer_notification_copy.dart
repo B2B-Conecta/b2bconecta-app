@@ -11,7 +11,8 @@ abstract final class RetailerNotificationCopy {
     var out = text;
     const pairs = <(String, String)>[
       ('Factura del proveedor', 'Factura del almacén'),
-      ('Pago confirmado por el importador', 'Pago confirmado por el almacén'),
+      ('Pago confirmado por el importador', 'Pago confirmado por B2B Conecta'),
+      ('Pago confirmado por el almacén', 'Pago confirmado por B2B Conecta'),
       ('entrega a elección del importador', 'entrega a elección del almacén'),
       ('factura del importador', 'factura del almacén'),
       ('El importador', 'El almacén'),

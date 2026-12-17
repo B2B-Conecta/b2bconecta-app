@@ -17,6 +17,7 @@ import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'order_rating_form.dart';
 import 'rating_dimension_summary.dart';
 import 'rating_dimension_stat_model.dart';
+import 'rating_privacy_copy.dart';
 import 'rating_questionnaire_model.dart';
 import 'reputation_weekly_snapshot_model.dart';
 
@@ -107,7 +108,7 @@ class _ReputationOverviewState extends State<ReputationOverview> {
         reviews: [
           for (final rating in ratings)
             (
-              author: rating.aliadoLabel,
+              author: RatingPrivacyCopy.anonymousAuthorLabel,
               comment: rating.comment,
               stars: rating.overallStars,
               date: rating.submittedAt,
@@ -127,7 +128,7 @@ class _ReputationOverviewState extends State<ReputationOverview> {
       reviews: [
         for (final rating in ratings)
           (
-            author: rating.importerLabel,
+            author: RatingPrivacyCopy.anonymousAuthorLabel,
             comment: rating.comment,
             stars: rating.overallStars,
             date: rating.submittedAt,

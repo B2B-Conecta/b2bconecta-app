@@ -5,10 +5,13 @@ import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'order_card_direct_summary.dart';
+import 'order_financial_summary.dart';
+import 'order_flow_copy/order_vocab.dart';
 import 'importer_order_date.dart';
+import 'order_list_entry.dart';
+import 'order_logistic_summary.dart';
 import 'transaction_request_model.dart';
 import 'transaction_request_status.dart';
-import 'order_status_label.dart';
 import 'order_detail_overview.dart';
 
 /// Presentation only: all business actions remain owned by the order panels.
@@ -48,32 +51,13 @@ class OrderSummaryHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (lines.isEmpty) return const SizedBox.shrink();
-    final r = lines.first;
     final scheme = Theme.of(context).colorScheme;
-    final closed = lines.every((l) =>
-        l.status == TransactionRequestStatus.entregado ||
-        l.status == TransactionRequestStatus.rechazado);
-    final sameState = lines.every((l) => l.status == r.status);
-    final warning =
-        lines.any((l) => l.esPedidoMoroso || l.qtyAdjustmentPendienteAliado);
-    final label = !sameState
-        ? (closed ? 'Cerrado' : 'En curso')
-        : r.status == TransactionRequestStatus.entregado &&
-                lines.every((l) => l.pedidoEntregadoYPagado)
-            ? 'Completado'
-            : orderStatusLabel(r.status);
-    final Color statusColor = warning
-        ? scheme.error
-        : !sameState
-            ? scheme.primary
-            : switch (r.status) {
-                TransactionRequestStatus.entregado =>
-                  Theme.of(context).brightness == Brightness.dark
-                      ? Colors.green.shade300
-                      : AppColors.successGreen,
-                TransactionRequestStatus.rechazado => AppColors.textSecondary,
-                _ => scheme.primary,
-              };
+    final entry = OrderListEntry(lines, viewerRole: viewerRole);
+    final logistic = orderLogisticSummary(lines);
+    final closed = logistic.isFullyDelivered || logistic.isFullyCancelled;
+    final warning = entry.needsAttention;
+    final label = entry.status;
+    final Color statusColor = entry.statusColor(context);
     final date = ImporterOrderDate.fechaGrupoParaFiltro(lines);
     final quantities = lines.fold<int>(0, (sum, l) => sum + l.cantidad);
     final parties =
@@ -108,15 +92,17 @@ class OrderSummaryHeader extends StatelessWidget {
           : const MaterialLucideIcon(Icons.more_horiz),
     );
     if (detailSummary) {
+      final deliveredButUnpaid = viewerRole == AppHomeRole.importador
+          ? (logistic.isFullyDelivered &&
+              !orderGroupFullyDeliveredAndSupplierPaid(lines))
+          : (logistic.isFullyDelivered &&
+              !orderGroupFullyDeliveredAndPaid(lines));
       return OrderDetailOverview(
           lines: lines,
           compactRetailer: compactDetail,
           actionsInHeader: actionsInHeader,
           viewerRole: viewerRole,
-          nextStep: showRoutineGuidance ||
-                  warning ||
-                  (r.status == TransactionRequestStatus.entregado &&
-                      !lines.every((l) => l.pedidoEntregadoYPagado))
+          nextStep: showRoutineGuidance || warning || deliveredButUnpaid
               ? step
               : '',
           chatAction: chatAction,
@@ -290,7 +276,7 @@ class OrderSummaryHeader extends StatelessWidget {
                   child: Text(
                       lines.map((line) => line.ownerId).toSet().length > 1
                           ? 'Mensajes del pedido'
-                          : 'Consultar al proveedor',
+                          : OrderVocab.aliadoConsultarB2b,
                       style: TextStyle(
                           fontSize: 13, color: AppColors.textSecondary))),
             if (chatAction != null) ...[
@@ -305,27 +291,43 @@ class OrderSummaryHeader extends StatelessWidget {
 }
 
 String _nextStep(List<TransactionRequestModel> lines, AppHomeRole viewer) {
-  final r = lines.first;
+  final r = providerGroupReferenceLine(lines);
+  final logistic = orderLogisticSummary(lines);
   if (lines.any((l) => l.qtyAdjustmentPendienteAliado)) {
     return viewer == AppHomeRole.aliado
-        ? 'Confirma la cantidad propuesta por el proveedor.'
+        ? 'Confirma la cantidad propuesta por ${OrderVocab.b2b}.'
         : 'Esperando la respuesta de la tienda sobre la cantidad.';
   }
-  if (lines.any((l) => l.esPedidoMoroso)) {
+  if (viewer != AppHomeRole.importador && lines.any((l) => l.esPedidoMoroso)) {
     return viewer == AppHomeRole.aliado
         ? 'Revisa el pago pendiente de este pedido.'
         : 'Hay un pago pendiente de confirmar.';
   }
-  if (lines.any((l) => l.status != r.status)) {
-    return 'Consulta el avance de los productos del pedido.';
+  if (logistic.hasStageDiscrepancy) {
+    return viewer == AppHomeRole.administrador
+        ? 'Seguimiento por revisar: hay partidas de un mismo proveedor en etapas distintas.'
+        : 'B2B Conecta está conciliando el avance de este envío.';
   }
-  if (r.status == TransactionRequestStatus.rechazado) {
+  if (logistic.isPartialDelivery) {
+    return viewer == AppHomeRole.aliado
+        ? 'Entrega parcial (${logistic.providerDeliveredCount} de ${logistic.providerTotalCount} proveedores). Confirma cada entrega al recibirla.'
+        : 'Entrega parcial (${logistic.providerDeliveredCount} de ${logistic.providerTotalCount} proveedores). Consulta cada bloque.';
+  }
+  if (logistic.isFullyCancelled) {
     return 'Puedes consultar el historial de este pedido.';
   }
-  if (r.status == TransactionRequestStatus.entregado) {
-    return lines.every((l) => l.pedidoEntregadoYPagado)
+  if (logistic.isFullyDelivered) {
+    if (viewer == AppHomeRole.importador) {
+      return orderGroupFullyDeliveredAndSupplierPaid(lines)
+          ? 'Pedido entregado y pago de B2B registrado.'
+          : 'Pedido entregado. Revisa la factura y el pago de B2B.';
+    }
+    return orderGroupFullyDeliveredAndPaid(lines)
         ? 'Compra completada. Tus documentos siguen disponibles.'
-        : 'Pedido entregado. Revisa el estado del pago.';
+        : 'Pedido entregado. Revisa el estado del cobro.';
+  }
+  if (lines.any((l) => l.status != r.status)) {
+    return 'Consulta el avance de los productos del pedido.';
   }
   if (r.status == TransactionRequestStatus.enTransito ||
       r.status == TransactionRequestStatus.enviado) {
@@ -335,14 +337,14 @@ String _nextStep(List<TransactionRequestModel> lines, AppHomeRole viewer) {
   }
   if (viewer == AppHomeRole.aliado) {
     if (r.status == TransactionRequestStatus.pendiente) {
-      return 'Esperando la confirmación del proveedor.';
+      return OrderVocab.aliadoEsperandoConfirmacionB2b;
     }
     if (r.status == TransactionRequestStatus.pedidoListo) {
       return 'Revisa cómo recibirás tu pedido.';
     }
-    return lines.any((l) => l.hasProveedorFactura)
+    return lines.any((l) => l.hasFacturaB2bParaMinorista)
         ? 'Revisa la factura y el estado del pago.'
-        : 'Esperando la factura del proveedor.';
+        : 'Esperando la factura de ${OrderVocab.b2b}.';
   }
   return viewer == AppHomeRole.importador
       ? 'Revisa los productos y el siguiente paso del envío.'

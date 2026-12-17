@@ -140,7 +140,9 @@ void main() {
     expect(find.text('Almacén Anzoátegui'), findsNothing);
     await tester.tap(find.text('Almacén Miranda'));
     await tester.pumpAndSettle();
-    expect(find.text('Se enviará solo a Almacén Miranda.'), findsOneWidget);
+    expect(
+        find.text('B2B Conecta recibe la consulta (ref. Almacén Miranda).'),
+        findsOneWidget);
     await tester.ensureVisible(find.text('Editar'));
     await tester.tap(find.text('Editar'));
     await tester.pumpAndSettle();

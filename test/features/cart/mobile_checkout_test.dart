@@ -183,7 +183,7 @@ void main() {
     await press(tester, 'Confirmar pedido');
     expect(sent!.paysUsd('one'), isTrue);
     expect(sent!.paysUsd('two'), isFalse);
-    expect(sent!.carriers['one']!['carrier_id'], 'carrier-one');
+    expect(sent!.carriers, isEmpty);
     expect(tester.takeException(), isNull);
   });
 
@@ -300,23 +300,17 @@ void main() {
   });
 
   testWidgets(
-      'delivery total is visible next to continue and updates to the chosen tariff',
+      'delivery step shows B2B-managed shipping without carrier tariffs',
       (tester) async {
-    await open(tester,
-        loader: (id, {state, city, latitude, longitude}) async => id == 'one'
-            ? [carrier(id, id: 'fast', fee: 6), carrier(id, id: 'slow', fee: 4)]
-            : [carrier(id, fee: 0)]);
+    await open(tester);
     await press(tester, 'Continuar con la entrega →');
     expect(find.text('Envíos (2 proveedores)').hitTestable(), findsOneWidget);
-    final options = find.byType(RadioListTile<String>);
-    await tester.ensureVisible(options.first);
-    await tester.tap(options.first);
-    await tester.pumpAndSettle();
-    expect(find.text('6.00 USD estimados').hitTestable(), findsOneWidget);
-    await tester.ensureVisible(options.at(1));
-    await tester.tap(options.at(1));
-    await tester.pumpAndSettle();
-    expect(find.text('4.00 USD estimados').hitTestable(), findsOneWidget);
+    expect(find.text('Entrega a domicilio'), findsWidgets);
+    expect(
+      find.textContaining('B2B Conecta asignará el transporte'),
+      findsWidgets,
+    );
+    expect(find.textContaining('USD estimados'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -340,7 +334,7 @@ void main() {
       await press(tester, 'Confirmar pedido');
       expectBrandedHeader(tester, 'Pedido creado');
       expect(sent, hasLength(1));
-      expect(sent.single.carriers['one']!['carrier_id'], 'carrier-one');
+      expect(sent.single.carriers, isEmpty);
       expect(sent.single.destination.useProfile, isTrue);
       expect(find.text('¡Tu pedido fue enviado!'), findsOneWidget);
       expect(find.textContaining('Referencia: #ORDER-12'), findsOneWidget);
@@ -350,48 +344,23 @@ void main() {
   }
 
   testWidgets(
-      'empty carrier configuration stays pending, never invents free pickup',
+      'delivery without pickup options stays B2B-managed and never invents free pickup',
       (tester) async {
-    await open(tester,
-        loader: (id, {state, city, latitude, longitude}) async => []);
+    await open(tester);
     await press(tester, 'Continuar con la entrega →');
-    expect(find.text('Entrega a coordinar con el proveedor'), findsWidgets);
+    expect(find.text('Entrega a domicilio'), findsWidgets);
     await press(tester, 'Revisar pedido →');
     expect(find.text('Subtotal productos').hitTestable(), findsOneWidget);
-    expect(find.text('Total estimado'), findsNothing);
+    expect(find.textContaining('B2B Conecta asignará el transporte'),
+        findsWidgets);
     expect(find.textContaining('Retiro en tienda'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('failed transport load cannot confirm until a successful retry',
-      (tester) async {
-    var fail = true;
-    await open(tester, loader: (id, {state, city, latitude, longitude}) async {
-      if (fail) throw Exception('offline');
-      return [carrier(id)];
-    });
-    await press(tester, 'Continuar con la entrega →');
-    expect(
-        tester
-            .widget<FilledButton>(find.ancestor(
-                of: find.text('Revisar pedido →'),
-                matching: find.byType(FilledButton)))
-            .onPressed,
-        isNull);
-    fail = false;
-    await press(tester, 'Reintentar transporte');
-    await press(tester, 'Revisar pedido →');
-    expect(find.text('Revisa tu pedido'), findsOneWidget);
-  });
-
   testWidgets(
-      'alternate address validates, survives back and invalidates destination quotes',
+      'alternate address validates and survives back without carrier quotes',
       (tester) async {
-    final destinations = <String>[];
-    await open(tester, loader: (id, {state, city, latitude, longitude}) async {
-      destinations.add('$state/$city');
-      return [carrier(id)];
-    });
+    await open(tester);
     await press(tester, 'Otra dirección');
     await press(tester, 'Continuar con la entrega →');
     expect(find.text('Dirección de entrega'), findsOneWidget);
@@ -411,12 +380,11 @@ void main() {
     await tester.enterText(
         find.byType(TextFormField).last, 'https://maps.app.goo.gl/other');
     await press(tester, 'Continuar con la entrega →');
-    expect(destinations, ['Carabobo/Valencia', 'Carabobo/Valencia']);
+    expect(find.text('Entrega a domicilio'), findsWidgets);
     await press(tester, 'Cambiar dirección');
     await press(tester, 'Mi tienda');
     await press(tester, 'Continuar con la entrega →');
-    expect(destinations.last, 'Miranda/Caracas');
-    expect(destinations.length, 4);
+    expect(find.text('Entrega a domicilio'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 

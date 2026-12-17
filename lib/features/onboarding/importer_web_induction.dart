@@ -5,7 +5,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:motolink_pro_app/features/logistics/importer_carriers_screen.dart';
 import 'package:flutter/rendering.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
@@ -36,14 +35,13 @@ enum ImporterTourTarget {
   profileAlerts,
   profileData,
   commercialSettings,
-  shippingSettings,
   navProfile,
 }
 
 /// Bienvenida del mayorista y guías de escritorio por sección.
 abstract final class ImporterWebInduction {
   static String _key(String profileId) =>
-      'importer_web_induction_v5_${profileId.trim()}';
+      'importer_web_induction_v6_${profileId.trim()}';
 
   static String _firstOrderKey(String profileId) =>
       'importer_web_first_order_v2_${profileId.trim()}';
@@ -65,8 +63,8 @@ abstract final class ImporterWebInduction {
   static int? get profileSubTab {
     if (!_tour.active || _tour._script != _TourScript.welcome) return null;
     return switch (_tour.index) {
-      6 || 7 || 8 => 0,
-      9 => 1,
+      6 || 7 => 0,
+      8 => 1,
       _ => null,
     };
   }
@@ -354,7 +352,7 @@ class _ImporterTourController extends ChangeNotifier {
         ImporterTourTarget.navHome,
       ],
       body:
-          'En Inicio está lo urgente: pedidos por confirmar, comisiones por pagar '
+          'En Inicio está lo urgente: pedidos por confirmar '
           'y la salud del inventario. Toca una tarjeta para abrir esa sección.',
     ),
     _TourStep(
@@ -428,18 +426,8 @@ class _ImporterTourController extends ChangeNotifier {
       ],
       body:
           'En Perfil, Configuración comercial es donde defines el monto y las '
-          'unidades mínimas de cada pedido.',
-    ),
-    _TourStep(
-      title: 'Envíos y retiro',
-      advanceOnTarget: false,
-      targets: [
-        ImporterTourTarget.shippingSettings,
-        ImporterTourTarget.navProfile,
-      ],
-      body:
-          'Define cómo recibirá el pedido la tienda. Aquí configuras el flete, '
-          'los transportistas y los puntos de retiro que puedes ofrecer.',
+          'unidades mínimas de cada pedido. El despacho y los retiros los '
+          'coordina B2B Conecta.',
     ),
     _TourStep(
       title: 'Alertas y notificaciones',
@@ -746,10 +734,9 @@ class _ImporterTourController extends ChangeNotifier {
         MainShellTabController.navigateToReputationTab();
       case 6:
       case 7:
-      case 8:
         MainShellTabController.navigateToAliadoProfileSubTab(0);
         if (index == 7) unawaited(refreshCommercialState());
-      case 9:
+      case 8:
         MainShellTabController.navigateToAliadoProfileSubTab(1);
       default:
         MainShellTabController.navigateToPedidosTab();
@@ -1040,7 +1027,6 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
         (target != tools &&
             target != ImporterTourTarget.profileData &&
             target != ImporterTourTarget.commercialSettings &&
-            target != ImporterTourTarget.shippingSettings &&
             target != ImporterTourTarget.profileAlerts)) {
       return;
     }
@@ -1288,24 +1274,7 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
                               color: theme.textSecondary,
                             ),
                           ),
-                        if (!mobile &&
-                            tour.step.targets
-                                .contains(ImporterTourTarget.shippingSettings))
-                          Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: TextButton(
-                              onPressed: () => Navigator.of(context).push<void>(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => const ImporterCarriersScreen(
-                                    openShippingPolicy: true,
-                                  ),
-                                ),
-                              ),
-                              child: const Text('Abrir política de envío'),
-                            ),
-                          ),
-                        if (!mobile || focused == null) ...[
-                          const SizedBox(height: 6),
+                        if (!mobile || focused == null) ...[                          const SizedBox(height: 6),
                           Text(
                             mobile
                                 ? (last
@@ -1371,8 +1340,8 @@ class _ImporterTourOverlayState extends State<_ImporterTourOverlay>
   ) {
     final targets = tour.step.targets;
     if (targets.contains(ImporterTourTarget.homePriorities)) {
-      return 'En Inicio ves los pedidos por confirmar, las comisiones '
-          'pendientes y la salud del inventario.';
+      return 'En Inicio ves los pedidos por confirmar '
+          'y la salud del inventario.';
     }
     if (targets.contains(ImporterTourTarget.inventoryAvailability)) {
       if (target == ImporterTourTarget.inventoryAvailability ||

@@ -7,17 +7,21 @@ import 'package:motolink_pro_app/features/admin/admin_entrepreneur_badge.dart';
 import 'package:motolink_pro_app/features/admin/admin_published_catalogs_section.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_chrome.dart';
 import 'package:motolink_pro_app/features/admin/admin_platform_catalog_permissions_section.dart';
+import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/features/admin/owner_account_dossier.dart';
 import 'package:motolink_pro_app/features/admin/owner_account_kyc_dossier_section.dart';
 import 'package:motolink_pro_app/features/admin/owner_entrepreneur_control_panel.dart';
+import 'package:motolink_pro_app/features/admin/owner_supply_contract_section.dart';
 import 'package:motolink_pro_app/features/catalog/catalog_filters.dart';
 import 'package:motolink_pro_app/features/kyc/account_access_status.dart';
 import 'package:motolink_pro_app/features/logistics/importer_carriers_screen.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/profile/profile_role_labels.dart';
 
+enum _DossierSection { resumen, documentos, gestion }
+
 /// Expediente de Cuentas solo en el panel de escritorio.
-class AdminAccountDossierRailWeb extends StatelessWidget {
+class AdminAccountDossierRailWeb extends StatefulWidget {
   const AdminAccountDossierRailWeb({
     super.key,
     required this.profile,
@@ -44,6 +48,47 @@ class AdminAccountDossierRailWeb extends StatelessWidget {
   final VoidCallback? onDeactivate;
   final VoidCallback? onHardDelete;
   final VoidCallback? onEnable;
+
+  @override
+  State<AdminAccountDossierRailWeb> createState() =>
+      _AdminAccountDossierRailWebState();
+}
+
+class _AdminAccountDossierRailWebState extends State<AdminAccountDossierRailWeb> {
+  late _DossierSection _section;
+
+  ProfileModel get profile => widget.profile;
+  bool get isSelf => widget.isSelf;
+  String? get viewerRole => widget.viewerRole;
+  bool get canChangeRole => widget.canChangeRole;
+  bool get busy => widget.busy;
+  VoidCallback get onClose => widget.onClose;
+  Future<void> Function(String role) get onSetRole => widget.onSetRole;
+  VoidCallback get onChanged => widget.onChanged;
+  VoidCallback? get onDeactivate => widget.onDeactivate;
+  VoidCallback? get onHardDelete => widget.onHardDelete;
+  VoidCallback? get onEnable => widget.onEnable;
+
+  @override
+  void initState() {
+    super.initState();
+    _section = _defaultSection(profile);
+  }
+
+  @override
+  void didUpdateWidget(covariant AdminAccountDossierRailWeb oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.profile.id != widget.profile.id) {
+      _section = _defaultSection(widget.profile);
+    }
+  }
+
+  static _DossierSection _defaultSection(ProfileModel p) {
+    if (p.accountAccessStatus == AccountAccessStatus.pendingReview) {
+      return _DossierSection.documentos;
+    }
+    return _DossierSection.resumen;
+  }
 
   bool get _isB2b {
     final role = profile.role?.trim().toLowerCase();
@@ -273,7 +318,6 @@ class AdminAccountDossierRailWeb extends StatelessWidget {
     final name = profile.businessName?.trim().isNotEmpty == true
         ? profile.businessName!.trim()
         : (profile.email ?? 'Sin nombre');
-    final showRole = _isB2b && canChangeRole;
     final pending =
         profile.accountAccessStatus == AccountAccessStatus.pendingReview;
 
@@ -292,117 +336,295 @@ class AdminAccountDossierRailWeb extends StatelessWidget {
             pending: pending,
             onClose: onClose,
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            child: _SectionTabs(
+              theme: theme,
+              section: _section,
+              onSelect: (s) => setState(() => _section = s),
+            ),
+          ),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-              children: [
-                OwnerAccountDossier(
-                  profile: profile,
-                  isSelf: isSelf,
-                  roleLabel: _dossierRoleLabel,
-                ),
-                OwnerEntrepreneurControlPanel(
-                  profile: profile,
-                  onChanged: onChanged,
-                  showDocuments: false,
-                  showAccountActions: false,
-                ),
-                OwnerAccountKycDossierSection(
-                  profile: profile,
-                  viewerRole: viewerRole,
-                  onChanged: onChanged,
-                  entrepreneurRequirements: true,
-                ),
-                if (profile.isImportador) ...[
-                  AdminPlatformCatalogPermissionsSection(
-                    profile: profile,
-                    onChanged: onChanged,
-                  ),
-                  const SizedBox(height: 16),
-                  _CatalogLink(onPressed: () => _openCatalog(context)),
-                  const SizedBox(height: 8),
-                  _LogisticsLink(
-                    onPressed: () => ImporterCarriersScreen.openForAdmin(
-                      context,
-                      importador: profile,
-                    ),
-                  ),
-                ],
-                if (showRole)
-                  _RoleSelector(
-                    theme: theme,
-                    entrepreneur: profile.isEntrepreneurRetailer,
-                    importador: profile.isImportador,
-                    busy: busy,
-                    help: _help,
-                    onSelect: (segment) => _onSegment(context, segment),
-                  ),
-                if (_isB2b) ...[
-                  const SizedBox(height: 18),
-                  _EnableAccountBar(
-                    theme: theme,
-                    ready: _readyToEnable,
-                    enabled: _accessEnabled,
-                    busy: busy,
-                    onEnable: onEnable,
-                  ),
-                ],
-                if (onDeactivate != null || onHardDelete != null) ...[
-                  const SizedBox(height: 16),
-                  Text(
-                    'Cuenta',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: theme.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      if (onDeactivate != null)
-                        OutlinedButton.icon(
-                          onPressed: busy ? null : onDeactivate,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: theme.textPrimary,
-                            side: BorderSide(color: theme.borderStrong),
-                          ),
-                          icon: LucideIcon(
-                            LucideGlyph.userMinus,
-                            size: 16,
-                            color: theme.textSecondary,
-                          ),
-                          label: const Text('Desactivar'),
-                        ),
-                      if (onHardDelete != null)
-                        OutlinedButton.icon(
-                          onPressed: busy ? null : onHardDelete,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor:
-                                Theme.of(context).colorScheme.error,
-                            side: BorderSide(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .error
-                                  .withOpacity(0.45),
-                            ),
-                          ),
-                          icon: LucideIcon(
-                            LucideGlyph.trash2,
-                            size: 16,
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                          label: const Text('Purgar cuenta'),
-                        ),
-                    ],
-                  ),
-                ],
-              ],
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeOutCubic,
+              child: ListView(
+                key: ValueKey('${profile.id}_$_section'),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                children: switch (_section) {
+                  _DossierSection.resumen => _resumenChildren(),
+                  _DossierSection.documentos => _documentosChildren(theme),
+                  _DossierSection.gestion => _gestionChildren(context, theme),
+                },
+              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  List<Widget> _resumenChildren() {
+    return [
+      OwnerAccountDossier(
+        profile: profile,
+        isSelf: isSelf,
+        roleLabel: _dossierRoleLabel,
+        showTermsLine: false,
+        showKycLine: false,
+      ),
+      OwnerEntrepreneurControlPanel(
+        profile: profile,
+        onChanged: onChanged,
+        showDocuments: false,
+        showAccountActions: false,
+      ),
+    ];
+  }
+
+  List<Widget> _documentosChildren(B2BThemeExtension theme) {
+    return [
+      _TermsCard(profile: profile, theme: theme),
+      if (profile.isAliado) ...[
+        const SizedBox(height: 12),
+        OwnerAccountKycDossierSection(
+          profile: profile,
+          viewerRole: viewerRole,
+          onChanged: onChanged,
+          entrepreneurRequirements: true,
+        ),
+      ],
+      if (profile.isImportador) ...[
+        const SizedBox(height: 12),
+        OwnerSupplyContractSection(
+          key: ValueKey('cms_${profile.id}'),
+          profileId: profile.id,
+          accountEmail: profile.email,
+        ),
+      ],
+      if (!profile.isAliado && !profile.isImportador)
+        Text(
+          'Sin documentos KYC ni contrato de suministro para este rol.',
+          style: TextStyle(fontSize: 12.5, color: theme.textSecondary),
+        ),
+    ];
+  }
+
+  List<Widget> _gestionChildren(BuildContext context, B2BThemeExtension theme) {
+    final showRole = _isB2b && canChangeRole;
+    return [
+      if (profile.isImportador) ...[
+        AdminPlatformCatalogPermissionsSection(
+          profile: profile,
+          onChanged: onChanged,
+        ),
+        const SizedBox(height: 16),
+        _CatalogLink(onPressed: () => _openCatalog(context)),
+        const SizedBox(height: 8),
+        _LogisticsLink(
+          onPressed: () => ImporterCarriersScreen.openForAdmin(
+            context,
+            importador: profile,
+          ),
+        ),
+      ],
+      if (showRole)
+        _RoleSelector(
+          theme: theme,
+          entrepreneur: profile.isEntrepreneurRetailer,
+          importador: profile.isImportador,
+          busy: busy,
+          help: _help,
+          onSelect: (segment) => _onSegment(context, segment),
+        ),
+      if (_isB2b) ...[
+        const SizedBox(height: 18),
+        _EnableAccountBar(
+          theme: theme,
+          ready: _readyToEnable,
+          enabled: _accessEnabled,
+          busy: busy,
+          onEnable: onEnable,
+        ),
+      ],
+      if (onDeactivate != null || onHardDelete != null) ...[
+        const SizedBox(height: 16),
+        Text(
+          'Cuenta',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: theme.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (onDeactivate != null)
+              OutlinedButton.icon(
+                onPressed: busy ? null : onDeactivate,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: theme.textPrimary,
+                  side: BorderSide(color: theme.borderStrong),
+                ),
+                icon: LucideIcon(
+                  LucideGlyph.userMinus,
+                  size: 16,
+                  color: theme.textSecondary,
+                ),
+                label: const Text('Desactivar'),
+              ),
+            if (onHardDelete != null)
+              OutlinedButton.icon(
+                onPressed: busy ? null : onHardDelete,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                  side: BorderSide(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .error
+                        .withOpacity(0.45),
+                  ),
+                ),
+                icon: LucideIcon(
+                  LucideGlyph.trash2,
+                  size: 16,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                label: const Text('Purgar cuenta'),
+              ),
+          ],
+        ),
+      ],
+    ];
+  }
+}
+
+class _SectionTabs extends StatelessWidget {
+  const _SectionTabs({
+    required this.theme,
+    required this.section,
+    required this.onSelect,
+  });
+
+  final B2BThemeExtension theme;
+  final _DossierSection section;
+  final ValueChanged<_DossierSection> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget chip(String label, _DossierSection value) {
+      final selected = section == value;
+      return Material(
+        color: selected ? theme.brand : theme.inputFill,
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          onTap: () => onSelect(value),
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            height: 32,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: selected ? theme.brand : theme.borderStrong,
+              ),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: selected
+                    ? Theme.of(context).colorScheme.onPrimary
+                    : theme.textPrimary,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        chip('Resumen', _DossierSection.resumen),
+        chip('Documentos', _DossierSection.documentos),
+        chip('Gestión', _DossierSection.gestion),
+      ],
+    );
+  }
+}
+
+class _TermsCard extends StatelessWidget {
+  const _TermsCard({required this.profile, required this.theme});
+
+  final ProfileModel profile;
+  final B2BThemeExtension theme;
+
+  @override
+  Widget build(BuildContext context) {
+    final accepted = profile.hasAcceptedCurrentTerms;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.surfaceCard,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.borderSubtle),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Términos y privacidad',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: theme.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: accepted ? theme.successBg : theme.surfaceSubtle,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Text(
+                  accepted ? 'Aceptados' : 'Pendientes',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: accepted ? theme.successFg : theme.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+            if (accepted && profile.termsAcceptedAt != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                formatEsShortDateTime(profile.termsAcceptedAt),
+                style: TextStyle(fontSize: 12, color: theme.textSecondary),
+              ),
+            ],
+            Text(
+              'No acredita la aceptación del Contrato marco de suministro.',
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.35,
+                color: theme.textMuted,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

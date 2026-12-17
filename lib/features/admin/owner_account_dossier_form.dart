@@ -13,6 +13,7 @@ import 'package:motolink_pro_app/features/admin/account_action_dialogs.dart';
 import 'package:motolink_pro_app/features/admin/delete_user_dialog.dart';
 import 'package:motolink_pro_app/features/admin/owner_account_docs_section.dart';
 import 'package:motolink_pro_app/features/admin/owner_account_rules.dart';
+import 'package:motolink_pro_app/features/admin/owner_supply_contract_section.dart';
 import 'package:motolink_pro_app/features/kyc/account_access_status.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'package:motolink_pro_app/features/profile/profile_role_labels.dart';
@@ -564,6 +565,10 @@ class _OwnerAccountDossierFormState extends State<OwnerAccountDossierForm> {
           'Usuarios → Cuentas.',
           style: TextStyle(fontSize: 12.5, color: AdminUsersChrome.muted),
         ),
+      ],
+      if (_showLegal && _profileId != null) ...[
+        const SizedBox(height: 20),
+        OwnerSupplyContractSection(profileId: _profileId!),
       ],
       if (widget.canDeleteAccount && widget.existing != null) ...[
         const SizedBox(height: 28),

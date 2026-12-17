@@ -521,6 +521,8 @@ class _LoginScreenState extends State<LoginScreen> {
           ReferralInviteConfig.normalizeCode(_referralController.text);
       final launched = await AuthService.signInWithGoogle(
         referralCode: referral.isEmpty ? null : referral,
+        returnPath:
+            _mode == _AuthMode.register ? PublicAuthRoute.path : null,
       );
       if (!launched) {
         await GmailSignupIntent.clear();

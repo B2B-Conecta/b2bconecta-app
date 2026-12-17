@@ -34,6 +34,7 @@ import 'package:motolink_pro_app/features/admin/add_user_modal.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_chrome.dart';
 import 'package:motolink_pro_app/features/admin/owner_account_kyc_dossier_section.dart';
 import 'package:motolink_pro_app/features/admin/owner_entrepreneur_control_panel.dart';
+import 'package:motolink_pro_app/features/admin/owner_supply_contract_section.dart';
 import 'package:motolink_pro_app/features/admin/users_data_table.dart';
 import 'package:motolink_pro_app/features/logistics/importer_carriers_screen.dart';
 
@@ -626,27 +627,11 @@ class _AdminAccountManagementPanelState
 
   Future<void> _openMobileAccountSection(
       ProfileModel profile, int index) async {
-    final titles = [
-      'Datos de la cuenta',
-      'Documentos KYC',
-      'Actividad reciente'
-    ];
+    final titles = ['Resumen', 'Documentos', 'Gestión'];
     await showAdaptiveAdminSheet<void>(
       context: context,
       builder: (sheet, _) {
-        if (index == 2) {
-          return Padding(
-            padding: EdgeInsets.only(
-                bottom: MediaQuery.viewInsetsOf(sheet).bottom),
-            child: AdminUsersActivityLogPanel(
-              profileId: profile.id,
-              mobileChrome: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: AdminMobileTitle(titles[index])),
-              fitContent: true,
-            ),
-          );
-        }
+        final theme = B2BThemeExtension.of(sheet);
         return ListView(
           shrinkWrap: true,
           padding: EdgeInsets.fromLTRB(
@@ -656,23 +641,117 @@ class _AdminAccountManagementPanelState
             const SizedBox(height: 10),
             if (index == 0) ...[
               OwnerAccountDossier(
-                  profile: profile, isSelf: profile.id == widget.viewer.id),
+                profile: profile,
+                isSelf: profile.id == widget.viewer.id,
+                showTermsLine: false,
+                showKycLine: false,
+              ),
               OwnerEntrepreneurControlPanel(
                 profile: profile,
                 onChanged: () => unawaited(_load()),
+                showDocuments: false,
+                showAccountActions: false,
+              ),
+            ] else if (index == 1) ...[
+              Text(
+                profile.hasAcceptedCurrentTerms
+                    ? 'Términos y privacidad: aceptados'
+                    : 'Términos y privacidad: pendientes',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: profile.hasAcceptedCurrentTerms
+                      ? theme.successFg
+                      : theme.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'No acredita el Contrato marco de suministro.',
+                style: TextStyle(fontSize: 12, color: theme.textMuted),
+              ),
+              if (profile.isAliado) ...[
+                const SizedBox(height: 12),
+                OwnerAccountKycDossierSection(
+                  profile: profile,
+                  viewerRole: widget.viewer.role,
+                  onChanged: () => unawaited(_load()),
+                  entrepreneurRequirements: true,
+                ),
+              ],
+              if (profile.isImportador) ...[
+                const SizedBox(height: 12),
+                OwnerSupplyContractSection(
+                  key: ValueKey('cms_m_${profile.id}'),
+                  profileId: profile.id,
+                  accountEmail: profile.email,
+                ),
+              ],
+            ] else ...[
+              _previewRoleToggle(profile),
+              if (profile.isImportador) ...[
+                const SizedBox(height: 12),
+                AdminPlatformCatalogPermissionsSection(
+                  profile: profile,
+                  onChanged: () => unawaited(_load()),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => ImporterCarriersScreen.openForAdmin(
+                    context,
+                    importador: profile,
+                  ),
+                  icon: LucideIcon(
+                    LucideGlyph.truck,
+                    size: 16,
+                    color: theme.brand,
+                  ),
+                  label: const Text('Envíos y retiro'),
+                ),
+              ],
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.of(sheet).maybePop();
+                  unawaited(_openMobileActivity(profile));
+                },
+                icon: LucideIcon(
+                  LucideGlyph.clock,
+                  size: 16,
+                  color: theme.textSecondary,
+                ),
+                label: const Text('Actividad reciente'),
+              ),
+              OwnerEntrepreneurControlPanel(
+                profile: profile,
+                onChanged: () => unawaited(_load()),
+                showDocuments: false,
                 onDeactivate:
                     _canOperate(profile) ? () => _deactivate(profile) : null,
                 onHardDelete:
                     widget.viewer.isOwner ? () => _hardDelete(profile) : null,
               ),
-              _previewRoleToggle(profile),
-            ] else
-              OwnerAccountKycDossierSection(
-                profile: profile,
-                viewerRole: widget.viewer.role,
-                onChanged: () => unawaited(_load()),
-              ),
+            ],
           ],
+        );
+      },
+    );
+  }
+
+  Future<void> _openMobileActivity(ProfileModel profile) {
+    return showAdaptiveAdminSheet<void>(
+      context: context,
+      builder: (sheet, _) {
+        return Padding(
+          padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(sheet).bottom),
+          child: AdminUsersActivityLogPanel(
+            profileId: profile.id,
+            mobileChrome: const Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: AdminMobileTitle('Actividad reciente')),
+            fitContent: true,
+          ),
         );
       },
     );
@@ -693,11 +772,9 @@ class _AdminAccountManagementPanelState
           AdminMobileAccountDetail(
             profile: profile,
             onBack: _closeMobileAccount,
-            onData: () => _openMobileAccountSection(profile, 0),
-            onKyc: profile.isAliado
-                ? () => _openMobileAccountSection(profile, 1)
-                : null,
-            onActivity: () => _openMobileAccountSection(profile, 2),
+            onResumen: () => _openMobileAccountSection(profile, 0),
+            onDocumentos: () => _openMobileAccountSection(profile, 1),
+            onGestion: () => _openMobileAccountSection(profile, 2),
             canReview:
                 AdminActionRules.canReviewKyc(viewerRole: widget.viewer.role),
             actions: {
@@ -746,6 +823,7 @@ class _AdminAccountManagementPanelState
       errorMessage: _error,
       onRetry: _load,
       onRefresh: _load,
+      openProfileId: desktop ? _previewProfileId : _mobilePreviewId,
       entrepreneursOnly: _entrepreneursOnly,
       entrepreneurStatusFilter: _entrepreneurStatusFilter,
       seedAccessFilter: _seedAccessFilter,
@@ -774,16 +852,33 @@ class _AdminAccountManagementPanelState
         }
       },
       onView: (p) {
-        setState(() => _previewProfileId = p.id);
-        if (!desktop) {
+        setState(() {
+          _previewProfileId = p.id;
+          if (widget.mobileChrome != null) _mobilePreviewId = p.id;
+        });
+        if (!desktop && widget.mobileChrome == null) {
           unawaited(_openAccountPreview(p));
+        } else if (widget.mobileChrome != null &&
+            p.accountAccessStatus == AccountAccessStatus.pendingReview) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            unawaited(_openMobileAccountSection(p, 1));
+          });
         }
       },
       onEdit: _editAccount,
       onApprove: (p) {
-        setState(() => _previewProfileId = p.id);
-        if (!desktop) {
+        setState(() {
+          _previewProfileId = p.id;
+          if (widget.mobileChrome != null) _mobilePreviewId = p.id;
+        });
+        if (!desktop && widget.mobileChrome == null) {
           unawaited(_openAccountPreview(p));
+        } else if (widget.mobileChrome != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            unawaited(_openMobileAccountSection(p, 1));
+          });
         }
       },
       onDeactivate: _deactivate,

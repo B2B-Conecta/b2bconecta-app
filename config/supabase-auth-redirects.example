@@ -1,12 +1,15 @@
 # Supabase Dashboard → Authentication → URL Configuration
 #
-# Keep ALL of these Redirect URLs enabled on each project so web recovery
-# can use the current browser origin (Uri.base.origin) for PKCE.
+# Keep ALL of these Redirect URLs enabled on each project so web OAuth / recovery
+# can use the current browser origin (Uri.base.origin, optionally + /registro)
+# for PKCE. If redirect_to is missing from the allow-list, Auth falls back to
+# Site URL — that is what sends localhost users to production.
 #
 # === MAIN (b2bconecta-db / fzugzjcwdzcwfxgviltw) — production ===
-# Site URL:
-#   https://www.b2bconecta.com.ve
+# Site URL (canónico app):
+#   https://app.b2bconecta.com.ve
 # Redirect URLs (keep enabled):
+#   https://app.b2bconecta.com.ve/**
 #   https://www.b2bconecta.com.ve/**
 #   https://b2bconecta-app-git-dev-b2bconecta.vercel.app/**
 #   http://localhost:3000/**
@@ -18,6 +21,7 @@
 #   https://b2bconecta-app-git-dev-b2bconecta.vercel.app
 # Redirect URLs (keep enabled):
 #   https://b2bconecta-app-git-dev-b2bconecta.vercel.app/**
+#   https://app.b2bconecta.com.ve/**
 #   https://www.b2bconecta.com.ve/**
 #   http://localhost:3000/**
 #   http://127.0.0.1:3000/**
@@ -33,7 +37,12 @@
 #   Enable provider with Web Client ID + secret from Google Cloud.
 #   Authorized redirect URIs in Google Cloud must include:
 #     https://<project-ref>.supabase.co/auth/v1/callback
-#   App redirect URLs above already cover web + ve.com.b2bconecta.app://auth-callback
+#   That is Google → Supabase (not the app). App return uses Redirect URLs above.
+#
+# Flujo web registro (PKCE):
+#   1) App: redirect_to = http://localhost:3000/registro (o origen activo)
+#   2) Google → https://<ref>.supabase.co/auth/v1/callback
+#   3) Supabase → redirect_to (mismo origen). Si falla allow-list → Site URL.
 #
 # Password recovery AND signup confirmation on web use PKCE: open the email
 # link in the SAME browser (and same origin / app) where the action started.
@@ -42,11 +51,18 @@
 #   Prefer {{ .ConfirmationURL }} so RedirectTo from the client is honored.
 #   Do not hardcode Site URL alone for confirmation links.
 #
-# Android:
+# Android / iOS:
 #   Mobile builds use ve.com.b2bconecta.app://auth-callback (see mobile-*.env).
 #   HTTPS App Links for /producto and /vitrina require fingerprints in
 #   web/.well-known/assetlinks.json (currently empty until Play signing SHA-256
 #   is filled). Auth mail deep links use the custom scheme, not HTTPS yet.
+#
+# Local web tip:
+#   `bash scripts/use_env.sh mobile-production` deja SUPABASE_AUTH_REDIRECT_URL
+#   en el deep link móvil y apunta al proyecto MAIN. Para altas en localhost,
+#   preferir `bash scripts/use_env.sh staging` (o production web) y confirmar
+#   que http://localhost:3000/** está en Redirect URLs del proyecto activo.
+#   En web el código ignora el deep link móvil y usa Uri.base.origin.
 #
 # Canonical DEV web origin in this repo:
 #   https://b2bconecta-app-git-dev-b2bconecta.vercel.app

@@ -29,6 +29,9 @@ import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/onboarding/entrepreneur_register_section.dart';
 import 'package:motolink_pro_app/features/onboarding/pending_signup_role_storage.dart';
+import 'package:motolink_pro_app/features/onboarding/supply_framework_contract_section.dart';
+import 'package:motolink_pro_app/features/onboarding/supply_framework_contract_service.dart';
+import 'package:motolink_pro_app/features/onboarding/supply_framework_contract_template.dart';
 import 'package:motolink_pro_app/features/onboarding/terms_acceptance_section.dart';
 import 'package:motolink_pro_app/features/referrals/profile_referral_section.dart';
 import 'package:motolink_pro_app/features/cart/min_order_currency.dart';
@@ -112,10 +115,14 @@ class _ProfileB2BFormState extends State<ProfileB2BForm> {
 
   bool _termsAccepted = false;
   bool _submittingImportadorReview = false;
+  bool _supplyContractAccepted = false;
+  bool _supplyContractLocked = false;
 
   /// Ancla scroll desde notificaciones KYC → sección documentación aliado.
   final GlobalKey<ProfileKycDocumentsSectionState> _kycDocumentationSectionKey =
       GlobalKey<ProfileKycDocumentsSectionState>();
+  final GlobalKey<SupplyFrameworkContractSectionState> _supplyContractKey =
+      GlobalKey<SupplyFrameworkContractSectionState>();
 
   /// Rol ya persistido: el selector no puede cambiarse (RLS / negocio).
   bool get _roleLocked {
@@ -259,6 +266,46 @@ class _ProfileB2BFormState extends State<ProfileB2BForm> {
         _kycDocumentationSectionKey,
       );
     }
+    _businessNameController.addListener(_onSupplyContractFieldsChanged);
+    _rifController.addListener(_onSupplyContractFieldsChanged);
+    _legalContactNameController.addListener(_onSupplyContractFieldsChanged);
+    unawaited(_loadSupplyContractAcceptance());
+  }
+
+  void _onSupplyContractFieldsChanged() {
+    if (!_isImportadorRole || !mounted) return;
+    if (_supplyContractAccepted && !_supplyContractLocked) {
+      setState(() => _supplyContractAccepted = false);
+    } else {
+      setState(() {});
+    }
+  }
+
+  Future<void> _loadSupplyContractAcceptance() async {
+    if (!_isImportadorRole) return;
+    try {
+      final row = await SupplyFrameworkContractService.fetchAcceptance();
+      if (!mounted || row == null) return;
+      final fp = SupplyFrameworkContractTemplate.fingerprint(
+        businessName: _businessNameController.text,
+        rif: _rifController.text,
+        actsOnOwnBehalf: row.actsOnOwnBehalf,
+        representativeName: row.representativeName,
+        representativeTitle: row.representativeTitle,
+      );
+      final aligned = row.fingerprint == fp ||
+          (row.businessName.trim().toLowerCase() ==
+                  _businessNameController.text.trim().toLowerCase() &&
+              row.rif.trim().toUpperCase().replaceAll(' ', '') ==
+                  _rifController.text.trim().toUpperCase().replaceAll(' ', ''));
+      if (!aligned) return;
+      setState(() {
+        _supplyContractAccepted = true;
+        _supplyContractLocked = true;
+      });
+    } catch (_) {
+      // Sin fila o RPC aún no aplicada: el usuario puede generar de nuevo.
+    }
   }
 
   Future<void> _applyPendingSignupRole() async {
@@ -290,6 +337,9 @@ class _ProfileB2BFormState extends State<ProfileB2BForm> {
     if (_persistedAsAliado && !widget.omitKycDocuments) {
       MainShellTabController.registerKycDocumentationSectionKey(null);
     }
+    _businessNameController.removeListener(_onSupplyContractFieldsChanged);
+    _rifController.removeListener(_onSupplyContractFieldsChanged);
+    _legalContactNameController.removeListener(_onSupplyContractFieldsChanged);
     _businessNameController.dispose();
     _rifController.dispose();
     _phoneController.dispose();
@@ -661,11 +711,40 @@ class _ProfileB2BFormState extends State<ProfileB2BForm> {
       );
       return;
     }
+    if (!_supplyContractAccepted && !_supplyContractLocked) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Genere, revise y acepte el Contrato Marco de Suministro antes de enviar.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
 
     setState(() => _submittingImportadorReview = true);
     try {
       final saved = await _persistProfileFromForm(validate: true);
       if (!saved) return;
+      if (!_supplyContractLocked) {
+        final ok =
+            await _supplyContractKey.currentState?.persistAcceptanceIfNeeded() ??
+                false;
+        if (!ok) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'No se pudo registrar la aceptación del Contrato Marco. Intente de nuevo.',
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          return;
+        }
+        if (mounted) setState(() => _supplyContractLocked = true);
+      }
       await SupabaseService.profileSubmitImportadorForReview();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1565,6 +1644,20 @@ class _ProfileB2BFormState extends State<ProfileB2BForm> {
                 });
               },
             ),
+            if (_isImportadorRole) ...[
+              const SizedBox(height: 12),
+              SupplyFrameworkContractSection(
+                key: _supplyContractKey,
+                businessName: _businessNameController.text,
+                rif: _rifController.text,
+                legalContactName: _legalContactNameController.text,
+                accepted: _supplyContractAccepted || _supplyContractLocked,
+                locked: _supplyContractLocked,
+                onAcceptedChanged: (v) {
+                  setState(() => _supplyContractAccepted = v);
+                },
+              ),
+            ],
           ],
           if (_showImportadorSubmitSection) ...[
             SizedBox(height: mobile ? 18 : 24),

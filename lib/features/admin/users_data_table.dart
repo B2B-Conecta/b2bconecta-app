@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -59,6 +60,7 @@ class UsersDataTable extends StatefulWidget {
     this.onSeedAccessFilterConsumed,
     this.mobileChrome,
     this.onIncomplete,
+    this.openProfileId,
   });
 
   final List<ProfileModel> profiles;
@@ -81,6 +83,9 @@ class UsersDataTable extends StatefulWidget {
   final Future<void> Function(List<ProfileModel> selected)? onBulkDeactivate;
   final AdminMobileHeaderBuilder? mobileChrome;
   final VoidCallback? onIncomplete;
+
+  /// Fila con expediente abierto (resalte en listado).
+  final String? openProfileId;
 
   /// Chip «Solo Emprendedores» (control externo o interno).
   final bool entrepreneursOnly;
@@ -836,6 +841,7 @@ class _UsersDataTableState extends State<UsersDataTable> {
                           zebra: i.isOdd,
                           compact: compact,
                           selected: _selected.contains(page[i].id),
+                          opened: widget.openProfileId == page[i].id,
                           onSelected: (v) {
                             setState(() {
                               if (v) {
@@ -1358,6 +1364,7 @@ class _UserRow extends StatefulWidget {
     required this.active,
     required this.joinDate,
     required this.pendingReview,
+    this.opened = false,
     this.onView,
     this.onEdit,
     this.onApprove,
@@ -1374,6 +1381,7 @@ class _UserRow extends StatefulWidget {
   final bool zebra;
   final bool compact;
   final bool selected;
+  final bool opened;
   final ValueChanged<bool> onSelected;
   final String displayName;
   final String initials;
@@ -1644,9 +1652,50 @@ class _UserRowState extends State<_UserRow> {
       ),
     );
 
+    final theme = B2BThemeExtension.of(context);
+    final rowBg = widget.opened
+        ? theme.brandContainer
+        : (widget.zebra ? AdminUsersChrome.zebra : AdminUsersChrome.rowEven);
+
+    Widget openBody({required Widget child}) {
+      return Focus(
+        onKeyEvent: (node, event) {
+          if (widget.onView == null) return KeyEventResult.ignored;
+          if (event is! KeyDownEvent) return KeyEventResult.ignored;
+          final key = event.logicalKey;
+          if (key == LogicalKeyboardKey.enter ||
+              key == LogicalKeyboardKey.space) {
+            widget.onView!();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: MouseRegion(
+          cursor: widget.onView == null
+              ? SystemMouseCursors.basic
+              : SystemMouseCursors.click,
+          child: Material(
+            color: theme.surfaceCard.withOpacity(0),
+            child: InkWell(
+              onTap: widget.onView,
+              overlayColor: WidgetStatePropertyAll(
+                theme.brand.withOpacity(0.06),
+              ),
+              child: child,
+            ),
+          ),
+        ),
+      );
+    }
+
     if (widget.compact) {
-      return ColoredBox(
-        color: widget.zebra ? AdminUsersChrome.zebra : AdminUsersChrome.rowEven,
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: rowBg,
+          border: widget.opened
+              ? Border(left: BorderSide(color: theme.brand, width: 3))
+              : null,
+        ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(4, 12, 4, 12),
           child: Row(
@@ -1657,30 +1706,35 @@ class _UserRowState extends State<_UserRow> {
                 onChanged: (v) => widget.onSelected(v ?? false),
               ),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    userCell,
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                child: openBody(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        badge(roleLabel, roleStyle.bg, roleStyle.fg),
-                        if (widget.profile.isEntrepreneurRetailer)
-                          const AdminEntrepreneurBadge(compact: true),
-                        status,
-                        Text(
-                          widget.joinDate,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: B2BThemeExtension.of(context).textSecondary,
-                          ),
+                        userCell,
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            badge(roleLabel, roleStyle.bg, roleStyle.fg),
+                            if (widget.profile.isEntrepreneurRetailer)
+                              const AdminEntrepreneurBadge(compact: true),
+                            status,
+                            Text(
+                              widget.joinDate,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: theme.textSecondary,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
               ),
               menu,
@@ -1690,10 +1744,15 @@ class _UserRowState extends State<_UserRow> {
       );
     }
 
-    return ColoredBox(
-      color: widget.zebra ? AdminUsersChrome.zebra : AdminUsersChrome.rowEven,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: rowBg,
+        border: widget.opened
+            ? Border(left: BorderSide(color: theme.brand, width: 3))
+            : null,
+      ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
         child: Row(
           children: [
             SizedBox(
@@ -1703,35 +1762,47 @@ class _UserRowState extends State<_UserRow> {
                 onChanged: (v) => widget.onSelected(v ?? false),
               ),
             ),
-            Expanded(flex: 4, child: userCell),
             Expanded(
-              flex: 2,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    badge(roleLabel, roleStyle.bg, roleStyle.fg),
-                    if (widget.profile.isEntrepreneurRetailer)
-                      const AdminEntrepreneurBadge(compact: true),
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: Align(alignment: Alignment.centerLeft, child: status),
-            ),
-            Expanded(
-              flex: 2,
-              child: Text(
-                widget.joinDate,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: AdminUsersChrome.muted,
+              child: openBody(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      Expanded(flex: 4, child: userCell),
+                      Expanded(
+                        flex: 2,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              badge(roleLabel, roleStyle.bg, roleStyle.fg),
+                              if (widget.profile.isEntrepreneurRetailer)
+                                const AdminEntrepreneurBadge(compact: true),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child:
+                            Align(alignment: Alignment.centerLeft, child: status),
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          widget.joinDate,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: AdminUsersChrome.muted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

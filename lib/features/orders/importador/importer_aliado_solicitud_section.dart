@@ -236,13 +236,16 @@ class TransactionRequestProductosDesgloseSection extends StatelessWidget {
   Widget build(BuildContext context) {
     if (lines.isEmpty) return const SizedBox.shrink();
 
+    final theme = B2BThemeExtension.of(context);
+    final activeLines = activeOrderLines(lines);
+    final retiredLines = retiredByQtyAdjustmentLines(lines);
     final density = B2bOrderCardDensityScope.of(context);
     final web = density.isDesktop && compact;
     final titleSize = web ? 11.5 : (compact ? 12.5 : 13.5);
     final helpSize = web ? 9.5 : (compact ? 10.0 : 10.5);
-    var chunks = groupCheckoutLinesByImportador(lines);
+    var chunks = groupCheckoutLinesByImportador(activeLines);
     if (chunks.isEmpty) {
-      chunks = <List<TransactionRequestModel>>[lines];
+      chunks = <List<TransactionRequestModel>>[activeLines];
     }
 
     return Column(
@@ -258,18 +261,18 @@ class TransactionRequestProductosDesgloseSection extends StatelessWidget {
             style: TextStyle(
               fontWeight: FontWeight.w800,
               fontSize: titleSize,
-              color: AppColors.textPrimary,
+              color: theme.textPrimary,
             ),
           ),
           if (showPrecioHelp && viewer == PedidoDesgloseViewer.importador) ...[
             const SizedBox(height: 4),
             Text(
-              orderAmountCurrency(lines) == 'USD'
+              orderAmountCurrency(activeLines) == 'USD'
                   ? 'Precios acordados para pago en divisas (USD).'
                   : 'Precios en REF para pago en bolívares a la tasa BCV del pedido.',
               style: TextStyle(
                 fontSize: helpSize,
-                color: AppColors.textSecondary,
+                color: theme.textSecondary,
                 height: 1.3,
               ),
             ),
@@ -287,7 +290,7 @@ class TransactionRequestProductosDesgloseSection extends StatelessWidget {
               style: TextStyle(
                 fontWeight: FontWeight.w800,
                 fontSize: web ? 10.5 : (compact ? 11.5 : 12),
-                color: AppColors.brandBlue,
+                color: theme.brand,
               ),
             ),
             SizedBox(height: compact ? 6 : 8),
@@ -301,6 +304,59 @@ class TransactionRequestProductosDesgloseSection extends StatelessWidget {
               compact: compact,
             ),
           ],
+        ],
+        if (retiredLines.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            key: const Key('retired-adjustment-history'),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: theme.surfaceSubtle,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: theme.borderSubtle),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Historial de ajuste aceptado (${retiredLines.length})',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: theme.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                for (final r in retiredLines)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${r.etiquetaProductoAliado}${r.productSku?.trim().isNotEmpty == true ? ' · ${r.productSku}' : ''}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: theme.textSecondary,
+                              decoration: TextDecoration.lineThrough,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${r.qtyAdjustmentSolicitadaSnapshot ?? r.cantidad} uds · Retirada',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: theme.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ],
       ],
     );

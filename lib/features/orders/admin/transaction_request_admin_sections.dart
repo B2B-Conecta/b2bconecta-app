@@ -1,8 +1,7 @@
 import 'package:motolink_pro_app/features/direct_admin/direct_admin_chat.dart';
 import 'package:flutter/material.dart';
 
-import 'package:motolink_pro_app/core/utils/stored_file_page.dart';
-
+import 'package:motolink_pro_app/features/orders/shared/order_document_preview.dart';
 import 'package:motolink_pro_app/features/payments/document_type_preference.dart';
 import 'package:motolink_pro_app/features/payments/pago_metodo.dart';
 import 'package:motolink_pro_app/features/payments/pago_revision_estado.dart';
@@ -52,9 +51,11 @@ Future<void> _launchSignedOrderDoc(
   BuildContext context,
   Future<String> Function() signed, {
   String? fileName,
+  String title = 'Documento',
 }) {
-  return openStoredFile(
+  return showOrderDocumentPreview(
     context,
+    title: title,
     signedUrl: signed,
     fileName: fileName,
   );
@@ -471,10 +472,12 @@ class TransactionRequestImporterRatingAdminSection extends StatefulWidget {
     super.key,
     required this.request,
     this.onMutated,
+    this.titleOverride,
   });
 
   final TransactionRequestModel request;
   final VoidCallback? onMutated;
+  final String? titleOverride;
 
   @override
   State<TransactionRequestImporterRatingAdminSection> createState() =>
@@ -549,11 +552,15 @@ class _TransactionRequestImporterRatingAdminSectionState
         widget.onMutated != null &&
         lineaElegibleValoracionImportador(r);
 
+    final title = widget.titleOverride?.trim().isNotEmpty == true
+        ? widget.titleOverride!.trim()
+        : 'Valoración del mayorista (a la tienda minorista)';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Valoración del mayorista (a la tienda minorista)',
+          title,
           style: TextStyle(
             fontWeight: FontWeight.w800,
             fontSize: 13,

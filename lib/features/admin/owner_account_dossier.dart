@@ -19,6 +19,8 @@ class OwnerAccountDossier extends StatelessWidget {
     this.showAuthEmail = true,
     this.isSelf = false,
     this.roleLabel,
+    this.showTermsLine = true,
+    this.showKycLine = true,
   });
 
   final ProfileModel profile;
@@ -31,6 +33,12 @@ class OwnerAccountDossier extends StatelessWidget {
   final bool showAuthEmail;
 
   final bool isSelf;
+
+  /// En expediente seccionado, los términos viven en Documentos.
+  final bool showTermsLine;
+
+  /// En expediente seccionado, el KYC vive en Documentos.
+  final bool showKycLine;
 
   bool get _isImportador => profile.role?.trim().toLowerCase() == 'importador';
 
@@ -106,7 +114,7 @@ class OwnerAccountDossier extends StatelessWidget {
             ),
           ),
         ],
-        if (_isAliado) ...[
+        if (showKycLine && _isAliado) ...[
           const SizedBox(height: 4),
           _PlainRow(
             label: 'KYC',
@@ -190,19 +198,21 @@ class OwnerAccountDossier extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(height: 8),
-        Text(
-          profile.hasAcceptedCurrentTerms
-              ? 'Términos y privacidad: aceptados'
-              : 'Términos y privacidad: pendientes',
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: profile.hasAcceptedCurrentTerms
-                ? AppColors.successGreen
-                : AppColors.textSecondary,
+        if (showTermsLine) ...[
+          const SizedBox(height: 8),
+          Text(
+            profile.hasAcceptedCurrentTerms
+                ? 'Términos y privacidad: aceptados'
+                : 'Términos y privacidad: pendientes',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: profile.hasAcceptedCurrentTerms
+                  ? AppColors.successGreen
+                  : AppColors.textSecondary,
+            ),
           ),
-        ),
+        ],
         if (note != null && note.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text(

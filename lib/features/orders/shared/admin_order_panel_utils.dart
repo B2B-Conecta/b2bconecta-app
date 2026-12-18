@@ -12,7 +12,8 @@ List<List<TransactionRequestModel>> groupAdminOrdersForDisplay(
 ) =>
     groupAliadoOrdersByCheckout(flat);
 
-String adminCheckoutGroupTitle(List<TransactionRequestModel> lines) {
+String adminCheckoutGroupTitle(List<TransactionRequestModel> rawLines) {
+  final lines = activeOrderLines(rawLines);
   if (lines.isEmpty) return 'Pedido';
   if (lines.length == 1) {
     return lines.single.tituloFichaPrincipalPedido;
@@ -47,12 +48,13 @@ bool adminCheckoutGroupEsMoroso(List<TransactionRequestModel> lines) {
 }
 
 double adminCheckoutGroupTotalRef(List<TransactionRequestModel> lines) =>
-    lines.fold<double>(0, (s, r) => s + r.precioTotal);
+    activeOrderLines(lines).fold<double>(0, (s, r) => s + r.precioTotal);
 
 int adminCheckoutGroupTotalUds(List<TransactionRequestModel> lines) =>
-    lines.fold<int>(0, (s, r) => s + r.totalUnidadesAliado);
+    activeOrderLines(lines).fold<int>(0, (s, r) => s + r.totalUnidadesAliado);
 
-String adminCheckoutGroupResumenLinea(List<TransactionRequestModel> lines) {
+String adminCheckoutGroupResumenLinea(List<TransactionRequestModel> rawLines) {
+  final lines = activeOrderLines(rawLines);
   final uds = adminCheckoutGroupTotalUds(lines);
   if (lines.length == 1) {
     return '$uds uds · Total (tienda minorista) ${orderAmountSummary(lines)}';

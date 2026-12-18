@@ -14,7 +14,7 @@ import 'package:motolink_pro_app/features/inventory/product_min_order_qty.dart';
 abstract final class ProductLineOrderQty {
   static int lineFloor(PartModel part, {int? availableStock}) {
     final stock = availableStock ?? part.stockForSale;
-    if (part.combinedMinimum != null) {
+    if (part.hasSharedMinimum) {
       return ProductMinOrderQty.absoluteFloor;
     }
     final supplierUnits = part.ownerMinOrderUnits;

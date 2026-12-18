@@ -1,5 +1,7 @@
 import 'package:motolink_pro_app/core/layout/admin_glass_menu.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:motolink_pro_app/app/main_shell_tab.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -1304,7 +1306,12 @@ class _AdminManualTicketDialogState extends State<_AdminManualTicketDialog> {
   }
 }
 
-class _WebSupportFilters extends StatelessWidget {
+/// Fila web de pastillas con scroll horizontal, flechas y rueda/trackpad.
+///
+/// El listado maestro es estrecho: sin flechas ni puente de rueda→horizontal
+/// las pastillas finales (p. ej. «Cerrados») quedan recortadas sin forma
+/// descubrible de llegar a ellas.
+class _WebSupportFilters extends StatefulWidget {
   const _WebSupportFilters({
     required this.labels,
     required this.selectedIndex,
@@ -1316,20 +1323,243 @@ class _WebSupportFilters extends StatelessWidget {
   final ValueChanged<int> onSelected;
 
   @override
+  State<_WebSupportFilters> createState() => _WebSupportFiltersState();
+}
+
+class _WebSupportFiltersState extends State<_WebSupportFilters> {
+  final _scroll = ScrollController();
+  final _pillKeys = <int, GlobalKey>{};
+  bool _canScrollLeft = false;
+  bool _canScrollRight = false;
+  bool _overflows = false;
+  double _lastViewport = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_syncEdges);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncEdges();
+      _ensureSelectedVisible();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _WebSupportFilters oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedIndex != widget.selectedIndex ||
+        oldWidget.labels.length != widget.labels.length) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _syncEdges();
+        if (oldWidget.selectedIndex != widget.selectedIndex) {
+          _ensureSelectedVisible();
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_syncEdges);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  GlobalKey _keyFor(int index) =>
+      _pillKeys.putIfAbsent(index, GlobalKey.new);
+
+  void _syncEdges() {
+    if (!_scroll.hasClients) return;
+    final pos = _scroll.position;
+    final left = pos.pixels > 0.5;
+    final right = pos.pixels < pos.maxScrollExtent - 0.5;
+    final overflows = pos.maxScrollExtent > 0.5;
+    if (left != _canScrollLeft ||
+        right != _canScrollRight ||
+        overflows != _overflows) {
+      setState(() {
+        _canScrollLeft = left;
+        _canScrollRight = right;
+        _overflows = overflows;
+      });
+    }
+  }
+
+  Future<void> _ensureSelectedVisible() async {
+    final ctx = _keyFor(widget.selectedIndex).currentContext;
+    if (ctx == null) return;
+    await Scrollable.ensureVisible(
+      ctx,
+      alignment: 0.15,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+    );
+    if (mounted) _syncEdges();
+  }
+
+  Future<void> _nudge(bool forward) async {
+    if (!_scroll.hasClients) return;
+    final pos = _scroll.position;
+    final step = (pos.viewportDimension * 0.72).clamp(96.0, 220.0);
+    final target = (pos.pixels + (forward ? step : -step))
+        .clamp(0.0, pos.maxScrollExtent);
+    await _scroll.animateTo(
+      target,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+    );
+    if (mounted) _syncEdges();
+  }
+
+  void _onPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || !_scroll.hasClients) return;
+    final delta =
+        event.scrollDelta.dx.abs() > event.scrollDelta.dy.abs()
+            ? event.scrollDelta.dx
+            : event.scrollDelta.dy;
+    if (delta == 0) return;
+    final pos = _scroll.position;
+    final next = (pos.pixels + delta).clamp(0.0, pos.maxScrollExtent);
+    if (next == pos.pixels) return;
+    _scroll.jumpTo(next);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (var i = 0; i < labels.length; i++) ...[
-            if (i > 0) const SizedBox(width: 8),
-            _WebFilterPill(
-              label: labels[i],
-              selected: i == selectedIndex,
-              onTap: () => onSelected(i),
+    final theme = B2BThemeExtension.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if ((constraints.maxWidth - _lastViewport).abs() > 0.5) {
+          _lastViewport = constraints.maxWidth;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _syncEdges();
+            _ensureSelectedVisible();
+          });
+        }
+
+        return SizedBox(
+          height: 40,
+          child: Stack(
+            alignment: Alignment.centerLeft,
+            children: [
+              Listener(
+                onPointerSignal: _onPointerSignal,
+                child: ScrollConfiguration(
+                  behavior: const _WebFilterScrollBehavior(),
+                  child: SingleChildScrollView(
+                    controller: _scroll,
+                    scrollDirection: Axis.horizontal,
+                    // Padding simétrico solo si hay overflow: las flechas
+                    // van en overlay y no cambian al ir a izquierda/derecha.
+                    padding: EdgeInsets.symmetric(
+                      horizontal: _overflows ? 28 : 0,
+                    ),
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < widget.labels.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 8),
+                          KeyedSubtree(
+                            key: _keyFor(i),
+                            child: _WebFilterPill(
+                              label: widget.labels[i],
+                              selected: i == widget.selectedIndex,
+                              onTap: () => widget.onSelected(i),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              // Flechas en overlay: no reservan hueco fijo → sin salto al
+              // aparecer/desaparecer; el padding del scroll las deja usable.
+              if (_canScrollLeft)
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  child: _WebFilterScrollArrow(
+                    theme: theme,
+                    forward: false,
+                    onPressed: () => _nudge(false),
+                  ),
+                ),
+              if (_canScrollRight)
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  bottom: 0,
+                  child: _WebFilterScrollArrow(
+                    theme: theme,
+                    forward: true,
+                    onPressed: () => _nudge(true),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _WebFilterScrollBehavior extends MaterialScrollBehavior {
+  const _WebFilterScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.stylus,
+      };
+}
+
+class _WebFilterScrollArrow extends StatelessWidget {
+  const _WebFilterScrollArrow({
+    required this.theme,
+    required this.forward,
+    required this.onPressed,
+  });
+
+  final B2BThemeExtension theme;
+  final bool forward;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final label =
+        forward ? 'Ver más filtros' : 'Ver filtros anteriores';
+    return Semantics(
+      button: true,
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: Material(
+          color: theme.surfaceCard,
+          elevation: 0,
+          shape: CircleBorder(
+            side: BorderSide(color: theme.borderSubtle),
+          ),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onPressed,
+            child: SizedBox(
+              width: 28,
+              height: 28,
+              child: Center(
+                child: LucideIcon(
+                  forward ? LucideGlyph.chevronRight : LucideGlyph.chevronLeft,
+                  size: 16,
+                  color: theme.brand,
+                ),
+              ),
             ),
-          ],
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -1350,31 +1580,65 @@ class _WebFilterPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
     final onBrand = Theme.of(context).colorScheme.onPrimary;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: selected ? theme.brand : theme.surfaceSubtle,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: selected ? theme.brand : theme.borderSubtle,
+    return Focus(
+      onKeyEvent: (node, event) {
+        if (event is! KeyDownEvent) return KeyEventResult.ignored;
+        final key = event.logicalKey;
+        if (key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.space) {
+          onTap();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      onFocusChange: (hasFocus) {
+        if (!hasFocus) return;
+        final target = context;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!target.mounted) return;
+          Scrollable.ensureVisible(
+            target,
+            alignment: 0.2,
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+          );
+        });
+      },
+      child: Builder(
+        builder: (context) {
+          final focused = Focus.of(context).hasFocus;
+          return Material(
+            color: theme.surfaceCard.withOpacity(0),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(999),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: selected ? theme.brand : theme.surfaceSubtle,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: focused
+                        ? theme.brand
+                        : (selected ? theme.brand : theme.borderSubtle),
+                    width: focused ? 1.6 : 1,
+                  ),
+                ),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? onBrand : theme.textSecondary,
+                  ),
+                ),
+              ),
             ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: selected ? onBrand : theme.textSecondary,
-            ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

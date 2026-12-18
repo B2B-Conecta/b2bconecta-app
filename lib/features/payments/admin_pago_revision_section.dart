@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
-import 'package:motolink_pro_app/core/utils/stored_file_page.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_document_preview.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/admin/unified_action_dialog.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
@@ -91,8 +91,9 @@ class _AdminPagoRevisionSectionState extends State<AdminPagoRevisionSection> {
     Future<String> Function() signed, {
     String? fileName,
   }) {
-    return openStoredFile(
+    return showOrderDocumentPreview(
       context,
+      title: 'Comprobante del minorista',
       signedUrl: signed,
       fileName: fileName,
     );
@@ -374,9 +375,14 @@ class _AdminPagoRevisionSectionState extends State<AdminPagoRevisionSection> {
                 style: _softOutlineStyle(
                   theme,
                   fg: Theme.of(context).colorScheme.error,
-                  bg: Theme.of(context).brightness == Brightness.dark
-                      ? const Color(0x26DC2626)
-                      : const Color(0xFFFEF2F2),
+                  bg: Theme.of(context)
+                      .colorScheme
+                      .error
+                      .withOpacity(
+                        Theme.of(context).brightness == Brightness.dark
+                            ? 0.16
+                            : 0.08,
+                      ),
                 ),
                 icon: _busyRechazar
                     ? SizedBox(
@@ -392,9 +398,7 @@ class _AdminPagoRevisionSectionState extends State<AdminPagoRevisionSection> {
                         size: 15,
                         color: Theme.of(context).colorScheme.error,
                       ),
-                label: Text(
-                  _busyRechazar ? 'Rechazando…' : 'Rechazar comprobante',
-                ),
+                label: Text(_busyRechazar ? 'Rechazando…' : 'Rechazar'),
               ),
             ],
           ),

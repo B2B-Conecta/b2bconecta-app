@@ -15,25 +15,93 @@ enum ImporterOrderPaymentStatus {
   final String label;
 
   static ImporterOrderPaymentStatus of(List<TransactionRequestModel> lines) {
-    if (lines
-        .every((line) => line.status == TransactionRequestStatus.rechazado)) {
+    final active = activeOrderLines(lines);
+    if (active.isEmpty ||
+        active
+            .every((line) => line.status == TransactionRequestStatus.rechazado)) {
       return cancelled;
     }
-    final confirmed = lines.map((l) => l.proveedorPagoConfirmado).toSet();
+    final confirmed = active.map((l) => l.proveedorPagoConfirmado).toSet();
     if (confirmed.length > 1) return mixed;
     if (confirmed.single) return ImporterOrderPaymentStatus.confirmed;
-    if (lines.any((line) => line.hasProveedorFactura)) {
+    if (active.any((line) => line.hasProveedorFactura)) {
       return paymentPending;
     }
     return invoicePending;
   }
 }
 
-bool importerCanAttachInvoice(TransactionRequestModel line) =>
-    !line.proveedorPagoRecibidoPorMayorista &&
-    (line.status == TransactionRequestStatus.pendiente ||
-        line.status == TransactionRequestStatus.enPreparacion ||
-        line.status == TransactionRequestStatus.pedidoListo);
+/// Factura del importador tras reserva aceptada (o reserva legacy vigente).
+bool importerCanAttachInvoice(TransactionRequestModel line) {
+  if (line.isRetiredByQtyAdjustment) return false;
+  if (line.proveedorPagoRecibidoPorMayorista) return false;
+  final statusOk = line.status == TransactionRequestStatus.pendiente ||
+      line.status == TransactionRequestStatus.enPreparacion ||
+      line.status == TransactionRequestStatus.pedidoListo;
+  if (!statusOk) return false;
+  if (line.reservaAceptadaBloqueada) return true;
+  // Pedidos legacy sin propuesta de chat: reserva registrada y vigente.
+  final propuesta = line.reservaPropuestaEstado?.trim();
+  if ((propuesta == null || propuesta.isEmpty) && line.reservaVigente) {
+    return true;
+  }
+  return false;
+}
+
+/// Motivo breve cuando la factura aún no se puede adjuntar.
+String? importerInvoiceAttachBlockReason(TransactionRequestModel line) {
+  if (line.proveedorPagoRecibidoPorMayorista) {
+    return 'Pago confirmado · factura en solo lectura.';
+  }
+  if (importerCanAttachInvoice(line)) return null;
+  if (line.reservaPropuestaPendiente) {
+    return 'Acepte la reserva propuesta por Administración antes de adjuntar la factura.';
+  }
+  if (line.reservaPropuestaRechazada) {
+    return 'Reserva rechazada. Espere una nueva propuesta de Administración.';
+  }
+  if (line.reservaVencida) {
+    return 'La reserva está vencida. Reconfirme disponibilidad con Administración.';
+  }
+  return 'Espere a que Administración proponga y se acepte la reserva.';
+}
+
+/// Motivo breve para el grupo de líneas de un proveedor (ignora partidas
+/// retiradas por ajuste aceptado y conserva el motivo específico de las activas).
+String? importerInvoiceAttachBlockReasonForLines(
+  List<TransactionRequestModel> lines,
+) {
+  final active = activeOrderLines(lines);
+  if (active.isEmpty) return null;
+  if (active.any((l) => l.proveedorPagoRecibidoPorMayorista)) {
+    return 'Pago confirmado · factura en solo lectura.';
+  }
+  if (active.every(importerCanAttachInvoice)) return null;
+  final adjustedComposition = lines.any(
+    (l) =>
+        l.isRetiredByQtyAdjustment ||
+        l.qtyAdjustmentStatus?.trim().toLowerCase() == 'aceptado',
+  );
+  for (final line in active) {
+    if (importerCanAttachInvoice(line)) continue;
+    if (line.reservaPropuestaPendiente) {
+      return 'Acepte la reserva propuesta por Administración antes de adjuntar la factura.';
+    }
+    if (line.reservaPropuestaRechazada) {
+      return 'Reserva rechazada. Espere una nueva propuesta de Administración.';
+    }
+    if (line.reservaVencida) {
+      return 'La reserva está vencida. Reconfirme disponibilidad con Administración.';
+    }
+    if (adjustedComposition &&
+        (line.reservaPropuestaEstado?.trim().isEmpty ?? true) &&
+        !line.tieneReservaRegistrada) {
+      return 'La composición cambió tras el ajuste. Espere a que Administración proponga y se acepte la nueva reserva.';
+    }
+    return importerInvoiceAttachBlockReason(line);
+  }
+  return null;
+}
 
 /// Legacy helpers for unused verification UI (venta la revisa Admin).
 bool importerCanReviewPayment(TransactionRequestModel line) {
@@ -56,14 +124,17 @@ Set<String> importerPaymentProofPaths(List<TransactionRequestModel> lines) =>
         .toSet();
 
 String? importerPaymentShortcut(List<TransactionRequestModel> lines) {
-  if (lines.any((l) => !l.hasProveedorFactura) &&
-      lines.every(importerCanAttachInvoice)) {
+  final active = activeOrderLines(lines);
+  if (active.isEmpty) return null;
+  if (active.any((l) => !l.hasProveedorFactura) &&
+      active.every(importerCanAttachInvoice)) {
     return 'Adjuntar factura';
   }
-  if (lines.any((l) => l.proveedorPagoConfirmado || l.hasProveedorPagoComprobante)) {
+  if (active.any((l) =>
+      l.proveedorPagoConfirmado || l.hasProveedorPagoComprobante)) {
     return 'Ver pago de B2B';
   }
-  if (lines.any((l) => l.hasProveedorFactura)) {
+  if (active.any((l) => l.hasProveedorFactura)) {
     return 'Factura y pago';
   }
   return null;

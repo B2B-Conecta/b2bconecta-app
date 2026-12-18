@@ -30,6 +30,7 @@ import 'package:motolink_pro_app/features/orders/shared/order_card_collapsible_l
 import 'package:motolink_pro_app/features/orders/shared/order_flow_copy/order_status_flow_copy.dart';
 import 'package:motolink_pro_app/features/onboarding/importer_web_induction.dart';
 import 'importer_order_payment_status.dart';
+import 'importer_order_qty_adjustment_bar.dart';
 import 'importer_order_reservation_section.dart';
 import 'importer_order_tracking_summary.dart';
 import 'importer_order_web_section.dart';
@@ -131,19 +132,32 @@ class ImporterExpandableOrderCard extends StatelessWidget {
       final web = !mobileLayout &&
           MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
       final products = OrderDetailSection(
-          title: 'Productos',
-          icon: Icons.shopping_bag_outlined,
-          child: web
-              ? PedidoProductosWebTable(
-                  lines: lines,
-                  viewer: PedidoDesgloseViewer.importador,
-                )
-              : TransactionRequestProductosDesgloseSection(
-                  lines: lines,
-                  compact: mobileLayout,
-                  viewer: PedidoDesgloseViewer.importador,
-                  hideSectionTitle: true,
-                  showPrecioHelp: false));
+        title: 'Productos',
+        icon: Icons.shopping_bag_outlined,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ImporterOrderQtyAdjustmentBar(
+              lines: lines,
+              onRequestAdjustment: onNotifyQtyAdjustment,
+              webTourAnchor: web,
+            ),
+            if (web)
+              PedidoProductosWebTable(
+                lines: lines,
+                viewer: PedidoDesgloseViewer.importador,
+              )
+            else
+              TransactionRequestProductosDesgloseSection(
+                lines: lines,
+                compact: mobileLayout,
+                viewer: PedidoDesgloseViewer.importador,
+                hideSectionTitle: true,
+                showPrecioHelp: false,
+              ),
+          ],
+        ),
+      );
       final isHistoricalOrder =
           lines.any((l) => l.esPedidoHistoricoPreMediacion);
       final effectiveDeliveryActions =
@@ -162,15 +176,6 @@ class ImporterExpandableOrderCard extends StatelessWidget {
                         )
                       : null,
                   child: Text(nextActionLabel!),
-                )
-              : null;
-      final qtyButton =
-          canNotifyQtyAdjustment || qtyAdjustmentDisabledHint != null
-              ? OutlinedButton.icon(
-                  onPressed: onNotifyQtyAdjustment,
-                  icon: const MaterialLucideIcon(Icons.inventory_2_outlined,
-                      size: 19),
-                  label: const Text('Proponer ajuste de cantidad'),
                 )
               : null;
       final theme = B2BThemeExtension.of(context);
@@ -213,28 +218,6 @@ class ImporterExpandableOrderCard extends StatelessWidget {
                   )
                 : confirmButton,
           ],
-          if (qtyButton != null) ...[
-            const SizedBox(height: 8),
-            web
-                ? ImporterTourAnchor(
-                    target: ImporterTourTarget.orderQty,
-                    priority: 2,
-                    child: qtyButton,
-                  )
-                : qtyButton,
-            if (qtyAdjustmentDisabledHint != null &&
-                onNotifyQtyAdjustment == null)
-              Text(
-                qtyAdjustmentDisabledHint!,
-                style: TextStyle(fontSize: 12, color: colors.secondary),
-              ),
-          ],
-          if (lines.any((l) => l.qtyAdjustmentPendienteAliado))
-            Text(
-              lines.every((l) => l.esPedidoIntermediado)
-                  ? 'Cantidad pendiente de respuesta de B2B Conecta.'
-                  : 'Cantidad pendiente de respuesta de la tienda minorista.',
-            ),
         ],
       );
       final hasAfterSales = lines.any((l) =>
@@ -258,8 +241,7 @@ class ImporterExpandableOrderCard extends StatelessWidget {
           _OrderCreditNotice(
             amount: aliadoCreditRemaining!,
           ),
-        if (web)
-          _ImporterUnsetConditionsNotice(onAdjust: onNotifyQtyAdjustment),
+        if (web) const _ImporterUnsetConditionsNotice(),
       ];
       final hasReservation = lines.any(
         (l) =>
@@ -473,6 +455,7 @@ class ImporterExpandableOrderCard extends StatelessWidget {
                 ),
         ),
       );
+      final activeCount = activeOrderLines(lines).length;
       return _ImporterWebFolderDetail(
         orderIdentity: _importerOrderIdentity(r, lines),
         targetSection: targetSection,
@@ -484,7 +467,7 @@ class ImporterExpandableOrderCard extends StatelessWidget {
         products: products,
         payment: paymentFolder,
         pickup: pickupFolder,
-        productsBadge: lines.length > 1 ? '${lines.length}' : null,
+        productsBadge: activeCount > 1 ? '$activeCount' : null,
       );
     }
     return Card(
@@ -547,7 +530,7 @@ class ImporterExpandableOrderCard extends StatelessWidget {
                     onPressed: onNotifyQtyAdjustment,
                     icon: const MaterialLucideIcon(Icons.inventory_2_outlined,
                         size: 19),
-                    label: const Text('Proponer ajuste de cantidad'),
+                    label: const Text('Solicitar ajuste a B2B'),
                   ),
                   if (qtyAdjustmentDisabledHint != null &&
                       onNotifyQtyAdjustment == null) ...[
@@ -607,12 +590,29 @@ class ImporterExpandableOrderCard extends StatelessWidget {
                           ),
                         ],
                         if (lines
+                            .any((l) => l.qtyAdjustmentEnRevisionB2b)) ...[
+                          const SizedBox(height: 10),
+                          const _InfoBanner(
+                            color: Colors.amber,
+                            text: 'En revisión por B2B',
+                          ),
+                        ],
+                        if (lines.any(
+                            (l) => l.qtyAdjustmentCorreccionProveedor)) ...[
+                          const SizedBox(height: 10),
+                          const _InfoBanner(
+                            color: Colors.amber,
+                            text:
+                                'B2B Conecta solicitó corregir el ajuste. Envía una nueva solicitud.',
+                          ),
+                        ],
+                        if (lines
                             .any((l) => l.qtyAdjustmentPendienteAliado)) ...[
                           const SizedBox(height: 10),
                           _InfoBanner(
                             color: Colors.amber,
                             text: isCheckoutGroup
-                                ? 'Ajuste de cantidad en gestión con B2B Conecta.'
+                                ? 'Ajuste enviado al aliado por B2B Conecta.'
                                 : 'Ajuste de cantidad pendiente de confirmación por B2B Conecta antes de «En preparación».',
                           ),
                         ],
@@ -917,9 +917,11 @@ class ImporterExpandableOrderCard extends StatelessWidget {
     List<TransactionRequestModel> lines,
     bool isCheckoutGroup,
   ) {
+    final active = activeOrderLines(lines);
+    final anchor = active.isNotEmpty ? active.first : lines.first;
     showOrderChatSheet(
       context: context,
-      transactionRequestId: lines.first.id,
+      transactionRequestId: anchor.id,
       mergedThreadRequestIds:
           isCheckoutGroup ? lines.map((e) => e.id).toList() : null,
       orderLines: lines,
@@ -1470,9 +1472,7 @@ class _ImporterB2bContactCard extends StatelessWidget {
 
 /// Aviso de escritorio cuando el proveedor aún no guardó condiciones mínimas.
 class _ImporterUnsetConditionsNotice extends StatefulWidget {
-  const _ImporterUnsetConditionsNotice({this.onAdjust});
-
-  final VoidCallback? onAdjust;
+  const _ImporterUnsetConditionsNotice();
 
   @override
   State<_ImporterUnsetConditionsNotice> createState() =>
@@ -1540,12 +1540,8 @@ class _ImporterUnsetConditionsNoticeState
               ),
               const SizedBox(height: 4),
               Text(
-                widget.onAdjust != null
-                    ? 'Este pedido sigue sin monto ni unidades mínimas. '
-                        'Defínelas para las próximas compras. Si la tienda sigue '
-                        'interesada, puedes ajustar las cantidades de esta compra.'
-                    : 'Este pedido sigue sin monto ni unidades mínimas. '
-                        'Defínelas para las próximas compras.',
+                'Este pedido sigue sin monto ni unidades mínimas. '
+                'Defínelas para las próximas compras.',
                 style: TextStyle(
                   fontSize: 13,
                   height: 1.35,
@@ -1571,18 +1567,6 @@ class _ImporterUnsetConditionsNoticeState
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
-                  if (widget.onAdjust != null)
-                    TextButton(
-                      onPressed: widget.onAdjust,
-                      style: TextButton.styleFrom(
-                        foregroundColor: theme.brand,
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      child: const Text(
-                        'Ajustar esta compra',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
                 ],
               ),
             ],

@@ -67,9 +67,16 @@ Sender: `b2bconecta.ve@gmail.com` (Gmail App Password).
    bash scripts/configure_supabase_smtp.sh production # b2bconecta-db
    ```
 3. Local: por defecto Inbucket (`http://127.0.0.1:54324`). Para Gmail real, ver comentarios en `supabase/config.toml` → `[auth.email.smtp]`.
-4. Vercel: `SUPABASE_AUTH_REDIRECT_URL` debe coincidir con Site URL del proyecto:
-   - Production → `https://www.b2bconecta.com.ve`
+4. Vercel / web: en runtime web la app usa `Uri.base.origin` (+ `/registro` en
+   alta Gmail). `SUPABASE_AUTH_REDIRECT_URL` en Vercel documenta el origen
+   canónico; el deep link móvil (`ve.com.b2bconecta.app://…`) solo aplica a
+   builds `mobile-*`. Allow-list obligatorio en cada Dashboard:
+   - Production Site URL → `https://app.b2bconecta.com.ve`
+   - Redirect: `https://app.b2bconecta.com.ve/**`, `https://www.b2bconecta.com.ve/**`,
+     `http://localhost:3000/**`, deep link móvil
    - Preview `dev` → `https://b2bconecta-app-git-dev-b2bconecta.vercel.app`
+   - Si falta `localhost` en Redirect URLs, OAuth vuelve al Site URL (salto de dominio).
+
 
 ## Mapeo CLI ↔ app
 

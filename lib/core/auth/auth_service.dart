@@ -14,30 +14,33 @@ class AuthService {
 
   static GoTrueClient get _auth => Supabase.instance.client.auth;
 
-  /// Redirect post-auth (recovery / confirmación).
+  /// Redirect post-auth (OAuth / recovery / confirmación).
   ///
-  /// En **web** usa el origen actual ([Uri.base.origin]) para que el correo
-  /// vuelva a la misma app donde se pidió el enlace (localhost, Vercel o prod).
+  /// En **web** usa el origen actual ([Uri.base.origin]) + [returnPath] opcional
+  /// (p. ej. `/registro`) para volver al mismo entorno donde empezó el flujo.
+  /// Nunca usa el deep link móvil de `.env` en web (evita caer en Site URL
+  /// de producción si el allow-list rechaza un `redirect_to` inválido).
+  ///
   /// Ese origen debe estar en Supabase Auth → Redirect URLs
   /// (`config/supabase-auth-redirects.example`).
   ///
-  /// En **móvil** usa `.env` → `SUPABASE_AUTH_REDIRECT_URL` (deep link).
-  static String? get authRedirectUrl {
-    if (kIsWeb) {
-      final origin = Uri.base.origin.trim();
-      if (origin.isNotEmpty && origin != 'null') return origin;
-    }
-    final redirect = dotenv.env['SUPABASE_AUTH_REDIRECT_URL']?.trim();
-    return redirect != null && redirect.isNotEmpty ? redirect : null;
+  /// En **móvil** usa `.env` → `SUPABASE_AUTH_REDIRECT_URL` (PKCE deep link).
+  static String? get authRedirectUrl => resolveAuthRedirectUrl();
+
+  /// Igual que [authRedirectUrl], con path de retorno web (p. ej. `/registro`).
+  static String? resolveAuthRedirectUrl({String? returnPath}) {
+    final origin = Uri.base.origin.trim();
+    return AuthRedirectConfig.resolveRedirectUrl(
+      isWeb: kIsWeb,
+      currentOrigin: (origin.isNotEmpty && origin != 'null') ? origin : null,
+      envRedirect: dotenv.env['SUPABASE_AUTH_REDIRECT_URL']?.trim(),
+      returnPath: returnPath,
+    );
   }
 
   /// Orígenes web conocidos (dev / prod / local) — referencia; allow-list en Dashboard.
-  static List<String> get knownWebRedirectOrigins => [
-        AuthRedirectConfig.stagingWebRedirectUrl,
-        AuthRedirectConfig.productionWebRedirectUrl,
-        AuthRedirectConfig.localWebRedirectUrl,
-        'http://127.0.0.1:3000',
-      ];
+  static List<String> get knownWebRedirectOrigins =>
+      List<String>.unmodifiable(AuthRedirectConfig.authorizedWebOrigins);
 
   static Future<AuthResponse> signInWithPassword({
     required String email,
@@ -66,14 +69,25 @@ class AuthService {
   }
 
   /// Google (web y Android). Requiere proveedor Google en Supabase Auth.
-  static Future<bool> signInWithGoogle({String? referralCode}) async {
+  ///
+  /// [returnPath] en web (p. ej. `/registro`) hace que Supabase vuelva a esa
+  /// ruta en el mismo origen; debe coincidir con Redirect URLs del proyecto.
+  static Future<bool> signInWithGoogle({
+    String? referralCode,
+    String? returnPath,
+  }) async {
     final code = referralCode?.trim().toUpperCase();
     if (code != null && code.isNotEmpty) {
       await ReferralInviteStorage.savePendingCode(code);
     }
+    final redirectTo = resolveAuthRedirectUrl(returnPath: returnPath);
+    assert(() {
+      debugPrint('[auth] Google redirectTo=$redirectTo');
+      return true;
+    }());
     return _auth.signInWithOAuth(
       OAuthProvider.google,
-      redirectTo: authRedirectUrl,
+      redirectTo: redirectTo,
       authScreenLaunchMode:
           kIsWeb ? LaunchMode.platformDefault : LaunchMode.externalApplication,
     );

@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
-import 'package:motolink_pro_app/core/utils/stored_file_page.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_document_preview.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_supplier_payment_submission.dart';
 import 'package:motolink_pro_app/features/orders/shared/orders_service.dart';
 import 'package:motolink_pro_app/features/orders/shared/proveedor_pago_revision_estado.dart';
@@ -107,11 +107,9 @@ class _ImporterB2bPagoComprobanteSectionState
   }
 
   void _openProof(String path, String? fileName) {
-    final clean = path.trim();
-    if (clean.isEmpty) return;
-    openStoredFile(
+    showOrderProveedorPagoComprobantePreview(
       context,
-      signedUrl: () => SupabaseService.createSignedUrlForOrderInvoice(clean),
+      storagePath: path,
       fileName: fileName,
     );
   }

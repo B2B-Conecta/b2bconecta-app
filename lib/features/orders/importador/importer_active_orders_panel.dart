@@ -17,6 +17,7 @@ import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 
 import 'package:motolink_pro_app/features/orders/shared/order_logistic_summary.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_reservation_proposal.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
@@ -32,6 +33,7 @@ import 'importer_cancelar_pedido_dialog.dart';
 import 'importer_b2b_pago_comprobante_section.dart';
 import 'importer_order_invoice_section.dart';
 import 'importer_order_payment_status.dart';
+import 'importer_order_qty_adjustment_bar.dart';
 import 'package:motolink_pro_app/features/logistics/importer_order_shipping_section.dart';
 import 'package:motolink_pro_app/features/reputation/order_rating_sheet.dart';
 import 'importer_notificar_ajuste_cantidad_dialog.dart';
@@ -98,6 +100,7 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     super.initState();
     _searchCtrl = TextEditingController();
     ImporterWebInduction.listenable.addListener(_onImporterTour);
+    OrderReservationSync.listenable.addListener(_onReservationSync);
     MainShellTabController.registerImporterPedidosReload(() => _load());
     MainShellTabController.registerPedidosNotificationDeepLink(
       _onNotificationPedidosDeepLink,
@@ -133,6 +136,11 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     );
     channel.subscribe();
     _ordersChannel = channel;
+  }
+
+  void _onReservationSync() {
+    if (!mounted) return;
+    unawaited(_load(silent: true));
   }
 
   void _onImporterTour() {
@@ -179,6 +187,7 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
       unawaited(SupabaseAccess.unsubscribeChannel(channel));
     }
     ImporterWebInduction.listenable.removeListener(_onImporterTour);
+    OrderReservationSync.listenable.removeListener(_onReservationSync);
     MainShellTabController.registerImporterPedidosReload(null);
     MainShellTabController.registerPedidosNotificationDeepLink(null);
     MainShellTabController.registerImportadorValidadosNotificationDeepLink(
@@ -666,7 +675,8 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
       checkoutGroupExpandKey(g);
 
   bool _canCancelGroup(List<TransactionRequestModel> g) {
-    return g.every(
+    final active = activeOrderLines(g);
+    return active.every(
       (r) =>
           r.status == TransactionRequestStatus.pendiente ||
           r.status == TransactionRequestStatus.enPreparacion ||
@@ -675,14 +685,7 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
   }
 
   bool _showQtyAdjustmentSection(List<TransactionRequestModel> g) {
-    if (!g.every((r) =>
-        r.status == TransactionRequestStatus.pendiente &&
-        !r.hasProveedorFactura &&
-        !r.hasComprobantePago &&
-        r.creditoAplicadoMonto <= 0)) {
-      return false;
-    }
-    return !g.any((r) => r.qtyAdjustmentPendienteAliado);
+    return ImporterQtyAdjustmentState.of(g).canRequest;
   }
 
   Future<void> _cancelarGroupAsImporter(
@@ -758,13 +761,15 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     BuildContext context,
     List<TransactionRequestModel> g,
   ) async {
-    final key = g.first.checkoutGroupId ?? g.first.id;
+    final active = activeOrderLines(g);
+    if (active.isEmpty) return;
+    final key = active.first.checkoutGroupId ?? active.first.id;
     if (!_qtyAdjustBusy.add(key)) return;
     try {
-      final draft = await showImporterNotificarAjusteCantidadDialog(context, lines: g);
+      final draft = await showImporterNotificarAjusteCantidadDialog(context, lines: active);
       if (draft == null || !context.mounted) return;
       await OrdersService.proposeOrderQuantities(
-        requestId: g.first.id,
+        requestId: active.first.id,
         quantities: draft.quantities,
         additions: draft.additions,
         quote: draft.quote,
@@ -772,7 +777,7 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
       );
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Propuesta enviada a la tienda minorista.')),
+        const SnackBar(content: Text('Solicitud de ajuste enviada a B2B Conecta.')),
       );
       await _load(silent: true);
     } catch (e) {
@@ -1146,18 +1151,21 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
   }
 
   Widget _desktopPayment(List<TransactionRequestModel> lines) {
+    final active = activeOrderLines(lines);
+    final scope = active.isNotEmpty ? active : lines;
     final invoice = ImporterOrderInvoiceSection(
       key: const ValueKey('order-invoice'),
       useCompactHelp: true,
-      request: lines.first,
+      request: scope.first,
       invoiceBundleLines: lines,
       onChanged: () => _load(silent: true),
     );
     final b2bPago = ImporterB2bPagoComprobanteSection(
       key: const ValueKey('order-b2b-pago'),
-      lines: lines,
+      lines: scope,
       onChanged: () => _load(silent: true),
-      highlightReview: lines.any((l) => l.proveedorPagoPendienteRevisionMayorista),
+      highlightReview:
+          scope.any((l) => l.proveedorPagoPendienteRevisionMayorista),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

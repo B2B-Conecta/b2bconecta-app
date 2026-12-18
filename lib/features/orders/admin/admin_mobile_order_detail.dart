@@ -414,12 +414,12 @@ class _AdminMobileOrderDetailState extends State<AdminMobileOrderDetail> {
                 _SectionSurface(children: [
                   _section('Productos', LucideGlyph.package, widget.products,
                       subtitle:
-                          '${entry.lines.length} ${entry.lines.length == 1 ? 'partida' : 'partidas'} · ${entry.quantity} uds'),
+                          '${entry.activeLines.length} ${entry.activeLines.length == 1 ? 'partida' : 'partidas'} · ${entry.quantity} uds'),
                   Divider(height: 1, color: theme.borderSubtle),
                   _section('Entrega', LucideGlyph.truck, widget.delivery,
-                      subtitle: entry.lines.every((line) => line.customerPickup)
+                      subtitle: entry.activeLines.every((line) => line.customerPickup)
                           ? 'Retiro en tienda'
-                          : entry.lines.any((line) => line.customerPickup)
+                          : entry.activeLines.any((line) => line.customerPickup)
                               ? 'Varias modalidades'
                               : 'Envío a la tienda'),
                   Divider(height: 1, color: theme.borderSubtle),

@@ -544,11 +544,12 @@ void main() {
       expect(groupA.every((l) => l.bloqueoAutorizacionRetiro == null), isTrue);
       expect(groupA.every((l) => l.hasFacturaB2bParaMinorista), isTrue);
 
-      // Proveedor B sigue completamente independiente: pendiente de reserva, factura editable y retiro bloqueado.
+      // Proveedor B sigue completamente independiente: pendiente de reserva;
+      // factura bloqueada hasta aceptar; retiro bloqueado por acuerdo histórico.
       expect(groupB.single.reservaPropuestaPendiente, isTrue);
       expect(groupB.single.reservaAceptadaBloqueada, isFalse);
       expect(groupB.single.proveedorCompraBloqueada, isFalse);
-      expect(importerCanAttachInvoice(groupB.single), isTrue);
+      expect(importerCanAttachInvoice(groupB.single), isFalse);
       expect(groupB.single.bloqueoAutorizacionRetiro, isNotNull);
 
       // Render pipeline completo de Proveedor A y Proveedor B en escritorio y móvil sin desbordes.

@@ -2,10 +2,12 @@ import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
+import 'package:motolink_pro_app/features/cart/cart_combined_minimum.dart';
 import 'package:motolink_pro_app/features/cart/cart_product_actions.dart';
 import 'package:motolink_pro_app/features/cart/cart_service.dart';
 import 'package:motolink_pro_app/features/profile/profile_model.dart';
 import 'catalog_service.dart';
+import 'combined_minimum.dart';
 import 'part_model.dart';
 import 'product_variants.dart';
 
@@ -104,8 +106,26 @@ class _VariantCartPickerSheetState extends State<VariantCartPickerSheet> {
     }
   }
 
-  /// MOQ del producto maestro / familia (máximo entre opciones y la ficha abierta).
+  /// Mínimo compartido persistido (`minimum_group_id` → `combined_minimum`).
+  /// Es el mismo para todas las variantes del grupo; si ninguna lo tiene, `null`.
+  CombinedMinimum? get _sharedRule {
+    for (final option in [widget.part, ..._options]) {
+      final rule = option.combinedMinimum;
+      if (rule != null) return rule;
+    }
+    return null;
+  }
+
+  bool _inSharedGroup(PartModel option) {
+    final rule = _sharedRule;
+    return rule != null && option.combinedMinimum?.id == rule.id;
+  }
+
+  /// MOQ de la familia. Con mínimo compartido, manda el total del grupo
+  /// (p. ej. 5). Sin grupo, se mantiene el MOQ acumulado de siempre.
   int get _familyMoq {
+    final rule = _sharedRule;
+    if (rule != null) return rule.units;
     var moq = widget.part.minOrderQtyEffective;
     for (final option in _options) {
       final candidate = option.minOrderQtyEffective;
@@ -121,7 +141,24 @@ class _VariantCartPickerSheetState extends State<VariantCartPickerSheet> {
       .where((quantity) => quantity > 0)
       .fold<int>(0, (sum, quantity) => sum + quantity);
 
-  bool get _meetsFamilyMoq => _selectedUnits >= _familyMoq;
+  /// Unidades que cuentan para el mínimo: solo las de variantes del grupo
+  /// compartido. Sin grupo, todas las elegidas.
+  int get _countedUnits {
+    if (_sharedRule == null) return _selectedUnits;
+    var total = 0;
+    for (final option in _options) {
+      final quantity = _quantities[option.id] ?? 0;
+      if (quantity > 0 && _inSharedGroup(option)) total += quantity;
+    }
+    return total;
+  }
+
+  int get _missingUnits {
+    final gap = _familyMoq - _countedUnits;
+    return gap < 0 ? 0 : gap;
+  }
+
+  bool get _meetsFamilyMoq => _missingUnits == 0;
 
   String? _rowIssue(PartModel option, int quantity) {
     if (quantity <= 0) return null;
@@ -170,7 +207,8 @@ class _VariantCartPickerSheetState extends State<VariantCartPickerSheet> {
         } else if (!_meetsFamilyMoq) {
           _bannerError =
               'Mínimo $_familyMoq uds en total entre todas las opciones '
-              '(vas $_selectedUnits).';
+              '(vas $_countedUnits). '
+              '${CartCombinedMinimum.missingLabel(_missingUnits)}.';
         } else {
           _bannerError = 'Revisa cantidades y stock de cada opción.';
         }
@@ -225,9 +263,8 @@ class _VariantCartPickerSheetState extends State<VariantCartPickerSheet> {
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.88;
     final familyMoq = _familyMoq;
-    final units = _selectedUnits;
-    final progress =
-        familyMoq <= 0 ? 1.0 : (units / familyMoq).clamp(0.0, 1.0);
+    final units = _countedUnits;
+    final progress = familyMoq <= 0 ? 1.0 : (units / familyMoq).clamp(0.0, 1.0);
     final meetsMoq = _meetsFamilyMoq;
 
     return Padding(
@@ -342,7 +379,7 @@ class _VariantCartPickerSheetState extends State<VariantCartPickerSheet> {
                   if (!meetsMoq && units > 0) ...[
                     const SizedBox(height: 6),
                     Text(
-                      'Faltan ${familyMoq - units} uds para el mínimo del producto.',
+                      CartCombinedMinimum.missingLabel(_missingUnits),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -578,7 +615,8 @@ class _QuantityStepper extends StatelessWidget {
               style: TextStyle(
                 fontWeight: FontWeight.w800,
                 fontSize: 15,
-                color: enabled ? AppColors.textPrimary : AppColors.textSecondary,
+                color:
+                    enabled ? AppColors.textPrimary : AppColors.textSecondary,
               ),
             ),
           ),

@@ -115,8 +115,9 @@ bool providerGroupHasStageDiscrepancy(List<TransactionRequestModel> lines) {
 }
 
 OrderLogisticSummary _summaryForSingleProvider(
-  List<TransactionRequestModel> lines,
+  List<TransactionRequestModel> rawLines,
 ) {
+  final lines = activeOrderLines(rawLines);
   var delivered = 0;
   var cancelled = 0;
   var active = 0;
@@ -220,7 +221,8 @@ String _shippingLabelForStatus(String status, TransactionRequestModel line) {
 
 /// Deriva la etiqueta de seguimiento. En multiproveedor usa el estado por
 /// proveedor (no la partida más avanzada del carrito).
-OrderLogisticSummary orderLogisticSummary(List<TransactionRequestModel> lines) {
+OrderLogisticSummary orderLogisticSummary(List<TransactionRequestModel> rawLines) {
+  final lines = activeOrderLines(rawLines);
   if (lines.isEmpty) {
     return const OrderLogisticSummary(
       label: '',

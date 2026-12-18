@@ -2,21 +2,19 @@ import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
-import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/utils/document_pick_utils.dart';
-import 'package:motolink_pro_app/core/utils/stored_file_page.dart';
-import 'package:motolink_pro_app/core/widgets/app_date_picker.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_document_preview.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_supplier_payment_submission.dart';
 import 'package:motolink_pro_app/features/orders/shared/orders_service.dart';
 import 'package:motolink_pro_app/features/orders/shared/proveedor_pago_condicion.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 
 /// Pago al proveedor (por grupo de proveedor):
-/// 1) Condición compacta para autorizar retiro (sin alterar reglas de retiro).
-/// 2) Comprobante B2B → Importador con envío vigente, historial de evidencia previa
-///    y bloqueo en solo lectura tras confirmación del importador.
+/// Comprobante B2B → Importador con envío vigente, historial de evidencia previa
+/// y bloqueo en solo lectura tras confirmación del importador.
+/// La UI de «Condición para autorizar retiro» quedó retirada del flujo activo.
 class AdminOrderSupplierPaymentConditionSection extends StatefulWidget {
   const AdminOrderSupplierPaymentConditionSection({
     super.key,
@@ -40,21 +38,24 @@ class AdminOrderSupplierPaymentConditionSection extends StatefulWidget {
 
 class _AdminOrderSupplierPaymentConditionSectionState
     extends State<AdminOrderSupplierPaymentConditionSection> {
-  bool _busyCond = false;
   bool _busyProof = false;
-  String? _condicion;
-  String? _hito;
-  DateTime? _hitoFecha;
   PickedDocumentBytes? _pendingComprobante;
   List<OrderSupplierPaymentSubmission> _submissions = const [];
 
+  List<TransactionRequestModel> get _activeLines {
+    final active = activeOrderLines(widget.lines);
+    return active.isNotEmpty ? active : widget.lines;
+  }
+
   TransactionRequestModel? get _anchor =>
-      widget.lines.isEmpty ? null : widget.lines.first;
+      _activeLines.isEmpty ? null : _activeLines.first;
+
+  bool get _hasImporterInvoice =>
+      _activeLines.any((l) => l.hasProveedorFactura);
 
   @override
   void initState() {
     super.initState();
-    _syncFromLines();
     _loadSubmissions();
   }
 
@@ -65,24 +66,16 @@ class _AdminOrderSupplierPaymentConditionSectionState
     super.didUpdateWidget(oldWidget);
     final oldSig = oldWidget.lines
         .map((e) =>
-            '${e.id}|${e.proveedorPagoCondicion}|${e.proveedorPagoHito}|${e.proveedorPagoSubmissionId}|${e.proveedorPagoRevisionEstado}|${e.proveedorPagoComprobanteStoragePath}')
+            '${e.id}|${e.proveedorPagoSubmissionId}|${e.proveedorPagoRevisionEstado}|${e.proveedorPagoComprobanteStoragePath}|${e.proveedorFacturaStoragePath}')
         .join(',');
     final newSig = widget.lines
         .map((e) =>
-            '${e.id}|${e.proveedorPagoCondicion}|${e.proveedorPagoHito}|${e.proveedorPagoSubmissionId}|${e.proveedorPagoRevisionEstado}|${e.proveedorPagoComprobanteStoragePath}')
+            '${e.id}|${e.proveedorPagoSubmissionId}|${e.proveedorPagoRevisionEstado}|${e.proveedorPagoComprobanteStoragePath}|${e.proveedorFacturaStoragePath}')
         .join(',');
     if (oldSig != newSig) {
-      _syncFromLines();
+      _pendingComprobante = null;
       _loadSubmissions();
     }
-  }
-
-  void _syncFromLines() {
-    final a = _anchor;
-    _condicion = a?.proveedorPagoCondicion;
-    _hito = a?.proveedorPagoHito;
-    _hitoFecha = a?.proveedorPagoHitoFecha;
-    _pendingComprobante = null;
   }
 
   Future<void> _loadSubmissions() async {
@@ -105,64 +98,35 @@ class _AdminOrderSupplierPaymentConditionSectionState
   }
 
   Future<void> _pickComprobante() async {
-    final picked = await pickKycDocumentFromFile();
-    if (!mounted || picked == null) return;
-    setState(() => _pendingComprobante = picked);
-  }
-
-  Future<void> _pickHitoFecha() async {
-    final now = DateTime.now();
-    final initial = _hitoFecha ?? now.add(const Duration(days: 7));
-    final picked = await showAppDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: now.add(const Duration(days: 730)),
-      helpText: 'Fecha pactada',
-    );
-    if (picked == null || !mounted) return;
-    setState(() => _hitoFecha = picked);
-  }
-
-  Future<void> _saveCondicion() async {
-    final anchor = _anchor;
-    final cond = _condicion?.trim();
-    if (anchor == null || cond == null || cond.isEmpty) {
+    if (!_hasImporterInvoice) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Seleccione la condición de pago.')),
+        const SnackBar(
+          content: Text(
+            'Espere la factura del importador antes de adjuntar el comprobante.',
+          ),
+        ),
       );
       return;
     }
-    setState(() => _busyCond = true);
-    try {
-      await SupabaseService.adminSetProveedorPagoCondicion(
-        requestId: anchor.id,
-        condicion: cond,
-        hito: cond == ProveedorPagoCondicion.despuesDeEntrega ? _hito : null,
-        hitoFecha: cond == ProveedorPagoCondicion.despuesDeEntrega &&
-                _hito == ProveedorPagoHito.fechaPactada
-            ? _hitoFecha
-            : null,
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Condición de pago actualizada.')),
-      );
-      widget.onDone?.call();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_friendly(e))),
-      );
-    } finally {
-      if (mounted) setState(() => _busyCond = false);
-    }
+    final picked = await pickKycDocumentFromFile();
+    if (!mounted || picked == null) return;
+    setState(() => _pendingComprobante = picked);
   }
 
   Future<void> _sendComprobante() async {
     final anchor = _anchor;
     final pending = _pendingComprobante;
     if (anchor == null) return;
+    if (!_hasImporterInvoice) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Registre primero la factura del importador a B2B.',
+          ),
+        ),
+      );
+      return;
+    }
     if (pending == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -204,11 +168,9 @@ class _AdminOrderSupplierPaymentConditionSectionState
   }
 
   void _openStoredProof(String path, String? fileName) {
-    final clean = path.trim();
-    if (clean.isEmpty) return;
-    openStoredFile(
+    showOrderProveedorPagoComprobantePreview(
       context,
-      signedUrl: () => SupabaseService.createSignedUrlForOrderInvoice(clean),
+      storagePath: path,
       fileName: fileName,
     );
   }
@@ -233,8 +195,6 @@ class _AdminOrderSupplierPaymentConditionSectionState
     final pendingReview = !locked &&
         !rejected &&
         widget.lines.any((l) => l.proveedorPagoPendienteRevisionMayorista);
-    final despues = _condicion == ProveedorPagoCondicion.despuesDeEntrega;
-    final bloqueo = anchor.bloqueoAutorizacionRetiro;
 
     final currentPath = anchor.proveedorPagoComprobanteStoragePath?.trim();
     final hasCurrentProof = currentPath != null && currentPath.isNotEmpty;
@@ -252,183 +212,25 @@ class _AdminOrderSupplierPaymentConditionSectionState
         (anchor.proveedorPagoComprobantePrevStoragePath?.trim().isNotEmpty ??
             false);
 
+    final historicCond = anchor.tieneProveedorPagoCondicion
+        ? ProveedorPagoCondicion.labelEs(anchor.proveedorPagoCondicion)
+        : null;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // ── 1) Condición de pago para autorizar retiro (compacta) ────────────
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: theme.surfaceSubtle,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: theme.borderSubtle),
+        if (historicCond != null) ...[
+          Text(
+            'Acuerdo histórico de retiro: $historicCond'
+            '${anchor.proveedorPagoHito != null ? ' · ${ProveedorPagoHito.labelEs(anchor.proveedorPagoHito)}' : ''}.',
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.35,
+              color: theme.textMuted,
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Condición para autorizar retiro',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: theme.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              if (bloqueo != null)
-                Text(
-                  bloqueo,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: theme.brand,
-                    height: 1.35,
-                  ),
-                )
-              else if (anchor.tieneProveedorPagoCondicion)
-                Text(
-                  'Retiro autorizable (${ProveedorPagoCondicion.labelEs(anchor.proveedorPagoCondicion)})'
-                  '${anchor.proveedorPagoHito != null ? ' · ${ProveedorPagoHito.labelEs(anchor.proveedorPagoHito)}' : ''}.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: theme.successFg,
-                    height: 1.35,
-                  ),
-                )
-              else
-                Text(
-                  'Define cuándo se autoriza el retiro; puede enviar el comprobante de pago en cualquier momento.',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    height: 1.35,
-                    color: theme.textSecondary,
-                  ),
-                ),
-              if (!locked) ...[
-                const SizedBox(height: 10),
-                GlassDropdownFormField<String>(
-                  value: ProveedorPagoCondicion.values.contains(_condicion)
-                      ? _condicion
-                      : null,
-                  decoration: InputDecoration(
-                    labelText: 'Condición',
-                    filled: true,
-                    fillColor: theme.inputFill,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  items: [
-                    for (final c in ProveedorPagoCondicion.values)
-                      DropdownMenuItem(
-                        value: c,
-                        child: Text(ProveedorPagoCondicion.labelEs(c)),
-                      ),
-                  ],
-                  onChanged: _busyCond
-                      ? null
-                      : (v) => setState(() {
-                            _condicion = v;
-                            if (v != ProveedorPagoCondicion.despuesDeEntrega) {
-                              _hito = null;
-                              _hitoFecha = null;
-                            }
-                          }),
-                ),
-                if (despues) ...[
-                  const SizedBox(height: 8),
-                  GlassDropdownFormField<String>(
-                    value: ProveedorPagoHito.values.contains(_hito)
-                        ? _hito
-                        : null,
-                    decoration: InputDecoration(
-                      labelText: 'Hito de exigibilidad',
-                      filled: true,
-                      fillColor: theme.inputFill,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    items: [
-                      for (final h in ProveedorPagoHito.values)
-                        DropdownMenuItem(
-                          value: h,
-                          child: Text(ProveedorPagoHito.labelEs(h)),
-                        ),
-                    ],
-                    onChanged: _busyCond ? null : (v) => setState(() => _hito = v),
-                  ),
-                  if (_hito == ProveedorPagoHito.fechaPactada) ...[
-                    const SizedBox(height: 8),
-                    Material(
-                      color: theme.inputFill,
-                      borderRadius: BorderRadius.circular(10),
-                      child: InkWell(
-                        onTap: _busyCond ? null : _pickHitoFecha,
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: theme.border),
-                          ),
-                          child: Row(
-                            children: [
-                              MaterialLucideIcon(
-                                Icons.event_outlined,
-                                size: 18,
-                                color: theme.brand,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  _hitoFecha == null
-                                      ? 'Elegir fecha pactada'
-                                      : formatEsShortDate(_hitoFecha!),
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: theme.textPrimary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-                const SizedBox(height: 10),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton(
-                    onPressed: _busyCond ? null : _saveCondicion,
-                    child: _busyCond
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(
-                            anchor.tieneProveedorPagoCondicion
-                                ? 'Guardar condición'
-                                : 'Registrar condición',
-                          ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
+          const SizedBox(height: 8),
+        ],
 
         // ── 2) Pago al proveedor: comprobante B2B → Importador ──────────────
         AnimatedContainer(
@@ -508,14 +310,20 @@ class _AdminOrderSupplierPaymentConditionSectionState
                         currentPath,
                         anchor.proveedorPagoComprobanteFileName,
                       ),
-                      icon: const MaterialLucideIcon(Icons.open_in_new, size: 17),
-                      label: Text(
-                        anchor.proveedorPagoComprobanteFileName
-                                    ?.trim()
-                                    .isNotEmpty ==
-                                true
-                            ? 'Ver comprobante · ${anchor.proveedorPagoComprobanteFileName!.trim()}'
-                            : 'Ver comprobante de pago',
+                      icon: const MaterialLucideIcon(
+                        Icons.visibility_outlined,
+                        size: 16,
+                      ),
+                      label: const Text('Ver comprobante'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: theme.brand,
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
                       ),
                     ),
                   ),
@@ -587,6 +395,17 @@ class _AdminOrderSupplierPaymentConditionSectionState
                     ),
                   ),
                   const SizedBox(height: 8),
+                ] else if (!_hasImporterInvoice) ...[
+                  Text(
+                    'Espere la factura del importador a B2B para adjuntar y enviar el comprobante de pago.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.35,
+                      fontWeight: FontWeight.w600,
+                      color: theme.warningFg,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                 ] else ...[
                   Text(
                     'Adjunte y envíe el comprobante del pago B2B → Importador. '
@@ -599,39 +418,108 @@ class _AdminOrderSupplierPaymentConditionSectionState
                   ),
                   const SizedBox(height: 8),
                 ],
-                if (hasCurrentProof) ...[
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton.icon(
-                      onPressed: () => _openStoredProof(
-                        currentPath,
-                        anchor.proveedorPagoComprobanteFileName,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (hasCurrentProof)
+                      OutlinedButton.icon(
+                        onPressed: () => _openStoredProof(
+                          currentPath,
+                          anchor.proveedorPagoComprobanteFileName,
+                        ),
+                        icon: const MaterialLucideIcon(
+                          Icons.visibility_outlined,
+                          size: 16,
+                        ),
+                        label: Text(
+                          rejected
+                              ? 'Ver comprobante rechazado'
+                              : 'Ver comprobante',
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: theme.brand,
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.compact,
+                        ),
                       ),
-                      icon: const MaterialLucideIcon(Icons.open_in_new, size: 17),
+                    OutlinedButton.icon(
+                      onPressed: (_busyProof || !_hasImporterInvoice)
+                          ? null
+                          : _pickComprobante,
+                      icon: const MaterialLucideIcon(
+                        Icons.upload_file_outlined,
+                        size: 16,
+                      ),
                       label: Text(
-                        rejected
-                            ? 'Ver comprobante rechazado'
-                            : 'Ver comprobante vigente',
+                        !_hasImporterInvoice
+                            ? 'Esperando factura'
+                            : _pendingComprobante != null
+                                ? 'Archivo listo'
+                                : rejected
+                                    ? 'Adjuntar nuevo'
+                                    : hasCurrentProof
+                                        ? 'Reemplazar comprobante'
+                                        : 'Adjuntar comprobante',
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: theme.brand,
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                OutlinedButton.icon(
-                  onPressed: _busyProof ? null : _pickComprobante,
-                  icon: const MaterialLucideIcon(
-                    Icons.upload_file_outlined,
-                    size: 18,
-                  ),
-                  label: Text(
-                    _pendingComprobante != null
-                        ? 'Archivo listo: ${_pendingComprobante!.fileName}'
-                        : rejected
-                            ? 'Adjuntar nuevo comprobante (PDF o imagen)'
-                            : hasCurrentProof
-                                ? 'Seleccionar nuevo comprobante (reemplazar)'
-                                : 'Adjuntar comprobante de pago (PDF o imagen)',
-                  ),
+                    FilledButton.icon(
+                      onPressed: (_busyProof ||
+                              _pendingComprobante == null ||
+                              !_hasImporterInvoice)
+                          ? null
+                          : _sendComprobante,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: theme.brand,
+                        foregroundColor: theme.surfaceCard,
+                        disabledBackgroundColor: theme.surfaceCard,
+                        disabledForegroundColor: theme.textMuted,
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      icon: _busyProof
+                          ? SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: theme.surfaceCard,
+                              ),
+                            )
+                          : const MaterialLucideIcon(
+                              Icons.send_outlined,
+                              size: 16,
+                            ),
+                      label: Text(
+                        rejected
+                            ? 'Reenviar comprobante'
+                            : pendingReview
+                                ? 'Enviar actualizado'
+                                : 'Enviar comprobante',
+                      ),
+                    ),
+                  ],
                 ),
                 if (_pendingComprobante != null) ...[
                   Align(
@@ -641,7 +529,7 @@ class _AdminOrderSupplierPaymentConditionSectionState
                           ? null
                           : () => setState(() => _pendingComprobante = null),
                       child: Text(
-                        'Quitar archivo seleccionado',
+                        'Quitar: ${_pendingComprobante!.fileName}',
                         style: TextStyle(
                           color: theme.textSecondary,
                           fontSize: 12,
@@ -650,35 +538,17 @@ class _AdminOrderSupplierPaymentConditionSectionState
                     ),
                   ),
                 ],
-                const SizedBox(height: 8),
-                FilledButton.icon(
-                  onPressed: (_busyProof || _pendingComprobante == null)
-                      ? null
-                      : _sendComprobante,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: theme.brand,
-                    foregroundColor: theme.surfaceCard,
-                    disabledBackgroundColor: theme.surfaceCard,
-                    disabledForegroundColor: theme.textMuted,
+                if (!_hasImporterInvoice) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Bloqueado: falta la factura del importador.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: theme.textMuted,
+                    ),
                   ),
-                  icon: _busyProof
-                      ? SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: theme.surfaceCard,
-                          ),
-                        )
-                      : const MaterialLucideIcon(Icons.send_outlined, size: 17),
-                  label: Text(
-                    rejected
-                        ? 'Reenviar nuevo comprobante'
-                        : pendingReview
-                            ? 'Enviar comprobante actualizado'
-                            : 'Enviar comprobante al importador',
-                  ),
-                ),
+                ],
               ],
               if (priorEvidence.isNotEmpty || hasLegacyPrev) ...[
                 const SizedBox(height: 10),
@@ -724,20 +594,25 @@ class _AdminOrderSupplierPaymentConditionSectionState
                 else if (hasLegacyPrev)
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
+                    child: OutlinedButton.icon(
                       onPressed: () => _openStoredProof(
                         anchor.proveedorPagoComprobantePrevStoragePath!,
                         anchor.proveedorPagoComprobantePrevFileName,
                       ),
-                      icon: const MaterialLucideIcon(Icons.history_outlined,
-                          size: 16),
-                      label: Text(
-                        anchor.proveedorPagoComprobantePrevFileName
-                                    ?.trim()
-                                    .isNotEmpty ==
-                                true
-                            ? 'Ver comprobante anterior · ${anchor.proveedorPagoComprobantePrevFileName}'
-                            : 'Ver comprobante anterior',
+                      icon: const MaterialLucideIcon(
+                        Icons.history_outlined,
+                        size: 16,
+                      ),
+                      label: const Text('Ver anterior'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: theme.brand,
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
                       ),
                     ),
                   ),

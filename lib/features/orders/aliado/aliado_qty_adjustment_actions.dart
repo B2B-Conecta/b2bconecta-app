@@ -213,7 +213,7 @@ class _AliadoQtyAdjustmentActionsState extends State<AliadoQtyAdjustmentActions>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Propuesta de ajuste del pedido',
+            'Ajuste de cantidad · ${request.displaySupplierName}',
             style: TextStyle(
               color: theme.textPrimary,
               fontWeight: FontWeight.w800,
@@ -221,7 +221,13 @@ class _AliadoQtyAdjustmentActionsState extends State<AliadoQtyAdjustmentActions>
             ),
           ),
           const SizedBox(height: 8),
-          for (final line in changed) _changedLine(theme, line),
+          for (final line in changed)
+            _changedLine(
+              theme,
+              line,
+              substituted: items.any((raw) =>
+                  raw is Map && raw['replaces']?.toString() == line.id),
+            ),
           for (final raw in items)
             if (raw is Map) _addedLine(theme, Map<String, dynamic>.from(raw), lines),
           if (unchanged.isNotEmpty)
@@ -235,10 +241,47 @@ class _AliadoQtyAdjustmentActionsState extends State<AliadoQtyAdjustmentActions>
               children: [for (final line in unchanged) _changedLine(theme, line)],
             ),
           const SizedBox(height: 6),
-          Text(
-            'Subtotal revisado: ${formatRefAmount(reviewed ?? 0)} $currency',
-            key: const Key('ally-reviewed-subtotal'),
-            style: TextStyle(color: theme.textPrimary, fontWeight: FontWeight.w800),
+          Builder(
+            builder: (_) {
+              final originalSubtotal =
+                  lines.fold<double>(0, (sum, l) => sum + l.precioTotal);
+              final reviewedAmt = reviewed ?? 0;
+              final delta = reviewedAmt - originalSubtotal;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Subtotal revisado: ${formatRefAmount(reviewedAmt)} $currency'
+                    '${quote['units'] is num ? ' · ${quote['units']} uds.' : ''}',
+                    key: const Key('ally-reviewed-subtotal'),
+                    style: TextStyle(
+                      color: theme.textPrimary,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (delta > 0.005) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      key: const Key('ally-reviewed-increase-banner'),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: theme.warningBg,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        'Este ajuste supera el subtotal original en +${formatRefAmount(delta)} $currency.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: theme.warningFg,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            },
           ),
           Text(
             request.shippingSummaryLabel,
@@ -264,14 +307,14 @@ class _AliadoQtyAdjustmentActionsState extends State<AliadoQtyAdjustmentActions>
               OutlinedButton(
                 onPressed: _busy ? null : () => _respond(false),
                 style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-                child: Text(_busy ? '…' : OrderActionsFlowCopy.qtyRechazar),
+                child: Text(_busy ? '…' : 'Rechazar ajuste'),
               ),
               FilledButton(
                 onPressed: _busy ? null : () => _respond(true),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(48, 48),
                 ),
-                child: Text(_busy ? '…' : 'Aceptar propuesta'),
+                child: Text(_busy ? '…' : 'Aceptar ajuste'),
               ),
             ],
           ),
@@ -280,14 +323,18 @@ class _AliadoQtyAdjustmentActionsState extends State<AliadoQtyAdjustmentActions>
     );
   }
 
-  Widget _changedLine(B2BThemeExtension theme, TransactionRequestModel line) {
+  Widget _changedLine(
+    B2BThemeExtension theme,
+    TransactionRequestModel line, {
+    bool substituted = false,
+  }) {
     final requested = line.qtyAdjustmentSolicitadaSnapshot ?? line.cantidad;
     final offered = line.qtyAdjustmentOffered ?? line.cantidad;
     final unit = line.cantidad == 0 ? 0.0 : line.precioTotal / line.cantidad;
     final amount = offered * unit;
     final currency = line.amountCurrencyLabel;
     final status = offered == 0
-        ? 'Agotado'
+        ? (substituted ? 'Sustituido' : 'Retirado')
         : offered == requested
             ? 'Sin cambios'
             : 'Cantidad ajustada';

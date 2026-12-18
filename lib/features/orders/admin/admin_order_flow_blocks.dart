@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
-import 'package:motolink_pro_app/core/utils/document_pick_utils.dart';
-import 'package:motolink_pro_app/core/utils/stored_file_page.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_document_preview.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 
 /// Contenedor visual para separar Compra (mayorista) vs Venta (minorista).
@@ -72,8 +71,8 @@ class AdminOrderFlowBlock extends StatelessWidget {
   }
 }
 
-/// Consulta, revisión y carga asistida de la factura del importador en «Compra al mayorista».
-/// Un único acceso principal al archivo; confirmar recepción nunca registra un pago.
+/// Consulta y revisión de la factura del importador en «Compra al mayorista».
+/// Confirmar recepción nunca registra un pago. La carga asistida quedó retirada.
 class AdminOrderProveedorFacturaStatus extends StatefulWidget {
   const AdminOrderProveedorFacturaStatus({
     super.key,
@@ -93,11 +92,16 @@ class _AdminOrderProveedorFacturaStatusState
     extends State<AdminOrderProveedorFacturaStatus> {
   bool _busy = false;
 
-  TransactionRequestModel? get _anchor => widget.lines.isEmpty
+  List<TransactionRequestModel> get _activeLines {
+    final active = activeOrderLines(widget.lines);
+    return active.isNotEmpty ? active : widget.lines;
+  }
+
+  TransactionRequestModel? get _anchor => _activeLines.isEmpty
       ? null
-      : widget.lines.firstWhere(
+      : _activeLines.firstWhere(
           (l) => l.hasProveedorFactura,
-          orElse: () => widget.lines.first,
+          orElse: () => _activeLines.first,
         );
 
   String _friendlyError(Object e) {
@@ -121,37 +125,6 @@ class _AdminOrderProveedorFacturaStatusState
         const SnackBar(
           content: Text(
             'Recepción de factura confirmada y notificada al importador (no registra pago).',
-          ),
-        ),
-      );
-      widget.onDone?.call();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_friendlyError(e))),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _assistedUpload() async {
-    final r = _anchor;
-    if (r == null || _busy) return;
-    final picked = await pickKycDocumentFromFile();
-    if (!mounted || picked == null) return;
-    setState(() => _busy = true);
-    try {
-      await SupabaseService.adminUploadFacturaProveedorAsistida(
-        requestId: r.id,
-        bytes: picked.bytes,
-        fileName: picked.fileName,
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Factura del importador cargada por B2B (no registra pago).',
           ),
         ),
       );
@@ -300,20 +273,25 @@ class _AdminOrderProveedorFacturaStatusState
             Wrap(
               spacing: 8,
               runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 OutlinedButton.icon(
-                  onPressed: () {
-                    final path = r.proveedorFacturaStoragePath?.trim();
-                    if (path == null || path.isEmpty) return;
-                    openStoredFile(
-                      context,
-                      signedUrl: () =>
-                          SupabaseService.createSignedUrlForOrderInvoice(path),
-                      fileName: r.proveedorFacturaFileName,
-                    );
-                  },
-                  icon: const MaterialLucideIcon(Icons.open_in_new, size: 17),
-                  label: const Text('Ver factura del importador'),
+                  onPressed: () => showOrderInvoicePreview(context, r),
+                  icon: const MaterialLucideIcon(
+                    Icons.visibility_outlined,
+                    size: 16,
+                  ),
+                  label: const Text('Ver factura'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: theme.brand,
+                    minimumSize: const Size(0, 36),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                  ),
                 ),
                 if (!reviewed)
                   FilledButton.icon(
@@ -321,6 +299,13 @@ class _AdminOrderProveedorFacturaStatusState
                     style: FilledButton.styleFrom(
                       backgroundColor: theme.brand,
                       foregroundColor: theme.surfaceCard,
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
                     ),
                     icon: _busy
                         ? SizedBox(
@@ -333,43 +318,23 @@ class _AdminOrderProveedorFacturaStatusState
                           )
                         : const MaterialLucideIcon(
                             Icons.task_alt_outlined,
-                            size: 17,
+                            size: 16,
                           ),
-                    label: const Text('Confirmar recepción de factura'),
+                    label: const Text('Confirmar recepción'),
                   ),
               ],
             ),
           ] else ...[
             const SizedBox(height: 6),
             Text(
-              'El importador debe adjuntar su factura a nombre de B2B Conecta en Pedidos. '
-              'Adjuntar o confirmar la factura no registra un pago.',
+              'El importador adjunta su factura a nombre de B2B Conecta en Pedidos '
+              'después de aceptar la reserva. Confirmar la factura no registra un pago.',
               style: TextStyle(
                 fontSize: 12,
                 height: 1.35,
                 color: theme.textSecondary,
               ),
             ),
-            if (!locked) ...[
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  onPressed: _busy ? null : _assistedUpload,
-                  icon: _busy
-                      ? const SizedBox(
-                          width: 15,
-                          height: 15,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const MaterialLucideIcon(
-                          Icons.upload_file_outlined,
-                          size: 17,
-                        ),
-                  label: const Text('Cargar factura del importador (asistida)'),
-                ),
-              ),
-            ],
           ],
         ],
       ),

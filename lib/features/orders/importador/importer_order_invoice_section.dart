@@ -43,24 +43,26 @@ class _ImporterOrderInvoiceSectionState
     extends State<ImporterOrderInvoiceSection> {
   bool _busy = false;
 
-  List<TransactionRequestModel> get _scopeLines {
+  List<TransactionRequestModel> get _rawLines {
     final b = widget.invoiceBundleLines;
     if (b == null || b.isEmpty) return <TransactionRequestModel>[widget.request];
     return b;
   }
 
+  /// Partidas vigentes del grupo del proveedor (excluye partidas retiradas por
+  /// ajuste aceptado, que permanecen solo en el historial).
+  List<TransactionRequestModel> get _scopeLines => activeOrderLines(_rawLines);
+
   TransactionRequestModel get _filaFacturaVisual {
-    final b = widget.invoiceBundleLines;
-    if (b == null || b.length <= 1) return widget.request;
-    for (final r in b) {
+    final scope = _scopeLines;
+    for (final r in scope) {
       if (r.hasProveedorFactura) return r;
     }
+    if (scope.isNotEmpty) return scope.first;
     return widget.request;
   }
 
-  bool get _unArchivoVariasLineas =>
-      widget.invoiceBundleLines != null &&
-      widget.invoiceBundleLines!.length > 1;
+  bool get _unArchivoVariasLineas => _scopeLines.length > 1;
 
   bool get _algunaLineaConFactura =>
       _scopeLines.any((r) => r.hasProveedorFactura);
@@ -69,6 +71,7 @@ class _ImporterOrderInvoiceSectionState
       _scopeLines.any((r) => r.proveedorCompraBloqueada);
 
   bool get _todasLineasEditablesFactura =>
+      _scopeLines.isNotEmpty &&
       !_bloqueadaPorPagoConfirmado &&
       _scopeLines.every(importerCanAttachInvoice);
 
@@ -78,8 +81,8 @@ class _ImporterOrderInvoiceSectionState
 
   Future<void> _pickAndUploadProveedor(BuildContext context) async {
     if (_busy || !_todasLineasEditablesFactura) return;
-    final r = widget.request;
-    final bundle = widget.invoiceBundleLines;
+    final scope = _scopeLines;
+    if (scope.isEmpty) return;
     final onChanged = widget.onChanged;
     final mobileManagement = widget.mobileManagement;
     setState(() => _busy = true);
@@ -90,15 +93,15 @@ class _ImporterOrderInvoiceSectionState
       }
       final bytes = picked.bytes;
       final name = picked.fileName;
-      if (bundle != null && bundle.length > 1) {
+      if (scope.length > 1) {
         await SupabaseService.importerSubmitMotoconectaProveedorFacturaBundle(
-          transactionRequestIds: bundle.map((e) => e.id).toList(),
+          transactionRequestIds: scope.map((e) => e.id).toList(),
           bytes: bytes,
           fileName: name,
         );
       } else {
         await SupabaseService.importerSubmitMotoconectaProveedorFactura(
-          transactionRequestId: r.id,
+          transactionRequestId: scope.single.id,
           bytes: bytes,
           fileName: name,
         );
@@ -117,11 +120,25 @@ class _ImporterOrderInvoiceSectionState
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e')),
+        SnackBar(content: Text(_friendlyUploadError(e))),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Muestra un mensaje breve y seguro al proveedor sin exponer detalles
+  /// internos de base de datos o almacenamiento.
+  String _friendlyUploadError(Object error) {
+    if (error is StateError) {
+      final msg = error.message.trim();
+      if (msg.isNotEmpty) return msg;
+    }
+    if (error is ArgumentError) {
+      final msg = error.message?.toString().trim() ?? '';
+      if (msg.isNotEmpty) return msg;
+    }
+    return 'No se pudo registrar la factura en este momento. Intente nuevamente.';
   }
 
   Widget _statusNotices(BuildContext context) {
@@ -207,9 +224,35 @@ class _ImporterOrderInvoiceSectionState
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
     final editable = _todasLineasEditablesFactura;
+    final blockReason = importerInvoiceAttachBlockReasonForLines(_rawLines);
     if (widget.mobileManagement) return _mobileActions(context, editable);
     if (!editable && !_algunaLineaConFactura) {
-      return const SizedBox.shrink();
+      if (blockReason == null) return const SizedBox.shrink();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!widget.hideMajorTitle) ...[
+            Text(
+              OrderPaymentFlowCopy.importadorFacturaTitulo,
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+                color: theme.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+          ],
+          Text(
+            blockReason,
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.35,
+              fontWeight: FontWeight.w600,
+              color: theme.warningFg,
+            ),
+          ),
+        ],
+      );
     }
     final soloLectura = !editable;
 
@@ -240,6 +283,18 @@ class _ImporterOrderInvoiceSectionState
               fontSize: 11,
               height: 1.35,
               color: theme.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (!editable && blockReason != null && !_algunaLineaConFactura) ...[
+          Text(
+            blockReason,
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.35,
+              fontWeight: FontWeight.w600,
+              color: theme.warningFg,
             ),
           ),
           const SizedBox(height: 8),
@@ -330,6 +385,7 @@ class _ImporterOrderInvoiceSectionState
     final theme = B2BThemeExtension.of(context);
     final invoice = _filaFacturaVisual;
     final name = invoice.proveedorFacturaFileName?.trim();
+    final blockReason = importerInvoiceAttachBlockReasonForLines(_rawLines);
     if (!_algunaLineaConFactura) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -337,8 +393,11 @@ class _ImporterOrderInvoiceSectionState
           Text(
             editable
                 ? 'Adjunta un PDF o una imagen de su factura a nombre de B2B Conecta.'
-                : 'Este pedido no tiene factura adjunta.',
-            style: TextStyle(color: theme.textSecondary),
+                : (blockReason ?? 'Este pedido no tiene factura adjunta.'),
+            style: TextStyle(
+              color: editable ? theme.textSecondary : theme.warningFg,
+              fontWeight: editable ? FontWeight.w400 : FontWeight.w600,
+            ),
           ),
           if (editable) ...[
             const SizedBox(height: 12),

@@ -30,20 +30,22 @@ class OrderListEntry {
   });
   final List<TransactionRequestModel> lines;
   final AppHomeRole viewerRole;
+  List<TransactionRequestModel> get activeLines => activeOrderLines(lines);
   String get key => checkoutGroupExpandKey(lines);
   String get reference {
-    final id = lines.first.checkoutGroupId?.trim();
-    final orig = lines.first.originalCheckoutGroupId?.trim();
+    final first = activeLines.first;
+    final id = first.checkoutGroupId?.trim();
+    final orig = first.originalCheckoutGroupId?.trim();
     final value = (id != null && id.isNotEmpty)
         ? id
         : (orig != null && orig.isNotEmpty)
             ? orig
-            : lines.first.id;
+            : first.id;
     return '#${value.substring(0, value.length < 8 ? value.length : 8).toUpperCase()}';
   }
 
   List<OrderCardProductPeek> get products =>
-      orderCardProductPeeks(lines: lines);
+      orderCardProductPeeks(lines: activeLines);
   String get title =>
       products.isEmpty ? 'Productos del pedido' : products.first.name;
 
@@ -95,7 +97,7 @@ class OrderListEntry {
     return list.map((p) => '${p.roleLabel}: ${p.displayName}').join('\n');
   }
 
-  int get quantity => lines.fold(0, (sum, l) => sum + l.cantidad);
+  int get quantity => activeLines.fold(0, (sum, l) => sum + l.cantidad);
 
   /// Creación original del pedido (mínimo `created_at` del grupo).
   DateTime? get createdAt {
@@ -118,14 +120,14 @@ class OrderListEntry {
 
   /// Fecha usada en tarjetas/filtros (cierre si cerrado; creación si activo).
   String get date {
-    final value = ImporterOrderDate.fechaGrupoParaFiltro(lines);
+    final value = ImporterOrderDate.fechaGrupoParaFiltro(activeLines);
     return value == null
         ? 'Sin fecha'
         : ImporterOrderDate.formatFechaPedido(value);
   }
 
   String get compactDate {
-    final value = ImporterOrderDate.fechaGrupoParaFiltro(lines)?.toLocal();
+    final value = ImporterOrderDate.fechaGrupoParaFiltro(activeLines)?.toLocal();
     if (value == null) return 'Sin fecha';
     const months = [
       'ene',
@@ -144,31 +146,49 @@ class OrderListEntry {
     return '${value.day.toString().padLeft(2, '0')} ${months[value.month - 1]}';
   }
 
-  String get amount => orderAmountSummary(lines);
-  String? get bolivares => orderAmountCurrency(lines) == 'REF' &&
-          lines.every((l) => l.precioTotalBsUi != null)
+  String get amount => orderAmountSummary(activeLines);
+  String? get bolivares => orderAmountCurrency(activeLines) == 'REF' &&
+          activeLines.every((l) => l.precioTotalBsUi != null)
       ? formatBsLabel(
-          lines.fold<double>(0, (sum, l) => sum + l.precioTotalBsUi!))
+          activeLines.fold<double>(0, (sum, l) => sum + l.precioTotalBsUi!))
       : null;
   bool get needsAttention => viewerRole == AppHomeRole.importador
-      ? lines.any((l) => l.qtyAdjustmentPendienteAliado)
-      : lines.any((l) => l.qtyAdjustmentPendienteAliado || l.esPedidoMoroso);
+      ? activeLines.any((l) =>
+          l.qtyAdjustmentCorreccionProveedor || l.qtyAdjustmentPendienteAliado)
+      : viewerRole == AppHomeRole.administrador
+          ? activeLines.any((l) => l.qtyAdjustmentAbierto || l.esPedidoMoroso)
+          : activeLines.any((l) => l.qtyAdjustmentPendienteAliado || l.esPedidoMoroso);
   bool get awaitingConfirmation =>
-      lines.any((l) => l.status == TransactionRequestStatus.pendiente);
+      activeLines.any((l) => l.status == TransactionRequestStatus.pendiente);
   String get status {
-    if (lines.any((l) => l.qtyAdjustmentPendienteAliado)) {
+    if (viewerRole != AppHomeRole.aliado &&
+        activeLines.any((l) => l.qtyAdjustmentEnRevisionB2b)) {
+      return 'En revisión por B2B';
+    }
+    if (viewerRole == AppHomeRole.importador &&
+        activeLines.any((l) => l.qtyAdjustmentCorreccionProveedor)) {
+      return 'Corregir ajuste';
+    }
+    if (viewerRole == AppHomeRole.administrador &&
+        activeLines.any((l) => l.qtyAdjustmentRechazadoAliado)) {
+      return 'Ajuste rechazado';
+    }
+    if (activeLines.any((l) => l.qtyAdjustmentPendienteAliado)) {
       return 'Revisar cantidad';
     }
     if (viewerRole == AppHomeRole.importador) {
-      if (orderGroupFullyDeliveredAndSupplierPaid(lines)) {
+      if (orderGroupFullyDeliveredAndSupplierPaid(activeLines)) {
         return 'Completado';
       }
     } else {
-      if (lines.any((l) => l.esPedidoMoroso)) return 'Pago pendiente';
-      if (orderGroupFullyDeliveredAndPaid(lines)) return 'Completado';
+      if (activeLines.any((l) => l.esPedidoMoroso)) {
+        // Distingue «Pago pendiente» vs «Comprobante en revisión».
+        return orderRetailerPaymentSummary(activeLines).compactLabel;
+      }
+      if (orderGroupFullyDeliveredAndPaid(activeLines)) return 'Completado';
     }
     final logistic =
-        orderLogisticStatusLabelCompact(lines, role: viewerRole);
+        orderLogisticStatusLabelCompact(activeLines, role: viewerRole);
     if (logistic == 'Entrega parcial' ||
         logistic.startsWith('Entrega parcial') ||
         logistic == 'Anulado' ||
@@ -177,13 +197,13 @@ class OrderListEntry {
         logistic == 'Seguimiento por revisar') {
       return logistic;
     }
-    if (lines.any((l) => l.status != lines.first.status)) {
+    if (activeLines.any((l) => l.status != activeLines.first.status)) {
       return logistic;
     }
     if (awaitingConfirmation && viewerRole == AppHomeRole.aliado) {
       return OrderVocab.aliadoEsperandoB2b;
     }
-    return orderStatusLabel(lines.first.status);
+    return orderStatusLabel(activeLines.first.status);
   }
 
   Color statusColor(BuildContext context) => OrderListColors.of(context)
@@ -191,7 +211,7 @@ class OrderListEntry {
 
   Color _preferredStatusColor(BuildContext context) {
     if (needsAttention) return Theme.of(context).colorScheme.error;
-    final logistic = orderLogisticSummary(lines);
+    final logistic = orderLogisticSummary(activeLines);
     if (logistic.isFullyCancelled) {
       return OrderListColors.of(context).secondary;
     }
@@ -204,7 +224,7 @@ class OrderListEntry {
         logistic.isPartialDelivery ||
         logistic.label == 'En curso' ||
         logistic.label == 'Por confirmar' ||
-        lines.every((l) => l.status == TransactionRequestStatus.pendiente)) {
+        activeLines.every((l) => l.status == TransactionRequestStatus.pendiente)) {
       return Theme.of(context).brightness == Brightness.dark
           ? AppColors.warningAmberOnDark
           : AppColors.warningAmber;
@@ -213,19 +233,19 @@ class OrderListEntry {
   }
 
   int? get shippingPhase {
-    if (needsAttention || lines.any((l) => l.status != lines.first.status)) {
+    if (needsAttention || activeLines.any((l) => l.status != activeLines.first.status)) {
       return null;
     }
-    final phase = orderShippingPhase(lines.first.status);
+    final phase = orderShippingPhase(activeLines.first.status);
     return phase < 0 ? null : phase;
   }
 
   IconData get statusIcon {
     if (needsAttention) return Icons.info_outline;
-    if (lines.any((l) => l.status != lines.first.status)) {
+    if (activeLines.any((l) => l.status != activeLines.first.status)) {
       return Icons.swap_horiz;
     }
-    return switch (lines.first.status) {
+    return switch (activeLines.first.status) {
       TransactionRequestStatus.pendiente => Icons.schedule_outlined,
       TransactionRequestStatus.rechazado => Icons.block_outlined,
       TransactionRequestStatus.entregado => Icons.check_circle_outline,

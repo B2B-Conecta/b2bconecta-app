@@ -33,12 +33,14 @@ class _ImporterOrderReservationSectionState
   final _motivoCtrl = TextEditingController();
 
   TransactionRequestModel? get _anchor {
-    for (final l in widget.lines) {
+    final active = activeOrderLines(widget.lines);
+    final pool = active.isNotEmpty ? active : widget.lines;
+    for (final l in pool) {
       if (l.reservaPropuestaId != null || l.tieneReservaRegistrada) {
         return l;
       }
     }
-    return widget.lines.isEmpty ? null : widget.lines.first;
+    return pool.isEmpty ? null : pool.first;
   }
 
   @override
@@ -74,6 +76,7 @@ class _ImporterOrderReservationSectionState
           ),
         ),
       );
+      OrderReservationSync.notifyChanged();
       widget.onChanged?.call();
     } catch (e) {
       if (!mounted) return;

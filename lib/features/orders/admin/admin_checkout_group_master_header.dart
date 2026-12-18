@@ -3,10 +3,10 @@ import 'package:motolink_pro_app/app/theme/app_theme.dart';
 
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/features/orders/shared/admin_order_panel_utils.dart';
-import 'package:motolink_pro_app/features/reputation/order_rating_eligibility.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_card_collapsible_layout.dart';
-import 'transaction_request_admin_sections.dart';
+import 'admin_order_ratings_section.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_counterparty_profile_section.dart';
+import 'transaction_request_admin_sections.dart';
 
 /// Cabecera unificada de un carrito admin: aliado, destino y valoración (comisión por proveedor).
 class AdminCheckoutGroupMasterHeader extends StatelessWidget {
@@ -23,22 +23,7 @@ class AdminCheckoutGroupMasterHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     if (lines.isEmpty) return const SizedBox.shrink();
     final r = lines.first;
-    TransactionRequestModel? expLine;
-    for (final x in lines) {
-      if (x.aliadoExperienceSubmittedAt != null) {
-        expLine = x;
-        break;
-      }
-    }
-    if (expLine == null) {
-      for (final x in lines) {
-        if (lineaElegibleValoracionAliado(x)) {
-          expLine = x;
-          break;
-        }
-      }
-    }
-    expLine ??= lines.first;
+    final hasRatings = AdminOrderRatingsSection.ratingAnchors(lines).isNotEmpty;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -87,30 +72,13 @@ class AdminCheckoutGroupMasterHeader extends StatelessWidget {
             hideSectionTitle: true,
           ),
         ),
-        if (expLine.aliadoExperienceSubmittedAt != null ||
-            lineaElegibleValoracionAliado(expLine)) ...[
+        if (hasRatings) ...[
           const SizedBox(height: kOrderCardSectionGap),
           OrderCardCollapsibleSection(
-            title: 'Valoración de la tienda minorista',
-            subtitle: expLine.aliadoExperienceStars != null
-                ? '${expLine.aliadoExperienceStars}/5 post-entrega'
-                : (expLine.aliadoExperienceSubmittedAt != null
-                    ? 'Sin estrellas'
-                    : 'Pendiente — admin puede registrar'),
-            child: TransactionRequestAliadoExperienceAdminSection(
-              request: expLine,
-              hideSectionTitle: true,
-              onMutated: onMutated,
-            ),
-          ),
-        ],
-        if (lineaElegibleValoracionImportador(expLine)) ...[
-          const SizedBox(height: kOrderCardSectionGap),
-          OrderCardCollapsibleSection(
-            title: 'Valoración del mayorista',
-            subtitle: 'A la tienda minorista de este pedido',
-            child: TransactionRequestImporterRatingAdminSection(
-              request: expLine,
+            title: 'Valoraciones',
+            subtitle: 'Minorista ↔ mayorista · una fila por relación',
+            child: AdminOrderRatingsSection(
+              lines: lines,
               onMutated: onMutated,
             ),
           ),

@@ -702,7 +702,7 @@ class _DesktopCartLine extends StatelessWidget {
     );
     final stockHint = line.isCombo
         ? '${line.comboUnitsPerProduct} uds. por combo'
-        : part.hasSupplierMinOrderQty
+        : part.hasSupplierMinOrderQty && !part.hasSharedMinimum
             ? '${part.minOrderQtyLabelEs} • Disp. ${part.stockForSale}'
             : 'Disp. ${part.stockForSale}';
     final priceColor =

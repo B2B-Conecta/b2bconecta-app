@@ -17,24 +17,46 @@ import 'order_payment_pricing.dart';
 import '../../../core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/features/inventory/product_volume_tiers.dart';
 
-bool orderHasMixedCurrencies(Iterable<TransactionRequestModel> lines) =>
-    lines.map((line) => line.amountCurrencyLabel).toSet().length > 1;
+/// Partidas activas del pedido (excluye las retiradas/sustituidas al aceptar un ajuste de cantidad).
+/// Si todas las líneas fueran retiradas (caso degenerado), devuelve todas para no perder el pedido.
+List<TransactionRequestModel> activeOrderLines(
+  Iterable<TransactionRequestModel> lines,
+) {
+  final all = lines.toList();
+  final active = all.where((l) => !l.isRetiredByQtyAdjustment).toList();
+  return active.isEmpty ? all : active;
+}
 
-String orderAmountCurrency(Iterable<TransactionRequestModel> lines) =>
-    orderHasMixedCurrencies(lines)
-        ? 'MIXTO'
-        : lines.isNotEmpty &&
-                lines.every((line) => line.amountCurrencyLabel == 'USD')
-            ? 'USD'
-            : 'REF';
+/// Partidas retiradas o sustituidas al aceptar un ajuste de cantidad (solo trazabilidad/historial).
+List<TransactionRequestModel> retiredByQtyAdjustmentLines(
+  Iterable<TransactionRequestModel> lines,
+) {
+  return lines.where((l) => l.isRetiredByQtyAdjustment).toList();
+}
+
+bool orderHasMixedCurrencies(Iterable<TransactionRequestModel> lines) {
+  final active = activeOrderLines(lines);
+  return active.map((line) => line.amountCurrencyLabel).toSet().length > 1;
+}
+
+String orderAmountCurrency(Iterable<TransactionRequestModel> lines) {
+  final active = activeOrderLines(lines);
+  return orderHasMixedCurrencies(active)
+      ? 'MIXTO'
+      : active.isNotEmpty &&
+              active.every((line) => line.amountCurrencyLabel == 'USD')
+          ? 'USD'
+          : 'REF';
+}
 
 /// Never add REF and USD into a single currency label for a mixed checkout.
 String orderAmountSummary(Iterable<TransactionRequestModel> lines) {
-  if (!orderHasMixedCurrencies(lines)) {
-    return '${formatRefAmount(lines.fold<double>(0, (sum, line) => sum + line.precioTotal))} ${orderAmountCurrency(lines)}';
+  final active = activeOrderLines(lines);
+  if (!orderHasMixedCurrencies(active)) {
+    return '${formatRefAmount(active.fold<double>(0, (sum, line) => sum + line.precioTotal))} ${orderAmountCurrency(active)}';
   }
-  final dollars = lines.where((line) => line.amountCurrencyLabel == 'USD');
-  final reference = lines.where((line) => line.amountCurrencyLabel == 'REF');
+  final dollars = active.where((line) => line.amountCurrencyLabel == 'USD');
+  final reference = active.where((line) => line.amountCurrencyLabel == 'REF');
   final usd = formatRefAmount(
       dollars.fold<double>(0, (sum, line) => sum + line.precioTotal));
   final bs = reference.every((line) => line.precioTotalBsUi != null)
@@ -679,6 +701,14 @@ class TransactionRequestModel {
   final int? qtyAdjustmentOffered;
   final String? qtyAdjustmentNote;
   final int? qtyAdjustmentSolicitadaSnapshot;
+
+  /// Partida retirada o sustituida al aceptar un ajuste de cantidad (`status = rechazado`,
+  /// `qty_adjustment_status = aceptado`, `qty_adjustment_offered = 0`).
+  /// Se conserva en historial para trazabilidad pero queda fuera del pedido activo.
+  bool get isRetiredByQtyAdjustment =>
+      status == TransactionRequestStatus.rechazado &&
+      qtyAdjustmentStatus == QtyAdjustmentStatus.aceptado &&
+      qtyAdjustmentOffered == 0;
   final String? promoCampaignId;
   final String? promoCampaignDisplayTitle;
 
@@ -752,8 +782,20 @@ class TransactionRequestModel {
     return 'Promoción';
   }
 
+  bool get qtyAdjustmentEnRevisionB2b =>
+      qtyAdjustmentStatus == QtyAdjustmentStatus.enRevisionB2b;
+
+  bool get qtyAdjustmentCorreccionProveedor =>
+      qtyAdjustmentStatus == QtyAdjustmentStatus.correccionProveedor;
+
   bool get qtyAdjustmentPendienteAliado =>
       qtyAdjustmentStatus == QtyAdjustmentStatus.pendienteAliado;
+
+  bool get qtyAdjustmentRechazadoAliado =>
+      qtyAdjustmentStatus == QtyAdjustmentStatus.rechazadoAliado;
+
+  bool get qtyAdjustmentAbierto =>
+      QtyAdjustmentStatus.isOpen(qtyAdjustmentStatus);
 
   /// Comisión estimada sobre el total (referencia antes del devengo).
   double get comisionEstimadaUsd =>
@@ -1059,26 +1101,23 @@ class TransactionRequestModel {
       incidenciaEntregaFallidaAbierta || incidenciaSinCobroAbierta;
 
   /// Motivo de bloqueo de autorización de retiro (UI Admin); null si puede autorizar.
+  ///
+  /// La UI de «Condición para autorizar retiro» está retirada del flujo activo.
+  /// Solo bloquea cuando hay un acuerdo histórico «Antes del retiro» sin pago
+  /// confirmado, o reserva vencida. «Por acordar» / sin condición ya no bloquea
+  /// ni convierte el pago al mayorista en prepago obligatorio.
   String? get bloqueoAutorizacionRetiro {
     if (reservaVencida) {
       return 'La reserva está vencida. Reconfirme disponibilidad antes de autorizar el retiro.';
     }
     final cond = proveedorPagoCondicion?.trim();
     if (cond == null || cond.isEmpty || cond == 'por_acordar') {
-      return 'Condición «Por acordar»: registre Antes del retiro o Después de la entrega.';
+      return null;
     }
     if (cond == 'antes_del_retiro' && !proveedorPagoConfirmado) {
-      return 'Condición «Antes del retiro»: confirme el pago al proveedor.';
+      return 'Condición histórica «Antes del retiro»: confirme el pago al proveedor.';
     }
-    if (cond == 'despues_de_entrega') {
-      final hito = proveedorPagoHito?.trim();
-      if (hito == null || hito.isEmpty) {
-        return 'Registre el hito de exigibilidad del pago (después de la entrega).';
-      }
-      if (hito == 'fecha_pactada' && proveedorPagoHitoFecha == null) {
-        return 'Indique la fecha pactada de exigibilidad del pago.';
-      }
-    }
+    // «Después de la entrega» e hitos incompletos no bloquean el tránsito.
     return null;
   }
 
@@ -1125,7 +1164,7 @@ class TransactionRequestModel {
       status != TransactionRequestStatus.enviado &&
       status != TransactionRequestStatus.rechazado &&
       !anuladoPorMotolink &&
-      !qtyAdjustmentPendienteAliado;
+      !qtyAdjustmentAbierto;
 
   /// Distingue rechazo inicial, anulación B2B Conecta (post-aprobación) y cancelación por aliado.
   String statusLabelEs({bool aliadoViewer = false}) {

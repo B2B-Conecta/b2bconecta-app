@@ -9,7 +9,6 @@ import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/utils/stored_file_actions.dart';
 import 'package:motolink_pro_app/core/utils/stored_file_frame.dart';
 import 'package:motolink_pro_app/core/utils/stored_file_name.dart';
-import 'package:motolink_pro_app/core/utils/stored_file_page.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/features/payments/pago_metodo.dart';
@@ -42,15 +41,17 @@ Future<void> showOrderInvoicePreview(
   );
 }
 
-/// Factura B2B liberada para la tienda (archivo propio, no el del proveedor).
+/// Factura B2B a la tienda (archivo propio, no el del proveedor).
+///
+/// [requireReleased] limita la vista al archivo ya liberado (p. ej. Aliado).
 Future<void> showOrderFacturaB2bPreview(
   BuildContext context,
-  TransactionRequestModel line,
-) {
+  TransactionRequestModel line, {
+  bool requireReleased = false,
+}) {
   final path = line.facturaB2bStoragePath?.trim();
-  if (path == null ||
-      path.isEmpty ||
-      !line.hasFacturaB2bParaMinorista) {
+  if (path == null || path.isEmpty) return Future.value();
+  if (requireReleased && !line.hasFacturaB2bParaMinorista) {
     return Future.value();
   }
   final liberated = line.facturaB2bLiberadaAt;
@@ -63,6 +64,24 @@ Future<void> showOrderFacturaB2bPreview(
       if (liberated != null)
         OrderDocumentDetail('Disponible', formatEsShortDateTime(liberated)),
     ],
+  );
+}
+
+/// Comprobante de pago B2B → Importador.
+Future<void> showOrderProveedorPagoComprobantePreview(
+  BuildContext context, {
+  required String storagePath,
+  String? fileName,
+  List<OrderDocumentDetail> details = const [],
+}) {
+  final path = storagePath.trim();
+  if (path.isEmpty) return Future.value();
+  return showOrderDocumentPreview(
+    context,
+    title: 'Comprobante de pago B2B',
+    signedUrl: () => SupabaseService.createSignedUrlForOrderInvoice(path),
+    fileName: fileName,
+    details: details,
   );
 }
 
@@ -105,10 +124,8 @@ TransactionRequestModel? orderPaymentProofLine(
   return null;
 }
 
-/// Abre factura o comprobante.
-///
-/// En escritorio queda en un diálogo del pedido. En el panel estrecho conserva
-/// la pantalla completa que ya usa el móvil.
+/// Abre factura o comprobante en un diálogo dentro de la vista del pedido
+/// (Web y Móvil). Esc cierra en Web; al cerrar se conserva pestaña y scroll.
 Future<void> showOrderDocumentPreview(
   BuildContext context, {
   required String title,
@@ -116,27 +133,24 @@ Future<void> showOrderDocumentPreview(
   String? fileName,
   List<OrderDocumentDetail> details = const [],
 }) {
-  final desktop =
-      MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
-  if (!desktop) {
-    return openStoredFile(
-      context,
-      signedUrl: signedUrl,
-      fileName: fileName,
-    );
-  }
-  final height = MediaQuery.sizeOf(context).height;
+  final size = MediaQuery.sizeOf(context);
+  final desktop = size.width >= AppBreakpoints.mobileMenu;
+  final height = size.height;
   return showDialog<void>(
     context: context,
+    barrierDismissible: true,
     builder: (ctx) {
       final theme = B2BThemeExtension.of(ctx);
       return Dialog(
         backgroundColor: theme.dialogSurface,
-        insetPadding: const EdgeInsets.all(24),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: desktop ? 24 : 12,
+          vertical: desktop ? 24 : 16,
+        ),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxWidth: 720,
-            maxHeight: math.min(height * 0.86, 760),
+            maxWidth: desktop ? 720 : size.width,
+            maxHeight: math.min(height * (desktop ? 0.86 : 0.92), 760),
           ),
           child: _OrderDocumentPreview(
             title: title,
@@ -304,9 +318,38 @@ class _OrderDocumentPreviewState extends State<_OrderDocumentPreview> {
       );
     }
     if (_error != null || _url == null) {
-      return Text(
-        'No pudimos abrir el archivo. Reintenta desde el pedido.',
-        style: TextStyle(color: theme.warningFg, height: 1.4),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'No se pudo abrir «$_fileName». Comprueba permisos o reintenta.',
+            style: TextStyle(color: theme.warningFg, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () {
+              setState(() {
+                _loading = true;
+                _error = null;
+                _url = null;
+              });
+              _load();
+            },
+            icon: LucideIcon(
+              LucideGlyph.refreshCw,
+              size: 16,
+              color: theme.brand,
+            ),
+            label: const Text('Reintentar'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: theme.brand,
+              minimumSize: const Size(0, 36),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+            ),
+          ),
+        ],
       );
     }
     final url = _url!;
@@ -334,20 +377,42 @@ class _OrderDocumentPreviewState extends State<_OrderDocumentPreview> {
               height: 360,
               child: frame ??
                   (image
-                      ? Image.network(
-                          url,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => Center(
-                            child: Text(
-                              'No se pudo mostrar la imagen.',
-                              style: TextStyle(color: theme.textSecondary),
+                      ? InteractiveViewer(
+                          minScale: 0.8,
+                          maxScale: 4,
+                          child: Image.network(
+                            url,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => Center(
+                              child: Text(
+                                'No se pudo mostrar la imagen.',
+                                style: TextStyle(color: theme.textSecondary),
+                              ),
                             ),
                           ),
                         )
                       : Center(
-                          child: Text(
-                            _fileName,
-                            style: TextStyle(color: theme.textSecondary),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'Vista previa no disponible para este formato.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: theme.textSecondary),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  _fileName,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: theme.textPrimary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         )),
             ),

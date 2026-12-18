@@ -15,7 +15,6 @@ import '../shared/order_delivery_stepper.dart';
 import '../shared/aliado_order_grouping.dart';
 import '../shared/courier_timeline_widget.dart';
 import '../shared/moroso_order_visual.dart';
-import '../shared/order_document_preview.dart';
 import '../shared/order_logistic_summary.dart';
 import '../shared/order_web_section_bar.dart';
 import 'package:motolink_pro_app/core/notifications/order_notification_section.dart';
@@ -195,17 +194,18 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
     final selected = providers.indexWhere((g) => g.first.ownerId == _owner);
     final index = selected < 0 ? 0 : selected;
     final chunk = providers[index];
-    final request = chunk.first;
-    final sections =
-        widget.sectionsBuilder(context, chunk, index + 1, providers.length);
+    final activeChunk = activeOrderLines(chunk);
+    final request = activeChunk.first;
+    final sections = widget.sectionsBuilder(
+        context, activeChunk, index + 1, providers.length);
     final colors = OrderListColors.of(context);
-    final volumeDiscount = computeVolumeDiscountForLines(chunk);
+    final volumeDiscount = computeVolumeDiscountForLines(activeChunk);
     final compact = widget.compact;
     final gap = compact ? 10.0 : 16.0;
     final useWebFolder = !compact;
 
-    final trackRef = providerGroupReferenceLine(chunk);
-    final trackSummary = orderLogisticSummary(chunk);
+    final trackRef = providerGroupReferenceLine(activeChunk);
+    final trackSummary = orderLogisticSummary(activeChunk);
     final history = Theme(
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
       child: ExpansionTile(
@@ -426,13 +426,11 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
       flat: true,
       child: deliveryBody,
     );
-    final documents = _OrderDocuments(
-      invoice: orderInvoiceLine(chunk),
-      proof: orderPaymentProofLine(chunk),
-    );
     final paymentOpenByNotif =
         widget.targetSection == OrderNotificationSection.invoice ||
             widget.targetSection == OrderNotificationSection.payment;
+    // Una sola acción por documento: vive en la tarjeta de factura y en la
+    // sección de pago (sin atajos duplicados bajo el título).
     final paymentFolderBody = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -444,7 +442,6 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
             color: colors.secondary,
           ),
         ),
-        documents,
         const SizedBox(height: 8),
         sections.payment,
       ],
@@ -502,9 +499,6 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
                                       fontSize: 12, color: colors.secondary)),
                               children: [sections.payment],
                             ),
-                      // Con pantalla dedicada de pago, factura/comprobante
-                      // viven allí; no duplicar atajos en el detalle del pedido.
-                      if (sections.onOpenPayment == null) documents,
                     ],
                   ),
                 )
@@ -519,7 +513,6 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
                                 fontSize: 13,
                                 height: 1.4,
                                 color: colors.secondary)),
-                        documents,
                         if (sections.onOpenPayment case final openPayment?)
                           Align(
                             alignment: AlignmentDirectional.centerStart,
@@ -724,51 +717,6 @@ class _AliadoOrderDetailViewState extends State<AliadoOrderDetailView> {
         ]),
       ),
     ]);
-  }
-}
-
-class _OrderDocuments extends StatelessWidget {
-  const _OrderDocuments({
-    required this.invoice,
-    required this.proof,
-  });
-
-  final TransactionRequestModel? invoice;
-  final TransactionRequestModel? proof;
-
-  @override
-  Widget build(BuildContext context) {
-    if (invoice == null && proof == null) return const SizedBox.shrink();
-    final colors = OrderListColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 4,
-        children: [
-          if (invoice != null)
-            TextButton.icon(
-              onPressed: () => showOrderFacturaB2bPreview(context, invoice!),
-              icon: LucideIcon(
-                LucideGlyph.fileText,
-                size: 18,
-                color: colors.accent,
-              ),
-              label: const Text('Ver factura'),
-            ),
-          if (proof != null)
-            TextButton.icon(
-              onPressed: () => showOrderPaymentProofPreview(context, proof!),
-              icon: LucideIcon(
-                LucideGlyph.creditCard,
-                size: 18,
-                color: colors.accent,
-              ),
-              label: const Text('Ver comprobante'),
-            ),
-        ],
-      ),
-    );
   }
 }
 

@@ -293,12 +293,39 @@ class OrderSummaryHeader extends StatelessWidget {
 String _nextStep(List<TransactionRequestModel> lines, AppHomeRole viewer) {
   final r = providerGroupReferenceLine(lines);
   final logistic = orderLogisticSummary(lines);
+  if (lines.any((l) => l.qtyAdjustmentEnRevisionB2b) &&
+      viewer != AppHomeRole.aliado) {
+    return viewer == AppHomeRole.administrador
+        ? 'Revisa la solicitud de ajuste de cantidad y decide si enviarla al aliado.'
+        : 'En revisión por B2B.';
+  }
+  if (lines.any((l) => l.qtyAdjustmentCorreccionProveedor) &&
+      viewer != AppHomeRole.aliado) {
+    return viewer == AppHomeRole.administrador
+        ? 'Esperando corrección del ajuste por parte del proveedor.'
+        : 'B2B Conecta solicitó corregir el ajuste de cantidad.';
+  }
+  if (lines.any((l) => l.qtyAdjustmentRechazadoAliado) &&
+      viewer == AppHomeRole.administrador) {
+    return 'El aliado rechazó el ajuste. Decide si pedir corrección o continuar con las cantidades originales.';
+  }
   if (lines.any((l) => l.qtyAdjustmentPendienteAliado)) {
     return viewer == AppHomeRole.aliado
         ? 'Confirma la cantidad propuesta por ${OrderVocab.b2b}.'
         : 'Esperando la respuesta de la tienda sobre la cantidad.';
   }
   if (viewer != AppHomeRole.importador && lines.any((l) => l.esPedidoMoroso)) {
+    final pay = orderRetailerPaymentSummary(lines);
+    if (pay.inReviewCount > 0) {
+      return viewer == AppHomeRole.aliado
+          ? 'Tu comprobante está en revisión.'
+          : 'Hay un comprobante pendiente de revisión.';
+    }
+    if (pay.rejectedCount > 0) {
+      return viewer == AppHomeRole.aliado
+          ? 'Tu comprobante fue rechazado. Puedes reenviarlo.'
+          : 'Hay un comprobante rechazado por reenviar.';
+    }
     return viewer == AppHomeRole.aliado
         ? 'Revisa el pago pendiente de este pedido.'
         : 'Hay un pago pendiente de confirmar.';

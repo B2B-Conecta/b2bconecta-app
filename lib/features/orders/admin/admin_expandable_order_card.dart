@@ -6,19 +6,21 @@ import 'package:motolink_pro_app/core/notifications/order_notification_section.d
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
-import 'package:motolink_pro_app/features/reputation/order_rating_eligibility.dart';
 import 'package:motolink_pro_app/features/orders/shared/admin_order_panel_utils.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_card_collapsible_layout.dart';
 import 'package:motolink_pro_app/features/orders/importador/importer_aliado_solicitud_section.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_detail_layout.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_financial_summary.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_list_entry.dart';
+import 'package:motolink_pro_app/features/orders/shared/qty_adjustment_status.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
 import 'admin_mobile_order_detail.dart';
 import 'admin_order_alert_sheet.dart';
 import 'admin_order_provider_selector.dart';
 import 'admin_order_tracking.dart';
 import 'admin_order_ops_pipeline.dart';
+import 'admin_order_qty_adjustment_section.dart';
+import 'admin_order_ratings_section.dart';
 import 'admin_order_web_section_bar.dart';
 import 'admin_recalc_tasa_bcv_button.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
@@ -321,10 +323,11 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
     required Widget? paymentActions,
     required Widget recalc,
   }) {
+    final activeLines = activeOrderLines(lines);
     final desktop =
         MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
     final raised = desktop && !widget.mobileWorkspace;
-    final alertLine = lines
+    final alertLine = activeLines
         .where((line) =>
             TransactionRequestStatus.isAdminBandejaOperational(line.status))
         .firstOrNull;
@@ -336,7 +339,7 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
         tonal: true,
         raised: raised,
         child: AdminOrderTracking(
-          lines: lines,
+          lines: activeLines,
           mobile: !desktop,
           onRefresh: widget.onRequestMutated,
         ),
@@ -347,7 +350,9 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
       icon: Icons.account_tree_outlined,
       raised: raised,
       child: AdminOrderOpsPipeline(
-        lines: lines,
+        lines: activeLines,
+        hasAcceptedAdjustment: lines.any(
+            (l) => l.qtyAdjustmentStatus == QtyAdjustmentStatus.aceptado),
         onDone: widget.onRequestMutated,
         paymentActions: paymentActions,
         alertButton: alertLine == null
@@ -358,17 +363,30 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
         targetSectionSerial: widget.targetSectionSerial,
       ),
     );
+    final qtyAdjustment =
+        AdminOrderQtyAdjustmentSection.hasOpenAdjustment(activeLines)
+            ? AdminOrderQtyAdjustmentSection(
+                lines: activeLines,
+                onMutated: () => widget.onRequestMutated?.call(),
+              )
+            : null;
     final products = OrderDetailSection(
       title: 'Productos / partidas',
       icon: Icons.shopping_bag_outlined,
       raised: raised,
-      child: TransactionRequestProductosDesgloseSection(
-        lines: lines,
-        compact: false,
-        viewer: PedidoDesgloseViewer.importador,
-        showImporterGroupHeaders: false,
-        hideSectionTitle: true,
-        showPrecioHelp: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (qtyAdjustment != null) qtyAdjustment,
+          TransactionRequestProductosDesgloseSection(
+            lines: lines,
+            compact: false,
+            viewer: PedidoDesgloseViewer.importador,
+            showImporterGroupHeaders: false,
+            hideSectionTitle: true,
+            showPrecioHelp: false,
+          ),
+        ],
       ),
     );
     // Columna der (~40%): entrega, partes, comisión, valoraciones.
@@ -389,52 +407,16 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
         embedded: true,
       ),
     );
+    final ratingAnchors = AdminOrderRatingsSection.ratingAnchors(lines);
     final ratings = <Widget>[
-      if (lines.any((l) =>
-          l.aliadoExperienceSubmittedAt != null ||
-          lineaElegibleValoracionAliado(l)))
+      if (ratingAnchors.isNotEmpty)
         OrderDetailSection(
-          title: 'Valoración tienda',
+          title: 'Valoraciones',
           icon: Icons.star_outline,
           raised: raised,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final line in lines.where((l) =>
-                  l.aliadoExperienceSubmittedAt != null ||
-                  lineaElegibleValoracionAliado(l)))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: TransactionRequestAliadoExperienceAdminSection(
-                    request: line,
-                    hideSectionTitle: true,
-                    onMutated: widget.onRequestMutated,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      if (lines.any((l) =>
-          lineaElegibleValoracionImportador(l) ||
-          l.aliadoExperienceSubmittedAt != null))
-        OrderDetailSection(
-          title: 'Valoración mayorista',
-          icon: Icons.rate_review_outlined,
-          raised: raised,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final line in lines.where((l) =>
-                  lineaElegibleValoracionImportador(l) ||
-                  l.aliadoExperienceSubmittedAt != null))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: TransactionRequestImporterRatingAdminSection(
-                    request: line,
-                    onMutated: widget.onRequestMutated,
-                  ),
-                ),
-            ],
+          child: AdminOrderRatingsSection(
+            lines: lines,
+            onMutated: widget.onRequestMutated,
           ),
         ),
     ];
@@ -520,9 +502,19 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
           );
           return OrderDetailColumns(
             key: const ValueKey(AdminOrderWebSection.tracking),
-            primary: [tracking, transportCard],
+            primary: [
+              if (qtyAdjustment != null) qtyAdjustment,
+              tracking,
+              transportCard,
+            ],
             secondary: [delivery, parties],
-            mobileOrder: [tracking, transportCard, delivery, parties],
+            mobileOrder: [
+              if (qtyAdjustment != null) qtyAdjustment,
+              tracking,
+              transportCard,
+              delivery,
+              parties,
+            ],
           );
 
         case AdminOrderWebSection.products:
@@ -564,6 +556,11 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
                 visibleStageIndices: const {2, 4},
                 targetSection: widget.targetSection,
                 targetSectionSerial: widget.targetSectionSerial,
+                onGoToClosingReview: () {
+                  setState(
+                    () => _activeWebSection = AdminOrderWebSection.closing,
+                  );
+                },
               ),
             ),
           );
@@ -717,31 +714,13 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
           showPrecioHelp: false,
         ),
       ),
-      if (r.aliadoExperienceSubmittedAt != null ||
-          lineaElegibleValoracionAliado(r)) ...[
+      if (AdminOrderRatingsSection.ratingAnchors(lines).isNotEmpty) ...[
         const SizedBox(height: kOrderCardSectionGap),
         OrderCardCollapsibleSection(
-          title: 'Valoración de la tienda minorista',
-          subtitle: r.aliadoExperienceStars != null
-              ? '${r.aliadoExperienceStars}/5 post-entrega'
-              : (r.aliadoExperienceSubmittedAt != null
-                  ? 'Comentario registrado'
-                  : 'Pendiente — admin puede registrar'),
-          child: TransactionRequestAliadoExperienceAdminSection(
-            request: r,
-            hideSectionTitle: true,
-            onMutated: widget.onRequestMutated,
-          ),
-        ),
-      ],
-      if (lineaElegibleValoracionImportador(r) ||
-          r.aliadoExperienceSubmittedAt != null) ...[
-        const SizedBox(height: kOrderCardSectionGap),
-        OrderCardCollapsibleSection(
-          title: 'Valoración del mayorista',
-          subtitle: 'A la tienda minorista de este pedido',
-          child: TransactionRequestImporterRatingAdminSection(
-            request: r,
+          title: 'Valoraciones',
+          subtitle: 'Minorista ↔ mayorista · una fila por relación',
+          child: AdminOrderRatingsSection(
+            lines: lines,
             onMutated: widget.onRequestMutated,
           ),
         ),

@@ -2,7 +2,7 @@ import 'package:motolink_pro_app/core/layout/glass_dropdown_form_field.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
 
-import 'package:motolink_pro_app/core/utils/stored_file_page.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_document_preview.dart';
 
 import 'pago_metodo.dart';
 import 'pago_revision_estado.dart';
@@ -117,13 +117,7 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
   }
 
   Future<void> _abrirComprobante(BuildContext context) async {
-    final path = widget.request.comprobantePagoStoragePath?.trim();
-    if (path == null || path.isEmpty) return;
-    await openStoredFile(
-      context,
-      signedUrl: () => SupabaseService.createSignedUrlForComprobantePago(path),
-      fileName: widget.request.comprobantePagoFileName,
-    );
+    await showOrderPaymentProofPreview(context, widget.request);
   }
 
   Future<void> _subirComprobante(
@@ -360,10 +354,13 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
             AliadoUsdPaymentDiscountFichaBanner(preview: discountPreview),
             const SizedBox(height: 16),
           ],
-          OutlinedButton.icon(
-            onPressed: () => _abrirComprobante(context),
-            icon: const MaterialLucideIcon(Icons.receipt_long_outlined, size: 18),
-            label: const Text('Ver comprobante de pago'),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: () => _abrirComprobante(context),
+              icon: const MaterialLucideIcon(Icons.visibility_outlined, size: 18),
+              label: const Text('Ver comprobante'),
+            ),
           ),
         ],
         if (!r.hasFacturaB2bParaMinorista &&
@@ -456,88 +453,75 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
               ),
             ],
           ],
-          if (r.hasComprobantePago) ...[
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: () => _abrirComprobante(context),
-              icon: const MaterialLucideIcon(Icons.image_outlined, size: 18),
-              label: const Text('Ver comprobante de pago'),
-            ),
-          ],
           if (puedeModificarComprobante &&
               _metodoSeleccionado != null &&
-              metodosPermitidos.isNotEmpty) ...[
+              metodosPermitidos.isNotEmpty &&
+              _metodoSeleccionado == PagoMetodo.efectivo &&
+              (pe == PagoRevisionEstado.pendiente ||
+                  pe == PagoRevisionEstado.rechazado)) ...[
             const SizedBox(height: 10),
-            if (_metodoSeleccionado == PagoMetodo.efectivo) ...[
-              if (pe == PagoRevisionEstado.pendiente ||
-                  pe == PagoRevisionEstado.rechazado) ...[
-                Text(
+            Text(
+              pe == PagoRevisionEstado.rechazado
+                  ? 'Declare de nuevo el pago en efectivo. Puede adjuntar una foto opcional.'
+                  : 'Declare el pago en efectivo. Una foto con la cámara es opcional.',
+              style: TextStyle(
+                fontSize: 11,
+                color: AppColors.textSecondary,
+                height: 1.25,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _busy ? null : () => _declararPagoEfectivo(context),
+                icon: const MaterialLucideIcon(Icons.payments_outlined, size: 18),
+                label: Text(
                   pe == PagoRevisionEstado.rechazado
-                      ? 'Declare de nuevo el pago en efectivo. Puede adjuntar una foto opcional.'
-                      : 'Declare el pago en efectivo. Una foto con la cámara es opcional.',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textSecondary,
-                    height: 1.25,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: _busy ? null : () => _declararPagoEfectivo(context),
-                    icon: const MaterialLucideIcon(Icons.payments_outlined, size: 18),
-                    label: Text(
-                      pe == PagoRevisionEstado.rechazado
-                          ? 'Declarar pago en efectivo de nuevo'
-                          : 'Declarar pago en efectivo',
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Foto opcional',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-              ] else ...[
-                Text(
-                  r.hasComprobantePago
-                      ? 'Puede reemplazar la foto si hubo error.'
-                      : 'Esperando confirmación de ${OrderVocab.b2b}. Puede adjuntar una foto opcional.',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textSecondary,
-                    height: 1.25,
-                  ),
-                ),
-                const SizedBox(height: 8),
-              ],
-              MediaPickActionChips(
-                busy: _busy,
-                maxWidth: double.infinity,
-                onCamera: () => _pickAndSubmitComprobante(
-                  context,
-                  DocumentPickChannel.camera,
-                ),
-                onGallery: () => _pickAndSubmitComprobante(
-                  context,
-                  DocumentPickChannel.gallery,
-                ),
-                onFile: () => _pickAndSubmitComprobante(
-                  context,
-                  DocumentPickChannel.file,
+                      ? 'Declarar pago en efectivo de nuevo'
+                      : 'Declarar pago en efectivo',
                 ),
               ),
-            ] else ...[
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Foto opcional',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            MediaPickActionChips(
+              busy: _busy,
+              maxWidth: double.infinity,
+              buttonLabel: 'Adjuntar',
+              onCamera: () => _pickAndSubmitComprobante(
+                context,
+                DocumentPickChannel.camera,
+              ),
+              onGallery: () => _pickAndSubmitComprobante(
+                context,
+                DocumentPickChannel.gallery,
+              ),
+              onFile: () => _pickAndSubmitComprobante(
+                context,
+                DocumentPickChannel.file,
+              ),
+            ),
+          ] else if (r.hasComprobantePago ||
+              (puedeModificarComprobante &&
+                  _metodoSeleccionado != null &&
+                  metodosPermitidos.isNotEmpty)) ...[
+            const SizedBox(height: 10),
+            if (puedeModificarComprobante) ...[
               Text(
-                pe == PagoRevisionEstado.enRevision
+                r.hasComprobantePago
                     ? 'Puede reemplazar el archivo si hubo error.'
-                    : 'Adjunte una imagen o un PDF legible.',
+                    : _metodoSeleccionado == PagoMetodo.efectivo
+                        ? 'Esperando confirmación de ${OrderVocab.b2b}. Puede adjuntar una foto opcional.'
+                        : 'Adjunte una imagen o un PDF legible.',
                 style: TextStyle(
                   fontSize: 11,
                   color: AppColors.textSecondary,
@@ -545,31 +529,53 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
                 ),
               ),
               const SizedBox(height: 8),
-              MediaPickActionChips(
-                busy: _busy,
-                maxWidth: double.infinity,
-                onCamera: () => _pickAndSubmitComprobante(
-                  context,
-                  DocumentPickChannel.camera,
-                ),
-                onGallery: () => _pickAndSubmitComprobante(
-                  context,
-                  DocumentPickChannel.gallery,
-                ),
-                onFile: () => _pickAndSubmitComprobante(
-                  context,
-                  DocumentPickChannel.file,
-                ),
-              ),
             ],
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (r.hasComprobantePago)
+                  OutlinedButton.icon(
+                    onPressed: () => _abrirComprobante(context),
+                    icon: const MaterialLucideIcon(
+                      Icons.visibility_outlined,
+                      size: 18,
+                    ),
+                    label: const Text('Ver comprobante'),
+                  ),
+                if (puedeModificarComprobante &&
+                    _metodoSeleccionado != null &&
+                    metodosPermitidos.isNotEmpty)
+                  MediaPickActionChips(
+                    busy: _busy,
+                    compact: true,
+                    buttonLabel: r.hasComprobantePago
+                        ? 'Reemplazar comprobante'
+                        : 'Adjuntar',
+                    onCamera: () => _pickAndSubmitComprobante(
+                      context,
+                      DocumentPickChannel.camera,
+                    ),
+                    onGallery: () => _pickAndSubmitComprobante(
+                      context,
+                      DocumentPickChannel.gallery,
+                    ),
+                    onFile: () => _pickAndSubmitComprobante(
+                      context,
+                      DocumentPickChannel.file,
+                    ),
+                  ),
+              ],
+            ),
           ],
-        if (!referenciaHistorica && pe == PagoRevisionEstado.enRevision)
+          if (!referenciaHistorica && pe == PagoRevisionEstado.enRevision)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
                 _metodoSeleccionado == PagoMetodo.efectivo
                     ? 'En revisión; ${OrderVocab.b2b} confirmará la recepción del efectivo.'
-                    : 'En revisión; puede reemplazar el archivo con las opciones de arriba.',
+                    : 'En revisión.',
                 style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
               ),
             ),

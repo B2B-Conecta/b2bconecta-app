@@ -156,16 +156,53 @@ class _AdminOrderIncidentsSectionState
         st == TransactionRequestStatus.pedidoListo;
   }
 
+  /// Una tarjeta por operación (kind + grupo/proveedor + estado).
+  /// Conserva el registro más antiguo de cada grupo (historial duplicado).
+  List<Map<String, dynamic>> _dedupeByOperation(
+    List<Map<String, dynamic>> rows,
+  ) {
+    final byKey = <String, Map<String, dynamic>>{};
+    for (final row in rows) {
+      final kind = row['kind']?.toString() ?? '';
+      final status = row['status']?.toString() ?? '';
+      final group = row['checkout_group_id']?.toString() ?? '';
+      final importer = row['importador_id']?.toString() ?? '';
+      final key = '$kind|$status|$group|$importer';
+      final prev = byKey[key];
+      if (prev == null) {
+        byKey[key] = row;
+        continue;
+      }
+      final prevAt = DateTime.tryParse(prev['opened_at']?.toString() ?? '');
+      final nextAt = DateTime.tryParse(row['opened_at']?.toString() ?? '');
+      if (prevAt == null ||
+          (nextAt != null && nextAt.isBefore(prevAt))) {
+        byKey[key] = row;
+      }
+    }
+    final out = byKey.values.toList(growable: false);
+    out.sort((a, b) {
+      final aAt = DateTime.tryParse(a['opened_at']?.toString() ?? '');
+      final bAt = DateTime.tryParse(b['opened_at']?.toString() ?? '');
+      if (aAt == null && bAt == null) return 0;
+      if (aAt == null) return 1;
+      if (bAt == null) return -1;
+      return bAt.compareTo(aAt);
+    });
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
     final anchor = _anchor;
     if (anchor == null) return const SizedBox.shrink();
 
-    final open = _incidents
+    final unique = _dedupeByOperation(_incidents);
+    final open = unique
         .where((e) => (e['status']?.toString() ?? '') == 'abierta')
         .toList();
-    final closed = _incidents
+    final closed = unique
         .where((e) => (e['status']?.toString() ?? '') != 'abierta')
         .toList();
 
@@ -362,12 +399,39 @@ class _IncidentCard extends StatelessWidget {
   final bool busy;
   final VoidCallback? onResolve;
 
+  /// Cuerpo legible: en resueltas evita presentar el cobro como pendiente actual.
+  static String _displayBody(String raw, {required bool open}) {
+    final body = raw.trim();
+    if (body.isEmpty || open) return body;
+    var text = body;
+    text = text.replaceAllMapped(
+      RegExp(r'cobro contra entrega pendiente\.?', caseSensitive: false),
+      (_) =>
+          'el cobro contra entrega estaba pendiente al abrir la incidencia',
+    );
+    text = text.replaceAllMapped(
+      RegExp(
+        r'cobro al minorista aún no confirmado\.?',
+        caseSensitive: false,
+      ),
+      (_) =>
+          'el cobro al minorista aún no estaba confirmado al abrir la incidencia',
+    );
+    if (text == body &&
+        body.toLowerCase().contains('pendiente') &&
+        !body.toLowerCase().contains('estaba pendiente')) {
+      return 'Histórico: $body';
+    }
+    return text;
+  }
+
   @override
   Widget build(BuildContext context) {
     final kind = row['kind']?.toString();
-    final body = row['body']?.toString() ?? '';
+    final body = _displayBody(row['body']?.toString() ?? '', open: open);
     final openedAt = DateTime.tryParse(row['opened_at']?.toString() ?? '');
     final resolvedAt = DateTime.tryParse(row['resolved_at']?.toString() ?? '');
+    final resolutionNota = row['resolution_nota']?.toString().trim() ?? '';
 
     return Container(
       padding: const EdgeInsets.all(10),
@@ -397,6 +461,20 @@ class _IncidentCard extends StatelessWidget {
                   ),
                 ),
               ),
+              Text(
+                open
+                    ? (openedAt != null
+                        ? 'Abierta ${formatEsShortDateTime12h(openedAt)}'
+                        : 'Abierta')
+                    : (resolvedAt != null
+                        ? 'Resuelta ${formatEsShortDateTime12h(resolvedAt)}'
+                        : 'Resuelta'),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: open ? theme.textMuted : theme.successFg,
+                ),
+              ),
               if (open && onResolve != null)
                 TextButton(
                   onPressed: busy ? null : onResolve,
@@ -415,17 +493,17 @@ class _IncidentCard extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 4),
-          Text(
-            open
-                ? (openedAt != null
-                    ? 'Abierta ${formatEsShortDateTime12h(openedAt)}'
-                    : 'Abierta')
-                : (resolvedAt != null
-                    ? 'Resuelta ${formatEsShortDateTime12h(resolvedAt)}'
-                    : 'Resuelta'),
-            style: TextStyle(fontSize: 11, color: theme.textMuted),
-          ),
+          if (!open && resolutionNota.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Resolución: $resolutionNota',
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.3,
+                color: theme.textMuted,
+              ),
+            ),
+          ],
         ],
       ),
     );

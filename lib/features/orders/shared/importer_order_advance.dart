@@ -13,12 +13,13 @@ Future<bool> advanceImporterOrderGroup(
   required List<TransactionRequestModel> lines,
   required String nextStatus,
 }) async {
-  if (lines.isEmpty) return false;
+  final active = activeOrderLines(lines);
+  if (active.isEmpty) return false;
 
   final messenger = ScaffoldMessenger.maybeOf(context);
 
-  for (final r in lines) {
-    if (r.qtyAdjustmentPendienteAliado) {
+  for (final r in active) {
+    if (r.qtyAdjustmentAbierto) {
       messenger?.showSnackBar(
         const SnackBar(
           content: Text(OrderActionsFlowCopy.bloqueoQtyPendiente),
@@ -29,7 +30,7 @@ Future<bool> advanceImporterOrderGroup(
   }
 
   if (nextStatus == TransactionRequestStatus.enTransito) {
-    for (final r in lines) {
+    for (final r in active) {
       if (!r.hasProveedorFactura) {
         messenger?.showSnackBar(
           const SnackBar(
@@ -45,7 +46,7 @@ Future<bool> advanceImporterOrderGroup(
     if (!context.mounted) return false;
 
     try {
-      for (final r in lines) {
+      for (final r in active) {
         await SupabaseService.importerMarcaPedidoEnTransito(
           requestId: r.id,
           transitEtaDays: eta.days,
@@ -64,9 +65,9 @@ Future<bool> advanceImporterOrderGroup(
   }
 
   try {
-    final ids = lines.map((r) => r.id).toList();
+    final ids = active.map((r) => r.id).toList();
     await SupabaseService.importerAdvanceTransactionRequest(
-      id: lines.first.id,
+      id: active.first.id,
       newStatus: nextStatus,
       batchIds: ids.length > 1 ? ids : null,
     );

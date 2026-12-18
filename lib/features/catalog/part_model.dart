@@ -312,6 +312,9 @@ class PartModel {
   bool get hasVariantFamily =>
       parentSku != null && parentSku!.trim().isNotEmpty;
 
+  /// Pertenece a un mínimo compartido (grupo explícito o familia de variantes).
+  bool get hasSharedMinimum => combinedMinimum != null || hasVariantFamily;
+
   /// Opciones para el selector. Una sola fila no abre el selector.
   List<PartModel> get variantChoices =>
       variants.length > 1 ? variants : const [];

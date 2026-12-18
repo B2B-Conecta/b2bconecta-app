@@ -176,9 +176,10 @@ List<OrderCardProductPeek> orderCardProductPeeks({
   required List<TransactionRequestModel> lines,
   String? importerUserId,
 }) {
-  if (lines.isEmpty) return const [];
+  final active = activeOrderLines(lines);
+  if (active.isEmpty) return const [];
   final out = <OrderCardProductPeek>[];
-  for (final r in lines) {
+  for (final r in active) {
     final desglose = r.lineasProductoDesglose(
       forImportadorUserId: importerUserId,
     );

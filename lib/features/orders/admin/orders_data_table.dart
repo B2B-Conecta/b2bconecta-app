@@ -237,7 +237,8 @@ class _OrderGroupRowState extends State<_OrderGroupRow> {
   }
 
   String get _productsLabel {
-    final names = widget.group
+    final active = activeOrderLines(widget.group);
+    final names = active
         .map((r) => (r.productName ?? '').trim())
         .where((s) => s.isNotEmpty)
         .toList();
@@ -247,8 +248,9 @@ class _OrderGroupRowState extends State<_OrderGroupRow> {
   }
 
   String get _unitsLabel {
-    final uds = adminCheckoutGroupTotalUds(widget.group);
-    final lines = widget.group.length;
+    final active = activeOrderLines(widget.group);
+    final uds = adminCheckoutGroupTotalUds(active);
+    final lines = active.length;
     if (lines > 1) {
       return '$lines partidas · $uds uds';
     }

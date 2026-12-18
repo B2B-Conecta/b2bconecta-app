@@ -117,6 +117,9 @@ class CartService extends ChangeNotifier {
         final entries = (draft['lines'] as List).take(200);
         var adjusted = false;
         var removedLegacyCombo = false;
+        // Avisos por variante (stock cambió): nombran la variante y su disponibilidad.
+        final stockNotes = <String>[];
+        var otherAdjusted = false;
         final restored = <CartLine>[];
         final seen = <(String?, String)>{};
         final incompleteCombos = <String>{};
@@ -172,6 +175,15 @@ class CartService extends ChangeNotifier {
                       part.stockForSale < quantity)) {
             adjusted = true;
             if (combo != null) incompleteCombos.add(combo);
+            if (combo == null &&
+                part != null &&
+                part.isActive &&
+                part.stockForSale < 1) {
+              stockNotes.add(
+                  '«${_variantTitle(part)}»: sin stock; se quitó del carrito.');
+            } else {
+              otherAdjusted = true;
+            }
             continue;
           }
           final qty = combo == null
@@ -180,6 +192,10 @@ class CartService extends ChangeNotifier {
                   part.stockForSale,
                 )
               : quantity;
+          if (combo == null && qty != quantity) {
+            stockNotes.add(
+                '«${_variantTitle(part)}»: pediste $quantity uds y quedan ${part.stockForSale} uds.');
+          }
           adjusted = adjusted || qty != quantity;
           restored.add(campaign == null
               ? CartLine(
@@ -230,9 +246,18 @@ class CartService extends ChangeNotifier {
           }
         }
         if (adjusted) {
+          const generic =
+              'Actualizamos tu carrito según la disponibilidad o vigencia de las promociones. Revisa los productos y precios.';
           restoreMessage = removedLegacyCombo
               ? 'Vuelve a agregar los combos anteriores desde Promociones.'
-              : 'Actualizamos tu carrito según la disponibilidad o vigencia de las promociones. Revisa los productos y precios.';
+              : [
+                  if (stockNotes.isNotEmpty)
+                    '${stockNotes.join(' ')} Revisa la cantidad antes de confirmar.',
+                  if (stockNotes.isEmpty ||
+                      otherAdjusted ||
+                      incompleteCombos.isNotEmpty)
+                    generic,
+                ].join(' ');
         }
         final currencies = draft['supplier_currencies'];
         if (currencies is Map) {
@@ -759,4 +784,12 @@ class CartService extends ChangeNotifier {
 
   bool get meetsAllImporterMinOrders =>
       importerMinOrderProgress().every((e) => e.meets);
+}
+
+/// Nombre legible de una variante para avisos de stock (p. ej. «Pastillas · Trasero»).
+String _variantTitle(PartModel part) {
+  final variant = part.variantOptionLabel.trim();
+  return variant.isEmpty || variant == part.nombre
+      ? part.nombre
+      : '${part.nombre} · $variant';
 }

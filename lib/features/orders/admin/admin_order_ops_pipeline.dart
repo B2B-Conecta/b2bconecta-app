@@ -7,12 +7,15 @@ import 'package:motolink_pro_app/features/orders/admin/admin_order_factura_b2b_s
 import 'package:motolink_pro_app/features/orders/admin/admin_order_flow_blocks.dart';
 import 'package:motolink_pro_app/features/orders/admin/admin_order_incidents_section.dart';
 import 'package:motolink_pro_app/features/orders/admin/admin_order_milestones_section.dart';
+import 'package:motolink_pro_app/features/orders/admin/admin_order_minorista_comprobante_section.dart';
 import 'package:motolink_pro_app/features/orders/admin/admin_order_minorista_pago_section.dart';
 import 'package:motolink_pro_app/features/orders/admin/admin_order_reservation_section.dart';
 import 'package:motolink_pro_app/features/orders/admin/admin_order_supplier_payment_condition_section.dart';
 import 'package:motolink_pro_app/features/orders/admin/admin_order_transport_section.dart';
+import 'package:motolink_pro_app/features/logistics/carrier_decision.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_financial_summary.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_logistic_summary.dart';
+import 'package:motolink_pro_app/features/orders/shared/qty_adjustment_status.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
 
@@ -23,6 +26,7 @@ class AdminOrderOpsPipeline extends StatefulWidget {
   const AdminOrderOpsPipeline({
     super.key,
     required this.lines,
+    this.hasAcceptedAdjustment = false,
     this.onDone,
     this.paymentActions,
     this.alertButton,
@@ -30,9 +34,11 @@ class AdminOrderOpsPipeline extends StatefulWidget {
     this.visibleStageIndices,
     this.targetSection,
     this.targetSectionSerial = 0,
+    this.onGoToClosingReview,
   });
 
   final List<TransactionRequestModel> lines;
+  final bool hasAcceptedAdjustment;
   final VoidCallback? onDone;
 
   /// Footer de fulfillment: factura B2B, avance de estado y revisión de pago.
@@ -46,6 +52,9 @@ class AdminOrderOpsPipeline extends StatefulWidget {
   /// Sección a enfocar suavemente al abrir desde una notificación o CTA.
   final OrderNotificationSection? targetSection;
   final int targetSectionSerial;
+
+  /// Desde Venta → «Ir a revisión» (pestaña Cierre en Web / scroll en Móvil).
+  final VoidCallback? onGoToClosingReview;
 
   @override
   State<AdminOrderOpsPipeline> createState() => _AdminOrderOpsPipelineState();
@@ -114,15 +123,24 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
         help:
             'Proponga la fecha de vencimiento al importador en el chat privado de este grupo.',
         tone: _reservaTone(lines),
-        badge: _reservaBadge(lines),
-        child: AdminOrderReservationSection(lines: lines, onDone: onDone),
+        badge: _reservaBadge(
+          lines,
+          hasAcceptedAdjustment: widget.hasAcceptedAdjustment ||
+              lines.any(
+                  (l) => l.qtyAdjustmentStatus == QtyAdjustmentStatus.aceptado),
+        ),
+        child: AdminOrderReservationSection(
+          lines: lines,
+          hasAcceptedAdjustment: widget.hasAcceptedAdjustment,
+          onDone: onDone,
+        ),
       ),
       _PipelineStageData(
         index: 2,
         sectionKey: _invoiceKey,
         title: 'Compra al mayorista',
         help:
-            'Factura del importador a B2B, condición de retiro y comprobante de pago B2B → Importador.',
+            'Factura del importador a B2B y comprobante de pago B2B → Importador.',
         tone: _compraTone(lines),
         badge: _compraBadge(lines),
         child: AdminOrderFlowBlock(
@@ -159,7 +177,7 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
         index: 4,
         title: 'Venta al minorista',
         help:
-            'Factura oficial de B2B a la tienda, condición de cobro, liberación y revisión del pago de la tienda.',
+            'Factura oficial de B2B a la tienda y liberación. El cobro se confirma en Cierre.',
         tone: _facturaTone(lines),
         badge: _facturaBadge(lines),
         child: AdminOrderFlowBlock(
@@ -170,9 +188,22 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              AdminOrderMinoristaPagoSection(lines: lines, onDone: onDone),
-              const SizedBox(height: 10),
               AdminOrderFacturaB2bSection(lines: lines, onDone: onDone),
+              const SizedBox(height: 10),
+              AdminOrderMinoristaComprobanteSection(
+                lines: lines,
+                onGoToReview: widget.onGoToClosingReview ??
+                    () {
+                      final ctx = _incidentsKey.currentContext;
+                      if (ctx == null) return;
+                      Scrollable.ensureVisible(
+                        ctx,
+                        duration: const Duration(milliseconds: 340),
+                        curve: Curves.easeOutCubic,
+                        alignment: 0.08,
+                      );
+                    },
+              ),
               if (paymentActions != null) ...[
                 const SizedBox(height: 10),
                 paymentActions,
@@ -197,6 +228,13 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
               const SizedBox(height: 10),
             ],
             AdminOrderMilestonesSection(lines: lines),
+            const SizedBox(height: 10),
+            AdminOrderMinoristaPagoSection(
+              lines: lines,
+              onDone: onDone,
+              showCondicionForm: false,
+              showConfirmacionCobro: true,
+            ),
             const SizedBox(height: 10),
             AdminOrderIncidentsSection(lines: lines, onDone: onDone),
           ],
@@ -257,17 +295,22 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
     return _PipelineTone.pending;
   }
 
-  static String _reservaBadge(List<TransactionRequestModel> lines) {
+  static String _reservaBadge(
+    List<TransactionRequestModel> lines, {
+    bool hasAcceptedAdjustment = false,
+  }) {
     if (lines.any((l) => l.reservaVencida)) return 'Reserva vencida';
     if (lines.every((l) => l.reservaAceptadaBloqueada)) return 'Aceptada';
     if (lines.any((l) => l.reservaPropuestaRechazada)) return 'Rechazada';
     if (lines.any((l) => l.reservaPropuestaPendiente)) return 'Propuesta enviada';
     if (lines.every((l) => l.reservaVigente)) return 'Vigente';
     if (lines.any((l) => l.tieneReservaRegistrada)) return 'Parcial';
+    if (hasAcceptedAdjustment) return 'Ajuste aceptado · Reserva pendiente';
     return 'Pendiente';
   }
 
   static _PipelineTone _compraTone(List<TransactionRequestModel> lines) {
+    // Solo bloquea retiro cuando hay acuerdo histórico «Antes del retiro» sin pago.
     if (lines.any((l) => l.bloqueoAutorizacionRetiro != null)) {
       return _PipelineTone.blocked;
     }
@@ -280,12 +323,26 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
   }
 
   static String _compraBadge(List<TransactionRequestModel> lines) {
+    if (!lines.any((l) => l.hasProveedorFactura)) {
+      return 'Falta factura';
+    }
     final bloqueo = lines
         .map((l) => l.bloqueoAutorizacionRetiro)
         .whereType<String>()
         .firstOrNull;
     if (bloqueo != null) return 'Bloquea retiro';
     return orderSupplierPaymentSummary(lines).badgeLabel;
+  }
+
+  /// Misma fuente que el cuerpo de [AdminOrderTransportSection]:
+  /// transportista guardado, despacho sin catálogo, retiro, o pendiente.
+  static bool _transporteAsignadoPersistido(TransactionRequestModel l) {
+    if (l.customerPickup) return true;
+    if (l.carrierDecision == CarrierDecision.selected) {
+      final name = l.carrierDisplayCompanyName?.trim();
+      return name != null && name.isNotEmpty;
+    }
+    return l.carrierDecision == CarrierDecision.skipped;
   }
 
   static _PipelineTone _transporteTone(List<TransactionRequestModel> lines) {
@@ -295,28 +352,36 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
           l.status != TransactionRequestStatus.entregado,
     );
     if (active.isEmpty) return _PipelineTone.ready;
-    if (active.every((l) => l.customerPickup || l.carrierDecisionResolved)) {
+    if (active.every(_transporteAsignadoPersistido)) {
       return _PipelineTone.ready;
     }
     return _PipelineTone.pending;
   }
 
   static String _transporteBadge(List<TransactionRequestModel> lines) {
-    final tone = _transporteTone(lines);
-    return switch (tone) {
-      _PipelineTone.ready => 'Asignado',
-      _PipelineTone.pending => 'Pendiente',
-      _PipelineTone.blocked => 'Bloqueado',
-    };
+    final active = lines
+        .where(
+          (l) =>
+              l.status != TransactionRequestStatus.rechazado &&
+              l.status != TransactionRequestStatus.entregado,
+        )
+        .toList();
+    if (active.isEmpty) return 'Asignado';
+    if (active.every((l) => l.customerPickup)) return 'Retiro';
+    if (active.every((l) =>
+        l.customerPickup || l.carrierDecision == CarrierDecision.skipped)) {
+      return 'Sin catálogo';
+    }
+    if (active.every(_transporteAsignadoPersistido)) return 'Asignado';
+    return 'Pendiente de asignación';
   }
 
   static _PipelineTone _facturaTone(List<TransactionRequestModel> lines) {
     final inv = orderB2bInvoiceSummary(lines);
     final pay = orderRetailerPaymentSummary(lines);
-    if (lines.any((l) =>
-        l.bloqueoAutorizacionRetiro != null &&
-        l.status == TransactionRequestStatus.pedidoListo)) {
-      return _PipelineTone.blocked;
+    if (!lines.any((l) => l.hasProveedorFactura) &&
+        inv.state == OrderB2bInvoiceState.missingFile) {
+      return _PipelineTone.pending;
     }
     if (inv.state == OrderB2bInvoiceState.ambiguousHistoric || pay.isMixed) {
       return _PipelineTone.blocked;
@@ -336,8 +401,11 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
     if (inv.isFullyReleased) {
       if (pay.isFullyApproved) return 'Liberada · cobro confirmado';
       if (pay.isMixed) return 'Liberada · ${pay.compactLabel.toLowerCase()}';
-      if (pay.inReviewCount > 0) return 'Liberada · pago en revisión';
+      if (pay.inReviewCount > 0) {
+        return 'Liberada · comprobante en revisión';
+      }
       if (pay.rejectedCount > 0) return 'Liberada · comprobante rechazado';
+      if (pay.isPagoPendiente) return 'Liberada · pago pendiente';
       return 'Liberada';
     }
     return inv.badgeLabel;

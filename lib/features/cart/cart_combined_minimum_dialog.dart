@@ -23,6 +23,7 @@ class CartCombinedMinimumProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
+    final showBrowse = !group.isVariantFamily && onBrowse != null;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: theme.surfaceCard,
@@ -30,32 +31,53 @@ class CartCombinedMinimumProgress extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+        padding: EdgeInsets.fromLTRB(12, 10, 12, showBrowse ? 4 : 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(group.rule.name,
-                style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(
+              group.rule.name,
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: theme.textPrimary,
+              ),
+            ),
             const SizedBox(height: 3),
             Text(
-              group.meets
-                  ? '${group.units} de ${group.rule.units} uds · Mínimo cubierto'
-                  : '${group.units} de ${group.rule.units} uds · '
-                      '${group.missing == 1 ? 'Falta 1 unidad' : 'Faltan ${group.missing} unidades'}',
-              style: TextStyle(fontSize: 12, color: theme.textSecondary),
+              group.summaryLabel,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: group.meets ? theme.successFg : theme.textSecondary,
+              ),
             ),
+            if (!group.meets) ...[
+              const SizedBox(height: 2),
+              Text(
+                CartCombinedMinimum.missingLabel(group.missing),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: theme.warningFg,
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
-            LinearProgressIndicator(
-              value: (group.units / group.rule.units).clamp(0.0, 1.0),
-              semanticsLabel: 'Mínimo combinado de ${group.rule.name}',
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: (group.units / group.rule.units).clamp(0.0, 1.0),
+                minHeight: 6,
+                backgroundColor: theme.borderSubtle,
+                color: group.meets ? theme.successFg : theme.warningFg,
+                semanticsLabel: 'Mínimo combinado de ${group.rule.name}',
+              ),
             ),
-            if (onBrowse != null)
+            if (showBrowse)
               TextButton(
                 onPressed: onBrowse,
                 child: const Text('Ver referencias elegibles'),
-              )
-            else
-              const SizedBox(height: 8),
+              ),
           ],
         ),
       ),

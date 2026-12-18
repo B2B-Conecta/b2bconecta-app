@@ -8,6 +8,7 @@ import '../../payments/pago_revision_estado.dart';
 import '../../profile/app_home_role.dart';
 import '../shared/order_detail_layout.dart';
 import '../shared/order_list_entry.dart';
+import '../shared/order_reservation_proposal.dart';
 import '../shared/transaction_request_model.dart';
 import 'importer_b2b_pago_comprobante_section.dart';
 import 'importer_order_invoice_section.dart';
@@ -39,9 +40,21 @@ class _ImporterMobileOrderPaymentScreenState
   @override
   void initState() {
     super.initState();
+    OrderReservationSync.listenable.addListener(_onReservationSync);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _refresh();
     });
+  }
+
+  @override
+  void dispose() {
+    OrderReservationSync.listenable.removeListener(_onReservationSync);
+    super.dispose();
+  }
+
+  void _onReservationSync() {
+    if (!mounted) return;
+    _refresh();
   }
 
   Future<void> _refresh() async {
@@ -83,16 +96,18 @@ class _ImporterMobileOrderPaymentScreenState
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
     final entry = OrderListEntry(_lines, viewerRole: AppHomeRole.importador);
+    final active = activeOrderLines(_lines);
+    final scope = active.isNotEmpty ? active : _lines;
     final paymentLocked =
-        _lines.every((l) => l.proveedorPagoRecibidoPorMayorista);
+        scope.every((l) => l.proveedorPagoRecibidoPorMayorista);
     final paymentRejected =
-        !paymentLocked && _lines.any((l) => l.proveedorPagoDiferenciaReportada);
+        !paymentLocked && scope.any((l) => l.proveedorPagoDiferenciaReportada);
     final paymentPendingReview = !paymentLocked &&
         !paymentRejected &&
-        _lines.any((l) => l.proveedorPagoPendienteRevisionMayorista);
+        scope.any((l) => l.proveedorPagoPendienteRevisionMayorista);
     final paidByB2b = paymentLocked;
-    final hasInvoice = _lines.any((l) => l.hasProveedorFactura);
-    final freight = _lines
+    final hasInvoice = scope.any((l) => l.hasProveedorFactura);
+    final freight = scope
         .where((line) =>
             line.esPedidoHistoricoPreMediacion &&
             line.carrierFletePagoSeparado)
@@ -170,7 +185,7 @@ class _ImporterMobileOrderPaymentScreenState
                   title: 'Su factura a B2B Conecta',
                   icon: Icons.description_outlined,
                   child: ImporterOrderInvoiceSection(
-                    request: _lines.first,
+                    request: scope.first,
                     invoiceBundleLines: _lines,
                     mobileManagement: true,
                     onChanged: _refresh,
@@ -181,9 +196,9 @@ class _ImporterMobileOrderPaymentScreenState
                   title: 'Pago de B2B Conecta a usted',
                   icon: Icons.payments_outlined,
                   child: ImporterB2bPagoComprobanteSection(
-                    lines: _lines,
+                    lines: scope,
                     onChanged: _refresh,
-                    highlightReview: _lines
+                    highlightReview: scope
                         .any((l) => l.proveedorPagoPendienteRevisionMayorista),
                   ),
                 ),

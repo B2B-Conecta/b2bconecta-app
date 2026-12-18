@@ -4,8 +4,8 @@ import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/utils/document_pick_utils.dart';
-import 'package:motolink_pro_app/core/utils/stored_file_page.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_document_preview.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_financial_summary.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 
@@ -29,15 +29,23 @@ class _AdminOrderFacturaB2bSectionState
     extends State<AdminOrderFacturaB2bSection> {
   bool _busy = false;
 
+  List<TransactionRequestModel> get _activeLines {
+    final active = activeOrderLines(widget.lines);
+    return active.isNotEmpty ? active : widget.lines;
+  }
+
   TransactionRequestModel? get _anchor {
-    if (widget.lines.isEmpty) return null;
-    final firstImp = widget.lines.first.ownerId;
+    if (_activeLines.isEmpty) return null;
+    final firstImp = _activeLines.first.ownerId;
     assert(
-      widget.lines.every((l) => l.ownerId == firstImp),
+      _activeLines.every((l) => l.ownerId == firstImp),
       'AdminOrderFacturaB2bSection requiere líneas de un solo proveedor',
     );
-    return orderB2bInvoiceSummary(widget.lines).fileAnchor ?? widget.lines.first;
+    return orderB2bInvoiceSummary(_activeLines).fileAnchor ?? _activeLines.first;
   }
+
+  bool get _esperaFacturaImportador =>
+      !_activeLines.any((l) => l.hasProveedorFactura);
 
   String? _blockReason(
     OrderB2bInvoiceSummary summary,
@@ -49,6 +57,9 @@ class _AdminOrderFacturaB2bSectionState
     if (summary.state == OrderB2bInvoiceState.ambiguousHistoric) {
       return 'Registro histórico ambiguo (liberado sin archivo B2B propio). '
           'Adjunte la factura B2B emitida y vuelva a liberar; no se reclasifica solo.';
+    }
+    if (_esperaFacturaImportador) {
+      return 'Esperando factura del importador.';
     }
     if (summary.state == OrderB2bInvoiceState.missingFile &&
         widget.lines.any((l) => l.hasProveedorFactura)) {
@@ -62,7 +73,8 @@ class _AdminOrderFacturaB2bSectionState
     final anchor = _anchor;
     if (anchor == null || _busy) return;
     final summary = orderB2bInvoiceSummary(widget.lines);
-    if (summary.state == OrderB2bInvoiceState.cancelled) {
+    if (_esperaFacturaImportador ||
+        summary.state == OrderB2bInvoiceState.cancelled) {
       final block = _blockReason(summary, anchor);
       if (block != null) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(block)));
@@ -129,13 +141,7 @@ class _AdminOrderFacturaB2bSectionState
   }
 
   Future<void> _openFacturaB2b(TransactionRequestModel r) {
-    final path = r.facturaB2bStoragePath?.trim();
-    if (path == null || path.isEmpty) return Future.value();
-    return openStoredFile(
-      context,
-      signedUrl: () => SupabaseService.createSignedUrlForOrderInvoice(path),
-      fileName: r.facturaB2bFileName,
-    );
+    return showOrderFacturaB2bPreview(context, r);
   }
 
   @override
@@ -146,60 +152,75 @@ class _AdminOrderFacturaB2bSectionState
 
     final summary = orderB2bInvoiceSummary(widget.lines);
     final state = summary.state;
+    final waitingImporter = _esperaFacturaImportador &&
+        state != OrderB2bInvoiceState.cancelled &&
+        state != OrderB2bInvoiceState.released &&
+        state != OrderB2bInvoiceState.partialReleased;
     final block = _blockReason(summary, anchor);
-    final (badgeLabel, badgeBg, badgeFg) = switch (state) {
-      OrderB2bInvoiceState.missingFile => (
-          'Falta la factura de B2B Conecta',
-          theme.warningBg,
-          theme.warningFg,
-        ),
-      OrderB2bInvoiceState.readyToRelease => (
-          'Lista para liberar',
-          theme.brandContainer,
-          theme.brand,
-        ),
-      OrderB2bInvoiceState.partialReleased => (
-          summary.badgeLabel,
-          theme.warningBg,
-          theme.warningFg,
-        ),
-      OrderB2bInvoiceState.released => (
-          'Liberada',
-          theme.successBg,
-          theme.successFg,
-        ),
-      OrderB2bInvoiceState.cancelled => (
-          'Pedido cancelado',
-          theme.surfaceSubtle,
-          theme.textSecondary,
-        ),
-      OrderB2bInvoiceState.ambiguousHistoric => (
-          'Histórico ambiguo',
-          theme.warningBg,
-          theme.warningFg,
-        ),
-    };
+    final (badgeLabel, badgeBg, badgeFg) = waitingImporter
+        ? (
+            'Esperando factura del importador',
+            theme.warningBg,
+            theme.warningFg,
+          )
+        : switch (state) {
+            OrderB2bInvoiceState.missingFile => (
+                'Falta la factura de B2B Conecta',
+                theme.warningBg,
+                theme.warningFg,
+              ),
+            OrderB2bInvoiceState.readyToRelease => (
+                'Lista para liberar',
+                theme.brandContainer,
+                theme.brand,
+              ),
+            OrderB2bInvoiceState.partialReleased => (
+                summary.badgeLabel,
+                theme.warningBg,
+                theme.warningFg,
+              ),
+            OrderB2bInvoiceState.released => (
+                'Liberada',
+                theme.successBg,
+                theme.successFg,
+              ),
+            OrderB2bInvoiceState.cancelled => (
+                'Pedido cancelado',
+                theme.surfaceSubtle,
+                theme.textSecondary,
+              ),
+            OrderB2bInvoiceState.ambiguousHistoric => (
+                'Histórico ambiguo',
+                theme.warningBg,
+                theme.warningFg,
+              ),
+          };
 
-    final detail = switch (state) {
-      OrderB2bInvoiceState.missingFile =>
-        'Adjunte el archivo de factura emitido por B2B para esta tienda. '
-            'No use la factura del mayorista: esa pertenece a la compra.',
-      OrderB2bInvoiceState.readyToRelease =>
-        'Hay factura B2B adjuntada. Pulse «Liberar factura al minorista» para notificar a la tienda.',
-      OrderB2bInvoiceState.partialReleased =>
-        'Solo ${summary.releasedCount} de ${summary.activeCount} partidas tienen la factura B2B liberada. '
-            'Pulse «Liberar factura al minorista» para completar el grupo.',
-      OrderB2bInvoiceState.released =>
-        'Factura B2B liberada a la tienda minorista'
-            '${summary.latestReleasedAt != null ? ' · ${formatEsShortDateTime(summary.latestReleasedAt)}' : ''}.',
-      OrderB2bInvoiceState.cancelled =>
-        'No aplica liberación en pedidos cancelados.',
-      OrderB2bInvoiceState.ambiguousHistoric =>
-        'Este pedido quedó liberado antes de la separación documental. '
-            'Adjunte la factura B2B propia y libérela de nuevo.',
-    };
+    final detail = waitingImporter
+        ? 'Cuando el importador registre la factura de esta compra, podrá adjuntar '
+            'y liberar la factura B2B. Puede avanzar en paralelo con el pago al proveedor.'
+        : switch (state) {
+            OrderB2bInvoiceState.missingFile =>
+              'Adjunte el archivo de factura emitido por B2B para esta tienda. '
+                  'No use la factura del mayorista: esa pertenece a la compra.',
+            OrderB2bInvoiceState.readyToRelease =>
+              'Hay factura B2B adjuntada. Pulse «Liberar factura al minorista» para notificar a la tienda.',
+            OrderB2bInvoiceState.partialReleased =>
+              'Solo ${summary.releasedCount} de ${summary.activeCount} partidas tienen la factura B2B liberada. '
+                  'Pulse «Liberar factura al minorista» para completar el grupo.',
+            OrderB2bInvoiceState.released =>
+              'Factura B2B liberada a la tienda minorista'
+                  '${summary.latestReleasedAt != null ? ' · ${formatEsShortDateTime(summary.latestReleasedAt)}' : ''}.',
+            OrderB2bInvoiceState.cancelled =>
+              'No aplica liberación en pedidos cancelados.',
+            OrderB2bInvoiceState.ambiguousHistoric =>
+              'Este pedido quedó liberado antes de la separación documental. '
+                  'Adjunte la factura B2B propia y libérela de nuevo.',
+          };
 
-    final canLiberate = summary.canRelease;
+    final canAttach = !waitingImporter &&
+        state != OrderB2bInvoiceState.cancelled;
+    final canLiberate = !waitingImporter && summary.canRelease;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
@@ -278,28 +299,56 @@ class _AdminOrderFacturaB2bSectionState
               ),
             ),
           ],
-          if (anchor.hasFacturaB2bArchivo) ...[
+          if (anchor.hasFacturaB2bArchivo || canAttach) ...[
             const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: () => _openFacturaB2b(anchor),
-              icon: const MaterialLucideIcon(Icons.description_outlined, size: 18),
-              label: Text(
-                anchor.facturaB2bFileName?.trim().isNotEmpty == true
-                    ? 'Ver factura B2B · ${anchor.facturaB2bFileName}'
-                    : 'Ver factura B2B',
-              ),
-            ),
-          ],
-          if (state != OrderB2bInvoiceState.cancelled) ...[
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _adjuntar,
-              icon: const MaterialLucideIcon(Icons.upload_file_outlined, size: 18),
-              label: Text(
-                anchor.hasFacturaB2bArchivo
-                    ? 'Reemplazar factura B2B'
-                    : 'Adjuntar factura B2B',
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (anchor.hasFacturaB2bArchivo)
+                  OutlinedButton.icon(
+                    onPressed: () => _openFacturaB2b(anchor),
+                    icon: const MaterialLucideIcon(
+                      Icons.visibility_outlined,
+                      size: 16,
+                    ),
+                    label: const Text('Ver factura'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: theme.brand,
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+                if (canAttach)
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _adjuntar,
+                    icon: const MaterialLucideIcon(
+                      Icons.upload_file_outlined,
+                      size: 16,
+                    ),
+                    label: Text(
+                      anchor.hasFacturaB2bArchivo
+                          ? 'Reemplazar factura'
+                          : 'Adjuntar factura',
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: theme.brand,
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  ),
+              ],
             ),
           ],
           if (state == OrderB2bInvoiceState.released) ...[
@@ -336,26 +385,47 @@ class _AdminOrderFacturaB2bSectionState
             ),
           ] else if (state != OrderB2bInvoiceState.cancelled) ...[
             const SizedBox(height: 10),
-            FilledButton.icon(
-              onPressed: (_busy || !canLiberate) ? null : _libera,
-              icon: _busy
-                  ? SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: theme.surfaceCard,
-                      ),
-                    )
-                  : const MaterialLucideIcon(Icons.send_outlined, size: 18),
-              label: const Text('Liberar factura al minorista'),
-              style: FilledButton.styleFrom(
-                backgroundColor: theme.brand,
-                foregroundColor: theme.surfaceCard,
-                disabledBackgroundColor: theme.surfaceSubtle,
-                disabledForegroundColor: theme.textMuted,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.icon(
+                onPressed: (_busy || !canLiberate) ? null : _libera,
+                icon: _busy
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: theme.surfaceCard,
+                        ),
+                      )
+                    : const MaterialLucideIcon(Icons.send_outlined, size: 16),
+                label: const Text('Liberar factura'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: theme.brand,
+                  foregroundColor: theme.surfaceCard,
+                  disabledBackgroundColor: theme.surfaceSubtle,
+                  disabledForegroundColor: theme.textMuted,
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                ),
               ),
             ),
+            if (!canLiberate && waitingImporter) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Esperando factura del importador.',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: theme.textMuted,
+                ),
+              ),
+            ],
           ],
         ],
       ),

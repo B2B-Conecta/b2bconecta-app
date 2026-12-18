@@ -6,7 +6,9 @@ import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/widgets/app_date_picker.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_reservation_proposal.dart';
+import 'package:motolink_pro_app/features/orders/shared/qty_adjustment_status.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
+import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
 
 /// Propuesta y acuerdo de reserva del mayorista (por grupo de proveedor).
 /// Único campo editable: «Fecha de vencimiento de la reserva» (cierre 23:59:59 America/Caracas).
@@ -14,10 +16,12 @@ class AdminOrderReservationSection extends StatefulWidget {
   const AdminOrderReservationSection({
     super.key,
     required this.lines,
+    this.hasAcceptedAdjustment = false,
     this.onDone,
   });
 
   final List<TransactionRequestModel> lines;
+  final bool hasAcceptedAdjustment;
   final VoidCallback? onDone;
 
   @override
@@ -30,8 +34,21 @@ class _AdminOrderReservationSectionState
   bool _busy = false;
   DateTime? _pickedDate;
 
-  TransactionRequestModel? get _anchor =>
-      widget.lines.isEmpty ? null : widget.lines.first;
+  List<TransactionRequestModel> get _activeLines =>
+      activeOrderLines(widget.lines);
+
+  bool get _hasAcceptedAdjustment =>
+      widget.hasAcceptedAdjustment ||
+      widget.lines.any((l) => l.qtyAdjustmentStatus == QtyAdjustmentStatus.aceptado);
+
+  TransactionRequestModel? get _anchor {
+    final active = _activeLines;
+    if (active.isEmpty) return null;
+    for (final line in active) {
+      if (line.status != TransactionRequestStatus.rechazado) return line;
+    }
+    return active.first;
+  }
 
   @override
   void initState() {
@@ -142,11 +159,12 @@ class _AdminOrderReservationSectionState
     final anchor = _anchor;
     if (anchor == null) return const SizedBox.shrink();
 
-    final vencida = widget.lines.any((l) => l.reservaVencida);
+    final active = _activeLines;
+    final vencida = active.any((l) => l.reservaVencida);
     final aceptadaBloqueada =
-        widget.lines.every((l) => l.reservaAceptadaBloqueada) && !vencida;
-    final pendiente = widget.lines.any((l) => l.reservaPropuestaPendiente);
-    final rechazada = widget.lines.any((l) => l.reservaPropuestaRechazada);
+        active.every((l) => l.reservaAceptadaBloqueada) && !vencida;
+    final pendiente = active.any((l) => l.reservaPropuestaPendiente);
+    final rechazada = active.any((l) => l.reservaPropuestaRechazada);
 
     final acceptedInstant = anchor.reservaVenceAt;
     final acceptedDateLabel = acceptedInstant != null
@@ -271,6 +289,25 @@ class _AdminOrderReservationSectionState
               color: theme.textSecondary,
             ),
           ),
+          if (_hasAcceptedAdjustment && !pendiente && !vencida && !rechazada) ...[
+            const SizedBox(height: 8),
+            Container(
+              key: const Key('admin-reservation-after-adjustment-banner'),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: theme.brandContainer,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                'Ajuste aceptado · Reserva pendiente: envíe la fecha para confirmar la composición vigente (${active.length} ${active.length == 1 ? 'partida' : 'partidas'}).',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: theme.brand,
+                ),
+              ),
+            ),
+          ],
           if (vencida) ...[
             const SizedBox(height: 8),
             Container(

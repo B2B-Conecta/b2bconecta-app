@@ -13,16 +13,27 @@ import 'package:motolink_pro_app/features/orders/shared/transaction_request_stat
 import 'package:motolink_pro_app/features/payments/admin_pago_revision_section.dart';
 import 'package:motolink_pro_app/features/payments/pago_revision_estado.dart';
 
-/// Cobro a la tienda minorista: anticipado o contra entrega + confirmación.
+/// Cobro a la tienda minorista.
+///
+/// En el flujo activo el formulario de condición vive retirado; la confirmación
+/// de cobro contra entrega queda en Cierre. Los acuerdos históricos se respetan.
 class AdminOrderMinoristaPagoSection extends StatefulWidget {
   const AdminOrderMinoristaPagoSection({
     super.key,
     required this.lines,
     this.onDone,
+    this.showCondicionForm = false,
+    this.showConfirmacionCobro = true,
   });
 
   final List<TransactionRequestModel> lines;
   final VoidCallback? onDone;
+
+  /// Formulario «Condición de cobro» (retirado del flujo intermediado activo).
+  final bool showCondicionForm;
+
+  /// Confirmación de cobro / revisión de comprobante del minorista (Cierre).
+  final bool showConfirmacionCobro;
 
   @override
   State<AdminOrderMinoristaPagoSection> createState() =>
@@ -188,10 +199,15 @@ class _AdminOrderMinoristaPagoSectionState
     final pagoAprobado = paymentSummary.isFullyApproved;
     final puedeConfirmarCobro = !pagoAprobado && _confirmableCobroAnchor != null;
     final paymentOps = groupRetailerPaymentOperations(widget.lines);
-    final showConfirmacion = contra ||
-        puedeConfirmarCobro ||
-        paymentOps.isNotEmpty ||
-        paymentSummary.hasPendingOrUnapproved;
+    final showConfirmacion = widget.showConfirmacionCobro &&
+        (contra ||
+            puedeConfirmarCobro ||
+            paymentOps.isNotEmpty ||
+            paymentSummary.hasPendingOrUnapproved);
+
+    if (!widget.showCondicionForm && !showConfirmacion) {
+      return const SizedBox.shrink();
+    }
 
     return Container(
       width: double.infinity,
@@ -205,7 +221,9 @@ class _AdminOrderMinoristaPagoSectionState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Cobro a la tienda minorista',
+            widget.showCondicionForm
+                ? 'Cobro a la tienda minorista'
+                : 'Confirmación de cobro al minorista',
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w700,
@@ -214,83 +232,91 @@ class _AdminOrderMinoristaPagoSectionState
           ),
           const SizedBox(height: 4),
           Text(
-            'Default intermediado: contra entrega. Visible para la tienda. '
-            'No expone liquidación ni acuerdos con el proveedor.',
+            widget.showCondicionForm
+                ? 'Default intermediado: contra entrega. Visible para la tienda. '
+                    'No expone liquidación ni acuerdos con el proveedor.'
+                : 'Confirme el cobro contra entrega y revise el comprobante de la tienda cuando aplique. '
+                    'Independiente de la entrega física y del pago al importador.',
             style: TextStyle(
               fontSize: 11.5,
               height: 1.35,
               color: theme.textSecondary,
             ),
           ),
-          const SizedBox(height: 10),
-          GlassDropdownFormField<String>(
-            value: MinoristaPagoCondicion.values.contains(_condicion)
-                ? _condicion
-                : MinoristaPagoCondicion.contraEntrega,
-            decoration: InputDecoration(
-              labelText: 'Condición de cobro',
-              filled: true,
-              fillColor: theme.inputFill,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            items: [
-              for (final c in MinoristaPagoCondicion.values)
-                DropdownMenuItem(
-                  value: c,
-                  child: Text(MinoristaPagoCondicion.labelEs(c)),
+          if (widget.showCondicionForm) ...[
+            const SizedBox(height: 10),
+            GlassDropdownFormField<String>(
+              value: MinoristaPagoCondicion.values.contains(_condicion)
+                  ? _condicion
+                  : MinoristaPagoCondicion.contraEntrega,
+              decoration: InputDecoration(
+                labelText: 'Condición de cobro',
+                filled: true,
+                fillColor: theme.inputFill,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
                 ),
-            ],
-            onChanged: _busy ? null : (v) => setState(() => _condicion = v),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _notaCtrl,
-            enabled: !_busy,
-            maxLines: 2,
-            style: TextStyle(color: theme.textPrimary, fontSize: 13),
-            decoration: InputDecoration(
-              labelText: 'Instrucción / nota a la tienda',
-              hintText: contra
-                  ? 'Ej. Pague al recibir; B2B confirma el cobro…'
-                  : 'Ej. Pague al ver la factura de B2B…',
-              filled: true,
-              fillColor: theme.inputFill,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
+              ),
+              items: [
+                for (final c in MinoristaPagoCondicion.values)
+                  DropdownMenuItem(
+                    value: c,
+                    child: Text(MinoristaPagoCondicion.labelEs(c)),
+                  ),
+              ],
+              onChanged: _busy ? null : (v) => setState(() => _condicion = v),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _notaCtrl,
+              enabled: !_busy,
+              maxLines: 2,
+              style: TextStyle(color: theme.textPrimary, fontSize: 13),
+              decoration: InputDecoration(
+                labelText: 'Instrucción / nota a la tienda',
+                hintText: contra
+                    ? 'Ej. Pague al recibir; B2B confirma el cobro…'
+                    : 'Ej. Pague al ver la factura de B2B…',
+                filled: true,
+                fillColor: theme.inputFill,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 10),
-          FilledButton(
-            onPressed: _busy ? null : _save,
-            style: FilledButton.styleFrom(
-              backgroundColor: theme.brand,
-              foregroundColor: theme.surfaceCard,
+            const SizedBox(height: 10),
+            FilledButton(
+              onPressed: _busy ? null : _save,
+              style: FilledButton.styleFrom(
+                backgroundColor: theme.brand,
+                foregroundColor: theme.surfaceCard,
+              ),
+              child: _busy
+                  ? SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: theme.surfaceCard,
+                      ),
+                    )
+                  : const Text('Guardar condición de cobro'),
             ),
-            child: _busy
-                ? SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: theme.surfaceCard,
-                    ),
-                  )
-                : const Text('Guardar condición de cobro'),
-          ),
+          ],
           if (showConfirmacion) ...[
-            const SizedBox(height: 14),
-            Text(
-              'Confirmación de cobro',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: theme.textPrimary,
+            if (widget.showCondicionForm) ...[
+              const SizedBox(height: 14),
+              Text(
+                'Confirmación de cobro',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: theme.textPrimary,
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
+              const SizedBox(height: 4),
+            ] else
+              const SizedBox(height: 8),
             Text(
               contra
                   ? 'Tras la entrega (o en tránsito si ya cobró), confirme el cobro. '
@@ -398,16 +424,26 @@ class _AdminOrderMinoristaPagoSectionState
                   ),
                 ),
                 const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _confirmaCobro,
-                  icon: const MaterialLucideIcon(
-                    Icons.payments_outlined,
-                    size: 18,
-                  ),
-                  label: const Text('Confirmar cobro al minorista'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: theme.successFg,
-                    side: BorderSide(color: theme.successFg.withOpacity(0.45)),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.icon(
+                    onPressed: _busy ? null : _confirmaCobro,
+                    icon: const MaterialLucideIcon(
+                      Icons.payments_outlined,
+                      size: 16,
+                    ),
+                    label: const Text('Confirmar cobro'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: theme.brand,
+                      foregroundColor: theme.surfaceCard,
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
                   ),
                 ),
               ],

@@ -11,6 +11,7 @@ import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/catalog/catalog_seller_identity.dart';
 import 'package:motolink_pro_app/features/inventory/product_images.dart';
+import 'package:motolink_pro_app/features/orders/importador/adjustment_catalog_picker_panel.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_adjustment_draft.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 
@@ -52,7 +53,7 @@ Future<ImporterQuantityAdjustmentDraft?> showImporterNotificarAjusteCantidadDial
         backgroundColor: B2BThemeExtension.of(ctx).dialogSurface,
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxWidth: 920,
+            maxWidth: 1120,
             maxHeight: math.max(280, math.min((height - inset) * 0.86, 760)),
           ),
           child: _AdjustmentForm(lines: lines, fullscreen: false),
@@ -304,37 +305,153 @@ class _AdjustmentFormState extends State<_AdjustmentForm> {
     _schedule();
   }
 
+  bool _pickerOpen = false;
+  String? _pickerReplacesLineId;
+
+  ({
+    String? targetProductId,
+    String? targetName,
+    String? targetSku,
+    int? missingUnits,
+    double? missingValue,
+  }) _pickerContextFor(String? replacesLineId) {
+    if (replacesLineId == null) {
+      return (
+        targetProductId: null,
+        targetName: null,
+        targetSku: null,
+        missingUnits: null,
+        missingValue: null,
+      );
+    }
+    TransactionRequestModel? line;
+    for (final l in widget.lines) {
+      if (l.id == replacesLineId) {
+        line = l;
+        break;
+      }
+    }
+    if (line == null) {
+      return (
+        targetProductId: null,
+        targetName: null,
+        targetSku: null,
+        missingUnits: null,
+        missingValue: null,
+      );
+    }
+    final currentQty = int.tryParse(_histories[line.id]?.text.trim() ?? '') ?? 0;
+    final missing = (line.cantidad - currentQty).clamp(0, line.cantidad);
+    final unit = line.cantidad == 0 ? 0.0 : line.precioTotal / line.cantidad;
+    return (
+      targetProductId: line.productId,
+      targetName: line.etiquetaProductoAliado,
+      targetSku: line.productSku,
+      missingUnits: missing,
+      missingValue: missing * unit,
+    );
+  }
+
+  double get _originalSubtotal =>
+      widget.lines.fold<double>(0, (sum, line) => sum + line.precioTotal);
+
+  double get _currentProposedSubtotal {
+    final snap = _snapshot;
+    final current = adjustmentQuoteIsCurrent(
+      quote: _quote,
+      quoteKey: _quoteKey,
+      draftKey: snap.key,
+    );
+    return (current ? reviewedProductSubtotal(_quote) : null) ??
+        snap.productSubtotal;
+  }
+
+  void _applyConfirmedSelection(
+    ConfirmedCatalogSelection picked, {
+    String? replacesLineId,
+  }) {
+    final c = picked.candidate;
+    final qtyText = '${picked.quantity}';
+    // Solo marcar `replaces` para el RPC cuando la línea original quedó en 0.
+    String? rpcReplaces;
+    if (replacesLineId != null) {
+      final origQty =
+          int.tryParse(_histories[replacesLineId]?.text.trim() ?? '');
+      if (origQty == 0) rpcReplaces = replacesLineId;
+    }
+    final extra = _ExtraLine(
+      productId: c.id,
+      name: c.name,
+      sku: c.sku,
+      image: c.image,
+      catalogPrice: c.price,
+      stock: c.stock,
+      replaces: rpcReplaces,
+      initialQty: qtyText,
+    );
+    _controllers[c.id] = TextEditingController(text: qtyText);
+    _bindFocus(c.id);
+    setState(() {
+      _extras.add(extra);
+      _pickerOpen = false;
+      _pickerReplacesLineId = null;
+    });
+    _schedule();
+  }
+
   Future<void> _addFromCatalog({String? replaces}) async {
+    final wideWeb =
+        !widget.fullscreen && MediaQuery.sizeOf(context).width >= 960;
+    if (wideWeb) {
+      setState(() {
+        _pickerOpen = true;
+        _pickerReplacesLineId = replaces;
+      });
+      return;
+    }
     final owner = widget.lines.first.ownerId;
     final currency = widget.lines.first.amountCurrencyLabel;
     final taken = {
       ...widget.lines.map((line) => line.productId),
       ..._extras.map((extra) => extra.productId),
     };
-    final picked = await showDialog<_PickedProduct>(
-      context: context,
-      builder: (_) => _CatalogPicker(
-        ownerId: owner,
-        currency: currency,
-        excluded: taken,
-        substituting: replaces != null,
-      ),
+    final ctxInfo = _pickerContextFor(replaces);
+    final panel = AdjustmentCatalogPickerPanel(
+      ownerId: owner,
+      currency: currency,
+      excludedIds: taken,
+      originalSubtotal: _originalSubtotal,
+      currentProposedSubtotal: _currentProposedSubtotal,
+      targetProductId: ctxInfo.targetProductId,
+      targetName: ctxInfo.targetName,
+      targetSku: ctxInfo.targetSku,
+      missingUnits: ctxInfo.missingUnits,
+      missingValue: ctxInfo.missingValue,
+      onClose: () => Navigator.of(context).maybePop(),
+      onConfirm: (sel) => Navigator.of(context).pop(sel),
     );
+    final picked = widget.fullscreen
+        ? await Navigator.of(context).push<ConfirmedCatalogSelection>(
+            MaterialPageRoute(
+              fullscreenDialog: true,
+              builder: (ctx) => Scaffold(
+                backgroundColor: B2BThemeExtension.of(ctx).dialogSurface,
+                body: SafeArea(child: panel),
+              ),
+            ),
+          )
+        : await showDialog<ConfirmedCatalogSelection>(
+            context: context,
+            builder: (ctx) => Dialog(
+              backgroundColor: B2BThemeExtension.of(ctx).dialogSurface,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640, maxHeight: 680),
+                child: panel,
+              ),
+            ),
+          );
     if (picked == null || !mounted) return;
-    final extra = _ExtraLine(
-      productId: picked.id,
-      name: picked.name,
-      sku: picked.sku,
-      image: picked.image,
-      catalogPrice: picked.price,
-      stock: picked.stock,
-      replaces: replaces,
-      initialQty: '1',
-    );
-    _controllers[picked.id] = TextEditingController(text: '1');
-    _bindFocus(picked.id);
-    setState(() => _extras.add(extra));
-    _schedule();
+    _applyConfirmedSelection(picked, replacesLineId: replaces);
   }
 
   void _send() {
@@ -374,6 +491,13 @@ class _AdjustmentFormState extends State<_AdjustmentForm> {
     return raw.map((item) => item.toString()).toList();
   }
 
+  List<String> _currentMinimumIssues(AdjustmentCompose snap) {
+    if (_quote == null || _quoteKey != snap.key) return const [];
+    final raw = _quote!['minimum_issues'];
+    if (raw is! List) return const [];
+    return raw.map((item) => item.toString()).toList();
+  }
+
   Map<String, dynamic>? _quotedItem(String productId) {
     final raw = _quote?['items'];
     if (raw is! List || _quoteKey != _snapshot.key) return null;
@@ -390,7 +514,9 @@ class _AdjustmentFormState extends State<_AdjustmentForm> {
     final theme = B2BThemeExtension.of(context);
     final body = LayoutBuilder(
       builder: (context, constraints) {
-        return Column(
+        final showSidePicker =
+            !widget.fullscreen && _pickerOpen && constraints.maxWidth >= 820;
+        final formColumn = Column(
           key: const Key('adjust-order-sheet'),
           children: [
             _header(theme),
@@ -400,7 +526,46 @@ class _AdjustmentFormState extends State<_AdjustmentForm> {
                 maxHeight: math.max(168, constraints.maxHeight * 0.46),
               ),
               child: SingleChildScrollView(
-                child: _footer(theme, constraints.maxWidth),
+                child: _footer(
+                  theme,
+                  showSidePicker ? constraints.maxWidth * 0.5 : constraints.maxWidth,
+                ),
+              ),
+            ),
+          ],
+        );
+        if (!showSidePicker) return formColumn;
+        final taken = {
+          ...widget.lines.map((line) => line.productId),
+          ..._extras.map((extra) => extra.productId),
+        };
+        final ctxInfo = _pickerContextFor(_pickerReplacesLineId);
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: formColumn),
+            VerticalDivider(width: 1, thickness: 1, color: theme.borderSubtle),
+            Expanded(
+              child: AdjustmentCatalogPickerPanel(
+                embedded: true,
+                ownerId: widget.lines.first.ownerId,
+                currency: widget.lines.first.amountCurrencyLabel,
+                excludedIds: taken,
+                originalSubtotal: _originalSubtotal,
+                currentProposedSubtotal: _currentProposedSubtotal,
+                targetProductId: ctxInfo.targetProductId,
+                targetName: ctxInfo.targetName,
+                targetSku: ctxInfo.targetSku,
+                missingUnits: ctxInfo.missingUnits,
+                missingValue: ctxInfo.missingValue,
+                onClose: () => setState(() {
+                  _pickerOpen = false;
+                  _pickerReplacesLineId = null;
+                }),
+                onConfirm: (sel) => _applyConfirmedSelection(
+                  sel,
+                  replacesLineId: _pickerReplacesLineId,
+                ),
               ),
             ),
           ],
@@ -430,7 +595,9 @@ class _AdjustmentFormState extends State<_AdjustmentForm> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Ajustar pedido',
+                  'Solicitar ajuste a B2B',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: theme.textPrimary,
                     fontSize: 18,
@@ -485,7 +652,7 @@ class _AdjustmentFormState extends State<_AdjustmentForm> {
           minLines: 1,
           maxLines: 3,
           style: TextStyle(color: theme.textPrimary),
-          decoration: _fieldDecoration(theme, 'Nota para la tienda'),
+          decoration: _fieldDecoration(theme, 'Motivo para Administración'),
         ),
       ],
     );
@@ -602,7 +769,7 @@ class _AdjustmentFormState extends State<_AdjustmentForm> {
                         _write(line.id, history.text, remember: false);
                       },
               ),
-              if (qty == 0)
+              if (qty != null && qty < line.cantidad)
                 _textAction(
                   theme,
                   key: Key('adjust-alternative-${line.id}'),
@@ -719,6 +886,7 @@ class _AdjustmentFormState extends State<_AdjustmentForm> {
   Widget _footer(B2BThemeExtension theme, double width) {
     final snap = _snapshot;
     final issues = _currentIssues(snap);
+    final minIssues = _currentMinimumIssues(snap);
     final current = adjustmentQuoteIsCurrent(
       quote: _quote,
       quoteKey: _quoteKey,
@@ -750,21 +918,33 @@ class _AdjustmentFormState extends State<_AdjustmentForm> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Wrap(
-              spacing: 16,
+              spacing: 14,
               runSpacing: 4,
               children: [
                 _meta(theme, 'Unidades', '${snap.valid ? snap.units : '—'}'),
-                _meta(theme, 'Subtotal', '${formatRefAmount(subtotal)} $currency'),
                 _meta(
                   theme,
-                  'Variación',
+                  'Subtotal original',
+                  '${formatRefAmount(original)} $currency',
+                ),
+                _meta(
+                  theme,
+                  'Subtotal propuesto',
+                  '${formatRefAmount(subtotal)} $currency',
+                ),
+                _meta(
+                  theme,
+                  'Diferencia',
                   '${variation >= 0 ? '+' : ''}${formatRefAmount(variation)} $currency',
                 ),
                 if (shipping.esPedidoHistoricoPreMediacion)
                   _meta(theme, 'Flete', shipping.shippingSummaryLabel),
               ],
             ),
-            if (current && issues.isEmpty) _banner(theme, theme.successBg, theme.successFg, LucideGlyph.check, 'Mínimos cubiertos'),
+            if (current && issues.isEmpty && minIssues.isEmpty)
+              _banner(theme, theme.successBg, theme.successFg, LucideGlyph.check, 'Mínimos cubiertos'),
+            for (final issue in minIssues)
+              _banner(theme, theme.warningBg, theme.warningFg, LucideGlyph.triangleAlert, '$issue B2B revisará este faltante.'),
             for (final issue in issues)
               _banner(theme, theme.warningBg, theme.warningFg, LucideGlyph.triangleAlert, issue),
             if (_quoteError != null && block != null)
@@ -790,7 +970,11 @@ class _AdjustmentFormState extends State<_AdjustmentForm> {
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(48, 48),
                     ),
-                    child: Text(_sending ? 'Enviando…' : 'Enviar propuesta'),
+                    child: Text(
+                      _sending ? 'Enviando…' : 'Solicitar ajuste a B2B',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
               ],
@@ -1037,233 +1221,6 @@ class _AdjustmentFormState extends State<_AdjustmentForm> {
         borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(color: theme.brand, width: 1.5),
       ),
-    );
-  }
-}
-
-class _PickedProduct {
-  const _PickedProduct({
-    required this.id,
-    required this.name,
-    required this.sku,
-    required this.image,
-    required this.price,
-    required this.stock,
-  });
-
-  final String id;
-  final String name;
-  final String sku;
-  final String? image;
-  final double price;
-  final int stock;
-}
-
-class _CatalogPicker extends StatefulWidget {
-  const _CatalogPicker({
-    required this.ownerId,
-    required this.currency,
-    required this.excluded,
-    required this.substituting,
-  });
-
-  final String ownerId;
-  final String currency;
-  final Set<String> excluded;
-  final bool substituting;
-
-  @override
-  State<_CatalogPicker> createState() => _CatalogPickerState();
-}
-
-class _CatalogPickerState extends State<_CatalogPicker> {
-  final _query = TextEditingController();
-  Timer? _timer;
-  List<_PickedProduct> _rows = const [];
-  bool _loading = true;
-  bool _truncated = false;
-  String? _error;
-  int _ticket = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _run('');
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _query.dispose();
-    super.dispose();
-  }
-
-  void _search(String value) {
-    _timer?.cancel();
-    _timer = Timer(const Duration(milliseconds: 250), () => _run(value.trim()));
-  }
-
-  Future<void> _run(String value) async {
-    final ticket = ++_ticket;
-    final safe = value.replaceAll(RegExp(r'[%_,]'), '');
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      dynamic query = SupabaseAccess.client
-          .from('products')
-          .select(
-            'id, name, sku, image_url, image_urls, price_usd, sale_price_usd, stock, stock_reserved',
-          )
-          .eq('owner_id', widget.ownerId)
-          .eq('is_active', true);
-      if (safe.isNotEmpty) {
-        query = query.or('name.ilike.%$safe%,sku.ilike.%$safe%');
-      }
-      final response = await query.order('name', ascending: true).limit(50);
-      final rows = <_PickedProduct>[];
-      for (final raw in response as List) {
-        final map = Map<String, dynamic>.from(raw as Map);
-        final id = map['id']?.toString() ?? '';
-        if (id.isEmpty || widget.excluded.contains(id)) continue;
-        final stock = (map['stock'] as num?)?.toInt() ?? 0;
-        final reserved = (map['stock_reserved'] as num?)?.toInt() ?? 0;
-        final available = stock - reserved;
-        if (available <= 0) continue;
-        final price = widget.currency == 'USD'
-            ? ((map['sale_price_usd'] as num?) ?? (map['price_usd'] as num?) ?? 0)
-            : ((map['price_usd'] as num?) ?? 0);
-        final images = parseProductImageUrlsJson(
-          map['image_urls'],
-          legacyImageUrl: map['image_url']?.toString(),
-        );
-        rows.add(
-          _PickedProduct(
-            id: id,
-            name: map['name']?.toString() ?? 'Producto',
-            sku: map['sku']?.toString() ?? '',
-            image: productCoverImageUrl(images),
-            price: price.toDouble(),
-            stock: available,
-          ),
-        );
-      }
-      if (!mounted || ticket != _ticket) return;
-      setState(() {
-        _rows = rows;
-        _truncated = (response as List).length >= 50;
-        _loading = false;
-        _error = null;
-      });
-    } catch (_) {
-      if (!mounted || ticket != _ticket) return;
-      setState(() {
-        _loading = false;
-        _error = 'No se pudo consultar el catálogo.';
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = B2BThemeExtension.of(context);
-    return Dialog(
-      backgroundColor: theme.dialogSurface,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 640),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              Text(
-                widget.substituting ? 'Buscar alternativa' : 'Agregar de mi catálogo',
-                style: TextStyle(
-                  color: theme.textPrimary,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 16,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _query,
-                autofocus: true,
-                style: TextStyle(color: theme.textPrimary),
-                decoration: InputDecoration(
-                  hintText: 'Nombre o SKU',
-                  filled: true,
-                  fillColor: theme.inputFill,
-                ),
-                onChanged: _search,
-              ),
-              const SizedBox(height: 8),
-              Expanded(
-                child: _loading
-                    ? const Center(child: CircularProgressIndicator())
-                    : _error != null
-                        ? Text(_error!, style: TextStyle(color: theme.warningFg))
-                        : _rows.isEmpty
-                            ? Text(
-                                _query.text.trim().isEmpty
-                                    ? 'No hay productos con stock disponible.'
-                                    : 'Ningún producto coincide con la búsqueda.',
-                                style: TextStyle(color: theme.textSecondary),
-                              )
-                            : ListView(
-                            children: [
-                              if (_truncated)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: Text(
-                                    'Hay más productos. Filtra por nombre o SKU.',
-                                    style: TextStyle(color: theme.textSecondary, fontSize: 12),
-                                  ),
-                                ),
-                              for (final row in _rows)
-                                ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  minVerticalPadding: 12,
-                                  leading: SizedBox.square(
-                                    dimension: 48,
-                                    child: _Photo(theme: theme, image: row.image),
-                                  ),
-                                  title: Text(row.name, style: TextStyle(color: theme.textPrimary)),
-                                  subtitle: Text(
-                                    'SKU ${row.sku} · ${formatRefAmount(row.price)} ${widget.currency} · Stock ${row.stock}',
-                                    style: TextStyle(color: theme.textSecondary),
-                                  ),
-                                  onTap: () => Navigator.of(context).pop(row),
-                                ),
-                            ],
-                          ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Photo extends StatelessWidget {
-  const _Photo({required this.theme, required this.image});
-
-  final B2BThemeExtension theme;
-  final String? image;
-
-  @override
-  Widget build(BuildContext context) {
-    final url = image?.trim();
-    return ColoredBox(
-      color: theme.surfaceSubtle,
-      child: url == null || url.isEmpty
-          ? LucideIcon(LucideGlyph.image, size: 18, color: theme.textMuted)
-          : Image.network(
-              url,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) =>
-                  LucideIcon(LucideGlyph.imageOff, size: 18, color: theme.textMuted),
-            ),
     );
   }
 }

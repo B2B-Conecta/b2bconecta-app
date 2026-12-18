@@ -518,10 +518,16 @@ class _CartScreenState extends State<CartScreen> {
                             (error.hint == 'FIXED_PROMO_COMBO' ||
                                 error.message
                                     .startsWith('El mínimo combinado'))) {
+                          if (revision == _cart.accountRevision) {
+                            _cart.acknowledgeCheckout();
+                          }
                           throw MobileCheckoutException(error.message);
                         }
                         final minOrderError = cartMinOrderErrorMessage(error);
                         if (minOrderError != null) {
+                          if (revision == _cart.accountRevision) {
+                            _cart.acknowledgeCheckout();
+                          }
                           throw MobileCheckoutException(minOrderError);
                         }
                         rethrow;
@@ -1510,7 +1516,7 @@ class _CartLineCard extends StatelessWidget {
         : '${formatRefAmount(unit * line.quantity)} REF';
     final stockHint = line.isCombo
         ? '${line.comboUnitsPerProduct} uds. por combo'
-        : part.hasSupplierMinOrderQty
+        : part.hasSupplierMinOrderQty && !part.hasSharedMinimum
             ? '${part.minOrderQtyLabelEs} • Disp. ${part.stockForSale}'
             : 'Disp. ${part.stockForSale}';
     final thumbnail = ClipRRect(

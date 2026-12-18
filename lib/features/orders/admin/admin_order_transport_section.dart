@@ -42,9 +42,22 @@ class _AdminOrderTransportSectionState
 
   bool get _canAssign {
     final st = _anchor?.status;
-    return st == TransactionRequestStatus.pedidoListo ||
-        st == TransactionRequestStatus.enPreparacion;
+    return st == TransactionRequestStatus.pendiente ||
+        st == TransactionRequestStatus.aprobadoAdmin ||
+        st == TransactionRequestStatus.enPreparacion ||
+        st == TransactionRequestStatus.pedidoListo;
   }
+
+  bool get _hasCarrierAssigned {
+    final a = _anchor;
+    if (a == null) return false;
+    if (a.carrierDecision != CarrierDecision.selected) return false;
+    final name = a.carrierDisplayCompanyName?.trim();
+    return name != null && name.isNotEmpty;
+  }
+
+  bool get _hasSkippedDispatch =>
+      _anchor?.carrierDecision == CarrierDecision.skipped;
 
   @override
   void initState() {
@@ -231,9 +244,8 @@ class _AdminOrderTransportSectionState
           ),
           const SizedBox(height: 4),
           Text(
-            'Solo Administración asigna el transporte (preparación o pedido listo). '
-            'La tienda elige destino o retiro en checkout; ve el estado del envío, '
-            'no la liquidación con el proveedor.',
+            'Asigne el envío desde pendiente, durante preparación o cuando esté listo. '
+            'Guardar la asignación no cambia el estado logístico del pedido.',
             style: TextStyle(
               fontSize: 11.5,
               height: 1.35,
@@ -242,16 +254,15 @@ class _AdminOrderTransportSectionState
           ),
           const SizedBox(height: 8),
           Text(
-            decision == CarrierDecision.selected && name != null && name.isNotEmpty
+            _hasCarrierAssigned
                 ? 'Asignado: $name'
-                : decision == CarrierDecision.skipped
-                    ? 'Despacho propio / sin catálogo'
+                : _hasSkippedDispatch
+                    ? 'Despacho propio / coordinación sin transportista de catálogo'
                     : 'Pendiente de asignación',
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
-              color: decision == CarrierDecision.selected ||
-                      decision == CarrierDecision.skipped
+              color: _hasCarrierAssigned || _hasSkippedDispatch
                   ? theme.successFg
                   : theme.brand,
             ),
@@ -270,7 +281,10 @@ class _AdminOrderTransportSectionState
           if (!_canAssign) ...[
             const SizedBox(height: 8),
             Text(
-              'La asignación se edita en preparación o «Pedido listo».',
+              decision == CarrierDecision.selected ||
+                      decision == CarrierDecision.skipped
+                  ? 'El despacho ya no es editable en este estado.'
+                  : 'La asignación se edita mientras el pedido esté pendiente, en preparación o listo para despacho.',
               style: TextStyle(fontSize: 11.5, color: theme.textMuted),
             ),
           ] else ...[
@@ -398,7 +412,11 @@ class _AdminOrderTransportSectionState
                     Icons.local_shipping_outlined,
                     size: 18,
                   ),
-                  label: const Text('Asignar transportista'),
+                  label: Text(
+                    _hasCarrierAssigned
+                        ? 'Cambiar transportista'
+                        : 'Asignar transportista',
+                  ),
                   style: FilledButton.styleFrom(
                     backgroundColor: theme.brand,
                     foregroundColor: theme.surfaceCard,
@@ -410,8 +428,10 @@ class _AdminOrderTransportSectionState
                 icon: const MaterialLucideIcon(Icons.inventory_2_outlined, size: 18),
                 label: Text(
                   _carriers.isEmpty
-                      ? 'Registrar despacho B2B'
-                      : 'Registrar despacho sin catálogo',
+                      ? 'Registrar despacho B2B / coordinación'
+                      : _hasSkippedDispatch
+                          ? 'Actualizar despacho sin catálogo'
+                          : 'Registrar despacho sin catálogo',
                 ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: theme.textPrimary,

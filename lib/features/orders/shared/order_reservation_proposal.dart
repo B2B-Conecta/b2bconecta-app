@@ -1,5 +1,18 @@
 import 'package:flutter/foundation.dart';
 
+/// Señal local ligera para sincronizar al instante las fichas abiertas de
+/// Pedidos / Factura y cobro cuando se acepta, rechaza o propone una reserva
+/// desde cualquier superficie (chat embebido, flotante, móvil o bloque rápido).
+abstract final class OrderReservationSync {
+  static final ValueNotifier<int> _notifier = ValueNotifier<int>(0);
+
+  static ValueListenable<int> get listenable => _notifier;
+
+  static void notifyChanged() {
+    _notifier.value = _notifier.value + 1;
+  }
+}
+
 /// Estado persistido de una propuesta de reserva (Admin ↔ Importador).
 abstract final class OrderReservationProposalStatus {
   static const pendiente = 'pendiente';

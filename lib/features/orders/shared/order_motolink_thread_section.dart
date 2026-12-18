@@ -1019,8 +1019,9 @@ class _OrderMotolinkThreadSectionState
           motivo: motivo,
         );
       }
-      await _load();
+      OrderReservationSync.notifyChanged();
       widget.onThreadChanged?.call();
+      await _load();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

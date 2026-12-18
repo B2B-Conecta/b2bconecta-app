@@ -1181,6 +1181,21 @@ class OrdersService {
       );
     }
 
+    final reservaRow = await SupabaseAccess.client
+        .from('transaction_requests')
+        .select(
+          'reserva_propuesta_id, reserva_propuesta_estado, '
+          'reserva_confirmada_at, reserva_vence_at, '
+          'proveedor_pago_confirmado_at, proveedor_pago_revision_estado',
+        )
+        .eq('id', transactionRequestId)
+        .maybeSingle();
+    if (reservaRow != null) {
+      await _assertReservaVigenteParaFactura([
+        Map<String, dynamic>.from(reservaRow),
+      ]);
+    }
+
     final ext = SupabaseAccess.profileDocExtension(fileName);
     if (!SupabaseAccess.isAllowedProfileDocExtension(ext)) {
       throw ArgumentError('Formato no permitido. Use PDF, JPG o PNG.');
@@ -1193,15 +1208,7 @@ class OrdersService {
 
     final stamp = DateTime.now().microsecondsSinceEpoch;
     final path = '$transactionRequestId/${stamp}_$safeBase';
-
     final oldPath = m['proveedor_factura_storage_path']?.toString().trim();
-    if (oldPath != null && oldPath.isNotEmpty) {
-      try {
-        await SupabaseAccess.client.storage
-            .from(SupabaseAccess.orderInvoicesBucket)
-            .remove([oldPath]);
-      } catch (_) {}
-    }
 
     final contentType = SupabaseAccess.mimeForProfileDocExtension(ext);
     await SupabaseAccess.client.storage
@@ -1215,13 +1222,140 @@ class OrdersService {
           ),
         );
 
-    await SupabaseAccess.client.from('transaction_requests').update({
-      'proveedor_factura_storage_path': path,
-      'proveedor_factura_file_name': fileName.trim(),
-      'proveedor_factura_submitted_at':
-          DateTime.now().toUtc().toIso8601String(),
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    }).eq('id', transactionRequestId);
+    try {
+      final now = DateTime.now().toUtc().toIso8601String();
+      await SupabaseAccess.client.from('transaction_requests').update({
+        'proveedor_factura_storage_path': path,
+        'proveedor_factura_file_name': fileName.trim(),
+        'proveedor_factura_submitted_at': now,
+        'updated_at': now,
+      }).eq('id', transactionRequestId);
+    } catch (_) {
+      try {
+        await SupabaseAccess.client.storage
+            .from(SupabaseAccess.orderInvoicesBucket)
+            .remove([path]);
+      } catch (_) {}
+      rethrow;
+    }
+
+    if (oldPath != null && oldPath.isNotEmpty && oldPath != path) {
+      try {
+        await SupabaseAccess.client.storage
+            .from(SupabaseAccess.orderInvoicesBucket)
+            .remove([oldPath]);
+      } catch (_) {}
+    }
+  }
+
+  /// Valida el estado persistido de la reserva (y su propuesta en
+  /// `order_reservation_proposals`) para todas las líneas activas que recibirán
+  /// la factura del importador. Comparte la misma regla que el chat y la ficha.
+  static Future<void> _assertReservaVigenteParaFactura(
+    List<Map<String, dynamic>> rows,
+  ) async {
+    final now = DateTime.now().toUtc();
+    final proposalIds = <String>{};
+
+    for (final rm in rows) {
+      final confirmedAt = rm['proveedor_pago_confirmado_at']?.toString().trim();
+      final pagoConfirmado = (confirmedAt != null && confirmedAt.isNotEmpty) ||
+          rm['proveedor_pago_revision_estado']?.toString().trim().toLowerCase() ==
+              'confirmado';
+      if (pagoConfirmado) {
+        throw StateError('Pago confirmado · factura bloqueada en solo lectura.');
+      }
+
+      final propuesta =
+          rm['reserva_propuesta_estado']?.toString().trim().toLowerCase();
+      final venceRaw = rm['reserva_vence_at']?.toString();
+      final vence =
+          venceRaw == null ? null : DateTime.tryParse(venceRaw)?.toUtc();
+      final vencida = vence != null && vence.isBefore(now);
+      final aceptada = propuesta == 'aceptada' && !vencida;
+      final legacyVigente = (propuesta == null || propuesta.isEmpty) &&
+          (rm['reserva_confirmada_at'] != null || vence != null) &&
+          !vencida;
+
+      if (!aceptada && !legacyVigente) {
+        if (propuesta == 'pendiente') {
+          throw StateError(
+            'Acepte la reserva propuesta por Administración antes de adjuntar la factura.',
+          );
+        }
+        if (propuesta == 'rechazada') {
+          throw StateError(
+            'Reserva rechazada. Espere una nueva propuesta de Administración.',
+          );
+        }
+        if (vencida) {
+          throw StateError(
+            'La reserva está vencida. Reconfirme disponibilidad con Administración.',
+          );
+        }
+        throw StateError(
+          'Espere a que Administración proponga y se acepte la reserva.',
+        );
+      }
+
+      final pid = rm['reserva_propuesta_id']?.toString().trim();
+      if (pid != null && pid.isNotEmpty) {
+        proposalIds.add(pid);
+      }
+    }
+
+    if (proposalIds.isEmpty) return;
+
+    final propRows = await SupabaseAccess.client
+        .from('order_reservation_proposals')
+        .select('id, status, expires_at')
+        .inFilter('id', proposalIds.toList());
+
+    final propById = <String, Map<String, dynamic>>{};
+    for (final raw in (propRows as List<dynamic>)) {
+      if (raw is Map) {
+        final m = Map<String, dynamic>.from(raw);
+        final id = m['id']?.toString().trim();
+        if (id != null && id.isNotEmpty) propById[id] = m;
+      }
+    }
+
+    for (final pid in proposalIds) {
+      final prop = propById[pid];
+      if (prop == null) {
+        throw StateError(
+          'Espere a que Administración proponga y se acepte la reserva.',
+        );
+      }
+      final st = prop['status']?.toString().trim().toLowerCase();
+      final expRaw = prop['expires_at']?.toString();
+      final exp = expRaw == null ? null : DateTime.tryParse(expRaw)?.toUtc();
+      if (st == 'superseded') {
+        throw StateError(
+          'La reserva anterior quedó reemplazada tras el ajuste. Espere una nueva propuesta de Administración.',
+        );
+      }
+      if (st == 'pendiente') {
+        throw StateError(
+          'Acepte la reserva propuesta por Administración antes de adjuntar la factura.',
+        );
+      }
+      if (st == 'rechazada') {
+        throw StateError(
+          'Reserva rechazada. Espere una nueva propuesta de Administración.',
+        );
+      }
+      if (st != 'aceptada') {
+        throw StateError(
+          'Espere a que Administración proponga y se acepte la reserva.',
+        );
+      }
+      if (exp != null && exp.isBefore(now)) {
+        throw StateError(
+          'La reserva está vencida. Reconfirme disponibilidad con Administración.',
+        );
+      }
+    }
   }
 
   /// Mismo archivo de factura del proveedor para todas las líneas del carrito (mismo importador).
@@ -1253,7 +1387,10 @@ class OrdersService {
     final rows = await SupabaseAccess.client
         .from('transaction_requests')
         .select(
-          'id, importador_id, status, proveedor_factura_storage_path, checkout_group_id',
+          'id, importador_id, status, proveedor_factura_storage_path, '
+          'checkout_group_id, reserva_propuesta_id, reserva_propuesta_estado, '
+          'reserva_confirmada_at, reserva_vence_at, '
+          'proveedor_pago_confirmado_at, proveedor_pago_revision_estado',
         )
         .inFilter('id', ids);
 
@@ -1299,6 +1436,8 @@ class OrdersService {
       }
     }
 
+    await _assertReservaVigenteParaFactura(parsed);
+
     final ext = SupabaseAccess.profileDocExtension(fileName);
     if (!SupabaseAccess.isAllowedProfileDocExtension(ext)) {
       throw ArgumentError('Formato no permitido. Use PDF, JPG o PNG.');
@@ -1321,13 +1460,6 @@ class OrdersService {
         oldPaths.add(op);
       }
     }
-    for (final op in oldPaths) {
-      try {
-        await SupabaseAccess.client.storage
-            .from(SupabaseAccess.orderInvoicesBucket)
-            .remove([op]);
-      } catch (_) {}
-    }
 
     final contentType = SupabaseAccess.mimeForProfileDocExtension(ext);
     await SupabaseAccess.client.storage
@@ -1341,13 +1473,31 @@ class OrdersService {
           ),
         );
 
-    final now = DateTime.now().toUtc().toIso8601String();
-    await SupabaseAccess.client.from('transaction_requests').update({
-      'proveedor_factura_storage_path': path,
-      'proveedor_factura_file_name': fileName.trim(),
-      'proveedor_factura_submitted_at': now,
-      'updated_at': now,
-    }).inFilter('id', ids);
+    try {
+      final now = DateTime.now().toUtc().toIso8601String();
+      await SupabaseAccess.client.from('transaction_requests').update({
+        'proveedor_factura_storage_path': path,
+        'proveedor_factura_file_name': fileName.trim(),
+        'proveedor_factura_submitted_at': now,
+        'updated_at': now,
+      }).inFilter('id', ids);
+    } catch (_) {
+      try {
+        await SupabaseAccess.client.storage
+            .from(SupabaseAccess.orderInvoicesBucket)
+            .remove([path]);
+      } catch (_) {}
+      rethrow;
+    }
+
+    for (final op in oldPaths) {
+      if (op == path) continue;
+      try {
+        await SupabaseAccess.client.storage
+            .from(SupabaseAccess.orderInvoicesBucket)
+            .remove([op]);
+      } catch (_) {}
+    }
   }
 
   /// Importador: sube o reemplaza la factura al aliado mientras el pedido está en preparación.
@@ -2755,6 +2905,44 @@ class OrdersService {
       'p_quantities': quantities,
       'p_note': note,
     });
+  }
+
+  /// Admin: envía al Aliado un ajuste en estado `en_revision_b2b`.
+  static Future<void> adminSendQtyAdjustmentToAliado({
+    required String proposalId,
+    String? aliadoNote,
+  }) async {
+    await SupabaseAccess.client.rpc(
+      'admin_send_qty_adjustment_to_aliado',
+      params: {
+        'p_proposal_id': proposalId,
+        'p_aliado_note': aliadoNote?.trim(),
+      },
+    );
+  }
+
+  /// Admin: devuelve el ajuste al proveedor solicitando corrección.
+  static Future<void> adminRequestQtyAdjustmentCorrection({
+    required String proposalId,
+    String? reason,
+  }) async {
+    await SupabaseAccess.client.rpc(
+      'admin_request_qty_adjustment_correction',
+      params: {
+        'p_proposal_id': proposalId,
+        'p_reason': reason?.trim(),
+      },
+    );
+  }
+
+  /// Admin: cierra un ajuste rechazado por el Aliado y continúa con cantidades originales.
+  static Future<void> adminDismissRejectedQtyAdjustment({
+    required String proposalId,
+  }) async {
+    await SupabaseAccess.client.rpc(
+      'admin_dismiss_rejected_qty_adjustment',
+      params: {'p_proposal_id': proposalId},
+    );
   }
 
   static Future<void> respondOrderQuantities(

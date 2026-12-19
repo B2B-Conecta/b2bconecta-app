@@ -9,6 +9,7 @@ void main() {
   test('el piso de compra se evalúa por importador, no por el total', () {
     final cheap = PartModel(
       id: 'a',
+      ownerId: 'supplier-a',
       ownerBusinessName: 'Casa A',
       nombre: 'Junta',
       precio: 5,
@@ -17,6 +18,7 @@ void main() {
     );
     final other = PartModel(
       id: 'b',
+      ownerId: 'supplier-b',
       ownerBusinessName: 'Casa B',
       nombre: 'Filtro',
       precio: 20,
@@ -32,8 +34,10 @@ void main() {
       ],
     }.entries);
     expect(progress.length, 2);
-    expect(progress.firstWhere((e) => e.importerName == 'Casa A').meets, isFalse);
-    expect(progress.firstWhere((e) => e.importerName == 'Casa B').meets, isTrue);
+    expect(progress.firstWhere((e) => e.importerId == 'supplier-a').meets,
+        isFalse);
+    expect(
+        progress.firstWhere((e) => e.importerId == 'supplier-b').meets, isTrue);
   });
 
   test('parsea el error de checkout de pedido mínimo', () {
@@ -63,7 +67,8 @@ void main() {
     expect(snap.topProducts.single.name, 'Bujía');
     expect(snap.lowRotation.single.units, 0);
     expect(snap.averageTicketRef, closeTo(62.625, 0.001));
-    expect(snap.productRevenueShare(snap.topProducts.single), closeTo(80 / 250.5, 0.0001));
+    expect(snap.productRevenueShare(snap.topProducts.single),
+        closeTo(80 / 250.5, 0.0001));
     expect(snap.unitsPerDay, closeTo(18 / 30, 0.0001));
   });
 

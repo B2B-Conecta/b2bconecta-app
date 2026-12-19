@@ -85,7 +85,7 @@ class _MobileCancelOrderScreenState extends State<MobileCancelOrderScreen> {
           continue;
         }
         if (!line.aliadoPuedeCancelarHastaFacturaProveedor) {
-          throw StateError(line.tieneProveedorFacturaEmitida
+          throw StateError(line.hasFacturaB2bParaMinorista
               ? 'B2B Conecta ya adjuntó su factura para ${line.productName ?? 'este producto'}. No se puede cancelar.'
               : 'El estado de ${line.productName ?? 'este producto'} cambió. Vuelve al pedido para revisarlo.');
         }

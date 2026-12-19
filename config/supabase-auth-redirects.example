@@ -28,6 +28,12 @@
 #   ve.com.b2bconecta.app://auth-callback
 #
 # === SMTP (confirmación + recovery) ===
+# SANDBOX czswojzpekcsisudgfsg: configurar y verificar por separado.
+# Site URL: http://localhost:3001
+# Redirect URLs: http://localhost:3000/**, http://127.0.0.1:3000/**,
+#               http://localhost:3001/**, http://127.0.0.1:3001/**
+# No habilitar proveedores ni SMTP de producción para los ensayos.
+#
 # Sender: b2bconecta.ve@gmail.com
 # Dashboard → Authentication → Emails → SMTP Settings
 #   o: bash scripts/configure_supabase_smtp.sh staging|production

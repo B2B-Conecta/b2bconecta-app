@@ -185,7 +185,7 @@ void main() {
       expect(retailer.state, OrderRetailerPaymentState.partialInReview);
       expect(retailer.isFullyApproved, isFalse);
       expect(retailer.isMixed, isTrue);
-      expect(retailer.compactLabel, 'Parcial · en revisión');
+      expect(retailer.compactLabel, 'Parcial · comprobante en revisión');
       expect(retailer.detailLabel, contains('2/3'));
       expect(retailer.detailLabel, contains('en revisión'));
 
@@ -217,8 +217,8 @@ void main() {
         _wrapThemed(AdminOrderFacturaB2bSection(lines: lines)),
       );
       expect(find.textContaining('Factura liberada al minorista'), findsOneWidget);
-      expect(find.textContaining('Ver factura B2B'), findsOneWidget);
-      expect(find.text('Reemplazar factura B2B'), findsOneWidget);
+      expect(find.text('Ver factura'), findsOneWidget);
+      expect(find.text('Reemplazar factura'), findsOneWidget);
       expect(find.text('Liberar factura al minorista'), findsNothing);
 
       // 2. Pipeline operativo: muestra "Seguimiento por revisar", nunca "Parcial".
@@ -233,10 +233,10 @@ void main() {
         _wrapThemed(AdminOrderMilestonesSection(lines: lines)),
       );
       expect(find.textContaining('Seguimiento por revisar'), findsOneWidget);
-      expect(find.textContaining('Parcial · 2/3 aprobadas (1 en revisión)'), findsOneWidget);
+      expect(find.textContaining('Parcial · 2/3 confirmadas (1 en revisión)'), findsOneWidget);
       expect(find.textContaining('Confirmado y recibido'), findsOneWidget);
 
-      // 4. Sección expandida: nunca muestra "Pedido entregado y pagado." y muestra estado real.
+      // 4. Las acciones del pedido no presentan el pago como completado.
       await tester.pumpWidget(
         _wrapThemed(
           AdminCheckoutGroupExpandedSection(
@@ -247,7 +247,6 @@ void main() {
         ),
       );
       expect(find.text('Pedido entregado y pagado.'), findsNothing);
-      expect(find.textContaining('Parcial · 2/3 aprobadas (1 en revisión)'), findsOneWidget);
 
       // 5. Stepper + CourierTimelineWidget: preserva evento histórico transporte_asignacion_at de fc52c320.
       await tester.pumpWidget(
@@ -275,7 +274,7 @@ void main() {
       );
     });
 
-    testWidgets('Tabla Web Admin muestra "Parcial · en revisión" y "Seguimiento por revisar"',
+    testWidgets('Tabla Web Admin separa comprobantes y seguimiento por revisar',
         (tester) async {
       final lines = _case50cf4f12();
       await tester.binding.setSurfaceSize(const Size(1280, 720));
@@ -295,7 +294,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Parcial · en revisión'), findsOneWidget);
+      expect(find.text('Parcial · comprobante en revisión'), findsOneWidget);
       expect(find.text('Seguimiento por revisar'), findsOneWidget);
       expect(find.text('Aprobado'), findsNothing);
     });

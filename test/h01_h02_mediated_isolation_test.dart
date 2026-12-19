@@ -85,7 +85,8 @@ void main() {
 
   tearDownAll(() => Supabase.instance.dispose());
 
-  test('distinguishes mediated orders from historical pre-mediation records', () {
+  test('distinguishes mediated orders from historical pre-mediation records',
+      () {
     final mediated = _mediatedLine();
     final historical = _historicalLine();
     final brandNew = TransactionRequestModel(
@@ -111,10 +112,13 @@ void main() {
     expect(historical.esPedidoIntermediado, isFalse);
   });
 
-  test('counterparty projection masks retailer from importer while keeping Aliado and Admin views', () {
+  test(
+      'counterparty projection masks retailer from importer while keeping Aliado and Admin views',
+      () {
     final line = _mediatedLine();
 
-    final importerEntry = OrderListEntry([line], viewerRole: AppHomeRole.importador);
+    final importerEntry =
+        OrderListEntry([line], viewerRole: AppHomeRole.importador);
     expect(importerEntry.partyColumnLabel, 'Contraparte');
     expect(importerEntry.provider, 'B2B Conecta');
     expect(importerEntry.provider, isNot(contains('Taller Moto Ruices')));
@@ -124,7 +128,8 @@ void main() {
       viewerRole: AppHomeRole.aliado,
     );
     expect(aliadoParties.single.displayName, 'Almacén Distrito Capital');
-    expect(aliadoParties.single.displayName, isNot(contains('Repuestos Delta')));
+    expect(
+        aliadoParties.single.displayName, isNot(contains('Repuestos Delta')));
 
     final adminParties = orderCardRelatedParties(
       lines: [line],
@@ -147,12 +152,14 @@ void main() {
     expect(threads.single.aliadoName, isNull);
   });
 
-  testWidgets('ImporterExpandableOrderCard hides retailer name and final address in Web and Mobile',
+  testWidgets(
+      'ImporterExpandableOrderCard hides retailer name and final address in Web and Mobile',
       (tester) async {
     final line = _mediatedLine();
 
     for (final mobile in [false, true]) {
-      tester.view.physicalSize = mobile ? const Size(390, 844) : const Size(1280, 900);
+      tester.view.physicalSize =
+          mobile ? const Size(390, 844) : const Size(1280, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -198,7 +205,12 @@ void main() {
 
       // Must show B2B Conecta counterparty and authorized pickup logistics
       expect(find.textContaining('B2B Conecta'), findsWidgets);
-      expect(find.text('Retiro y despacho'), findsOneWidget);
+      if (!mobile) {
+        await tester.tap(find.text('Retiro').hitTestable());
+        await tester.pumpAndSettle();
+      } else {
+        expect(find.text('Retiro y despacho'), findsOneWidget);
+      }
       expect(find.textContaining('Almacén Principal Delta'), findsOneWidget);
       expect(find.textContaining('Envíos Express B2B'), findsOneWidget);
     }

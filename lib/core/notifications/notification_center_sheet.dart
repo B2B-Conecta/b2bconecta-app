@@ -212,6 +212,11 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                       child: CircularProgressIndicator(color: AppColors.brand),
                     ),
                   )
+                else if (widget.provider.startFailed)
+                  Expanded(child: Center(child: TextButton(
+                    onPressed: widget.provider.start,
+                    child: const Text('Error al cargar avisos. Reintentar'),
+                  )))
                 else if (visible.isEmpty)
                   Expanded(
                     child: Center(

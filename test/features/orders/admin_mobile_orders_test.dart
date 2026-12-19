@@ -17,6 +17,7 @@ import 'package:motolink_pro_app/features/orders/admin/admin_checkout_group_expa
 import 'package:motolink_pro_app/features/orders/admin/admin_expandable_order_card.dart';
 import 'package:motolink_pro_app/features/orders/admin/admin_mobile_order_detail.dart';
 import 'package:motolink_pro_app/features/orders/admin/admin_order_provider_selector.dart';
+import 'package:motolink_pro_app/features/orders/admin/admin_order_ops_pipeline.dart';
 import 'package:motolink_pro_app/features/orders/admin/admin_order_tracking.dart';
 import 'package:motolink_pro_app/features/orders/admin/admin_orders_panel.dart';
 import 'package:motolink_pro_app/features/orders/admin/admin_orders_filters_dialog.dart';
@@ -88,8 +89,7 @@ void main() {
         }
         if (request.url.path.endsWith('/admin_aliados_pedidos_morosos_flags')) {
           return http.Response('{"message":"No disponible"}', 503,
-              request: request,
-              headers: {'content-type': 'application/json'});
+              request: request, headers: {'content-type': 'application/json'});
         }
         final rows = request.url.path.endsWith('/transaction_requests')
             ? [
@@ -110,8 +110,8 @@ void main() {
             request: request, headers: {'content-type': 'application/json'});
       }),
     );
-    await Supabase.instance.client.auth.signInWithPassword(
-      email: 'admin@example.test', password: 'fixture');
+    await Supabase.instance.client.auth
+        .signInWithPassword(email: 'admin@example.test', password: 'fixture');
   });
   tearDownAll(() => Supabase.instance.dispose());
 
@@ -168,7 +168,8 @@ void main() {
         ),
       ));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'pedido oculto por filtro');
+      await tester.enterText(
+          find.byType(TextField), 'pedido oculto por filtro');
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.tap(find.text('Abrir chats'));
       await tester.pumpAndSettle();
@@ -199,7 +200,8 @@ void main() {
   }
 
   for (final reduceMotion in [false, true]) {
-    testWidgets('orders calendar keeps filters with reduced motion $reduceMotion',
+    testWidgets(
+        'orders calendar keeps filters with reduced motion $reduceMotion',
         (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(320, 560);
@@ -240,10 +242,12 @@ void main() {
       await tester.tap(fromField);
       await tester.pump();
       final glass = find.byType(IosGlass);
-      final slide = find.ancestor(of: glass, matching: find.byType(SlideTransition));
+      final slide =
+          find.ancestor(of: glass, matching: find.byType(SlideTransition));
       expect(slide, reduceMotion ? findsNothing : findsOneWidget);
       if (!reduceMotion) {
-        expect(tester.widget<SlideTransition>(slide).position.value.dy, greaterThan(0));
+        expect(tester.widget<SlideTransition>(slide).position.value.dy,
+            greaterThan(0));
       }
       await tester.pumpAndSettle();
       final surface = tester.widget<IosGlass>(glass);
@@ -286,18 +290,23 @@ void main() {
     expect(tester.getRect(find.byType(OrderPriorityControls)).left,
         headerRect.left);
 
-    final searchBackground = find.ancestor(
-      of: search,
-      matching: find.byType(ColoredBox),
-    ).first;
+    final searchBackground = find
+        .ancestor(
+          of: search,
+          matching: find.byType(ColoredBox),
+        )
+        .first;
     expect(tester.widget<ColoredBox>(searchBackground).color, Colors.white);
-    expect(tester.widget<TextField>(search).decoration?.fillColor, Colors.white);
+    expect(
+        tester.widget<TextField>(search).decoration?.fillColor, Colors.white);
 
     final theme = B2BThemeExtension.of(tester.element(header));
-    final headerBackground = find.descendant(
-      of: header,
-      matching: find.byType(Container),
-    ).first;
+    final headerBackground = find
+        .descendant(
+          of: header,
+          matching: find.byType(Container),
+        )
+        .first;
     final decoration =
         tester.widget<Container>(headerBackground).decoration! as BoxDecoration;
     expect(decoration.color, theme.tableHeaderBg);
@@ -326,7 +335,8 @@ void main() {
           matching: find.byType(AnimatedContainer),
         ))
         .map((row) => (row.decoration as BoxDecoration?)?.color);
-    expect(rowBackgrounds, containsAll([theme.tableRowEven, theme.tableRowOdd]));
+    expect(
+        rowBackgrounds, containsAll([theme.tableRowEven, theme.tableRowOdd]));
     expect(tester.takeException(), isNull);
   });
 
@@ -398,12 +408,23 @@ void main() {
     await tester
         .tap(find.descendant(of: picker, matching: find.text('Proveedor B')));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Productos').hitTestable());
+    await tester.pumpAndSettle();
     expect(
         tester
             .widget<TransactionRequestProductosDesgloseSection>(
                 find.byType(TransactionRequestProductosDesgloseSection))
             .lines,
         [second, third, fourth, cancelled]);
+    await tester.tap(find.text('Documentos y pagos').hitTestable());
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<AdminOrderOpsPipeline>(find.byType(AdminOrderOpsPipeline))
+            .lines,
+        [second, third, fourth, cancelled]);
+    await tester.tap(find.text('Seguimiento').hitTestable());
+    await tester.pumpAndSettle();
     expect(find.text('Entrega de Proveedor A'), findsNothing);
     expect(find.text('Entrega de Proveedor B'), findsOneWidget);
     expect(
@@ -412,15 +433,9 @@ void main() {
                 find.byType(TransactionRequestPartiesContactSection))
             .request,
         second);
-    expect(
-        tester
-            .widget<AdminCheckoutGroupExpandedSection>(
-                find.byType(AdminCheckoutGroupExpandedSection))
-            .lines,
-        [second, third, fourth, cancelled]);
     final chat = find.byType(OrderChatIconButton);
     expect(tester.widget<OrderChatIconButton>(chat).relatedOrderIds,
-        ['B', 'C', 'D', 'E']);
+        ['A', 'B', 'C', 'D', 'E']);
     expect(
         tester
             .widget<LucideIcon>(
@@ -433,17 +448,15 @@ void main() {
                 find.byType(AdminRecalcTasaBcvButton))
             .lines,
         [first, second, third, fourth, cancelled]);
-    expect(histories().map((widget) => widget.request.id), ['B', 'C', 'E']);
-    expect(histories().map((widget) => widget.request.atEntregado),
-        [second.atEntregado, third.atEntregado, null]);
-    expect(inside(find.byType(OrderDeliveryStepper)), findsNothing);
-    expect(inside(find.text('Disco (SKU-C) · Filtro (SKU-D)')), findsOneWidget);
-    expect(inside(find.textContaining('Pedido rechazado')), findsOneWidget);
+    expect(histories().single.request.id, second.id);
+    expect(histories().single.groupLines, [second, third, fourth, cancelled]);
+    expect(inside(find.byType(OrderDeliveryStepper)), findsOneWidget);
+    expect(histories().single.groupLines, contains(cancelled));
     expect(histories().every((widget) => !widget.showProgressBar), isTrue);
 
     // Refresh can reorder the suppliers without changing the selection.
     await open([second, third, fourth, first]);
-    expect(histories().map((widget) => widget.request.id), ['B', 'C']);
+    expect(histories().single.groupLines, [second, third, fourth]);
     expect(inside(find.byType(OrderDeliveryStepper)), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -477,7 +490,9 @@ void main() {
 
     final detail = find.byType(AdminExpandableOrderCard);
     expect(
-      tester.widget<AdminExpandableOrderCard>(detail).checkoutGroupLines!
+      tester
+          .widget<AdminExpandableOrderCard>(detail)
+          .checkoutGroupLines!
           .map((line) => line.id),
       unorderedEquals(['BBBB0002', 'CCCC0003']),
     );
@@ -614,13 +629,13 @@ void main() {
           ['CCCC0003']);
       await tester.tap(find.byTooltip('Gestionar pedido'));
       await tester.pumpAndSettle();
-      expect(find.text('Gestionar pago y envío'), findsOneWidget);
+      expect(find.text('Abrir gestión del pedido'), findsOneWidget);
       expect(find.text('Elegir partida para anular'), findsNothing);
-      expect(find.text('Cancelar pedido'), findsNothing);
-      await tester.tap(find.text('Gestionar pago y envío'));
+      expect(find.text('Cancelar pedido'), findsOneWidget);
+      await tester.tap(find.text('Abrir gestión del pedido'));
       await tester.pumpAndSettle();
-      expect(find.text('Pago y factura'), findsOneWidget);
-      final payment = find.widgetWithText(ExpansionTile, 'Pago y factura');
+      final payment = find.widgetWithText(ExpansionTile, 'Gestión del pedido');
+      expect(payment, findsOneWidget);
       expect(
           find.descendant(
               of: payment, matching: find.text('Gestión por proveedor')),
@@ -629,8 +644,7 @@ void main() {
       expect(find.textContaining('Eliminar línea'), findsNothing);
       expect(
           tester
-              .widget<AdminCheckoutGroupExpandedSection>(
-                  find.byType(AdminCheckoutGroupExpandedSection))
+              .widget<AdminOrderOpsPipeline>(find.byType(AdminOrderOpsPipeline))
               .lines
               .single
               .id,
@@ -662,11 +676,11 @@ void main() {
       await tester.tap(find.byType(AdminMobileOrderSummary));
       await tester.pumpAndSettle();
       expect(find.byType(AdminOrderProviderSelector), findsNothing);
-      await tapVisible(find.text('Pago y factura'));
+      await tapVisible(find.text('Gestión del pedido'));
       expect(find.text('Eliminar pedido'), findsNothing);
       await tester.tap(find.byTooltip('Gestionar pedido'));
       await tester.pumpAndSettle();
-      expect(find.text('Cancelar pedido'), findsNothing);
+      expect(find.text('Cancelar pedido'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

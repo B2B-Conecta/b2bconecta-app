@@ -182,7 +182,7 @@ void main() {
           closeTo(tester.getCenter(suppliersHeading).dy, 1));
       await tester.tap(storeLink);
       await tester.pumpAndSettle();
-      expect(find.text('Proveedores'), findsOneWidget);
+      expect(find.text('Almacenes'), findsOneWidget);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Bolsa'), findsOneWidget);
@@ -781,9 +781,7 @@ void main() {
           loader: () async => const AliadoHomeData(suppliers: [
             ImporterOption(id: 'a', businessName: 'Moto', estado: 'Miranda'),
             ImporterOption(
-                id: 'b',
-                businessName: 'Centro',
-                estado: 'Distrito Capital'),
+                id: 'b', businessName: 'Centro', estado: 'Distrito Capital'),
             ImporterOption(id: 'c', businessName: 'Delta', estado: 'Carabobo'),
           ]),
         ),

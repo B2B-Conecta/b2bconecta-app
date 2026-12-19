@@ -32,7 +32,8 @@ class AdminOrderTracking extends StatefulWidget {
 }
 
 class _AdminOrderTrackingState extends State<AdminOrderTracking> {
-  final ExpansionTileController _historyTileCtrl = ExpansionTileController();
+  ExpansionTileController _historyTileCtrl = ExpansionTileController();
+  String? _historyGroup;
   bool _historyExpanded = false;
 
   void _toggleHistory() {
@@ -55,6 +56,12 @@ class _AdminOrderTrackingState extends State<AdminOrderTracking> {
         lines.any((line) => line.customerPickup != lines.first.customerPickup);
 
     final ref = providerGroupReferenceLine(lines);
+    final historyGroup = orderProviderGroupKey(ref);
+    if (_historyGroup != historyGroup) {
+      _historyGroup = historyGroup;
+      _historyTileCtrl = ExpansionTileController();
+      _historyExpanded = false;
+    }
     final refPhase = orderShippingPhase(ref.status);
     final singleSummary = !multiProvider ? orderLogisticSummary(lines) : null;
     final showTopDiscrepancy =

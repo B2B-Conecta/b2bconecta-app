@@ -53,6 +53,8 @@ void main() {
     );
 
     expect(related.map((p) => p.id), [
+      'same-short',
+      'same-reserved',
       'same-one-available',
       'same-ok',
       'other-owner',

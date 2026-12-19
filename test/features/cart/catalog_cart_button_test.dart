@@ -357,7 +357,6 @@ void main() {
 
   for (final scenario in [
     (part: product.copyWith(stock: 0), profile: buyer),
-    (part: product.copyWith(stock: 4), profile: buyer),
     (part: product.copyWith(isActive: false), profile: buyer),
     (
       part: product,
@@ -392,4 +391,18 @@ void main() {
       expect(cart.isEmpty, isTrue);
     });
   }
+
+  testWidgets('quick add can include the units remaining below the SKU minimum',
+      (tester) async {
+    final cart = CartService();
+    final remaining = product.copyWith(stock: 4);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: CatalogCartButton(part: remaining, profile: buyer, cart: cart),
+      ),
+    ));
+    await tester.tap(find.byType(FilledButton));
+    await tester.pump();
+    expect(cart.lines.single.quantity, 4);
+  });
 }

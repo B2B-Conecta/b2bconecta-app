@@ -4,6 +4,15 @@ B2B Conecta is a Flutter marketplace for wholesale auto parts. Retail workshops 
 
 The public product name is **B2B Conecta**. The Flutter package name remains `motolink_pro_app` for historical reasons.
 
+| Documento | Contenido |
+|-----------|-----------|
+| [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) | Clone, entornos, local, ramas |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Mapa del código, flujo de pedido, convenciones |
+| [`docs/LOCAL_QA_WINDOWS.md`](docs/LOCAL_QA_WINDOWS.md) | Arranque y verificación local en Windows |
+| [`docs/REVISION_TECNICA_2026-10-23.md`](docs/REVISION_TECNICA_2026-10-23.md) | Evaluación inicial, evidencia y trabajo pendiente |
+| [`config/ENVIRONMENTS.md`](config/ENVIRONMENTS.md) | Proyectos Supabase MAIN vs DEV |
+| [`config/SECURITY.md`](config/SECURITY.md) | Qué puede ir en el cliente vs secretos |
+
 ## What the product covers
 
 - Retail catalog browsing, favorites, cart, and multi-supplier checkout

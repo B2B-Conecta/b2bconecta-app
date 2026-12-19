@@ -326,7 +326,12 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
                           child: CircularProgressIndicator(strokeWidth: 2.4),
                         ),
                       )
-                    : visible.isEmpty
+                    : widget.provider.startFailed
+                        ? Center(child: TextButton(
+                            onPressed: widget.provider.start,
+                            child: const Text('Error al cargar avisos. Reintentar'),
+                          ))
+                        : visible.isEmpty
                         ? Center(
                             child: Text(
                               'No hay notificaciones.',

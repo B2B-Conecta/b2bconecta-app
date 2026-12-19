@@ -150,6 +150,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(catalogs, findsOneWidget);
       expect(find.text('Exportar catálogos').hitTestable(), findsOneWidget);
+      expect(find.text('Descargar respaldo ZIP').hitTestable(), findsOneWidget);
+      expect(find.text('Restaurar ZIP').hitTestable(), findsOneWidget);
       expect(find.text('Delta'), findsOneWidget);
       await tester.tap(find.text('Todos'));
       await tester.pumpAndSettle();

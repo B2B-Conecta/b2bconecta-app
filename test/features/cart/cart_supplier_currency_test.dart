@@ -94,7 +94,10 @@ void main() {
       add('Referencia de otro proveedor', 'two', 5, rule: group);
       await open(tester, width: width);
 
-      expect(find.text('3 de 5 uds · Faltan 2 unidades'), findsOneWidget);
+      expect(find.text('Mínimo combinado: 5 uds · 3 seleccionadas'),
+          findsOneWidget);
+      expect(find.text('Faltan 2 unidades para el mínimo combinado'),
+          findsOneWidget);
       expect(find.text('Ver referencias elegibles'), findsWidgets);
       final next =
           find.widgetWithText(FilledButton, 'Continuar con la entrega →');
@@ -227,7 +230,7 @@ void main() {
           .widget<MobileCheckoutScreen>(find.byType(MobileCheckoutScreen));
       expect(checkout.initialPayUsdBySupplier, {'one': true, 'two': false});
       checkout.onCurrenciesChanged!({'one': false, 'two': true});
-      await tester.tap(find.byType(BackButton).first);
+      await tester.tap(find.byTooltip('Back').hitTestable());
       await tester.pumpAndSettle();
       expect(cart.supplierCurrencyPreferences, {'one': false, 'two': true});
       expect(tester.takeException(), isNull);
@@ -273,7 +276,8 @@ void main() {
     expect(
         find.descendant(
           of: group('two'),
-          matching: find.text('No hay tasa BCV vigente para cobrar en bolívares.'),
+          matching:
+              find.text('No hay tasa BCV vigente para cobrar en bolívares.'),
         ),
         findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -283,6 +287,10 @@ void main() {
       'review inherits the cart currencies and reports edits without losing them between steps',
       (tester) async {
     Map<String, bool>? changed;
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(
         home: MobileCheckoutScreen(
             profile: fixture.profile,

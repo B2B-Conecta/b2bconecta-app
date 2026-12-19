@@ -256,7 +256,7 @@ void main() {
     final result = cart.includePromoProducts(
       importerId: 'imp-1',
       campaignId: 'combo',
-      parts: [first, second.copyWith(stock: 1)],
+      parts: [first, second.copyWith(stock: 0)],
     );
     expect(result, isFalse);
     expect(cart.lines, isEmpty);

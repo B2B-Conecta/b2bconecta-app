@@ -246,6 +246,16 @@ class AdminService {
     return rows.map(PartModel.fromJson).toList();
   }
 
+  static Future<PostgrestList> listCatalogBackupProducts(String supplierId) =>
+      _readCatalogExportPages((afterId, limit) async {
+        var query = SupabaseAccess.client.rpc<PostgrestList>(
+          'admin_catalog_backup_products',
+          params: {'p_supplier_id': supplierId},
+        );
+        if (afterId != null) query = query.gt('id', afterId);
+        return query.order('id', ascending: true).limit(limit);
+      });
+
   static Future<PostgrestList> _readCatalogExportPages(
     Future<PostgrestList> Function(String? afterId, int limit) fetchPage,
   ) async {

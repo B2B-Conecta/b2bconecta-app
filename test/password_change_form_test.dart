@@ -1,28 +1,14 @@
-import 'dart:io';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/auth/password_change_autofill.dart';
 import 'package:motolink_pro_app/features/profile/account_settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
-class _RealHttpOverrides extends HttpOverrides {}
-
-Map<String, String> _readEnv() {
-  final file = File('.env');
-  final values = <String, String>{};
-  for (final line in file.readAsLinesSync()) {
-    final trimmed = line.trim();
-    if (trimmed.isEmpty || trimmed.startsWith('#')) continue;
-    final split = trimmed.indexOf('=');
-    if (split <= 0) continue;
-    values[trimmed.substring(0, split).trim()] =
-        trimmed.substring(split + 1).trim();
-  }
-  return values;
-}
 
 Future<void> _signIn(String password) {
   return Supabase.instance.client.auth.signInWithPassword(
@@ -72,30 +58,58 @@ Future<void> _submit(WidgetTester tester) async {
   await tester.ensureVisible(button);
   await tester.tap(button);
   await tester.pump();
-  for (var i = 0; i < 8; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 500)),
-    );
-    await tester.pump();
-  }
-  await tester.pump(const Duration(milliseconds: 300));
+  await tester.pumpAndSettle();
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  var password = 'importador123';
+  const user = {
+    'id': 'fixture-importer',
+    'email': 'importador1@motoconecta.seed',
+    'aud': 'authenticated',
+    'app_metadata': {'provider': 'email'},
+    'user_metadata': {},
+    'created_at': '2026-12-01T00:00:00Z',
+  };
 
   setUpAll(() async {
-    HttpOverrides.global = _RealHttpOverrides();
     SharedPreferences.setMockInitialValues({});
-    final env = _readEnv();
-    final url = env['NEXT_PUBLIC_SUPABASE_URL'] ?? '';
-    final key = env['NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY'] ??
-        env['NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY'] ??
-        '';
     await Supabase.initialize(
-      url: url,
-      anonKey: key,
+      url: 'https://fixture.supabase.co',
+      anonKey: 'fixture',
       debug: false,
+      httpClient: MockClient((request) async {
+        final payload = request.body.isEmpty
+            ? <String, dynamic>{}
+            : jsonDecode(request.body) as Map<String, dynamic>;
+        const headers = {'content-type': 'application/json'};
+        switch ((request.method, request.url.path)) {
+          case ('POST', '/auth/v1/token'):
+            if (payload['email'] != user['email'] ||
+                payload['password'] != password) {
+              return http.Response(
+                  '{"code":"invalid_credentials","msg":"Invalid login credentials"}',
+                  400,
+                  headers: headers);
+            }
+            return http.Response(
+                jsonEncode({
+                  'access_token': 'fixture-token',
+                  'refresh_token': 'fixture-refresh',
+                  'token_type': 'bearer',
+                  'expires_in': 3600,
+                  'user': user,
+                }),
+                200,
+                headers: headers);
+          case ('PUT', '/auth/v1/user'):
+            password = payload['password'] as String;
+            return http.Response(jsonEncode(user), 200, headers: headers);
+          default:
+            return http.Response('[]', 200, headers: headers);
+        }
+      }),
       authOptions: const FlutterAuthClientOptions(
         detectSessionInUri: false,
         autoRefreshToken: false,
@@ -103,20 +117,8 @@ void main() {
     );
   });
 
-  tearDownAll(() async {
-    HttpOverrides.global = _RealHttpOverrides();
-    try {
-      await _signIn('importador123');
-    } catch (_) {
-      try {
-        await _signIn('Importador456');
-        await Supabase.instance.client.auth.updateUser(
-          UserAttributes(password: 'importador123'),
-        );
-      } catch (_) {}
-    }
-    await Supabase.instance.client.auth.signOut();
-  });
+  setUp(() => password = 'importador123');
+  tearDownAll(() => Supabase.instance.dispose());
 
   testWidgets(
     'wrong current password shows the current-password error',
@@ -138,12 +140,13 @@ void main() {
       await _fillPasswordForm(
         tester,
         current: 'importador1',
-        next: 'importador123',
+        next: 'Importador456',
       );
       await _submit(tester);
 
       expect(find.text('La contraseña actual es incorrecta.'), findsOneWidget);
       expect(find.text('Correo o contraseña incorrectos.'), findsNothing);
+      expect(password, 'importador123');
     },
   );
 

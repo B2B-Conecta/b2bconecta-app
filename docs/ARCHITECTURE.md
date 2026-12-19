@@ -1,6 +1,6 @@
 # Arquitectura — B2B Conecta
 
-Mapa para quien entra al repo. El package Flutter se llama `motolink_pro_app` (v 1.3.0); la marca pública es **B2B Conecta**.
+Mapa para quien entra al repo. El package Flutter se llama `motolink_pro_app`; versión vigente en `pubspec.yaml`. La marca pública es **B2B Conecta**.
 
 Arranque local: [`GETTING_STARTED.md`](GETTING_STARTED.md). Entornos Supabase: [`config/ENVIRONMENTS.md`](../config/ENVIRONMENTS.md). Secretos: [`config/SECURITY.md`](../config/SECURITY.md).
 
@@ -109,7 +109,7 @@ Cliente y helpers compartidos: `lib/core/data/supabase_access.dart`. La fachada 
 
 | Path | Qué es |
 |------|--------|
-| `migrations/` | **Fuente de verdad del schema.** 114 SQL: baseline + features. No editar migraciones ya aplicadas; añadir una nueva con timestamp. |
+| `migrations/` | **Fuente de verdad del schema.** Baseline + features. Consultar los archivos vigentes para el recuento; no editar migraciones ya aplicadas. |
 | `migrations/README.md` | Cómo aplicar local vs remoto |
 | `seed.sql` | Demo local (`db reset`) |
 | `scripts/` | Reset operativo, passwords seed, parches QA |

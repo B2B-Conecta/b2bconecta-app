@@ -4,10 +4,13 @@ Clone y primer run: [`docs/GETTING_STARTED.md`](../docs/GETTING_STARTED.md). Map
 
 Dos proyectos en la org **B2B Conecta C.A.**:
 
+Además existe un sandbox de ensayos en la organización **B2B Conecta**, creado el 23/10/2026. La app local se configuró para usar este sandbox. Preparación y límites: [SANDBOX_SETUP.md](SANDBOX_SETUP.md).
+
 | Rol | Proyecto Supabase | Uso de datos | Env en este repo |
 |-----|-------------------|--------------|------------------|
 | **Principal (main)** | `b2bconecta-db` (`fzugzjcwdzcwfxgviltw`) | Plantilla limpia + **solo seed** demo | `production` / `mobile-production` |
 | **Dev** | `b2bconecta-db-dev` (`kdrccmqcrruixuworlmz`) | Data de trabajo / migración desde staging MotoLink | `staging` / `mobile-staging` |
+| **Sandbox (org B2B Conecta)** | `b2bconecta-sandbox` (`czswojzpekcsisudgfsg`) | Réplica autorizada de datos/archivos de DEV; integraciones separadas | `sandbox` |
 | **Local** | Docker (`supabase start`) | Seed vía `db reset` | `local` |
 
 ## Por qué dos proyectos
@@ -42,6 +45,7 @@ supabase migration list
 
 Datos:
 
+- Para QA aislado, usar el sandbox dedicado; no volver a ejecutar seeds sobre DEV como parte de estos ensayos.
 - Opción rápida QA: `seed.sql` también en DEV (incluye enrichment de catálogo).
 - Fotos del seed (generadas): `supabase/seed_assets/product-images/` →  
   `bash scripts/upload_seed_product_images.sh staging`  
@@ -84,6 +88,7 @@ Sender: `b2bconecta.ve@gmail.com` (Gmail App Password).
 |---------|----------|
 | `bash scripts/use_env.sh production` | Main limpio + seed |
 | `bash scripts/use_env.sh staging` | Dev (`kdrccmqcrruixuworlmz`) |
+| `bash scripts/use_env.sh sandbox` | Sandbox (`czswojzpekcsisudgfsg`) |
 | `bash scripts/use_env.sh mobile-production` | Main + deep link móvil |
 | `bash scripts/use_env.sh mobile-staging` | Dev + deep link móvil |
 | `bash scripts/use_env.sh local` | Docker |

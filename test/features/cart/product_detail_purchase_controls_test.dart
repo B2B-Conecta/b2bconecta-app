@@ -242,7 +242,6 @@ void main() {
 
   for (final product in [
     part.copyWith(stock: 0),
-    part.copyWith(stock: 8),
     part.copyWith(isActive: false)
   ]) {
     testWidgets(
@@ -261,6 +260,16 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('detail adds the last units below the SKU minimum',
+      (tester) async {
+    final cart = CartService();
+    await pumpControls(tester, cart, product: part.copyWith(stock: 8));
+    await tester.tap(find.byKey(const Key('product-purchase-action')));
+    await tester.pumpAndSettle();
+    expect(cart.lines.single.quantity, 3);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
       'restoring cart blocks addition and a suspended account cannot edit an existing line',

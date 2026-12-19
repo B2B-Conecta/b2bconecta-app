@@ -35,7 +35,10 @@ TransactionRequestModel supplierLine(String id, String supplier,
       'id': id,
       'importador_id': supplier,
       'checkout_group_id': 'checkout',
-      if (invoice) 'proveedor_factura_storage_path': '$id/factura.pdf',
+      if (invoice) ...{
+        'factura_b2b_storage_path': '$id/factura.pdf',
+        'factura_b2b_liberada_at': '2026-11-05T12:00:00Z',
+      },
       if (paid) 'pago_estado_revision': 'aprobado',
       'products': {'name': 'Repuesto $id'},
       'importador': {
@@ -398,7 +401,8 @@ void main() {
         ),
       ));
       final chat = find.byType(OrderChatIconButton);
-      expect(tester.widget<OrderChatIconButton>(chat).relatedOrderIds, ['A-one']);
+      expect(
+          tester.widget<OrderChatIconButton>(chat).relatedOrderIds, ['A-one']);
       await tester.tap(find.text('Almacén EstadoB'));
       await tester.pumpAndSettle();
       expect(tester.widget<OrderChatIconButton>(chat).relatedOrderIds,
@@ -407,8 +411,8 @@ void main() {
       if (width < 768) {
         await tester.tap(find.byTooltip('Mensajes del pedido'));
         final route = observer.lastPushed! as MaterialPageRoute<void>;
-        final thread = route.builder(tester.element(chat))
-            as OrderMotolinkThreadSection;
+        final thread =
+            route.builder(tester.element(chat)) as OrderMotolinkThreadSection;
         expect(thread.transactionRequestId, 'B-one');
         expect(thread.mergedThreadRequestIds, ['B-one', 'B-two']);
         expect(thread.orderLines.map((line) => line.ownerId), ['B', 'B']);
@@ -417,7 +421,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Almacén EstadoA'));
       await tester.pumpAndSettle();
-      expect(tester.widget<OrderChatIconButton>(chat).relatedOrderIds, ['A-one']);
+      expect(
+          tester.widget<OrderChatIconButton>(chat).relatedOrderIds, ['A-one']);
       expect(tester.takeException(), isNull);
     });
   }
@@ -480,6 +485,7 @@ void main() {
                           padding: const EdgeInsets.all(12),
                           child: AliadoOrderDetailView(
                             lines: [fixture('single')],
+                            compact: width < 768,
                             summary: Column(children: [
                               const Text('Resumen único'),
                               OrderSummaryHeader(
@@ -510,29 +516,34 @@ void main() {
                         ))),
                       ))));
           await tester.pumpAndSettle();
-          for (final title in [
-            'Seguimiento',
-            'Productos',
-            'Entrega',
-            'Pago y factura',
-            'Contacto'
-          ]) {
+          expect(find.text('Resumen único'), findsOneWidget);
+          expect(find.text('Acción de recepción'), findsOneWidget);
+          expect(find.text('Aceptar ajuste de cantidad'), findsOneWidget);
+          final history = find.text(
+              width < 768 ? 'Historial del pedido' : 'Historial del envío');
+          await tester.ensureVisible(history);
+          await tester.tap(history);
+          await tester.pumpAndSettle();
+          for (final title in ['Productos', 'Entrega']) {
+            final tab = find.text(title).first;
+            await tester.ensureVisible(tab);
+            if (width >= 768) {
+              await tester.tap(tab);
+              await tester.pumpAndSettle();
+            }
             expect(
                 find.byWidgetPredicate((widget) =>
                     widget is OrderDetailSection && widget.title == title),
                 findsOneWidget);
           }
-          expect(find.text('Resumen único'), findsOneWidget);
-          expect(find.text('Acción de recepción'), findsOneWidget);
-          expect(find.text('Aceptar ajuste de cantidad'), findsOneWidget);
-          await tester.ensureVisible(find.text('Ver factura y opciones'));
-          await tester.tap(find.text('Ver factura y opciones'));
+          expect(find.text('Devolución y valoración'), findsOneWidget);
+          final payment = find
+              .text(width < 768 ? 'Pago y factura' : 'Factura y pago')
+              .first;
+          await tester.ensureVisible(payment);
+          await tester.tap(payment);
           await tester.pumpAndSettle();
           expect(find.text('Comprobante del pedido'), findsOneWidget);
-          await tester.ensureVisible(find.text('Historial del envío'));
-          await tester.tap(find.text('Historial del envío'));
-          await tester.pumpAndSettle();
-          expect(find.text('Devolución y valoración'), findsOneWidget);
           expect(tester.takeException(), isNull);
         });
       }
@@ -572,7 +583,7 @@ void main() {
     expect(find.text('En camino'), findsNothing);
     await tester.pumpWidget(
         frame([fixture('one'), fixture('two', status: 'en_transito')]));
-    expect(find.textContaining('avances distintos'), findsOneWidget);
+    expect(find.textContaining('B2B Conecta está conciliando'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -601,17 +612,22 @@ void main() {
       ));
     }))));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Factura y pago').hitTestable());
+    await tester.pumpAndSettle();
     expect(find.text('Pago 1 de 2'), findsOneWidget);
     await tester.tap(find.text('Almacén EstadoB'));
     await tester.pumpAndSettle();
     expect(find.text('Pago 2 de 2'), findsOneWidget);
-    expect(find.text('B'), findsOneWidget);
-    expect(find.text('A'), findsNothing);
+    expect(
+        tester.widget<TextFormField>(find.byType(TextFormField)).initialValue,
+        'B');
     await tester.enterText(find.byType(TextFormField), 'Referencia en edición');
     refresh(() => lines = [supplierLine('one', 'A'), supplierLine('two', 'B')]);
     await tester.pumpAndSettle();
     expect(find.text('Pago 2 de 2'), findsOneWidget);
-    expect(find.text('Referencia en edición'), findsOneWidget);
+    expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        'Referencia en edición');
     expect(tester.takeException(), isNull);
   });
 }

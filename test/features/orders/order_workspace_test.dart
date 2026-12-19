@@ -7,7 +7,9 @@ import 'package:motolink_pro_app/features/orders/shared/transaction_request_mode
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 
 TransactionRequestModel fixture(String id,
-        {String mode = 'DIVISAS', String status = 'pendiente'}) =>
+        {String mode = 'DIVISAS',
+        String status = 'pendiente',
+        DateTime? acceptedReservationExpiresAt}) =>
     TransactionRequestModel.fromJson({
       'id': id,
       'aliado_id': 'store',
@@ -24,6 +26,10 @@ TransactionRequestModel fixture(String id,
       'tasa_bcv_aplicada': 10,
       'metodo_pago_moneda': mode,
       'discount_rules': {'checkout_pricing_version': 1},
+      if (acceptedReservationExpiresAt != null) ...{
+        'reserva_propuesta_estado': 'aceptada',
+        'reserva_vence_at': acceptedReservationExpiresAt.toIso8601String(),
+      },
       'products': {
         'name': 'Disco de freno para motocicletas modelo extra largo $id'
       },

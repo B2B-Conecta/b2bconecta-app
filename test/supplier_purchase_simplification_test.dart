@@ -336,8 +336,9 @@ void main() {
         find.textContaining('Factura del importador (cargada por B2B)'),
         findsOneWidget,
       );
-      expect(find.text('Ver factura del importador'), findsOneWidget);
-      expect(find.text('Confirmar recepción de factura'), findsOneWidget);
+      expect(find.textContaining('factura_imp.pdf'), findsOneWidget);
+      expect(find.text('Ver factura'), findsOneWidget);
+      expect(find.text('Confirmar recepción'), findsOneWidget);
     });
 
     testWidgets('Importador ve confirmación de recepción y bloqueo en solo lectura tras pago confirmado', (tester) async {
@@ -466,7 +467,7 @@ void main() {
         find.text('Recepción del pago confirmada · bloqueado en solo lectura'),
         findsOneWidget,
       );
-      expect(find.text('Ver comprobante · pago_final.pdf'), findsOneWidget);
+      expect(find.text('Ver comprobante'), findsOneWidget);
       expect(find.text('Enviar comprobante al importador'), findsNothing);
       expect(find.text('Quitar confirmación'), findsNothing);
       expect(find.textContaining('Referencia / n.º de operación'), findsNothing);

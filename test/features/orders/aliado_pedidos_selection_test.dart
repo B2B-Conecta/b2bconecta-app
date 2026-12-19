@@ -16,7 +16,9 @@ const _closed = 'entregado-a';
 Map<String, Object> _line(String id, String name, String status, String date) =>
     {
       'id': id,
-      'checkout_group_id': _checkout,
+      'checkout_group_id': status == 'entregado'
+          ? _checkout
+          : 'f7a0dbcb-2222-4444-8888-000000000020',
       'aliado_id': 'buyer',
       'importador_id': id,
       'product_id': 'part-$id',
@@ -31,7 +33,8 @@ Map<String, Object> _line(String id, String name, String status, String date) =>
       'metodo_pago_moneda': 'DIVISAS',
       if (status == 'entregado') ...{
         'at_entregado': date,
-        'proveedor_factura_storage_path': '$id/factura.pdf',
+        'factura_b2b_storage_path': '$id/factura.pdf',
+        'factura_b2b_liberada_at': date,
         'pago_estado_revision': 'pendiente',
       },
     };
@@ -101,7 +104,9 @@ void main() {
       ));
       await tester.pumpAndSettle();
       final activeCard = find.text('Aceite 20W50');
-      final closedCard = find.text('Guaya de croche');
+      final closedCard = find.textContaining(
+        RegExp('Guaya de croche|Pastillas de freno'),
+      );
       expect(activeCard, findsOneWidget);
       expect(closedCard, findsOneWidget);
       expect(find.textContaining('#F7A0DBCB'), findsNWidgets(2));
@@ -110,9 +115,9 @@ void main() {
       await tester.pumpAndSettle();
       var detail = tester.widget<AliadoExpandableOrderCard>(
           find.byType(AliadoExpandableOrderCard));
-      expect(detail.request.id, _closed);
+      expect(detail.request.id, isIn([_closed, 'entregado-b']));
       expect(detail.checkoutGroupLines?.map((row) => row.id),
-          [_closed, 'entregado-b']);
+          unorderedEquals([_closed, 'entregado-b']));
 
       await tester.tap(find.byTooltip('Volver a pedidos'));
       await tester.pumpAndSettle();

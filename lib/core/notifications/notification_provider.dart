@@ -26,6 +26,9 @@ class NotificationProvider extends ChangeNotifier {
   RealtimeChannel? _channel;
   bool _loading = false;
   bool _ready = false;
+  bool _startFailed = false;
+  bool _disposed = false;
+  bool get startFailed => _startFailed;
 
   /// Instancia del shell (badges de chat en Pedidos / modal).
   static NotificationProvider? active;
@@ -153,7 +156,7 @@ class NotificationProvider extends ChangeNotifier {
   }
 
   Future<void> start() async {
-    if (_ready) return;
+    if (_ready || _loading || _disposed) return;
     _loading = true;
     notifyListeners();
     try {
@@ -163,15 +166,20 @@ class NotificationProvider extends ChangeNotifier {
         ..addAll(list.map(_forDisplay));
       await _refreshPrivateUnread();
       await _enrichOrderContext();
+      if (_disposed) return;
       _channel = SupabaseService.subscribeToMyNotifications(
         onInsert: _onRealtimeInsert,
         onUpdate: _onRealtimeUpdate,
         onDelete: _onRealtimeDelete,
       );
       _ready = true;
+      _startFailed = false;
+    } catch (error, stack) {
+      _startFailed = true;
+      debugPrint('Error al iniciar notificaciones: $error\n$stack');
     } finally {
       _loading = false;
-      notifyListeners();
+      if (!_disposed) notifyListeners();
     }
   }
 
@@ -359,6 +367,7 @@ class NotificationProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     if (identical(active, this)) {
       active = null;
     }

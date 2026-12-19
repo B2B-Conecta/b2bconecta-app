@@ -37,8 +37,12 @@ TransactionRequestModel paymentFixture(
         'checkout_pricing_version': 1,
         'checkout_payment_currency': currency
       },
-      'proveedor_factura_storage_path': invoice ? 'one/factura.pdf' : null,
-      'proveedor_factura_file_name': invoice ? 'Factura F-00128.pdf' : null,
+      'minorista_pago_condicion': 'anticipado',
+      if (invoice) ...{
+        'factura_b2b_storage_path': 'one/factura.pdf',
+        'factura_b2b_file_name': 'Factura F-00128.pdf',
+        'factura_b2b_liberada_at': '2026-11-05T12:00:00Z',
+      },
       'pago_estado_revision': state,
       'pago_metodo': cash
           ? 'efectivo'
@@ -127,8 +131,7 @@ void main() {
     expect(find.text('Método de pago'), findsOneWidget);
     expect(tester.getTopLeft(find.text('Almacén Carabobo')).dy,
         greaterThanOrEqualTo(72));
-    expect(
-        tester.getTopLeft(find.text('Almacén Carabobo')).dy, lessThan(160));
+    expect(tester.getTopLeft(find.text('Almacén Carabobo')).dy, lessThan(160));
     expect(FocusManager.instance.primaryFocus?.context?.widget,
         isNot(isA<EditableText>()));
   });
@@ -156,7 +159,7 @@ void main() {
     expect(find.text('Legacy payment form'), findsNothing);
   });
 
-  testWidgets('desktop order opens the guided payment for its supplier',
+  testWidgets('desktop order opens its supplier payment folder',
       (tester) async {
     final line = paymentFixture();
     await paymentPump(
@@ -184,12 +187,10 @@ void main() {
       })),
       width: 1440,
     );
-    final action = find.text('Ver factura y opciones');
-    await tester.ensureVisible(action);
-    await tester.tap(action);
+    await tester.tap(find.text('Factura y pago').hitTestable());
     await tester.pumpAndSettle();
-    expect(find.byType(MobileSupplierPaymentScreen), findsOneWidget);
-    expect(find.text('Formulario anterior'), findsNothing);
+    expect(find.text('Formulario anterior'), findsOneWidget);
+    expect(find.byType(MobileSupplierPaymentScreen), findsNothing);
     expect(tester.takeException(), isNull);
   });
   test(
@@ -318,23 +319,19 @@ void main() {
       (tester) async {
     await paymentPump(
         tester,
-        MobileSupplierPaymentScreen(
-            lines: [
-              paymentFixture(
-                  invoice: false,
-                  businessName: 'Repuestos Delta Caracas C.A.')
-            ],
-            onChanged: () {}));
+        MobileSupplierPaymentScreen(lines: [
+          paymentFixture(
+              invoice: false, businessName: 'Repuestos Delta Caracas C.A.')
+        ], onChanged: () {}));
     expect(
         tester
             .widget<FilledButton>(
                 find.widgetWithText(FilledButton, 'Esperando la factura'))
             .onPressed,
         isNull);
-    expect(find.text('Se habilita cuando el proveedor adjunte la factura.'),
+    expect(find.text('Se habilita cuando B2B Conecta adjunte la factura.'),
         findsOneWidget);
-    expect(
-        find.textContaining('únicamente a Almacén Carabobo. Revisa'),
+    expect(find.textContaining('únicamente a Almacén Carabobo. Revisa'),
         findsOneWidget);
     final phone = tester.widget<FilledButton>(
         find.widgetWithText(FilledButton, 'Esperando la factura'));
@@ -342,13 +339,10 @@ void main() {
         B2BThemeExtension.light.surfaceSubtle);
     await paymentPump(
         tester,
-        MobileSupplierPaymentScreen(
-            lines: [
-              paymentFixture(
-                  invoice: false,
-                  businessName: 'Repuestos Delta Caracas C.A.')
-            ],
-            onChanged: () {}),
+        MobileSupplierPaymentScreen(lines: [
+          paymentFixture(
+              invoice: false, businessName: 'Repuestos Delta Caracas C.A.')
+        ], onChanged: () {}),
         width: 1280);
     final web = tester.widget<FilledButton>(
         find.widgetWithText(FilledButton, 'Esperando la factura'));
@@ -373,8 +367,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Pago Móvil'), findsWidgets);
       expect(find.text('Pendiente de revisión'), findsWidgets);
-      expect(
-          find.textContaining('Este pago no incluye un archivo'), findsOneWidget);
+      expect(find.textContaining('Este pago no incluye un archivo'),
+          findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     }

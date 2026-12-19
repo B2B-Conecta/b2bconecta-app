@@ -1,13 +1,18 @@
 import 'dart:async' show Timer, unawaited;
+import 'dart:typed_data' show BytesBuilder;
 
 import 'package:flutter/foundation.dart' show ValueListenable, compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:file_saver/file_saver.dart' show MimeType;
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:motolink_pro_app/core/widgets/admin_copy_notice.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 
 import 'activity_metrics_grid.dart';
+import 'admin_catalog_backup.dart';
 import 'admin_catalog_coverage.dart';
 import 'admin_catalog_excel.dart';
 import 'admin_service.dart';
@@ -91,6 +96,7 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
   AdminCatalogCoverage? _coverage;
   bool _coverageLoading = true;
   bool _exportingCatalogs = false;
+  String? _backupActivity;
   bool _showingCatalogs = false;
   bool _presenceOpen = false;
   _CatalogListFilter _catalogFilter = _CatalogListFilter.todos;
@@ -328,7 +334,7 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
   }
 
   Future<void> _exportCatalogs() async {
-    if (_exportingCatalogs) return;
+    if (_exportingCatalogs || _backupActivity != null) return;
     setState(() => _exportingCatalogs = true);
     try {
       final catalogs = await (widget.loadCatalogExport ?? _loadCatalogExport)();
@@ -367,7 +373,7 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
   }
 
   Widget _catalogExportButton() => OutlinedButton.icon(
-        onPressed: _exportingCatalogs ? null : _exportCatalogs,
+        onPressed: _exportingCatalogs || _backupActivity != null ? null : _exportCatalogs,
         icon: _exportingCatalogs
             ? const SizedBox.square(
                 dimension: 16,
@@ -376,6 +382,118 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
             : const LucideIcon(LucideGlyph.download, size: 17),
         label: Text(_exportingCatalogs ? 'Exportando…' : 'Exportar catálogos'),
       );
+
+  Future<void> _runBackupAction({required bool restore}) async {
+    if (_exportingCatalogs || _backupActivity != null) return;
+    setState(() => _backupActivity = restore ? 'Leyendo respaldo…' : 'Preparando respaldo…');
+    try {
+      if (restore) {
+        final picked = await FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: const ['zip'],
+          withReadStream: true,
+          withData: false,
+        );
+        if (!mounted || picked == null) return;
+        final file = picked.files.single;
+        if (file.size > adminCatalogZipLimit) throw const FormatException('El ZIP supera 200 MB.');
+        final stream = file.readStream ?? picked.xFiles.single.openRead();
+        final bytes = BytesBuilder(copy: false);
+        await for (final chunk in stream) {
+          if (bytes.length + chunk.length > adminCatalogZipLimit) {
+            throw const FormatException('El ZIP supera 200 MB.');
+          }
+          bytes.add(chunk);
+        }
+        if (!mounted) return;
+        final backup = await compute(readAdminCatalogBackup, bytes.takeBytes());
+        final counts = await restoreAdminCatalogBackup(backup, preview: true);
+        if (!mounted) return;
+        if (counts.inserted + counts.updated == 0) {
+          _catalogExportNotice('El respaldo no contiene productos.');
+          return;
+        }
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Restaurar catálogos'),
+            content: Text(
+              'Se crearán ${counts.inserted} productos y se actualizarán '
+              '${counts.updated}. El respaldo reemplazará los datos y fotos de '
+              'los productos que coincidan, conservando la portada y el orden. '
+              'La restauración usa los datos originales guardados en el ZIP.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Restaurar'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || confirmed != true) return;
+        setState(() => _backupActivity = 'Restaurando catálogos…');
+        final result = await restoreAdminCatalogBackup(backup, preview: false);
+        if (!mounted) return;
+        _catalogExportNotice('Restauración completada. ${result.inserted} creados y ${result.updated} actualizados.');
+        await _loadCoverage();
+      } else {
+        final bytes = await exportAdminCatalogBackup();
+        if (!mounted) return;
+        final result = await saveBytesForExport(
+          name: 'b2bconecta_respaldo_catalogos',
+          bytes: bytes,
+          ext: 'zip',
+          mimeType: MimeType.zip,
+        );
+        if (mounted && result == ExcelExportResult.saved) {
+          _catalogExportNotice('Respaldo de catálogos descargado.');
+        }
+      }
+    } on FormatException catch (error) {
+      if (mounted) _catalogExportNotice(error.message);
+    } catch (error) {
+      debugPrint('Error de respaldo de catálogos: $error');
+      if (mounted) {
+        _catalogExportNotice(
+          restore ? 'No se pudo restaurar el respaldo. ${_backupErrorMessage(error)}'
+              : 'No se pudo exportar el respaldo. ${_backupErrorMessage(error)}',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _backupActivity = null);
+    }
+  }
+
+  String _backupErrorMessage(Object error) =>
+      error is PostgrestException ? error.message : 'Revisa el archivo o la conexión e intenta de nuevo.';
+
+  Widget _catalogBackupActions() {
+    final busy = _exportingCatalogs || _backupActivity != null;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        OutlinedButton(
+          onPressed: busy ? null : () => _runBackupAction(restore: false),
+          child: const Text('Descargar respaldo ZIP'),
+        ),
+        OutlinedButton(
+          onPressed: busy ? null : () => _runBackupAction(restore: true),
+          child: const Text('Restaurar ZIP'),
+        ),
+        if (_backupActivity case final activity?)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(activity, semanticsLabel: activity),
+          ),
+      ],
+    );
+  }
 
   void _setPeriod(_ActivityPeriod period) {
     if (_period == period) return;
@@ -749,6 +867,7 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
                     12, 10, 12, MediaQuery.paddingOf(context).bottom + 14),
                 children: [
                   _catalogExportButton(),
+                  _catalogBackupActions(),
                   const SizedBox(height: 8),
                   AdminMobileChips(
                     options: {
@@ -1175,6 +1294,8 @@ class _AdminUserMonitoringPanelState extends State<AdminUserMonitoringPanel> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
                 children: [
+                  _catalogBackupActions(),
+                  const SizedBox(height: 8),
                   TextField(
                     controller: _catalogSearchCtrl,
                     style: const TextStyle(fontSize: 13),

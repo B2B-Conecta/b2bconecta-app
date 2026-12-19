@@ -83,8 +83,9 @@ void main() {
           return http.Response(
             jsonEncode({
               'code': '42703',
-              'message': 'column transaction_requests.aliado_entrepreneur_badge '
-                  'does not exist',
+              'message':
+                  'column transaction_requests.aliado_entrepreneur_badge '
+                      'does not exist',
             }),
             400,
             request: request,
@@ -111,11 +112,12 @@ void main() {
     contactRequests.clear();
   });
 
-  void expectOrderContact(TransactionRequestModel order) {
+  void expectOrderContact(TransactionRequestModel order,
+      {bool buyer = true, bool supplier = true}) {
     expect(jsonDecode(contactRequests.single.body)['p_ids'],
-        unorderedEquals(['buyer', 'supplier']));
-    expect(order.aliadoRif, buyerRif);
-    expect(order.ownerPhone, supplierPhone);
+        unorderedEquals([if (buyer) 'buyer', if (supplier) 'supplier']));
+    expect(order.aliadoRif, buyer ? buyerRif : isNull);
+    expect(order.ownerPhone, supplier ? supplierPhone : isNull);
   }
 
   for (final columnExists in [true, false]) {
@@ -136,10 +138,12 @@ void main() {
       final initial = {...requests.first.queryParametersAll}..remove('select');
       final last = {...requests.last.queryParametersAll}..remove('select');
       expect(last, initial);
-      expect(last['created_at'], unorderedEquals([
-        'gte.${DateTime(2026, 11, 1).toUtc().toIso8601String()}',
-        'lt.${DateTime(2026, 12, 1).toUtc().toIso8601String()}',
-      ]));
+      expect(
+          last['created_at'],
+          unorderedEquals([
+            'gte.${DateTime(2026, 11, 1).toUtc().toIso8601String()}',
+            'lt.${DateTime(2026, 12, 1).toUtc().toIso8601String()}',
+          ]));
       expect(last['status'], ['in.("pendiente")']);
       expect(last['importador_id'], ['eq.supplier']);
       expect(last['order'], [startsWith('created_at.desc')]);
@@ -164,7 +168,9 @@ void main() {
           () async {
         currency = mode;
         final order = (await entry.value()).single;
-        expectOrderContact(order);
+        expectOrderContact(order,
+            buyer: !entry.key.startsWith('supplier'),
+            supplier: !entry.key.startsWith('ally'));
         expect(order.metodoPagoMoneda, mode);
         expect(order.amountCurrencyLabel, mode == 'DIVISAS' ? 'USD' : 'REF');
         expect(order.tasaBcvAplicada, 10);

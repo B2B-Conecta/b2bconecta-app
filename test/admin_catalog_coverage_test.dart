@@ -54,6 +54,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Catálogos publicados'), findsWidgets);
+    expect(find.text('Descargar respaldo ZIP'), findsOneWidget);
+    expect(find.text('Restaurar ZIP'), findsOneWidget);
     expect(find.text('Repuestos Delta'), findsOneWidget);
     expect(find.text('Accesorios Punto Fijo'), findsOneWidget);
     expect(find.text('Publicado'), findsOneWidget);

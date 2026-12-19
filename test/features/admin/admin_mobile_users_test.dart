@@ -92,14 +92,18 @@ void main() {
   });
   tearDownAll(() => Supabase.instance.dispose());
 
-  for (final (width, scale) in [(390.0, 1.0), (320.0, 1.45)]) {
+  for (final (width, height, scale) in [
+    (412.0, 924.0, 1.0),
+    (390.0, 860.0, 1.0),
+    (320.0, 860.0, 1.45),
+  ]) {
     testWidgets(
         'mobile users open accounts, profile activity and seals at $width',
         (tester) async {
       salesWindows.clear();
       requests.clear();
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = Size(width, 860);
+      tester.view.physicalSize = Size(width, height);
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       addTearDown(MainShellTabController.unregister);
@@ -115,7 +119,7 @@ void main() {
           messenger.setMockMethodCallHandler(SystemChannels.platform, null));
 
       await tester.pumpWidget(MaterialApp(
-        theme: buildAppTheme(),
+        theme: withAdminButtonColors(buildAppTheme(), mobile: true),
         builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: TextScaler.linear(scale)),
@@ -194,8 +198,12 @@ void main() {
       expect(find.text('Importadora Valencia'), findsNothing);
       await tester.tap(find.text('Moto Repuestos Centro').hitTestable());
       await tester.pumpAndSettle();
-      expect(find.text('Detalle de cuenta'), findsOneWidget);
-      await tester.tap(find.text('Datos de la cuenta').hitTestable());
+      expect(find.text('Expediente'), findsOneWidget);
+      final documentsSheet = find.byType(BottomSheet);
+      expect(documentsSheet, findsOneWidget);
+      Navigator.of(tester.element(documentsSheet)).pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Resumen').hitTestable());
       await tester.pumpAndSettle();
       for (final field in ['Correo', 'Teléfono']) {
         await tester.tap(find.byTooltip('Copiar $field').hitTestable());
@@ -206,7 +214,7 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
       expect(find.text('Teléfono copiado'), findsNothing);
-      Navigator.of(tester.element(find.text('Datos de la cuenta').last)).pop();
+      Navigator.of(tester.element(find.byType(BottomSheet))).pop();
       await tester.pumpAndSettle();
 
       final detailScroll = find.descendant(
@@ -214,27 +222,30 @@ void main() {
         matching: find.byType(Scrollable),
       );
       await tester.scrollUntilVisible(
-          find.text('Revisar KYC').hitTestable(), 100,
+          find.text('Revisar documentos').hitTestable(), 100,
           scrollable: detailScroll);
       final kyc = tester.widget<FilledButton>(
-          find.widgetWithText(FilledButton, 'Revisar KYC'));
-      final kycTheme = Theme.of(tester.element(find.text('Revisar KYC')));
+          find.widgetWithText(FilledButton, 'Revisar documentos'));
+      final kycTheme =
+          Theme.of(tester.element(find.text('Revisar documentos')));
       expect(
           (kyc.style?.backgroundColor ??
                   kycTheme.filledButtonTheme.style?.backgroundColor)
               ?.resolve(const {}),
           AppColors.primaryAction);
-      await tester.tap(find.text('Revisar KYC').hitTestable());
+      await tester.tap(find.text('Revisar documentos').hitTestable());
       await tester.pumpAndSettle();
       expect(
           requests.any((uri) =>
               uri.path.endsWith('/profile_documents') &&
               uri.queryParameters['profile_id'] == 'eq.$pendingId'),
           isTrue);
-      Navigator.of(tester.element(find.text('Documentos KYC').last)).pop();
+      Navigator.of(tester.element(find.byType(BottomSheet))).pop();
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Ver historial').hitTestable());
+      await tester.tap(find.text('Gestión').hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Actividad reciente').hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('Alta de cuenta').hitTestable(), findsOneWidget);
       final activityList =
@@ -247,9 +258,12 @@ void main() {
           isTrue);
       Navigator.of(tester.element(find.text('Alta de cuenta'))).pop();
       await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Volver a cuentas'));
       await tester.pumpAndSettle();
-      expect(find.text('J-12345678-9'), findsOneWidget);
+      expect(tester.widget<TextField>(search).controller?.text, 'J-12345678-9');
+      expect(find.text('Moto Repuestos Centro'), findsOneWidget);
       await tester.enterText(search, '');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Suspendidas').hitTestable());

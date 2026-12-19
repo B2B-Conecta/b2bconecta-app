@@ -79,7 +79,7 @@ void main() {
     expect(home.bestSellers.map((p) => p.id), ['first', 'second']);
     expect(home.buyAgain.first.precio, 12);
     expect(home.buyAgain.first.salePriceUsd, 10);
-    expect(home.buyAgain.first.ownerBusinessName, 'Proveedor actual');
+    expect(home.buyAgain.first.ownerBusinessName, 'Almacén');
     expect(home.suppliers.map((supplier) => supplier.id), ['supplier']);
     expect(home.newArrivals.map((part) => part.id), ['first', 'second']);
     final query = requests

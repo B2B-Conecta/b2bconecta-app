@@ -7,11 +7,47 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:motolink_pro_app/app/theme/app_dark_tokens.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/theme_controller.dart';
+import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/widgets/theme_mode_bubble.dart';
 import 'package:motolink_pro_app/features/admin/admin_users_chrome.dart';
 import 'package:motolink_pro_app/features/profile/profile_appearance_tile.dart';
 
 void main() {
+  testWidgets(
+      'admin móvil mantiene el tamaño táctil en navegadores de escritorio',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(412, 924));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final baseTheme = buildAppTheme().copyWith(
+      platform: TargetPlatform.windows,
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+    final desktopTheme = withAdminButtonColors(baseTheme);
+    expect(desktopTheme.visualDensity, VisualDensity.compact);
+    expect(
+        desktopTheme.materialTapTargetSize, MaterialTapTargetSize.shrinkWrap);
+
+    await tester.pumpWidget(MaterialApp(
+      theme: withAdminButtonColors(baseTheme, mobile: true),
+      home: Scaffold(
+        body: Center(
+          child: AdminMobileFilterChip(
+            label: 'Todas',
+            selected: true,
+            onPressed: () {},
+          ),
+        ),
+      ),
+    ));
+
+    final chip = find.byType(AdminMobileFilterChip);
+    final material = find.descendant(of: chip, matching: find.byType(Material));
+    expect(tester.getSize(material).height, 36);
+    expect(tester.getSize(chip).height, 48);
+  });
+
   testWidgets('Perfil guarda la apariencia y el atajo invierte el tema visible',
       (tester) async {
     SharedPreferences.setMockInitialValues({'app_theme_mode': 'light'});

@@ -17,7 +17,10 @@ const _indexName = 'Índice';
 const _maxSheetNameLength = 31;
 
 /// Un solo libro con el índice al inicio y el catálogo de cada proveedor.
-Uint8List buildAdminCatalogExcel(List<AdminCatalog> catalogs) {
+Uint8List buildAdminCatalogExcel(
+  List<AdminCatalog> catalogs, {
+  Map<String, List<String>>? photoPaths,
+}) {
   final excel = Excel.createExcel();
   excel.rename(excel.getDefaultSheet()!, _indexName);
   final index = excel[_indexName];
@@ -85,7 +88,7 @@ Uint8List buildAdminCatalogExcel(List<AdminCatalog> catalogs) {
     _writeHeader(
         sheet,
         3,
-        const [
+        [
           'SKU',
           'Producto',
           'Categoría',
@@ -94,9 +97,20 @@ Uint8List buildAdminCatalogExcel(List<AdminCatalog> catalogs) {
           'Stock',
           'Cantidad mínima',
           'Estado',
+          if (photoPaths != null) ...['Portada', 'Foto 2', 'Foto 3'],
         ],
         headerStyle);
-    _setColumnWidths(sheet, const [22, 49, 25, 20, 17, 12, 19, 15]);
+    _setColumnWidths(sheet, [
+      22,
+      49,
+      25,
+      20,
+      17,
+      12,
+      19,
+      15,
+      if (photoPaths != null) ...[34, 34, 34],
+    ]);
     final products = [...catalog.products]..sort((a, b) {
         final byName = a.nombre.toLowerCase().compareTo(b.nombre.toLowerCase());
         if (byName != 0) return byName;
@@ -113,6 +127,9 @@ Uint8List buildAdminCatalogExcel(List<AdminCatalog> catalogs) {
         IntCellValue(part.stock),
         IntCellValue(part.minOrderQtyEffective),
         TextCellValue(part.isActive ? 'Publicado' : 'Oculto'),
+        if (photoPaths != null)
+          for (final path in photoPaths[part.id] ?? const <String>[])
+            TextCellValue(path),
       ]);
     }
     if (products.isEmpty) {

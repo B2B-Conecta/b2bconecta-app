@@ -31,6 +31,11 @@ class AdminMobileProfile extends StatelessWidget {
 
   static const _preferences = [
     (
+      AdminSettingsTab.sistema,
+      LucideGlyph.slidersHorizontal,
+      'Tasa BCV y configuración operativa',
+    ),
+    (
       AdminSettingsTab.notificaciones,
       LucideGlyph.bell,
       'Avisos del sistema y pedidos',

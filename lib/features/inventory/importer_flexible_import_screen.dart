@@ -165,6 +165,8 @@ class _ImporterFlexibleImportScreenState
         'si = visible en catálogo; no = pausado. Vacío: nuevos siguen el selector de la importación; existentes no cambian.',
     CatalogImportField.sourceSupplierName:
         'Proveedor tercero origen (solo gestión interna; no se muestra al minorista).',
+    CatalogImportField.publishMarkupPct:
+        'Informativo (0–500). El porcentaje efectivo de publicación siempre lo administra B2B Conecta.',
   };
 
   String _labelVe(CatalogImportField field) => switch (field) {
@@ -190,6 +192,8 @@ class _ImporterFlexibleImportScreenState
         CatalogImportField.volumeTiersJson => 'Tramos por volumen (JSON)',
         CatalogImportField.sourceSupplierName =>
           'Proveedor tercero origen (interno)',
+        CatalogImportField.publishMarkupPct =>
+          'Porcentaje de publicación (%) — solo lectura',
       };
 
   @override

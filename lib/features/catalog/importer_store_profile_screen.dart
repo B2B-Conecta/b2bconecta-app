@@ -1486,7 +1486,7 @@ class _WebStoreProductCardState extends State<_WebStoreProductCard> {
                       const SizedBox(height: 6),
                       CatalogProductPriceDisplay(
                         listPriceUsd: part.publishedListPriceUsd,
-                        salePriceUsd: part.salePriceUsd,
+                        salePriceUsd: part.publishedSalePriceUsd,
                         quantity: part.minOrderQtyEffective,
                         ownerPagoSoloDivisas: part.ownerPagoSoloDivisas,
                         discountRules: part.discountRules,

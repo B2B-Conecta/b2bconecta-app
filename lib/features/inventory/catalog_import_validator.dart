@@ -33,6 +33,9 @@ class CatalogImportNormalizedRow {
     this.discountRules,
     this.customFields = const {},
     this.sourceSupplierName,
+    this.publishMarkupPct,
+    this.publishMarkupInvalid = false,
+    this.publishMarkupRaw,
     this.priceColumn,
     this.priceRaw,
   });
@@ -63,6 +66,11 @@ class CatalogImportNormalizedRow {
 
   /// Proveedor tercero origen (interno; no se muestra al minorista).
   final String? sourceSupplierName;
+
+  /// Columna opcional de porcentaje de publicación (solo informativa; Admin controla el valor efectivo).
+  final double? publishMarkupPct;
+  final bool publishMarkupInvalid;
+  final String? publishMarkupRaw;
 
   /// Columna de origen del precio (para mensajes de error).
   final String? priceColumn;
@@ -97,7 +105,14 @@ class CatalogImportNormalizedRow {
     }
     if (isActive != null) payload['is_active'] = isActive;
     if (discountRules != null) payload['discount_rules'] = discountRules;
-    final cf = Map<String, dynamic>.from(customFields);
+    if (publishMarkupPct != null) {
+      payload['publish_markup_pct'] = publishMarkupPct;
+    }
+    final cf = Map<String, dynamic>.from(customFields)
+      ..remove('publish_markup_pct')
+      ..remove('platform_catalog_markup_pct')
+      ..remove('porcentaje_publicacion')
+      ..remove('markup_pct');
     final source = sourceSupplierName?.trim();
     if (source != null && source.isNotEmpty) {
       cf[CatalogSellerIdentity.sourceSupplierCustomFieldKey] = source;
@@ -224,6 +239,18 @@ class CatalogImportValidator {
           code: 'INVALID_IS_ACTIVE',
           message:
               'Visibilidad inválida. Use si/no, activo/pausado o visible/oculto',
+        ));
+        continue;
+      }
+      if (row.publishMarkupInvalid) {
+        errors.add(CatalogImportRowError(
+          rowIndex: row.rowIndex,
+          sku: sku,
+          code: 'INVALID_PUBLISH_MARKUP_PCT',
+          rawValue: row.publishMarkupRaw,
+          message:
+              'Porcentaje de publicación inválido (use un número entre 0 y 500). '
+              'El porcentaje efectivo siempre lo administra B2B Conecta.',
         ));
         continue;
       }
@@ -397,6 +424,21 @@ class CatalogImportValidator {
       attrs = {attrName: attrValue};
     }
 
+    final rawPublishMarkup =
+        _nullable(readField(CatalogImportField.publishMarkupPct.key));
+    double? publishMarkupPct;
+    var publishMarkupInvalid = false;
+    if (rawPublishMarkup != null) {
+      final cleaned =
+          rawPublishMarkup.replaceAll('%', '').replaceAll(',', '.').trim();
+      final parsed = double.tryParse(cleaned);
+      if (parsed == null || !parsed.isFinite || parsed < 0 || parsed > 500) {
+        publishMarkupInvalid = true;
+      } else {
+        publishMarkupPct = double.parse(parsed.toStringAsFixed(2));
+      }
+    }
+
     return CatalogImportNormalizedRow(
       rowIndex: rowIndex,
       sku: sku,
@@ -420,6 +462,9 @@ class CatalogImportValidator {
       customFields: customFieldsPayload,
       sourceSupplierName:
           _nullable(readField(CatalogImportField.sourceSupplierName.key)),
+      publishMarkupPct: publishMarkupPct,
+      publishMarkupInvalid: publishMarkupInvalid,
+      publishMarkupRaw: rawPublishMarkup,
       priceColumn: priceBinding?.source,
       priceRaw: priceRaw,
     );

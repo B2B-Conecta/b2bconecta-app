@@ -11,7 +11,7 @@ double checkoutUnitPrice(CartLine line, {required bool payUsd}) {
   return payUsd
       ? ProductCatalogPricing.aliadoUnitUsdPaymentLine(
           refUnitUsd: line.precioUnitarioAliadoRef,
-          salePriceUsd: line.part.salePriceUsd,
+          salePriceUsd: line.part.publishedSalePriceUsd,
           discountRules: line.part.discountRules,
           ownerPagoSoloDivisas: line.part.ownerPagoSoloDivisas)
       : line.precioUnitarioAliadoRef;

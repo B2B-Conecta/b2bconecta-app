@@ -939,7 +939,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       onProfileSaved: _refreshProfile,
       onMobileBack: mobile ? () => setState(() => _adminSettingsOpen = false) : null,
       mobileOverview: _adminSettingsShowOverview,
-      accountProfile: mobile ? _profile : null,
+      accountProfile: _profile,
       accountEmail: mobile ? SupabaseAccess.client.auth.currentUser?.email : null,
     );
   }
@@ -1049,7 +1049,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 onNotificationTap: _openNotificationCenter,
                 onMessagesTap: _openMessagesInbox,
                 unreadMessages: _notifications.unreadChatCount,
-                onOpenSettings: _openAccountSettings,
+                onOpenSettings: () =>
+                    _openAccountSettings(initialTab: AdminSettingsTab.sistema),
                 onOpenProfile: _openAdminProfile,
                 onOpenNotificationPrefs: _openNotificationPrefs,
                 onSignOut: AuthService.signOut,

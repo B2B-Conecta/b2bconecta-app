@@ -260,7 +260,7 @@ class _FavoriteRow extends StatelessWidget {
                       const SizedBox(height: 4),
                       CatalogProductPriceDisplay(
                         listPriceUsd: part.publishedListPriceUsd,
-                        salePriceUsd: part.salePriceUsd,
+                        salePriceUsd: part.publishedSalePriceUsd,
                         quantity: part.minOrderQtyEffective,
                         ownerPagoSoloDivisas: part.ownerPagoSoloDivisas,
                         discountRules: part.discountRules,

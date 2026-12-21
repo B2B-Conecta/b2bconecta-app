@@ -98,6 +98,8 @@ class _ImporterInventoryDashboardState
 
   bool get _sourceSegmentationEnabled =>
       _priorityProfile?.sourceSupplierSegmentation == true;
+  bool get _bulkPublishMarkupColumnEnabled =>
+      _priorityProfile?.platformCatalogMarkupBulkColumnEnabled == true;
   final Set<String> _selectedIds = <String>{};
   final Set<String> _togglingProductIds = <String>{};
 
@@ -588,6 +590,8 @@ class _ImporterInventoryDashboardState
       final bytes = ExcelCatalogService.buildInventoryExportBytes(
         parts,
         includeSourceSupplier: _sourceSegmentationEnabled,
+        includePublishMarkup: _bulkPublishMarkupColumnEnabled,
+        effectivePublishMarkupPct: _priorityProfile?.platformCatalogMarkupPct,
       );
       final result = await saveExcelForExport(
         name: 'b2bconecta_inventario',
@@ -912,6 +916,9 @@ class _ImporterInventoryDashboardState
           name: 'b2bconecta_plantilla_inventario',
           bytes: ExcelCatalogService.buildCsvTemplateBytes(
             includeSourceSupplier: _sourceSegmentationEnabled,
+            includePublishMarkup: _bulkPublishMarkupColumnEnabled,
+            effectivePublishMarkupPct:
+                _priorityProfile?.platformCatalogMarkupPct,
           ),
         );
         if (!mounted) return;
@@ -929,6 +936,9 @@ class _ImporterInventoryDashboardState
         name: 'b2bconecta_plantilla_inventario',
         bytes: ExcelCatalogService.buildTemplateBytes(
           includeSourceSupplier: _sourceSegmentationEnabled,
+          includePublishMarkup: _bulkPublishMarkupColumnEnabled,
+          effectivePublishMarkupPct:
+              _priorityProfile?.platformCatalogMarkupPct,
         ),
       );
       if (!mounted) return;

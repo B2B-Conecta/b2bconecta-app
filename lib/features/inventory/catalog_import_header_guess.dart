@@ -157,6 +157,14 @@ class CatalogImportHeaderGuess {
       'supplier',
       'vendor',
     ],
+    CatalogImportField.publishMarkupPct: [
+      'porcentaje_publicacion',
+      'porcentaje_de_publicacion',
+      'publish_markup_pct',
+      'platform_catalog_markup_pct',
+      'markup_pct',
+      'margen_publicacion',
+    ],
   };
 
   static final _optionalSuffix = RegExp(r'_opcional$');

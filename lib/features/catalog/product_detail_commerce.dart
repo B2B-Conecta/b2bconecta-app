@@ -27,7 +27,7 @@ class ProductDetailPurchaseSummary extends StatelessWidget {
         ProductStockSummary(part: part, inline: true),
         CatalogProductOfferChips(
           listPriceUsd: part.publishedListPriceUsd,
-          salePriceUsd: part.salePriceUsd,
+          salePriceUsd: part.publishedSalePriceUsd,
           discountRules: part.discountRules,
           campaignDiscountPercent: part.activeCampaignDiscountPercent,
           quantity: part.minOrderQtyEffective,
@@ -49,7 +49,7 @@ class _DualCurrencyPriceCard extends StatelessWidget {
     final list = part.precio;
     final usd = ProductCatalogPricing.aliadoUnitUsdPaymentLine(
       refUnitUsd: list,
-      salePriceUsd: part.salePriceUsd,
+      salePriceUsd: part.publishedSalePriceUsd,
       discountRules: part.discountRules,
       ownerPagoSoloDivisas: part.ownerPagoSoloDivisas,
     );

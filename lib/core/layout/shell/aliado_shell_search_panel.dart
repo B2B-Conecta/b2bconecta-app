@@ -381,7 +381,7 @@ class _AliadoShellSearchPanelState extends State<AliadoShellSearchPanel> {
     ].join(' · ');
     final usd = ProductCatalogPricing.aliadoUnitUsdPaymentLine(
       refUnitUsd: part.precio,
-      salePriceUsd: part.salePriceUsd,
+      salePriceUsd: part.publishedSalePriceUsd,
       discountRules: part.discountRules,
       ownerPagoSoloDivisas: part.ownerPagoSoloDivisas,
     );

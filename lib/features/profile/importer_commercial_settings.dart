@@ -250,14 +250,12 @@ class _ImporterCommercialSettingsState
             onChanged: widget.onChanged,
           ),
         ),
-      if (widget.profile.hasPlatformCatalogPermissions) ...[
-        SizedBox(height: desktop ? 16 : 12),
-        ImporterPlatformCatalogCommercialCard(
-          profile: widget.profile,
-          onChanged: widget.onChanged,
-          wrapInMobileCard: !desktop,
-        ),
-      ],
+      SizedBox(height: desktop ? 16 : 12),
+      ImporterPlatformCatalogCommercialCard(
+        profile: widget.profile,
+        onChanged: widget.onChanged,
+        wrapInMobileCard: !desktop,
+      ),
       SizedBox(height: desktop ? 16 : 12),
       ImporterAcceptedPagoMetodosSection(
         profile: widget.profile,

@@ -850,15 +850,28 @@ class SupabaseService {
   static Future<double?> fetchGlobalTasaBcv() =>
       CommissionsService.fetchGlobalTasaBcv();
 
-  static Future<({double tasa, DateTime updatedAt, String? effectiveDate})?>
-      fetchGlobalTasaBcvRecord() =>
-          CommissionsService.fetchGlobalTasaBcvRecord();
+  static Future<GlobalTasaBcvRecord?> fetchGlobalTasaBcvRecord() =>
+      CommissionsService.fetchGlobalTasaBcvRecord();
 
-  static bool globalTasaBcvNeedsDailySync(DateTime? updatedAt) =>
-      CommissionsService.globalTasaBcvNeedsDailySync(updatedAt);
+  static bool globalTasaBcvNeedsDailySync(
+    DateTime? updatedAt, {
+    DateTime? utcNow,
+  }) =>
+      CommissionsService.globalTasaBcvNeedsDailySync(
+        updatedAt,
+        utcNow: utcNow,
+      );
 
-  static Future<void> adminSetTasaBcv(double tasa) =>
-      CommissionsService.adminSetTasaBcv(tasa);
+  static Future<void> adminSetTasaBcv(
+    double tasa, {
+    String source = 'manual',
+    String? effectiveDate,
+  }) =>
+      CommissionsService.adminSetTasaBcv(
+        tasa,
+        source: source,
+        effectiveDate: effectiveDate,
+      );
 
   static Future<int> runDailyTasaBcvNotifyIfDue() =>
       CommissionsService.runDailyTasaBcvNotifyIfDue();

@@ -1223,13 +1223,31 @@ class OrdersService {
         );
 
     try {
-      final now = DateTime.now().toUtc().toIso8601String();
-      await SupabaseAccess.client.from('transaction_requests').update({
-        'proveedor_factura_storage_path': path,
-        'proveedor_factura_file_name': fileName.trim(),
-        'proveedor_factura_submitted_at': now,
-        'updated_at': now,
-      }).eq('id', transactionRequestId);
+      final res = await SupabaseAccess.client.rpc(
+        'importer_submit_proveedor_factura_grupo',
+        params: <String, dynamic>{
+          'p_request_id': transactionRequestId,
+          'p_storage_path': path,
+          'p_file_name': fileName.trim(),
+        },
+      );
+      final toRemove = <String>{
+        if (oldPath != null && oldPath.isNotEmpty) oldPath,
+      };
+      if (res is Map && res['old_paths'] is List) {
+        for (final op in (res['old_paths'] as List)) {
+          final s = op?.toString().trim();
+          if (s != null && s.isNotEmpty) toRemove.add(s);
+        }
+      }
+      for (final op in toRemove) {
+        if (op == path) continue;
+        try {
+          await SupabaseAccess.client.storage
+              .from(SupabaseAccess.orderInvoicesBucket)
+              .remove([op]);
+        } catch (_) {}
+      }
     } catch (_) {
       try {
         await SupabaseAccess.client.storage
@@ -1237,14 +1255,6 @@ class OrdersService {
             .remove([path]);
       } catch (_) {}
       rethrow;
-    }
-
-    if (oldPath != null && oldPath.isNotEmpty && oldPath != path) {
-      try {
-        await SupabaseAccess.client.storage
-            .from(SupabaseAccess.orderInvoicesBucket)
-            .remove([oldPath]);
-      } catch (_) {}
     }
   }
 
@@ -1258,11 +1268,15 @@ class OrdersService {
     final proposalIds = <String>{};
 
     for (final rm in rows) {
-      final confirmedAt = rm['proveedor_pago_confirmado_at']?.toString().trim();
-      final pagoConfirmado = (confirmedAt != null && confirmedAt.isNotEmpty) ||
-          rm['proveedor_pago_revision_estado']?.toString().trim().toLowerCase() ==
-              'confirmado';
-      if (pagoConfirmado) {
+      // Solo bloquear cuando el proveedor ya confirmó recepción del pago ('recibido').
+      // Si el proveedor rechazó el comprobante B2B ('rechazado'), puede corregir/reemplazar
+      // su factura aunque `proveedor_pago_confirmado_at` conserve la marca del envío previo.
+      final revEstado = rm['proveedor_pago_revision_estado']
+              ?.toString()
+              .trim()
+              .toLowerCase() ??
+          '';
+      if (revEstado == 'recibido') {
         throw StateError('Pago confirmado · factura bloqueada en solo lectura.');
       }
 
@@ -1474,13 +1488,20 @@ class OrdersService {
         );
 
     try {
-      final now = DateTime.now().toUtc().toIso8601String();
-      await SupabaseAccess.client.from('transaction_requests').update({
-        'proveedor_factura_storage_path': path,
-        'proveedor_factura_file_name': fileName.trim(),
-        'proveedor_factura_submitted_at': now,
-        'updated_at': now,
-      }).inFilter('id', ids);
+      final res = await SupabaseAccess.client.rpc(
+        'importer_submit_proveedor_factura_grupo',
+        params: <String, dynamic>{
+          'p_request_id': anchorId,
+          'p_storage_path': path,
+          'p_file_name': fileName.trim(),
+        },
+      );
+      if (res is Map && res['old_paths'] is List) {
+        for (final op in (res['old_paths'] as List)) {
+          final s = op?.toString().trim();
+          if (s != null && s.isNotEmpty) oldPaths.add(s);
+        }
+      }
     } catch (_) {
       try {
         await SupabaseAccess.client.storage
@@ -1553,15 +1574,7 @@ class OrdersService {
 
     final stamp = DateTime.now().microsecondsSinceEpoch;
     final path = '$transactionRequestId/${stamp}_$safeBase';
-
     final oldPath = m['proveedor_factura_storage_path']?.toString().trim();
-    if (oldPath != null && oldPath.isNotEmpty) {
-      try {
-        await SupabaseAccess.client.storage
-            .from(SupabaseAccess.orderInvoicesBucket)
-            .remove([oldPath]);
-      } catch (_) {}
-    }
 
     final contentType = SupabaseAccess.mimeForProfileDocExtension(ext);
     await SupabaseAccess.client.storage
@@ -1575,13 +1588,31 @@ class OrdersService {
           ),
         );
 
-    await SupabaseAccess.client.from('transaction_requests').update({
-      'proveedor_factura_storage_path': path,
-      'proveedor_factura_file_name': fileName.trim(),
-      'proveedor_factura_submitted_at':
-          DateTime.now().toUtc().toIso8601String(),
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    }).eq('id', transactionRequestId);
+    try {
+      await SupabaseAccess.client.rpc(
+        'importer_submit_proveedor_factura_grupo',
+        params: <String, dynamic>{
+          'p_request_id': transactionRequestId,
+          'p_storage_path': path,
+          'p_file_name': fileName.trim(),
+        },
+      );
+    } catch (_) {
+      try {
+        await SupabaseAccess.client.storage
+            .from(SupabaseAccess.orderInvoicesBucket)
+            .remove([path]);
+      } catch (_) {}
+      rethrow;
+    }
+
+    if (oldPath != null && oldPath.isNotEmpty && oldPath != path) {
+      try {
+        await SupabaseAccess.client.storage
+            .from(SupabaseAccess.orderInvoicesBucket)
+            .remove([oldPath]);
+      } catch (_) {}
+    }
   }
 
   /// Importador: define flete incluido o monto USD (+ Bs vía tasa BCV).
@@ -1686,10 +1717,13 @@ class OrdersService {
       stored = trimmed;
     }
 
-    await SupabaseAccess.client.from('transaction_requests').update({
-      'admin_ruta_maps_url': stored,
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    }).eq('id', requestId);
+    await SupabaseAccess.client.rpc(
+      'admin_set_pedido_ruta_maps_url',
+      params: <String, dynamic>{
+        'p_request_id': requestId,
+        'p_url': stored,
+      },
+    );
   }
 
   static const _trMessagesSelect =
@@ -2843,20 +2877,28 @@ class OrdersService {
     return <String, dynamic>{};
   }
 
-  /// Admin B2B Conecta: anula un pedido ya aprobado / en curso (no pendiente ni entregado), con motivo.
+  /// Admin B2B Conecta: anula un pedido en curso con alcance explícito:
+  /// - `'provider'` (por defecto): solo el almacén de [transactionRequestId].
+  /// - `'checkout'`: todos los almacenes elegibles del mismo carrito (solo por confirmación explícita).
   static Future<void> adminAnulaPedidoPorMotolink({
     required String transactionRequestId,
     required String motivo,
+    String scope = 'provider',
   }) async {
     final t = motivo.trim();
     if (t.length < 3) {
       throw ArgumentError('Indique un motivo de al menos 3 caracteres.');
+    }
+    final normalizedScope = scope.trim().toLowerCase();
+    if (normalizedScope != 'provider' && normalizedScope != 'checkout') {
+      throw ArgumentError('Alcance inválido: use provider o checkout.');
     }
     await SupabaseAccess.client.rpc(
       'admin_anula_pedido_por_motolink',
       params: <String, dynamic>{
         'p_request_id': transactionRequestId,
         'p_motivo': t,
+        'p_scope': normalizedScope,
       },
     );
   }

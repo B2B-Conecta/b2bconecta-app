@@ -24,10 +24,10 @@ select is(
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
       and p.proname = 'admin_anula_pedido_por_motolink'
-      and pg_get_function_identity_arguments(p.oid) = 'uuid, text'
+      and pg_get_function_identity_arguments(p.oid) = 'p_request_id uuid, p_motivo text, p_scope text'
   ) like '%array_agg%',
   true,
-  'RPC anula el conjunto de partidas del checkout'
+  'RPC anula el conjunto de partidas dentro del alcance elegido'
 );
 
 select is(
@@ -37,7 +37,7 @@ select is(
     join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public'
       and p.proname = 'admin_anula_pedido_por_motolink'
-      and pg_get_function_identity_arguments(p.oid) = 'uuid, text'
+      and pg_get_function_identity_arguments(p.oid) = 'p_request_id uuid, p_motivo text, p_scope text'
   ) like '%anulación individual%',
   false,
   'Ya no bloquea con «anulación individual»'

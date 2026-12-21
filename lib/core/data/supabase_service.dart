@@ -1348,9 +1348,13 @@ class SupabaseService {
   static Future<void> adminAnulaPedidoPorMotolink({
     required String transactionRequestId,
     required String motivo,
+    String scope = 'provider',
   }) =>
       OrdersService.adminAnulaPedidoPorMotolink(
-          transactionRequestId: transactionRequestId, motivo: motivo);
+        transactionRequestId: transactionRequestId,
+        motivo: motivo,
+        scope: scope,
+      );
 
   static Future<void> aliadoCancelaPedidoPendiente({
     required String transactionRequestId,

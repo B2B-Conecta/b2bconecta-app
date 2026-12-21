@@ -136,7 +136,7 @@ OrderLogisticSummary _summaryForSingleProvider(
 
   if (cancelled == total) {
     return OrderLogisticSummary(
-      label: 'Anulado',
+      label: 'Cancelado',
       deliveredCount: delivered,
       activeCount: active,
       cancelledCount: cancelled,
@@ -269,7 +269,7 @@ OrderLogisticSummary orderLogisticSummary(List<TransactionRequestModel> rawLines
 
   if (providerCancelled == providerTotal) {
     return OrderLogisticSummary(
-      label: 'Anulado',
+      label: 'Cancelado',
       deliveredCount: deliveredLines,
       activeCount: activeLines,
       cancelledCount: cancelledLines,

@@ -674,14 +674,31 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
   String _displayGroupKey(List<TransactionRequestModel> g) =>
       checkoutGroupExpandKey(g);
 
+  List<TransactionRequestModel> _activeCancellableLines(
+    List<TransactionRequestModel> g,
+  ) {
+    return g
+        .where(
+          (r) =>
+              !r.isRetiredByQtyAdjustment &&
+              r.status != TransactionRequestStatus.rechazado &&
+              r.status.trim().toLowerCase() != 'cancelado' &&
+              !r.canceladoPorAliado &&
+              !r.anuladoPorMotolink,
+        )
+        .toList();
+  }
+
   bool _canCancelGroup(List<TransactionRequestModel> g) {
-    final active = activeOrderLines(g);
-    return active.every(
-      (r) =>
-          r.status == TransactionRequestStatus.pendiente ||
-          r.status == TransactionRequestStatus.enPreparacion ||
-          r.status == TransactionRequestStatus.pedidoListo,
-    );
+    final active = _activeCancellableLines(g);
+    return active.isNotEmpty &&
+        active.every(
+          (r) =>
+              r.status == TransactionRequestStatus.pendiente ||
+              r.status == TransactionRequestStatus.aprobadoAdmin ||
+              r.status == TransactionRequestStatus.enPreparacion ||
+              r.status == TransactionRequestStatus.pedidoListo,
+        );
   }
 
   bool _showQtyAdjustmentSection(List<TransactionRequestModel> g) {
@@ -694,21 +711,24 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     String key,
   ) async {
     if (_cancelBusyKey != null) return;
+    final active = _activeCancellableLines(g);
+    if (active.isEmpty) return;
     final draft = await showImporterCancelarPedidoDialog(
       context,
-      productName:
-          g.length == 1 ? (g.first.productName ?? 'Pedido') : 'carrito',
+      productName: active.length == 1
+          ? (active.first.productName ?? 'Pedido')
+          : 'carrito',
     );
     if (draft == null) return;
     if (!context.mounted) return;
     setState(() => _cancelBusyKey = key);
     try {
-      for (final r in g) {
-        await SupabaseService.importerCancelaPedidoEnGestion(
-          transactionRequestId: r.id,
-          motivo: draft,
-        );
-      }
+      // Cancelación atómica en servidor sobre las líneas activas de este almacén
+      // (`checkout_group_id × importador_id`), sin tocar líneas retiradas ni otros almacenes.
+      await SupabaseService.importerCancelaPedidoEnGestion(
+        transactionRequestId: active.first.id,
+        motivo: draft,
+      );
       if (!context.mounted) return;
       await _load(silent: true);
       if (!context.mounted) return;

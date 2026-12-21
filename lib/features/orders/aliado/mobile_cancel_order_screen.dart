@@ -6,20 +6,26 @@ import '../../../app/theme/b2b_theme_extension.dart';
 import '../../../core/widgets/desktop_workflow.dart';
 import '../shared/mobile_order_action_widgets.dart';
 import '../shared/transaction_request_model.dart';
+import '../shared/transaction_request_status.dart';
 
-/// Returns after explicit cancellation; each successful line is retained on retry.
+/// Returns after explicit cancellation; supports atomic per-warehouse cancellation via [cancelGroup].
 class MobileCancelOrderScreen extends StatefulWidget {
   const MobileCancelOrderScreen({
     super.key,
     required this.lines,
     required this.cancelLine,
     required this.loadLines,
+    this.cancelGroup,
     this.onRate,
     this.onExplore,
   });
   final List<TransactionRequestModel> lines;
   final Future<void> Function(TransactionRequestModel line, String reason)
       cancelLine;
+  final Future<void> Function(
+    List<TransactionRequestModel> supplierActiveLines,
+    String reason,
+  )? cancelGroup;
   final Future<List<TransactionRequestModel>> Function() loadLines;
   final Future<void> Function(BuildContext context,
       List<TransactionRequestModel> cancelled, String reason)? onRate;
@@ -66,8 +72,10 @@ class _MobileCancelOrderScreenState extends State<MobileCancelOrderScreen> {
       _error = null;
     });
     try {
-      // Re-read before every attempt: an invoice or a closed line can change meanwhile.
+      // Re-read before every attempt: an invoice, qty adjustment, or closed line can change meanwhile.
       final current = await widget.loadLines();
+      final reason = _reason.text.trim();
+      final pendingActive = <TransactionRequestModel>[];
       for (final original in widget.lines) {
         if (_done.contains(original.id)) continue;
         final matches = current.where((line) => line.id == original.id);
@@ -76,8 +84,14 @@ class _MobileCancelOrderScreenState extends State<MobileCancelOrderScreen> {
               'No se pudo verificar el estado de todos los productos.');
         }
         final line = matches.first;
+        // Las líneas retiradas/rechazadas por un ajuste de cantidad o anuladas no se intentan cancelar.
+        if (line.isRetiredByQtyAdjustment ||
+            line.status == TransactionRequestStatus.rechazado ||
+            line.anuladoPorMotolink) {
+          continue;
+        }
         if (line.canceladoPorAliado) {
-          if (line.aliadoCancelacionMotivo?.trim() != _reason.text.trim()) {
+          if (line.aliadoCancelacionMotivo?.trim() != reason) {
             throw StateError(
                 'Este producto ya fue cancelado con otro motivo. Vuelve al pedido para consultarlo.');
           }
@@ -89,8 +103,32 @@ class _MobileCancelOrderScreenState extends State<MobileCancelOrderScreen> {
               ? 'B2B Conecta ya adjuntó su factura para ${line.productName ?? 'este producto'}. No se puede cancelar.'
               : 'El estado de ${line.productName ?? 'este producto'} cambió. Vuelve al pedido para revisarlo.');
         }
-        await widget.cancelLine(line, _reason.text.trim());
-        _done.add(line.id);
+        pendingActive.add(line);
+      }
+
+      if (pendingActive.isEmpty && _done.isEmpty) {
+        throw StateError('No hay líneas activas elegibles para cancelar.');
+      }
+
+      if (widget.cancelGroup != null) {
+        final bySupplier = <String, List<TransactionRequestModel>>{};
+        for (final line in pendingActive) {
+          final ownerKey = line.ownerId.trim().isNotEmpty
+              ? line.ownerId.trim()
+              : line.id;
+          bySupplier.putIfAbsent(ownerKey, () => []).add(line);
+        }
+        for (final supplierLines in bySupplier.values) {
+          await widget.cancelGroup!(supplierLines, reason);
+          for (final line in supplierLines) {
+            _done.add(line.id);
+          }
+        }
+      } else {
+        for (final line in pendingActive) {
+          await widget.cancelLine(line, reason);
+          _done.add(line.id);
+        }
       }
       // Reload is best effort only after all writes succeeded. Never show a failed
       // cancellation merely because the confirmation could not be refreshed.

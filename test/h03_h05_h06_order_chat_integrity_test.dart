@@ -172,12 +172,12 @@ void main() {
       );
       expect(adminSupplierA.map((l) => l.id), ['sup-a-1', 'sup-a-2']);
 
-      final aliadoSupplierA = scopeAuthorizedOrderLinesForThread(
+      final aliadoUnified = scopeAuthorizedOrderLinesForThread(
         allOrderLines: all,
         anchorLines: onlyPendingA,
         viewerRole: AppHomeRole.aliado,
       );
-      expect(aliadoSupplierA.map((l) => l.id), ['sup-a-1', 'sup-a-2']);
+      expect(aliadoUnified.map((l) => l.id), ['sup-a-1', 'sup-a-2', 'sup-b-1']);
 
       final importerA = scopeAuthorizedOrderLinesForThread(
         allOrderLines: all,

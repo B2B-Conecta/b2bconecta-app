@@ -132,12 +132,14 @@ void main() {
         orders,
         role: AppHomeRole.aliado,
       );
+      expect(aliadoThreads, hasLength(1));
       expect(
-        aliadoThreads.map((t) => t.inboxVisibilityKey(AppHomeRole.aliado)),
-        unorderedEquals([
-          '50cf4f12-0000-4000-8000-000000000001|aliado|imp-delta',
-          '50cf4f12-0000-4000-8000-000000000001|aliado|imp-valencia',
-        ]),
+        aliadoThreads.single.inboxVisibilityKey(AppHomeRole.aliado),
+        '50cf4f12-0000-4000-8000-000000000001|aliado|aliado-ruices',
+      );
+      expect(
+        aliadoThreads.single.requestIds,
+        unorderedEquals(['line-a1', 'line-b1']),
       );
 
       final impThreads = orderChatThreadsFromOrders(

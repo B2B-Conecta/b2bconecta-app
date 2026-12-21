@@ -222,9 +222,10 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
             child: widget.expandedFooter!(lines),
           );
     final recalc = AdminRecalcTasaBcvButton(
-      lines: orderLines,
+      key: ValueKey('recalc_$selected'),
+      lines: lines,
       onDone: widget.onRequestMutated,
-      allProviders: selector != null,
+      providerName: lines.first.ownerBusinessName,
     );
 
     if (widget.workspaceDetail) {

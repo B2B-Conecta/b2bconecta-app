@@ -629,7 +629,17 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
     List<TransactionRequestModel> rows,
   ) async {
     if (_cancelarBusyId != null) return;
-    final cancellable = rows
+    final active = rows
+        .where(
+          (line) =>
+              !line.isRetiredByQtyAdjustment &&
+              line.status != TransactionRequestStatus.rechazado &&
+              line.status.trim().toLowerCase() != 'cancelado' &&
+              !line.canceladoPorAliado &&
+              !line.anuladoPorMotolink,
+        )
+        .toList();
+    final cancellable = active
         .where((line) => line.aliadoPuedeCancelarHastaFacturaProveedor)
         .toList();
     if (cancellable.isEmpty) return;
@@ -641,6 +651,10 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
                 cancelLine: (line, reason) =>
                     SupabaseService.aliadoCancelaPedidoPendiente(
                         transactionRequestId: line.id, motivo: reason),
+                cancelGroup: (supplierLines, reason) =>
+                    SupabaseService.aliadoCancelaPedidoPendiente(
+                        transactionRequestId: supplierLines.first.id,
+                        motivo: reason),
                 loadLines:
                     SupabaseService.fetchMyPedidosActivosYCerradosForAliado,
                 onRate: (ratingContext, cancelled, reason) =>
@@ -796,6 +810,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
       role: AppHomeRole.aliado,
     );
     if (logistic == 'Entregado' ||
+        logistic == 'Cancelado' ||
         logistic == 'Anulado' ||
         logistic == 'En curso' ||
         logistic.startsWith('Entrega parcial')) {
@@ -807,8 +822,18 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
   }
 
   bool _grupoPuedeCancelar(List<TransactionRequestModel> g) {
-    return g.isNotEmpty &&
-        g.every((r) => r.aliadoPuedeCancelarHastaFacturaProveedor);
+    final active = g
+        .where(
+          (r) =>
+              !r.isRetiredByQtyAdjustment &&
+              r.status != TransactionRequestStatus.rechazado &&
+              r.status.trim().toLowerCase() != 'cancelado' &&
+              !r.canceladoPorAliado &&
+              !r.anuladoPorMotolink,
+        )
+        .toList();
+    return active.isNotEmpty &&
+        active.every((r) => r.aliadoPuedeCancelarHastaFacturaProveedor);
   }
 
   Widget _buildRecepcionLeading(

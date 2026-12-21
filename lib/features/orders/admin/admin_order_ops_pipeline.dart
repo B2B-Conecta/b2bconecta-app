@@ -429,7 +429,7 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
   static String _cierreBadge(List<TransactionRequestModel> lines) {
     final logistic = orderLogisticSummary(lines);
     if (logistic.hasStageDiscrepancy) return 'Seguimiento por revisar';
-    if (logistic.isFullyCancelled) return 'Anulado';
+    if (logistic.isFullyCancelled) return 'Cancelado';
     if (logistic.isPartialDelivery) {
       return 'Entrega parcial · ${logistic.providerDeliveredCount}/${logistic.providerTotalCount}';
     }

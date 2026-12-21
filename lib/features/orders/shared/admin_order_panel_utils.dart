@@ -13,7 +13,7 @@ List<List<TransactionRequestModel>> groupAdminOrdersForDisplay(
     groupAliadoOrdersByCheckout(flat);
 
 String adminCheckoutGroupTitle(List<TransactionRequestModel> rawLines) {
-  final lines = activeOrderLines(rawLines);
+  final lines = operativeOrderLines(rawLines);
   if (lines.isEmpty) return 'Pedido';
   if (lines.length == 1) {
     return lines.single.tituloFichaPrincipalPedido;
@@ -48,22 +48,25 @@ bool adminCheckoutGroupEsMoroso(List<TransactionRequestModel> lines) {
 }
 
 double adminCheckoutGroupTotalRef(List<TransactionRequestModel> lines) =>
-    activeOrderLines(lines).fold<double>(0, (s, r) => s + r.precioTotal);
+    operativeOrderLines(lines).fold<double>(0, (s, r) => s + r.precioTotal);
 
 int adminCheckoutGroupTotalUds(List<TransactionRequestModel> lines) =>
-    activeOrderLines(lines).fold<int>(0, (s, r) => s + r.totalUnidadesAliado);
+    operativeOrderLines(lines)
+        .fold<int>(0, (s, r) => s + r.totalUnidadesAliado);
 
 String adminCheckoutGroupResumenLinea(List<TransactionRequestModel> rawLines) {
-  final lines = activeOrderLines(rawLines);
+  final lines = operativeOrderLines(rawLines);
+  final fullyCancelled = isOrderFullyCancelled(rawLines);
   final uds = adminCheckoutGroupTotalUds(lines);
+  final suffix = fullyCancelled ? ' · Cancelado (ref. histórica)' : '';
   if (lines.length == 1) {
-    return '$uds uds · Total (tienda minorista) ${orderAmountSummary(lines)}';
+    return '$uds uds · Total (tienda minorista) ${orderAmountSummary(lines)}$suffix';
   }
   final importers =
       lines.map((e) => e.ownerId.trim()).where((s) => s.isNotEmpty).toSet();
   return '$uds uds · ${lines.length} líneas · '
       '${importers.length} importador(es) · '
-      '${orderAmountSummary(lines)} total';
+      '${orderAmountSummary(lines)} total$suffix';
 }
 
 /// Primera línea morosa del grupo (para banner / acciones).

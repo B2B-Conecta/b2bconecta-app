@@ -31,6 +31,8 @@ class OrderListEntry {
   final List<TransactionRequestModel> lines;
   final AppHomeRole viewerRole;
   List<TransactionRequestModel> get activeLines => activeOrderLines(lines);
+  List<TransactionRequestModel> get operativeLines =>
+      operativeOrderLines(lines);
   String get key => checkoutGroupExpandKey(lines);
   String get reference {
     final first = activeLines.first;
@@ -45,7 +47,7 @@ class OrderListEntry {
   }
 
   List<OrderCardProductPeek> get products =>
-      orderCardProductPeeks(lines: activeLines);
+      orderCardProductPeeks(lines: operativeLines);
   String get title =>
       products.isEmpty ? 'Productos del pedido' : products.first.name;
 
@@ -97,7 +99,7 @@ class OrderListEntry {
     return list.map((p) => '${p.roleLabel}: ${p.displayName}').join('\n');
   }
 
-  int get quantity => activeLines.fold(0, (sum, l) => sum + l.cantidad);
+  int get quantity => operativeLines.fold(0, (sum, l) => sum + l.cantidad);
 
   /// Creación original del pedido (mínimo `created_at` del grupo).
   DateTime? get createdAt {
@@ -146,11 +148,11 @@ class OrderListEntry {
     return '${value.day.toString().padLeft(2, '0')} ${months[value.month - 1]}';
   }
 
-  String get amount => orderAmountSummary(activeLines);
-  String? get bolivares => orderAmountCurrency(activeLines) == 'REF' &&
-          activeLines.every((l) => l.precioTotalBsUi != null)
+  String get amount => orderAmountSummary(operativeLines);
+  String? get bolivares => orderAmountCurrency(operativeLines) == 'REF' &&
+          operativeLines.every((l) => l.precioTotalBsUi != null)
       ? formatBsLabel(
-          activeLines.fold<double>(0, (sum, l) => sum + l.precioTotalBsUi!))
+          operativeLines.fold<double>(0, (sum, l) => sum + l.precioTotalBsUi!))
       : null;
   bool get needsAttention => viewerRole == AppHomeRole.importador
       ? activeLines.any((l) =>
@@ -191,6 +193,7 @@ class OrderListEntry {
         orderLogisticStatusLabelCompact(activeLines, role: viewerRole);
     if (logistic == 'Entrega parcial' ||
         logistic.startsWith('Entrega parcial') ||
+        logistic == 'Cancelado' ||
         logistic == 'Anulado' ||
         logistic == 'Entregado' ||
         logistic == 'En curso' ||

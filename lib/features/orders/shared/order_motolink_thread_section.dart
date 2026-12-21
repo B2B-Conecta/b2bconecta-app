@@ -80,7 +80,22 @@ List<TransactionRequestModel> scopeAuthorizedOrderLinesForThread({
     return scoped.isNotEmpty ? scoped : anchorLines;
   }
 
-  // Aliado e Importador: un hilo por proveedor dentro del pedido.
+  // Minorista (Aliado): comparte exactamente el mismo alcance que Admin en
+  // `admin_aliado` — todas las líneas del pedido de ese minorista sin importar
+  // desde qué almacén abra el chat.
+  if (viewerRole == AppHomeRole.aliado) {
+    final targetAliado = anchorLines
+        .map((l) => l.aliadoId.trim())
+        .where((id) => id.isNotEmpty)
+        .firstOrNull;
+    if (targetAliado == null || targetAliado.isEmpty) return allOrderLines;
+    final scoped = allOrderLines
+        .where((l) => l.aliadoId.trim() == targetAliado)
+        .toList();
+    return scoped.isNotEmpty ? scoped : anchorLines;
+  }
+
+  // Importador: estrictamente aislado a su propio almacén dentro del pedido.
   final targetOwner = anchorLines
       .map((l) => l.ownerId.trim())
       .where((id) => id.isNotEmpty)

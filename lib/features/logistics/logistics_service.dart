@@ -285,15 +285,7 @@ class LogisticsService {
 
     final stamp = DateTime.now().microsecondsSinceEpoch;
     final path = '$transactionRequestId/flete_${stamp}_$safeBase';
-
     final oldPath = m['flete_factura_storage_path']?.toString().trim();
-    if (oldPath != null && oldPath.isNotEmpty) {
-      try {
-        await SupabaseAccess.client.storage
-            .from(SupabaseAccess.orderInvoicesBucket)
-            .remove([oldPath]);
-      } catch (_) {}
-    }
 
     final contentType = SupabaseAccess.mimeForProfileDocExtension(ext);
     await SupabaseAccess.client.storage
@@ -307,12 +299,41 @@ class LogisticsService {
           ),
         );
 
-    await SupabaseAccess.client.from('transaction_requests').update({
-      'flete_factura_storage_path': path,
-      'flete_factura_file_name': fileName.trim(),
-      'flete_factura_submitted_at': DateTime.now().toUtc().toIso8601String(),
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    }).eq('id', transactionRequestId);
+    final toRemove = <String>{
+      if (oldPath != null && oldPath.isNotEmpty) oldPath,
+    };
+    try {
+      final res = await SupabaseAccess.client.rpc(
+        'importer_submit_flete_factura_grupo',
+        params: <String, dynamic>{
+          'p_request_id': transactionRequestId,
+          'p_storage_path': path,
+          'p_file_name': fileName.trim(),
+        },
+      );
+      if (res is Map && res['old_paths'] is List) {
+        for (final op in (res['old_paths'] as List)) {
+          final s = op?.toString().trim();
+          if (s != null && s.isNotEmpty) toRemove.add(s);
+        }
+      }
+    } catch (_) {
+      try {
+        await SupabaseAccess.client.storage
+            .from(SupabaseAccess.orderInvoicesBucket)
+            .remove([path]);
+      } catch (_) {}
+      rethrow;
+    }
+
+    for (final op in toRemove) {
+      if (op == path) continue;
+      try {
+        await SupabaseAccess.client.storage
+            .from(SupabaseAccess.orderInvoicesBucket)
+            .remove([op]);
+      } catch (_) {}
+    }
   }
 
   /// Aliado: comprobante de pago del flete (transporte con pago separado).
@@ -336,6 +357,7 @@ class LogisticsService {
     final stamp = DateTime.now().microsecondsSinceEpoch;
     final path = '$transactionRequestId/flete_pago_${stamp}_$safeBase';
 
+    String? oldPath;
     final row = await SupabaseAccess.client
         .from('transaction_requests')
         .select(
@@ -352,15 +374,7 @@ class LogisticsService {
           'El pago del flete ya fue confirmado; no puede modificar el comprobante.',
         );
       }
-      final oldPath =
-          m['flete_comprobante_pago_storage_path']?.toString().trim();
-      if (oldPath != null && oldPath.isNotEmpty) {
-        try {
-          await SupabaseAccess.client.storage
-              .from(SupabaseAccess.orderPaymentProofsBucket)
-              .remove([oldPath]);
-        } catch (_) {}
-      }
+      oldPath = m['flete_comprobante_pago_storage_path']?.toString().trim();
     }
 
     final contentType = SupabaseAccess.mimeForProfileDocExtension(ext);
@@ -392,6 +406,14 @@ class LogisticsService {
             .remove([path]);
       } catch (_) {}
       rethrow;
+    }
+
+    if (oldPath != null && oldPath.isNotEmpty && oldPath != path) {
+      try {
+        await SupabaseAccess.client.storage
+            .from(SupabaseAccess.orderPaymentProofsBucket)
+            .remove([oldPath]);
+      } catch (_) {}
     }
   }
 

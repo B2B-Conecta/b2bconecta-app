@@ -411,11 +411,16 @@ class OrderChatThread {
                   : primaryRequestId));
       return '$orderKey|$aud|$cid';
     }
+    if (role == AppHomeRole.aliado) {
+      final aliadoId = lines.firstOrNull?.aliadoId.trim();
+      final scopedAliado =
+          aliadoId != null && aliadoId.isNotEmpty ? aliadoId : primaryRequestId;
+      return '$orderKey|aliado|$scopedAliado';
+    }
     final supplierId = lines.firstOrNull?.ownerId.trim();
     final scopedSupplier =
         supplierId != null && supplierId.isNotEmpty ? supplierId : primaryRequestId;
-    final roleTag = role == AppHomeRole.importador ? 'importador' : 'aliado';
-    return '$orderKey|$roleTag|$scopedSupplier';
+    return '$orderKey|importador|$scopedSupplier';
   }
 
   /// Etiqueta legible del rol de contraparte para cabeceras Admin.
@@ -475,6 +480,14 @@ List<OrderChatThread> orderChatThreadsFromOrders(
       continue;
     }
 
+    if (role == AppHomeRole.aliado) {
+      // Chat Admin ↔ Minorista: un único hilo unificado por pedido para que Admin
+      // y minorista vean el mismo historial sin importar el almacén.
+      out.add(_threadFromLines(cart, role: role));
+      continue;
+    }
+
+    // Importador: cada almacén mantiene su hilo Admin ↔ Proveedor aislado.
     for (final lines in groups) {
       if (lines.isEmpty) continue;
       out.add(_threadFromLines(lines, role: role));
@@ -564,12 +577,18 @@ OrderChatThread _threadFromLines(
       .toList();
   final title = _chatProductTitle(names);
 
+  final distinctSuppliers = lines
+      .map((l) => l.ownerId.trim())
+      .where((id) => id.isNotEmpty)
+      .toSet();
+  final isMultiSupplier = distinctSuppliers.length > 1;
   final importerOperational = primary.operationalSupplierName.trim();
   final importerPublic = primary.displaySupplierName.trim();
   final aliado = (primary.aliadoBusinessName ?? '').trim();
   final counterpart = switch (role) {
-    AppHomeRole.aliado =>
-      importerPublic.isNotEmpty ? importerPublic : 'Almacén',
+    AppHomeRole.aliado => isMultiSupplier
+        ? 'B2B Conecta'
+        : (importerPublic.isNotEmpty ? importerPublic : 'B2B Conecta'),
     AppHomeRole.importador => 'B2B Conecta',
     AppHomeRole.administrador => () {
         final joined = [
@@ -615,7 +634,7 @@ OrderChatThread _threadFromLines(
     aliadoName:
         role == AppHomeRole.importador ? null : (aliado.isEmpty ? null : aliado),
     importerName: role == AppHomeRole.aliado
-        ? (importerPublic.isEmpty ? null : importerPublic)
+        ? (isMultiSupplier || importerPublic.isEmpty ? null : importerPublic)
         : (importerOperational.isEmpty ? null : importerOperational),
     lines: lines,
   );

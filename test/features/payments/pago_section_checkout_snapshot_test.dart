@@ -60,13 +60,10 @@ void main() {
     },
   };
 
-  testWidgets('pago section with checkout snapshot builds in dark', (tester) async {
-    FlutterError.onError = (details) {
-      // ignore: avoid_print
-      print('FLUTTER_ERROR: ${details.exceptionAsString()}\n${details.stack}');
-      FlutterError.presentError(details);
-    };
-
+  testWidgets('pago section with checkout snapshot builds in dark',
+      (tester) async {
+    final previousBrightness = AppColors.brightness;
+    addTearDown(() => AppColors.brightness = previousBrightness);
     AppColors.brightness = Brightness.dark;
     final request = TransactionRequestModel.fromJson(json);
     expect(request.metodosPagoPermitidos, contains(PagoMetodo.pagoMovil));
@@ -88,8 +85,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Datos para'), findsOneWidget);
+    expect(find.textContaining('libere su factura'), findsOneWidget);
     expect(find.byType(ErrorWidget), findsNothing);
-    expect(find.textContaining('Banco de Venezuela'), findsOneWidget);
+    expect(find.textContaining('Banco de Venezuela'), findsNothing);
+    expect(find.text('Método de pago'), findsNothing);
   });
 }

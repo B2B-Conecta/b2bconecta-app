@@ -124,7 +124,8 @@ void main() {
       statusLabel: 'Pendiente',
       chatAction: const SizedBox(),
     )));
-    expect(find.text('Revisar cantidad'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Revisar cantidad'),
+        findsOneWidget);
     expect(
         find.textContaining('Confirma la cantidad propuesta'), findsOneWidget);
   });

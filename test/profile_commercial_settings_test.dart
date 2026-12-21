@@ -156,6 +156,12 @@ void main() {
       expect(find.text('Cortes de comisión B2B Conecta'), findsNothing);
       var selectedTab = -1;
       MainShellTabController.register((index) => selectedTab = index);
+      MainShellTabController.registerB2BNavigation(
+        home: ImporterShellTabs.inicio,
+        pedidos: ImporterShellTabs.pedidos,
+        reputation: ImporterShellTabs.reputacion,
+        profile: ImporterShellTabs.perfil,
+      );
       MainShellTabController.navigateToImporterPendingCommissions();
       tester.binding.scheduleFrame();
       await tester.pump();
@@ -212,7 +218,8 @@ void main() {
     await tester.ensureVisible(edit);
     await tester.tap(edit);
     await tester.pumpAndSettle();
-    final instructions = find.widgetWithText(TextFormField, 'Datos para transferencia');
+    final instructions =
+        find.widgetWithText(TextFormField, 'Datos para transferencia');
     await tester.enterText(instructions, 'Banco de prueba actualizado');
     await tester.pumpAndSettle();
     final save = find.text('Guardar métodos y cuentas');
@@ -221,8 +228,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(writes.map((request) => jsonDecode(request.body)), [
-      {'p_metodos': ['pago_movil']},
-      {'p_instrucciones': {'pago_movil': 'Banco de prueba actualizado'}},
+      {
+        'p_metodos': ['pago_movil']
+      },
+      {
+        'p_instrucciones': {'pago_movil': 'Banco de prueba actualizado'}
+      },
     ]);
     expect(tester.takeException(), isNull);
   });

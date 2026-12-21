@@ -42,7 +42,8 @@ String draft(List<Map<String, Object>> lines) => jsonEncode({
     });
 
 void main() {
-  test('recupera el combo debajo del mínimo individual y lo retira completo si cambia',
+  test(
+      'recupera el combo debajo del mínimo individual y lo retira completo si cambia',
       () async {
     final storage = MemoryDrafts();
     final now = DateTime.now();
@@ -155,7 +156,10 @@ void main() {
               return null;
           }
         });
-    expect(cart.lines.map((e) => e.quantity), [9, 10]);
+    expect(
+      {for (final line in cart.lines) line.part.id: line.quantity},
+      {'limited': 9, 'minimum': 10, 'short': 3},
+    );
     expect(cart.restoreMessage, isNotNull);
     expect(cart.canEdit, isTrue);
   });

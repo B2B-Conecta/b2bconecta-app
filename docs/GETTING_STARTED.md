@@ -2,6 +2,8 @@
 
 Flutter + Supabase. Mapa del código: [`ARCHITECTURE.md`](ARCHITECTURE.md). Entornos: [`config/ENVIRONMENTS.md`](../config/ENVIRONMENTS.md).
 
+En Windows/PowerShell: [`LOCAL_QA_WINDOWS.md`](LOCAL_QA_WINDOWS.md).
+
 ## Requisitos
 
 - Flutter SDK (Dart `>=3.5.0`)
@@ -32,7 +34,7 @@ bash scripts/use_env.sh local          # o staging | mobile-staging | production
 ```bash
 supabase start
 bash scripts/use_env.sh local
-supabase db reset --yes                 # aplica las 116 migraciones + seed.sql
+supabase db reset --yes                 # aplica las migraciones vigentes + seed.sql (solo local)
 bash scripts/run_web_local.sh           # http://localhost:3000
 ```
 

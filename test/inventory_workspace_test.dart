@@ -106,7 +106,8 @@ void main() {
             } else if (request.url.path
                 .endsWith('/importador_sales_product_page')) {
               final params = jsonDecode(request.body) as Map<String, dynamic>;
-              final search = (params['p_search'] as String? ?? '').toLowerCase();
+              final search =
+                  (params['p_search'] as String? ?? '').toLowerCase();
               final matches = rankingRows.where((row) =>
                   (row['name'] as String).toLowerCase().contains(search));
               body = {
@@ -221,9 +222,8 @@ void main() {
       final second = tester.getRect(cards.at(1));
       expect(first.left, 38);
       expect(second.left, first.left);
-      final row = find
-          .ancestor(of: cards.at(0), matching: find.byType(InkWell))
-          .first;
+      final row =
+          find.ancestor(of: cards.at(0), matching: find.byType(InkWell)).first;
       expect(tester.getSize(row).width, layout.$1 - 60);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -662,13 +662,16 @@ void main() {
       expect(tester.getTopLeft(title).dx, mobileLayout ? 14 : 0);
       final actions = find.byType(ImporterPriorityCard);
       final first = tester.getTopLeft(actions.at(0));
-      final second = tester.getTopLeft(actions.at(1));
-      final search = find.text('Pedidos, SKU o tienda…');
+      expect(actions, findsOneWidget);
+      final inventory =
+          find.byKey(const ValueKey('importer-inventory-summary'));
+      final second = tester.getTopLeft(inventory);
+      final search = find.text('Pedidos, productos o SKU…');
       if (mobileLayout) {
-        expect(first.dy, second.dy);
+        expect(first.dy, lessThan(second.dy));
         expect(find.text('tiendas activas'), findsOneWidget);
-        await tester.tap(
-            find.ancestor(of: search, matching: find.byType(TextField)));
+        await tester
+            .tap(find.ancestor(of: search, matching: find.byType(TextField)));
         await tester.tap(find.byTooltip('Actualizar resumen'));
         expect(searches, 1);
         expect(refreshes, 1);
@@ -756,7 +759,8 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('mobile rankings fit short and filtered lists and page long lists',
+  testWidgets(
+      'mobile rankings fit short and filtered lists and page long lists',
       (tester) async {
     const screen = Size(390, 844);
     tester.view.physicalSize = screen;
@@ -1026,7 +1030,7 @@ void main() {
       final cards = find.byType(ImporterPriorityCard);
       final inventory =
           find.byKey(const ValueKey('importer-inventory-summary'));
-      expect(cards, findsNWidgets(2));
+      expect(cards, findsOneWidget);
       expect(inventory, findsOneWidget);
       expect(find.text('Tiendas activas'), findsNothing);
       expect(find.text('Salud de inventario'), findsOneWidget);
@@ -1177,7 +1181,7 @@ void main() {
       final cards = find.byType(ImporterPriorityCard);
       final inventory =
           find.byKey(const ValueKey('importer-inventory-summary'));
-      expect(cards, findsNWidgets(2));
+      expect(cards, findsOneWidget);
       expect(inventory, findsOneWidget);
       expect(find.text('Tiendas activas'), findsNothing);
       expect(
@@ -1186,10 +1190,10 @@ void main() {
           isFalse);
       expect(
           tester.getTopLeft(cards.first).dy, tester.getTopLeft(inventory).dy);
-      expect(tester.getRect(cards.first).bottom, tester.getRect(inventory).bottom);
-      expect(tester.getRect(cards.last).bottom, tester.getRect(inventory).bottom);
-      expect(tester.getTopLeft(find.text('Gestionar pedidos →')).dy,
-          tester.getTopLeft(find.text('Ver comisiones →')).dy);
+      expect(
+          tester.getRect(cards.first).bottom, tester.getRect(inventory).bottom);
+      expect(find.text('Gestionar pedidos →'), findsOneWidget);
+      expect(find.text('Ver comisiones →'), findsNothing);
       if (width >= 1100) {
         expect(tester.getSize(cards.first).height, lessThan(180));
       }

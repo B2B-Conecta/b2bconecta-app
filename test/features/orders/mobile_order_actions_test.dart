@@ -43,7 +43,10 @@ TransactionRequestModel actionsFixture(
             .subtract(Duration(days: daysAgo))
             .toUtc()
             .toIso8601String(),
-      if (invoice) 'proveedor_factura_storage_path': '$id/factura.pdf',
+      if (invoice) ...{
+        'factura_b2b_storage_path': '$id/factura.pdf',
+        'factura_b2b_liberada_at': '2026-12-01T12:00:00Z',
+      },
       if (reported)
         'postventa_devolucion_at': DateTime.now().toUtc().toIso8601String(),
       'products': {

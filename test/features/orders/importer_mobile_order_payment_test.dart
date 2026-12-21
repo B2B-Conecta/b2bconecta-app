@@ -21,6 +21,7 @@ TransactionRequestModel _order(
   String? proof,
   bool b2bPaid = false,
   String orderStatus = 'en_preparacion',
+  String? reservationStatus,
 }) =>
     TransactionRequestModel.fromJson({
       'id': id,
@@ -37,6 +38,13 @@ TransactionRequestModel _order(
       'total_bs': 5000,
       'tasa_bcv_aplicada': 10,
       'discount_rules': {'checkout_pricing_version': 1},
+      if (reservationStatus != null) ...{
+        'reserva_propuesta_estado': reservationStatus,
+        'reserva_vence_at': DateTime.now()
+            .toUtc()
+            .add(const Duration(days: 1))
+            .toIso8601String(),
+      },
       'aliado': {'business_name': 'Taller Moto Ruices C.A.'},
       if (invoice) ...{
         'proveedor_factura_storage_path': 'buyer/invoice.pdf',
@@ -46,20 +54,23 @@ TransactionRequestModel _order(
         'carrier_flete_pago_modo_snapshot': 'pago_separado',
         'flete_pago_estado_revision': 'en_revision',
       },
-      'pago_metodo': cash ? 'efectivo' : 'pago_movil',
-      'pago_estado_revision': state,
-      if (state != 'pendiente') ...{
-        'comprobante_pago_storage_path': cash ? null : proof ?? 'proof.pdf',
-        'pago_declaracion': {
-          'reference': '000123',
-          'paid_on': '2026-11-20',
-          'amount': 4800,
-          'currency': 'BS',
-        },
+      if (state != 'pendiente')
+        'proveedor_pago_confirmado_at': '2026-11-20T12:00:00Z',
+      'proveedor_pago_revision_estado': switch (state) {
+        'aprobado' => 'recibido',
+        'rechazado' => 'rechazado',
+        _ => 'pendiente',
       },
-      if (state == 'aprobado') 'pago_aprobado_at': '2026-11-21T12:00:00Z',
+      if (state != 'pendiente') ...{
+        'proveedor_pago_comprobante_storage_path':
+            cash ? null : proof ?? 'proof.pdf',
+        'proveedor_pago_referencia': '000123',
+        'proveedor_pago_submission_id': 'submission-$id',
+      },
+      if (state == 'aprobado')
+        'proveedor_pago_revision_at': '2026-11-21T12:00:00Z',
       if (state == 'rechazado')
-        'pago_comprobante_rechazo_nota': 'No se distingue la referencia',
+        'proveedor_pago_revision_nota': 'No se distingue la referencia',
       if (b2bPaid) 'proveedor_pago_confirmado_at': '2026-11-21T12:00:00Z',
     });
 
@@ -76,7 +87,7 @@ void main() {
       authOptions: const FlutterAuthClientOptions(
           detectSessionInUri: false, autoRefreshToken: false),
       httpClient: MockClient((request) async {
-        if (request.url.path.endsWith('/importador_set_pago_revision_estado')) {
+        if (request.url.path.endsWith('/importador_responde_pago_b2b')) {
           writes.add(jsonDecode(request.body) as Map<String, dynamic>);
           return http.Response('null', 200,
               request: request, headers: {'content-type': 'application/json'});
@@ -121,8 +132,12 @@ void main() {
   }
 
   test('shortcuts follow actions permitted for these lines', () {
-    expect(importerPaymentShortcut([_order('one', invoice: false)]),
-        'Adjuntar factura');
+    final unreserved = _order('one', invoice: false);
+    final accepted = _order('one', invoice: false, reservationStatus: 'aceptada');
+    final pending = _order('two', invoice: false, reservationStatus: 'pendiente');
+    expect(importerPaymentShortcut([unreserved]), isNull);
+    expect(importerPaymentShortcut([accepted, pending]), isNull);
+    expect(importerPaymentShortcut([accepted]), 'Adjuntar factura');
     expect(importerPaymentShortcut([_order('one')]), 'Factura y pago');
     expect(
       importerPaymentShortcut([_order('one', b2bPaid: true)]),
@@ -130,8 +145,8 @@ void main() {
     );
     expect(
       importerPaymentShortcut([
-        _order('one', invoice: false),
-        _order('two', invoice: false),
+        accepted,
+        _order('two', invoice: false, reservationStatus: 'aceptada'),
       ]),
       'Adjuntar factura',
     );
@@ -157,7 +172,8 @@ void main() {
     }
   });
 
-  testWidgets('review compares amounts and refreshes just the supplier order',
+  testWidgets(
+      'review confirms the current B2B payment for the selected supplier',
       (tester) async {
     final initial = [
       _order('one', state: 'en_revision', freight: true),
@@ -173,28 +189,21 @@ void main() {
                     state: writes.isEmpty ? 'en_revision' : 'aprobado',
                     freight: true),
             ]);
-    expect(find.text('Pago por revisar'), findsOneWidget);
-    expect(find.textContaining('Bs 10.000,00', findRichText: true),
+    expect(find.text('Comprobante B2B pendiente de tu confirmación'),
         findsOneWidget);
-    expect(
-        find.textContaining('Bs 4.800,00', findRichText: true), findsOneWidget);
-    expect(find.textContaining('El monto declarado difiere'), findsOneWidget);
-    final approve = find.text('Confirmar pago recibido');
-    await tester.ensureVisible(approve);
+    final approve = find.text('Confirmar recepción del pago');
+    await tester.scrollUntilVisible(approve.hitTestable(), 220);
     await tester.tap(approve);
     await tester.pumpAndSettle();
     expect(find.textContaining('Error:'), findsNothing);
-    expect(writes.map((call) => call['p_request_id']), ['one', 'two']);
-    expect(
-        writes.every((call) => call['p_nuevo_estado'] == 'aprobado'), isTrue);
+    expect(writes.single['p_request_id'], 'one');
+    expect(writes.single['p_submission_id'], 'submission-one');
+    expect(writes.single['p_decision'], 'confirmado');
     await tester.drag(find.byType(ListView), const Offset(0, 620));
     await tester.pumpAndSettle();
-    expect(find.text('Pago confirmado'), findsOneWidget);
-    expect(find.textContaining('Confirmado el'), findsOneWidget);
+    expect(find.text('Pago de B2B confirmado · cerrado'), findsOneWidget);
     expect(approve, findsNothing);
-    await tester.scrollUntilVisible(
-        find.text('Pago del flete en revisión'), 260);
-    expect(find.text('Flete · pago al transportista'), findsOneWidget);
+    expect(find.text('Flete · pago al transportista'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -207,15 +216,25 @@ void main() {
         () async =>
             writes.isEmpty ? initial : [_order('one', state: 'rechazado')]);
     final reject = find.text('Rechazar comprobante');
-    await tester.ensureVisible(reject);
+    await tester.scrollUntilVisible(reject.hitTestable(), 220);
     await tester.tap(reject);
     await tester.pumpAndSettle();
     await tester.enterText(
         find.byType(TextField), 'No se distingue la referencia');
-    await tester.tap(find.text('Rechazar'));
+    final confirmReject = find.text('Confirmar rechazo');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(writes.single['p_rechazo_nota'], 'No se distingue la referencia');
-    expect(find.text('Comprobante rechazado'), findsOneWidget);
+    await tester.scrollUntilVisible(confirmReject.hitTestable(), 90,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first);
+    await tester.tap(confirmReject);
+    await tester.pumpAndSettle();
+    expect(writes.single['p_motivo'], 'No se distingue la referencia');
+    expect(writes.single['p_decision'], 'rechazado');
     expect(
         find.textContaining('No se distingue la referencia',
             findRichText: true),
@@ -223,18 +242,20 @@ void main() {
   });
 
   testWidgets(
-      'cash has a distinct approval label and an unavailable order blocks actions',
+      'an unavailable order blocks actions until the supplier can refresh',
       (tester) async {
     final initial = [_order('one', state: 'en_revision', cash: true)];
     var available = false;
     await open(tester, initial, () async => available ? initial : []);
     expect(find.text('Reintentar'), findsOneWidget);
-    expect(find.text('Confirmar efectivo recibido'), findsNothing);
+    expect(find.text('Confirmar recepción del pago'), findsNothing);
     available = true;
     await tester.tap(find.text('Reintentar'));
     await tester.pumpAndSettle();
-    expect(find.text('Confirmar efectivo recibido'), findsOneWidget);
-    expect(find.text('Ver comprobante'), findsNothing);
+    await tester.scrollUntilVisible(
+        find.text('Confirmar recepción del pago'), 220);
+    expect(find.text('Confirmar recepción del pago'), findsOneWidget);
+    expect(find.text('Ver comprobante de pago'), findsNothing);
     expect(writes, isEmpty);
   });
 }

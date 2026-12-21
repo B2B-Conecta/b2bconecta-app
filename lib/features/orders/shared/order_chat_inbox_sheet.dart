@@ -78,7 +78,8 @@ Future<void> showOrderChatInboxSheet({
     return Navigator.of(context)
         .push<void>(MaterialPageRoute(
             settings: const RouteSettings(name: orderChatInboxRouteName),
-            builder: (_) => Scaffold(
+            builder: (pageContext) {
+              final inbox = Scaffold(
                 backgroundColor: theme.surfaceCard,
                 body: OrderChatInboxSheet(
                   homeRole: homeRole,
@@ -88,7 +89,16 @@ Future<void> showOrderChatInboxSheet({
                   initialUnreadOnly:
                       initialUnreadOnly || (launchTarget?.unreadOnly ?? false),
                   launchTarget: launchTarget,
-                ))))
+                ),
+              );
+              return homeRole == AppHomeRole.administrador
+                  ? Theme(
+                      data: withAdminButtonColors(Theme.of(pageContext),
+                          mobile: true),
+                      child: inbox,
+                    )
+                  : inbox;
+            }))
         .whenComplete(() {
       NotificationProvider.active?.reload();
     });

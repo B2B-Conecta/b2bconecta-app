@@ -346,7 +346,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   Future<void> _openNotificationCenter([BuildContext? anchor]) async {
     await openNotificationCenter(
-      context: context,
+      context: _adminMobileScaffoldKey.currentContext ?? context,
       provider: _notifications,
       anchorContext: anchor,
       importer: widget.homeRole == AppHomeRole.importador,
@@ -999,7 +999,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   void _openAdminGlobalSearch() {
-    showAdminGlobalSearchModal(context);
+    showAdminGlobalSearchModal(
+      _adminMobileScaffoldKey.currentContext ?? context,
+    );
   }
 
   Widget _buildAdminShell() {

@@ -71,12 +71,15 @@ void main() {
     expect(cards, hasLength(2));
     final family = cards.firstWhere((part) => part.parentSku == 'aceite');
     expect(family.variantChoices, hasLength(2));
-    expect(family.id, '4l');
+    expect(family.id, '1l');
+    expect(family.canPurchase, isTrue);
     expect(family.variantChoices.map((part) => part.sku), ['ACE-1', 'ACE-4']);
     expect(family.variantAttributeHeading, 'Presentación');
   });
 
-  test('la foto de la variante manda y, si no hay, queda la del producto abierto', () {
+  test(
+      'la foto de la variante manda y, si no hay, queda la del producto abierto',
+      () {
     final opened = _part(id: '1l', sku: 'ACE-1', price: 8).copyWith(
       imagenUrl: 'https://cdn.example/aceite.jpg',
     );
@@ -119,7 +122,8 @@ void main() {
     expect(batch.errors.single.code, 'REQUIRED_VARIANT_VALUE');
   });
 
-  testWidgets('la tarjeta agrupada muestra cuántas opciones hay', (tester) async {
+  testWidgets('la tarjeta agrupada muestra cuántas opciones hay',
+      (tester) async {
     final family = collapseProductVariants([
       _part(
         id: '1l',

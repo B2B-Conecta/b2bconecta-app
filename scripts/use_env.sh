@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Activa .env para local, staging o production (copia desde plantillas del repo).
+# Activa .env desde las plantillas de cada entorno.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
 usage() {
-  echo "Usage: bash scripts/use_env.sh <local|staging|mobile-staging|mobile-production|production>"
+  echo "Usage: bash scripts/use_env.sh <local|sandbox|staging|mobile-staging|mobile-production|production>"
   echo ""
   echo "  local              → Supabase Docker (supabase start; keys en supabase status)"
+  echo "  sandbox            → Ensayos aislados czswojzpekcsisudgfsg (datos ficticios)"
   echo "  staging            → B2B Conecta DEV kdrccmqcrruixuworlmz (data de trabajo)"
   echo "  mobile-staging     → mismo API DEV + deep link auth para APK/iOS QA"
   echo "  mobile-production  → B2B Conecta MAIN fzugzjcwdzcwfxgviltw + deep link"

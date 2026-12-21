@@ -124,8 +124,8 @@ void main() {
     });
 
     expect(profile.id, _importerA);
-    expect(profile.displayName, 'Mayorista Andino');
-    expect(profile.locationLine, 'Miranda · Caracas');
+    expect(profile.displayName, 'Almacén Miranda');
+    expect(profile.locationLine, 'Miranda');
     expect(profile.ratingAvg, 4.8);
     expect(profile.hasMinOrder, isTrue);
     expect(profile.pagoSoloDivisas, isTrue);
@@ -256,7 +256,7 @@ void main() {
   testWidgets('catálogo vacío del mayorista válido', (tester) async {
     await _pumpStore(tester, source: _source());
     await tester.pumpAndSettle();
-    expect(find.text('Mayorista Andino'), findsWidgets);
+    expect(find.text('Almacén Miranda'), findsWidgets);
     expect(find.byType(ImporterCatalogLogo), findsOneWidget);
     expect(find.byKey(const Key('importer-store-empty')), findsOneWidget);
     expect(
@@ -302,7 +302,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Mayorista Andino'), findsWidgets);
+      expect(find.text('Almacén Miranda'), findsWidgets);
       expect(find.text('Pastilla Andino'), findsOneWidget);
       expect(find.text('Pastilla Ajeno'), findsNothing);
       expect(find.text('Oculto'), findsNothing);
@@ -522,7 +522,7 @@ void main() {
 
     expect(opened, 1);
     expect(profileLoads, 1);
-    expect(find.text('Mayorista Andino'), findsWidgets);
+    expect(find.text('Almacén Miranda'), findsWidgets);
     expect(find.text('Frenos'), findsOneWidget);
   });
 

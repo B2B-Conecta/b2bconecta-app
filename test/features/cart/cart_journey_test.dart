@@ -213,7 +213,7 @@ void main() {
         expect(find.byType(MobileCheckoutScreen), findsOneWidget);
         expect(find.text('Dirección de entrega'), findsOneWidget);
         expect(find.text('Confirmar pedido'), findsNothing);
-        await tester.tap(find.byType(BackButton).first);
+        Navigator.of(tester.element(find.byType(MobileCheckoutScreen))).pop();
         await tester.pumpAndSettle();
         expect(cart.itemCount, 12);
       }

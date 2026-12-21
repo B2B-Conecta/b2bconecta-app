@@ -442,7 +442,13 @@ ThemeData buildAppDarkTheme() {
 }
 
 ThemeData withAdminButtonColors(ThemeData theme, {bool mobile = false}) {
-  if (mobile) return theme;
+  if (mobile) {
+    // The responsive admin needs the same control sizes on phones and desktop browsers.
+    return theme.copyWith(
+      visualDensity: VisualDensity.standard,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+    );
+  }
   final colors = theme.colorScheme;
   final style = FilledButton.styleFrom(
     backgroundColor: colors.primary,

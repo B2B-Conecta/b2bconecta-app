@@ -69,6 +69,50 @@ class NotificationsService {
         .update(<String, dynamic>{'is_read': true}).eq('id', notificationId);
   }
 
+  /// Marca un lote de notificaciones del usuario actual como leídas.
+  static Future<void> markNotificationsAsRead(
+    List<String> notificationIds,
+  ) async {
+    final uid = SupabaseAccess.currentUserId;
+    if (uid == null) return;
+    final ids = notificationIds
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet()
+        .toList();
+    if (ids.isEmpty) return;
+    await SupabaseAccess.client
+        .from('notifications')
+        .update(<String, dynamic>{'is_read': true})
+        .eq('user_id', uid)
+        .eq('is_read', false)
+        .inFilter('id', ids);
+  }
+
+  /// Admin: devuelve los IDs de notificaciones cuya tarea vinculada sigue
+  /// pendiente según estado real persistido en BD.
+  static Future<Set<String>> fetchAdminPendingActionNotificationIds(
+    List<String> notificationIds,
+  ) async {
+    final uid = SupabaseAccess.currentUserId;
+    if (uid == null) return const <String>{};
+    final ids = notificationIds
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet()
+        .toList();
+    if (ids.isEmpty) return const <String>{};
+    final res = await SupabaseAccess.client.rpc(
+      'admin_pending_action_notification_ids',
+      params: <String, dynamic>{'p_notification_ids': ids},
+    );
+    if (res is! List) return const <String>{};
+    return res
+        .map((e) => e?.toString().trim() ?? '')
+        .where((e) => e.isNotEmpty)
+        .toSet();
+  }
+
   /// Marca todas las notificaciones del usuario actual como leídas.
   static Future<void> markAllNotificationsAsRead() async {
     final uid = SupabaseAccess.currentUserId;

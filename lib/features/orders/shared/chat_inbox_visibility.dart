@@ -179,7 +179,7 @@ class ChatInboxVisibilityService {
   }
 }
 
-/// Confirmación reutilizable para «Quitar de mi bandeja» (Web y Móvil, Light/Dark).
+/// Confirmación reutilizable para «Archivar conversación» (Web y Móvil, Light/Dark).
 Future<bool> confirmHideConversationFromInbox(
   BuildContext context, {
   required String conversationLabel,
@@ -195,11 +195,11 @@ Future<bool> confirmHideConversationFromInbox(
         color: theme.textSecondary,
       );
       return UnifiedActionDialog(
-        title: 'Quitar de mi bandeja',
+        title: 'Archivar conversación',
         subtitle: conversationLabel.trim().isEmpty ? null : conversationLabel,
         glyph: LucideGlyph.eyeOff,
         tone: UnifiedActionTone.info,
-        primaryLabel: 'Quitar de mi bandeja',
+        primaryLabel: 'Archivar conversación',
         onPrimary: () => Navigator.of(dialogContext).pop(true),
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -215,10 +215,10 @@ Future<bool> confirmHideConversationFromInbox(
               isOrderThread
                   ? 'Se conservan el historial, los adjuntos y los acuerdos '
                       'registrados. Podrás consultarla desde el pedido o '
-                      'restaurarla desde el filtro «Quitadas».'
+                      'desarchivarla desde el filtro «Archivados».'
                   : 'Se conservan el historial y los adjuntos. Podrás '
-                      'restaurarla en cualquier momento desde el filtro '
-                      '«Quitadas».',
+                      'desarchivarla en cualquier momento desde el filtro '
+                      '«Archivados».',
               style: bodyStyle,
             ),
             const SizedBox(height: 10),

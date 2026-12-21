@@ -208,7 +208,7 @@ void main() {
 
   group('Web & Mobile inbox UI: hide, restore, and auto-reappear', () {
     testWidgets(
-      'Web Admin multi-supplier: hides ONLY selected supplier with confirmation, restores from Quitadas, and respects Dark theme',
+      'Web Admin multi-supplier: hides ONLY selected supplier with confirmation, restores from Archivados, and respects Dark theme',
       (tester) async {
         final orders = _twoSupplierOrder();
         var serverVisibility = ChatInboxVisibilityState.empty;
@@ -273,21 +273,21 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Confirmado lote Valencia'), findsOneWidget);
 
-        // Open conversation menu -> Quitar de mi bandeja
+        // Open conversation menu -> Archivar conversación
         await tester.tap(find.byTooltip('Opciones del chat'));
         await tester.pumpAndSettle();
-        expect(find.text('Quitar de mi bandeja'), findsOneWidget);
-        await tester.tap(find.text('Quitar de mi bandeja'));
+        expect(find.text('Archivar conversación'), findsOneWidget);
+        await tester.tap(find.text('Archivar conversación'));
         await tester.pumpAndSettle();
 
         // Confirmation dialog clearly explains per-user visibility & history retention
-        expect(find.text('Quitar de mi bandeja'), findsWidgets);
+        expect(find.text('Archivar conversación'), findsWidgets);
         expect(find.textContaining('solo a tu bandeja'), findsOneWidget);
         expect(find.textContaining('historial'), findsOneWidget);
         expect(find.textContaining('mensaje nuevo'), findsOneWidget);
 
         // Confirm hide
-        await tester.tap(find.text('Quitar de mi bandeja').last);
+        await tester.tap(find.text('Archivar conversación').last);
         await tester.pumpAndSettle();
 
         // Exact key for Supplier B persisted
@@ -300,23 +300,23 @@ void main() {
         ]);
 
         // Active inbox still shows the order with Minorista + Delta, NOT Valencia
-        expect(find.text('Quitadas (1)'), findsOneWidget);
+        expect(find.text('Archivados (1)'), findsOneWidget);
         expect(find.text('Repuestos Delta Caracas C.A.'), findsWidgets);
         expect(find.text('Importadora Valencia C.A.'), findsNothing);
 
-        // Switch to Quitadas filter -> ONLY Valencia appears, select it, then restore
-        await tester.tap(find.text('Quitadas (1)'));
+        // Switch to Archivados filter -> ONLY Valencia appears, select it, then restore
+        await tester.tap(find.text('Archivados (1)'));
         await tester.pumpAndSettle();
         expect(find.text('Importadora Valencia C.A.'), findsWidgets);
         expect(find.text('Repuestos Delta Caracas C.A.'), findsNothing);
         await tester.tap(find.text('Importadora Valencia C.A.').first);
         await tester.pumpAndSettle();
 
-        // Open conversation menu -> Restaurar conversación
+        // Open conversation menu -> Desarchivar
         await tester.tap(find.byTooltip('Opciones del chat'));
         await tester.pumpAndSettle();
-        expect(find.text('Restaurar conversación'), findsOneWidget);
-        await tester.tap(find.text('Restaurar conversación'));
+        expect(find.text('Desarchivar'), findsOneWidget);
+        await tester.tap(find.text('Desarchivar'));
         await tester.pumpAndSettle();
 
         expect(persistLog.last, (
@@ -324,10 +324,10 @@ void main() {
           '50cf4f12-0000-4000-8000-000000000001|admin_importador|imp-valencia',
           false,
         ));
-        expect(find.text('Sin conversaciones quitadas'), findsOneWidget);
+        expect(find.text('Sin conversaciones archivadas'), findsOneWidget);
 
         // Return to active inbox -> Valencia pill is back under Mayoristas!
-        await tester.tap(find.text('Quitadas'));
+        await tester.tap(find.text('Archivados'));
         await tester.pumpAndSettle();
         await tester.tap(find.textContaining('50CF4F12').first);
         await tester.pumpAndSettle();
@@ -338,7 +338,7 @@ void main() {
     );
 
     testWidgets(
-      'Mobile Importador: hides order thread from menu, shows in Quitadas, and reappears when incoming message unhides it on server',
+      'Mobile Importador: hides order thread from menu, shows in Archivados, and reappears when incoming message unhides it on server',
       (tester) async {
         final order = _twoSupplierOrder().last;
         var serverVisibility = ChatInboxVisibilityState.empty;
@@ -380,31 +380,31 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('¿Listo para despacho?'), findsOneWidget);
 
-        // Open mobile overflow menu -> Quitar de mi bandeja
+        // Open mobile overflow menu -> Archivar conversación
         await tester.tap(find.byTooltip('Opciones del chat'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Quitar de mi bandeja'));
+        await tester.tap(find.text('Archivar conversación'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Quitar de mi bandeja').last);
+        await tester.tap(find.text('Archivar conversación').last);
         await tester.pumpAndSettle();
 
-        // Popped back to list: active list has no thread, Quitadas (1) shows it
-        expect(find.text('Quitadas (1)'), findsOneWidget);
+        // Popped back to list: active list has no thread, Archivados (1) shows it
+        expect(find.text('Archivados (1)'), findsOneWidget);
 
         // Simulate DB trigger removing the hidden row when a new message arrives
         serverVisibility = ChatInboxVisibilityState.empty;
         await tester.tap(find.byTooltip('Actualizar chats'));
         await tester.pumpAndSettle();
 
-        // Thread automatically reappeared in active inbox and Quitadas count is 0
-        expect(find.text('Quitadas (1)'), findsNothing);
-        expect(find.text('Quitadas'), findsOneWidget);
+        // Thread automatically reappeared in active inbox and Archivados count is 0
+        expect(find.text('Archivados (1)'), findsNothing);
+        expect(find.text('Archivados'), findsOneWidget);
         expect(find.textContaining('50CF4F12'), findsWidgets);
       },
     );
 
     testWidgets(
-      'DirectAdminInbox: hides direct chat for current user only, excludes from unread counts, and restores from Quitadas',
+      'DirectAdminInbox: hides direct chat for current user only, excludes from unread counts, and restores from Archivados',
       (tester) async {
         final directRow = <String, dynamic>{
           'id': 'dir-thread-1',
@@ -466,7 +466,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Taller Moto Ruices C.A.'), findsWidgets);
-        expect(find.text('Quitadas'), findsOneWidget);
+        expect(find.text('Archivados'), findsOneWidget);
         expect(lastAliadoUnread, 2);
 
         // Select the direct thread row first, then hide via DirectAdminChat header menu
@@ -474,19 +474,19 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         await tester.tap(find.byTooltip('Opciones del chat'));
         await tester.pump(const Duration(milliseconds: 300));
-        expect(find.text('Quitar de mi bandeja'), findsOneWidget);
-        await tester.tap(find.text('Quitar de mi bandeja'));
+        expect(find.text('Archivar conversación'), findsOneWidget);
+        await tester.tap(find.text('Archivar conversación'));
         await tester.pump(const Duration(milliseconds: 300));
-        await tester.tap(find.text('Quitar de mi bandeja').last);
+        await tester.tap(find.text('Archivar conversación').last);
         await tester.pumpAndSettle();
 
-        // Removed from active inbox, excluded from unread badge, moved to Quitadas (1)
-        expect(find.text('Quitadas (1)'), findsOneWidget);
+        // Removed from active inbox, excluded from unread badge, moved to Archivados (1)
+        expect(find.text('Archivados (1)'), findsOneWidget);
         expect(find.text('Taller Moto Ruices C.A.'), findsNothing);
         expect(lastAliadoUnread, 0);
 
-        // Toggle Quitadas -> shows direct thread, select it, then restore via header menu
-        await tester.tap(find.text('Quitadas (1)'));
+        // Toggle Archivados -> shows direct thread, select it, then restore via header menu
+        await tester.tap(find.text('Archivados (1)'));
         await tester.pumpAndSettle();
         expect(find.text('Taller Moto Ruices C.A.'), findsWidgets);
         await tester.tap(find.text('Taller Moto Ruices C.A.').first);
@@ -495,13 +495,13 @@ void main() {
         // Restore via header menu
         await tester.tap(find.byTooltip('Opciones del chat'));
         await tester.pump(const Duration(milliseconds: 300));
-        expect(find.text('Restaurar conversación'), findsOneWidget);
-        await tester.tap(find.text('Restaurar conversación'));
+        expect(find.text('Desarchivar'), findsOneWidget);
+        await tester.tap(find.text('Desarchivar'));
         await tester.pumpAndSettle();
 
         // Back to active inbox!
-        expect(find.text('No tienes conversaciones quitadas.'), findsOneWidget);
-        await tester.tap(find.text('Quitadas'));
+        expect(find.text('No tienes conversaciones archivadas.'), findsOneWidget);
+        await tester.tap(find.text('Archivados'));
         await tester.pumpAndSettle();
         expect(find.text('Taller Moto Ruices C.A.'), findsWidgets);
         expect(lastAliadoUnread, 2);

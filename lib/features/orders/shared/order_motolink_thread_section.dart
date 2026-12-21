@@ -375,6 +375,7 @@ class _OrderMotolinkThreadSectionState
       <String, PreparedOrderAttachment>{};
 
   final _ctrl = TextEditingController();
+  final FocusNode _composerFocus = FocusNode();
   List<TransactionRequestMessageModel> _items = [];
   bool _loading = true;
   bool _sending = false;
@@ -498,6 +499,7 @@ class _OrderMotolinkThreadSectionState
       SupabaseService.unsubscribeChannel(c);
     }
     _messageChannels.clear();
+    _composerFocus.dispose();
     _ctrl.dispose();
     super.dispose();
   }
@@ -857,6 +859,7 @@ class _OrderMotolinkThreadSectionState
     final sendGen = _loadGeneration;
     final draftKeyAtSend = _draftKey;
     final targetRequestId = _targetRequestIdForSend;
+    final hadFocus = _composerFocus.hasFocus;
     setState(() => _sending = true);
     try {
       final audience = OrderMessageAudience.normalizeForCompose(
@@ -913,7 +916,16 @@ class _OrderMotolinkThreadSectionState
         SnackBar(content: Text(_friendlySendError(e))),
       );
     } finally {
-      if (mounted) setState(() => _sending = false);
+      if (mounted) {
+        setState(() => _sending = false);
+        if (hadFocus && sendGen == _loadGeneration) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && sendGen == _loadGeneration) {
+              _composerFocus.requestFocus();
+            }
+          });
+        }
+      }
     }
   }
 
@@ -1364,8 +1376,8 @@ class _OrderMotolinkThreadSectionState
                 value: _ChatAction.toggleInboxVisibility,
                 child: Text(
                   widget.isHiddenFromInbox
-                      ? 'Restaurar conversación'
-                      : 'Quitar de mi bandeja',
+                      ? 'Desarchivar'
+                      : 'Archivar conversación',
                 ),
               ),
             if (!widget.suppressInlineHelp)
@@ -1480,6 +1492,7 @@ class _OrderMotolinkThreadSectionState
             mobileStyle:
                 MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu,
             controller: _ctrl,
+            focusNode: _composerFocus,
             onSend: _send,
             sending: _sending || _pickingAttachment,
             hasAttachment: attachment != null,

@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme/b2b_theme_extension.dart';
 import '../../core/layout/app_breakpoints.dart';
+import '../../core/layout/glass_popup_menu.dart';
 import '../../core/utils/app_date_format.dart';
 import '../../core/widgets/lucide_icon.dart';
+import '../../core/widgets/material_lucide_icon.dart';
 import '../orders/shared/chat_inbox_visibility.dart';
 import 'direct_admin_chat.dart';
 import 'direct_admin_service.dart';
@@ -373,13 +375,15 @@ class _InboxState extends State<DirectAdminInbox> {
     required bool selected,
     required VoidCallback onTap,
     bool mayoristaAccent = false,
+    bool archived = false,
+    VoidCallback? onToggleArchive,
   }) {
     final theme = B2BThemeExtension.of(context);
     final accentFg = theme.brand;
     final accentBg = theme.brandContainer;
     return ListTile(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+      contentPadding: const EdgeInsets.only(left: 10, right: 4),
       selected: selected,
       selectedTileColor: accentBg,
       tileColor: unread > 0 ? accentBg.withOpacity(0.55) : null,
@@ -400,18 +404,44 @@ class _InboxState extends State<DirectAdminInbox> {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(color: theme.textSecondary),
       ),
-      trailing: Column(
+      trailing: Row(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          if (at != null)
-            Text(formatEsShortDate(at.toLocal()),
-                style: TextStyle(color: theme.textSecondary, fontSize: 11)),
-          if (unread > 0)
-            Badge(
-              backgroundColor: accentFg,
-              textColor: theme.surfaceCard,
-              label: Text('$unread'),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (at != null)
+                Text(formatEsShortDate(at.toLocal()),
+                    style: TextStyle(color: theme.textSecondary, fontSize: 11)),
+              if (unread > 0)
+                Badge(
+                  backgroundColor: accentFg,
+                  textColor: theme.surfaceCard,
+                  label: Text('$unread'),
+                ),
+            ],
+          ),
+          if (onToggleArchive != null)
+            GlassPopupMenuButton<String>(
+              tooltip: 'Opciones de la conversación',
+              padding: EdgeInsets.zero,
+              icon: MaterialLucideIcon(
+                Icons.more_vert,
+                size: 18,
+                color: theme.textSecondary,
+              ),
+              onSelected: (value) {
+                if (value == 'archive') onToggleArchive();
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem<String>(
+                  value: 'archive',
+                  child: Text(
+                    archived ? 'Desarchivar' : 'Archivar conversación',
+                  ),
+                ),
+              ],
             ),
         ],
       ),
@@ -477,6 +507,11 @@ class _InboxState extends State<DirectAdminInbox> {
               glyph: LucideGlyph.lockKeyhole,
               selected: wide && activeSelectedDirect?['id'] == row['id'],
               mayoristaAccent: row['role'] == 'importador',
+              archived: _showHidden,
+              onToggleArchive: () {
+                final id = row['id'] as String;
+                unawaited(_toggleDirectVisibility(context, id, _title(row)));
+              },
               onTap: () async {
                 final id = row['id'] as String;
                 if (wide) {
@@ -558,7 +593,9 @@ class _InboxState extends State<DirectAdminInbox> {
           FilterChip(
             visualDensity: VisualDensity.compact,
             label: Text(
-              totalHiddenCount > 0 ? 'Quitadas ($totalHiddenCount)' : 'Quitadas',
+              totalHiddenCount > 0
+                  ? 'Archivados ($totalHiddenCount)'
+                  : 'Archivados',
             ),
             selected: _showHidden,
             onSelected: _setShowHidden,
@@ -627,7 +664,7 @@ class _InboxState extends State<DirectAdminInbox> {
                     ? const CircularProgressIndicator()
                     : Text(
                         _showHidden
-                            ? 'No tienes conversaciones quitadas.'
+                            ? 'No tienes conversaciones archivadas.'
                             : 'Sin conversaciones para esta vista.',
                         style: TextStyle(color: theme.textSecondary),
                       ),

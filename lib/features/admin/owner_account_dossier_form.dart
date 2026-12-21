@@ -763,6 +763,7 @@ class _OwnerAccountDossierFormState extends State<OwnerAccountDossierForm> {
         profileId: p.id,
         confirm: confirm,
       ),
+      onDeactivate: p.deactivatedAt == null ? _softDelete : null,
     );
     if (ok != true || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

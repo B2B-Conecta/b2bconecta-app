@@ -676,8 +676,8 @@ class _StoreSupplierChatScreenState extends State<StoreSupplierChatScreen> {
               value: 'visibility',
               child: Text(
                 widget.isHiddenFromInbox
-                    ? 'Restaurar conversación'
-                    : 'Quitar de mi bandeja',
+                    ? 'Desarchivar'
+                    : 'Archivar conversación',
               ),
             ),
         ],

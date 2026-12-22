@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:motolink_pro_app/core/data/supabase_access.dart';
+import 'package:motolink_pro_app/core/utils/bcv_base_price.dart';
 import 'package:motolink_pro_app/features/commissions/commission_collected_income_report.dart';
 import 'package:motolink_pro_app/features/commissions/commission_settlement_model.dart';
 import 'package:motolink_pro_app/features/payments/pago_revision_estado.dart';
@@ -13,20 +14,30 @@ import 'package:motolink_pro_app/features/commissions/importer_commission_volume
 import 'package:motolink_pro_app/features/commissions/commission_volume_tiers.dart';
 import 'package:motolink_pro_app/features/profile/profile_service.dart';
 
+/// Registro persistido de la tasa BCV global en `app_global_config`.
+typedef GlobalTasaBcvRecord = ({
+  double tasa,
+  DateTime updatedAt,
+  String? effectiveDate,
+  String? source,
+});
+
 class CommissionsService {
   CommissionsService._();
+
+  static const double minValidTasaBcv = 0.0001;
+  static const double maxValidTasaBcv = 10000000.0;
 
   static Future<double?> fetchGlobalTasaBcv() async {
     final rec = await fetchGlobalTasaBcvRecord();
     return rec?.tasa;
   }
 
-  static Future<({double tasa, DateTime updatedAt, String? effectiveDate})?>
-      fetchGlobalTasaBcvRecord() async {
+  static Future<GlobalTasaBcvRecord?> fetchGlobalTasaBcvRecord() async {
     try {
       final row = await SupabaseAccess.client
           .from('app_global_config')
-          .select('value_numeric, value_text, updated_at')
+          .select('value_numeric, value_text, update_source, updated_at, updated_by')
           .eq('key', 'tasa_bcv')
           .maybeSingle();
       if (row == null) return null;
@@ -38,33 +49,62 @@ class CommissionsService {
       } else {
         tasa = double.tryParse(v?.toString() ?? '');
       }
-      if (tasa == null || tasa <= 0) return null;
+      if (tasa == null || !tasa.isFinite || tasa <= 0) return null;
       final rawAt = m['updated_at']?.toString();
       final updatedAt = rawAt != null ? DateTime.tryParse(rawAt) : null;
       final effective = m['value_text']?.toString().trim();
+      final rawSource = m['update_source']?.toString().trim();
+      final updatedBy = m['updated_by']?.toString().trim();
+      final inferredSource = (rawSource != null && rawSource.isNotEmpty)
+          ? rawSource
+          : (updatedBy != null && updatedBy.isNotEmpty
+              ? 'manual'
+              : (effective != null && effective.isNotEmpty
+                  ? 'cron_bcv'
+                  : null));
       return (
         tasa: tasa,
         updatedAt: updatedAt ?? DateTime.now(),
         effectiveDate:
             (effective != null && effective.isNotEmpty) ? effective : null,
+        source: inferredSource,
       );
     } catch (_) {
       return null;
     }
   }
 
-  static bool globalTasaBcvNeedsDailySync(DateTime? updatedAt) {
+  static bool globalTasaBcvNeedsDailySync(
+    DateTime? updatedAt, {
+    DateTime? utcNow,
+  }) {
     if (updatedAt == null) return true;
-    final now = BcvReferenceRateService.caracasWallClock();
+    final now = BcvReferenceRateService.caracasWallClock(utcNow);
     final then = BcvReferenceRateService.caracasWallClock(updatedAt.toUtc());
     return then.year != now.year ||
         then.month != now.month ||
         then.day != now.day;
   }
 
-  static Future<void> adminSetTasaBcv(double tasa) async {
-    await SupabaseAccess.client
-        .rpc('admin_set_tasa_bcv', params: {'p_tasa': tasa});
+  static Future<void> adminSetTasaBcv(
+    double tasa, {
+    String source = 'manual',
+    String? effectiveDate,
+  }) async {
+    if (!tasa.isFinite || tasa <= 0 || tasa > maxValidTasaBcv) {
+      throw ArgumentError(
+        'La tasa BCV debe ser un número positivo válido.',
+      );
+    }
+    await SupabaseAccess.client.rpc(
+      'admin_set_tasa_bcv',
+      params: {
+        'p_tasa': tasa,
+        'p_source': source,
+        'p_effective_date': effectiveDate,
+      },
+    );
+    BcvBasePrice.invalidate();
   }
 
   /// Obsoleto: la tasa BCV ya no se notifica (RPC no-op). Conservado por clientes viejos.
@@ -79,19 +119,15 @@ class CommissionsService {
   }
 
   /// Sincroniza la tasa BCV global desde el boletín publicado más reciente.
+  /// Si la fuente oficial no responde, retorna `null` sin alterar la tasa guardada.
   static Future<double?> syncGlobalTasaBcvFromReference() async {
     final quote = await BcvReferenceRateService.fetchPublicBcvUsdRate();
     if (quote == null) return null;
-    await adminSetTasaBcv(quote.vesPerUsd);
-    final fecha = quote.effectiveDate?.trim();
-    if (fecha != null && fecha.isNotEmpty) {
-      try {
-        await SupabaseAccess.client
-            .from('app_global_config')
-            .update({'value_text': fecha})
-            .eq('key', 'tasa_bcv');
-      } catch (_) {}
-    }
+    await adminSetTasaBcv(
+      quote.vesPerUsd,
+      source: 'sync_bcv',
+      effectiveDate: quote.effectiveDate,
+    );
     return quote.vesPerUsd;
   }
 

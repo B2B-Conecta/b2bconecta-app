@@ -70,6 +70,9 @@ class ExcelCatalogService {
   /// Cabecera de origen interno (solo con permiso de segmentación).
   static const sourceSupplierHeader = 'proveedor_tercero (opcional)';
 
+  /// Cabecera opcional de porcentaje de publicación (solo si Admin la habilita; solo lectura).
+  static const publishMarkupHeader = 'porcentaje_publicacion (opcional)';
+
   /// Cabeceras exportadas en la plantilla y en el inventario (orden fijo).
   /// Obligatorias en cada fila de datos: sku, nombre, precio, stock.
   /// El resto se etiqueta como "(opcional)" para guiar la carga masiva.
@@ -114,32 +117,50 @@ class ExcelCatalogService {
     'Mayorista Norte',
   ];
 
-  /// Cabeceras según permiso de segmentación por origen.
+  /// Cabeceras según permisos del proveedor (segmentación por origen y columna opcional de %).
   static List<String> headersForExport({
     bool includeSourceSupplier = false,
+    bool includePublishMarkup = false,
   }) {
-    if (includeSourceSupplier) return List<String>.from(templateHeaders);
-    return templateHeaders
-        .where((h) => h != sourceSupplierHeader)
-        .toList(growable: false);
+    final headers = <String>[
+      for (final h in templateHeaders)
+        if (h != sourceSupplierHeader || includeSourceSupplier) h,
+      if (includePublishMarkup) publishMarkupHeader,
+    ];
+    return headers;
   }
 
   static List<String> exampleRowForExport({
     bool includeSourceSupplier = false,
+    bool includePublishMarkup = false,
+    double? effectivePublishMarkupPct,
   }) {
-    if (includeSourceSupplier) return List<String>.from(templateExampleRow);
-    return templateExampleRow.sublist(0, templateExampleRow.length - 1);
+    final row = includeSourceSupplier
+        ? List<String>.from(templateExampleRow)
+        : templateExampleRow.sublist(0, templateExampleRow.length - 1);
+    if (includePublishMarkup) {
+      final pct = (effectivePublishMarkupPct ?? 0).clamp(0, 500);
+      row.add(pct == pct.roundToDouble()
+          ? pct.toStringAsFixed(0)
+          : pct.toStringAsFixed(2));
+    }
+    return row;
   }
 
   /// Bytes de un .xlsx con cabeceras (columnas alineadas al formulario y a BD).
   static Uint8List buildTemplateBytes({
     bool includeSourceSupplier = false,
+    bool includePublishMarkup = false,
+    double? effectivePublishMarkupPct,
   }) {
     final headers = headersForExport(
       includeSourceSupplier: includeSourceSupplier,
+      includePublishMarkup: includePublishMarkup,
     );
     final example = exampleRowForExport(
       includeSourceSupplier: includeSourceSupplier,
+      includePublishMarkup: includePublishMarkup,
+      effectivePublishMarkupPct: effectivePublishMarkupPct,
     );
     final excel = Excel.createExcel();
     final sheet = excel['Sheet1'];
@@ -160,6 +181,8 @@ class ExcelCatalogService {
   /// CSV con coma (estándar B2B Conecta) y la misma fila de ejemplo.
   static Uint8List buildCsvTemplateBytes({
     bool includeSourceSupplier = false,
+    bool includePublishMarkup = false,
+    double? effectivePublishMarkupPct,
   }) {
     String csvCell(String raw) {
       if (raw.contains(',') || raw.contains('"') || raw.contains('\n')) {
@@ -170,9 +193,12 @@ class ExcelCatalogService {
 
     final headers = headersForExport(
       includeSourceSupplier: includeSourceSupplier,
+      includePublishMarkup: includePublishMarkup,
     );
     final example = exampleRowForExport(
       includeSourceSupplier: includeSourceSupplier,
+      includePublishMarkup: includePublishMarkup,
+      effectivePublishMarkupPct: effectivePublishMarkupPct,
     );
     final header = headers.map(csvCell).join(',');
     final exampleLine = example.map(csvCell).join(',');
@@ -184,23 +210,30 @@ class ExcelCatalogService {
   static Uint8List buildInventoryExportBytes(
     List<PartModel> parts, {
     bool includeSourceSupplier = false,
+    bool includePublishMarkup = false,
+    double? effectivePublishMarkupPct,
   }) =>
       buildInventoryRowsBytes(
         parts.map(
           (p) => inventoryExportCells(
             p,
             includeSourceSupplier: includeSourceSupplier,
+            includePublishMarkup: includePublishMarkup,
+            effectivePublishMarkupPct: effectivePublishMarkupPct,
           ),
         ),
         includeSourceSupplier: includeSourceSupplier,
+        includePublishMarkup: includePublishMarkup,
       );
 
   static Uint8List buildInventoryRowsBytes(
     Iterable<List<String>> rows, {
     bool includeSourceSupplier = false,
+    bool includePublishMarkup = false,
   }) {
     final headers = headersForExport(
       includeSourceSupplier: includeSourceSupplier,
+      includePublishMarkup: includePublishMarkup,
     );
     final excel = Excel.createExcel();
     final sheet = excel['Sheet1'];
@@ -229,6 +262,8 @@ class ExcelCatalogService {
   static List<String> inventoryExportCells(
     PartModel p, {
     bool includeSourceSupplier = false,
+    bool includePublishMarkup = false,
+    double? effectivePublishMarkupPct,
   }) {
     final cells = <String>[
       (p.sku ?? '').trim(),
@@ -250,6 +285,14 @@ class ExcelCatalogService {
     ];
     if (includeSourceSupplier) {
       cells.add(p.sourceSupplierName?.trim() ?? '');
+    }
+    if (includePublishMarkup) {
+      final pct =
+          (effectivePublishMarkupPct ?? p.ownerPlatformCatalogMarkupPct)
+              .clamp(0, 500);
+      cells.add(pct == pct.roundToDouble()
+          ? pct.toStringAsFixed(0)
+          : pct.toStringAsFixed(2));
     }
     return cells;
   }

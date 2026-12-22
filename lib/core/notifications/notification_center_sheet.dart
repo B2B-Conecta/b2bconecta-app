@@ -1,18 +1,22 @@
-import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
-import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:flutter/material.dart';
+
+import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
+import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
+import 'package:motolink_pro_app/features/admin/unified_action_dialog.dart';
 
 import 'in_app_notification_model.dart';
 import 'notification_provider.dart';
-import 'package:motolink_pro_app/app/theme/app_theme.dart';
-import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
-import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 
 enum _ReadFilter {
   all,
   unread,
+  actionRequired,
   read,
 }
+
+enum _SheetRowAction { markRead, delete }
 
 class NotificationCenterSheet extends StatefulWidget {
   const NotificationCenterSheet({
@@ -34,22 +38,58 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
   bool _selectionMode = false;
   final Set<String> _selectedIds = <String>{};
 
+  bool get _isAdmin => widget.provider.supportsActionRequiredFilter;
+
+  String _emptyMessage() => switch (_filter) {
+        _ReadFilter.unread => 'No tienes notificaciones sin leer.',
+        _ReadFilter.actionRequired =>
+          'No hay avisos que requieran acción pendiente.',
+        _ReadFilter.read => 'No tienes notificaciones leídas.',
+        _ReadFilter.all => 'No tienes notificaciones todavía.',
+      };
+
   @override
   Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
+
     return SafeArea(
       top: false,
       child: AnimatedBuilder(
         animation: widget.provider,
         builder: (context, _) {
           final items = widget.provider.items;
+          final existingIds = items.map((e) => e.id).toSet();
+          _selectedIds.removeWhere((id) => !existingIds.contains(id));
+          if (_selectedIds.isEmpty && _selectionMode && items.isEmpty) {
+            _selectionMode = false;
+          }
+
           final visible = switch (_filter) {
             _ReadFilter.unread => items.where((n) => !n.isRead).toList(),
+            _ReadFilter.actionRequired => items
+                .where((n) => widget.provider.isActionRequired(n.id))
+                .toList(),
             _ReadFilter.read => items.where((n) => n.isRead).toList(),
             _ReadFilter.all => items,
           };
+
+          final unreadCount = widget.provider.unreadCount;
+          final actionCount = widget.provider.pendingActionCount;
+          final messageCount = items
+              .where((n) => NotificationProvider.messageNotificationTypes
+                  .contains(n.type.trim()))
+              .length;
+          final selectedUnreadCount = items
+              .where((n) => _selectedIds.contains(n.id) && !n.isRead)
+              .length;
+          final error = widget.provider.error;
+
           final title = _selectionMode
-              ? '${_selectedIds.length} seleccionadas'
-              : 'Centro de notificaciones';
+              ? '${_selectedIds.length} '
+                  '${_selectedIds.length == 1 ? 'seleccionada' : 'seleccionadas'}'
+              : 'Notificaciones';
+
           final actions = <Widget>[
             if (_selectionMode)
               IconButton(
@@ -60,54 +100,34 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                     _selectedIds.clear();
                   });
                 },
-                icon: const MaterialLucideIcon(Icons.close),
-              ),
-            if (widget.importer && _selectionMode && _selectedIds.isNotEmpty)
-              IconButton(
-                tooltip: 'Eliminar seleccionadas',
-                onPressed: () => _confirmAndDeleteSelected(context),
-                icon: const LucideIcon(LucideGlyph.trash2),
-              )
-            else if (_selectionMode && _selectedIds.isNotEmpty)
-              TextButton.icon(
-                onPressed: () => _confirmAndDeleteSelected(context),
                 icon: MaterialLucideIcon(
-                  Icons.delete_outline,
-                  size: 18,
-                  color: Colors.red.shade700,
-                ),
-                label: Text(
-                  'Eliminar',
-                  style: TextStyle(
-                    color: Colors.red.shade700,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  Icons.close,
+                  color: theme.textSecondary,
                 ),
               ),
-            if (widget.importer &&
-                !_selectionMode &&
-                widget.provider.unreadCount > 0)
+            if (!_selectionMode && unreadCount > 0)
               IconButton(
-                tooltip: 'Marcar todo leído',
+                tooltip: 'Marcar todas como leídas ($unreadCount)',
                 onPressed: () => widget.provider.markAllAsRead(),
-                icon: const MaterialLucideIcon(Icons.done_all),
-              )
-            else if (!_selectionMode && widget.provider.unreadCount > 0)
-              TextButton(
-                onPressed: () => widget.provider.markAllAsRead(),
-                child: const Text('Marcar todo leído'),
+                icon: MaterialLucideIcon(
+                  Icons.done_all,
+                  color: theme.brand,
+                ),
               ),
             if (!_selectionMode)
               GlassPopupMenuButton<int>(
                 tooltip: 'Más opciones',
-                icon: const MaterialLucideIcon(Icons.more_vert),
+                icon: MaterialLucideIcon(
+                  Icons.more_vert,
+                  color: theme.textSecondary,
+                ),
                 onSelected: (value) async {
                   if (value == 1) {
                     setState(() => _selectionMode = true);
                   } else if (value == 0) {
-                    await _confirmAndDeleteAll(context);
+                    await _confirmAndDeleteAll(context, items.length);
                   } else if (value == 2) {
-                    await _confirmAndDeleteMessages(context);
+                    await _confirmAndDeleteMessages(context, messageCount);
                   } else if (value == 30) {
                     await _confirmAndDeleteOld(context, 30);
                   } else if (value == 60) {
@@ -123,40 +143,38 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                     PopupMenuItem<int>(
                       value: 0,
                       child: Text(
-                        'Eliminar todas',
+                        'Eliminar todas (${items.length})',
                         style: TextStyle(
-                          color: Colors.red.shade700,
+                          color: errorColor,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
-                  if (items.any(
-                    (n) => NotificationProvider.messageNotificationTypes
-                        .contains(n.type.trim()),
-                  ))
-                    const PopupMenuItem<int>(
+                  if (messageCount > 0)
+                    PopupMenuItem<int>(
                       value: 2,
-                      child: Text('Eliminar avisos de mensajes'),
+                      child: Text('Eliminar avisos de mensajes ($messageCount)'),
                     ),
                   if (items.isNotEmpty) const PopupMenuDivider(),
                   const PopupMenuItem<int>(
                     value: 30,
-                    child: Text('Eliminar viejas (30+ días)'),
+                    child: Text('Eliminar leídas (30+ días)'),
                   ),
                   const PopupMenuItem<int>(
                     value: 60,
-                    child: Text('Eliminar viejas (60+ días)'),
+                    child: Text('Eliminar leídas (60+ días)'),
                   ),
                 ],
               ),
           ];
+
           return SizedBox(
-            height: MediaQuery.of(context).size.height * 0.72,
+            height: MediaQuery.of(context).size.height * 0.78,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 14, 10),
+                  padding: const EdgeInsets.fromLTRB(20, 14, 10, 10),
                   child: Row(
                     children: [
                       Expanded(
@@ -165,7 +183,7 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w800,
-                            color: AppColors.textPrimary,
+                            color: theme.textPrimary,
                           ),
                         ),
                       ),
@@ -174,31 +192,103 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                         IconButton(
                           tooltip: 'Cerrar notificaciones',
                           onPressed: () => Navigator.maybePop(context),
-                          icon: const LucideIcon(LucideGlyph.close, size: 20),
+                          icon: LucideIcon(
+                            LucideGlyph.close,
+                            size: 20,
+                            color: theme.textSecondary,
+                          ),
                         ),
                     ],
                   ),
                 ),
-                const Divider(height: 1),
+                if (_selectionMode)
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+                    decoration: BoxDecoration(
+                      color: theme.brandContainer,
+                      border: Border(
+                        top: BorderSide(color: theme.borderSubtle),
+                        bottom: BorderSide(color: theme.borderSubtle),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        if (selectedUnreadCount > 0)
+                          TextButton.icon(
+                            onPressed: () => _markSelectedAsRead(items),
+                            style: TextButton.styleFrom(
+                              foregroundColor: theme.brand,
+                            ),
+                            icon: const MaterialLucideIcon(
+                              Icons.done_all,
+                              size: 18,
+                            ),
+                            label: Text(
+                              'Marcar como leídas ($selectedUnreadCount)',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        const Spacer(),
+                        if (_selectedIds.isNotEmpty)
+                          TextButton.icon(
+                            onPressed: () => _confirmAndDeleteSelected(context),
+                            style: TextButton.styleFrom(
+                              foregroundColor: errorColor,
+                            ),
+                            icon: MaterialLucideIcon(
+                              Icons.delete_outline,
+                              size: 18,
+                              color: errorColor,
+                            ),
+                            label: Text(
+                              'Eliminar (${_selectedIds.length})',
+                              style: TextStyle(
+                                color: errorColor,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                Divider(height: 1, color: theme.borderSubtle),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
                   child: Wrap(
                     spacing: 8,
+                    runSpacing: 6,
                     children: [
                       ChoiceChip(
-                        label: const Text('Todos'),
+                        label: const Text('Todas'),
                         selected: _filter == _ReadFilter.all,
                         onSelected: (_) =>
                             setState(() => _filter = _ReadFilter.all),
                       ),
                       ChoiceChip(
-                        label: const Text('No leídos'),
+                        label: Text(
+                          unreadCount > 0
+                              ? 'No leídas ($unreadCount)'
+                              : 'No leídas',
+                        ),
                         selected: _filter == _ReadFilter.unread,
                         onSelected: (_) =>
                             setState(() => _filter = _ReadFilter.unread),
                       ),
+                      if (_isAdmin)
+                        ChoiceChip(
+                          label: Text(
+                            actionCount > 0
+                                ? 'Requieren acción ($actionCount)'
+                                : 'Requieren acción',
+                          ),
+                          selected: _filter == _ReadFilter.actionRequired,
+                          onSelected: (_) => setState(
+                            () => _filter = _ReadFilter.actionRequired,
+                          ),
+                        ),
                       ChoiceChip(
-                        label: const Text('Leídos'),
+                        label: const Text('Leídas'),
                         selected: _filter == _ReadFilter.read,
                         onSelected: (_) =>
                             setState(() => _filter = _ReadFilter.read),
@@ -207,9 +297,32 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                   ),
                 ),
                 if (widget.provider.isLoading && items.isEmpty)
-                  const Expanded(
+                  Expanded(
                     child: Center(
-                      child: CircularProgressIndicator(color: AppColors.brand),
+                      child: CircularProgressIndicator(color: theme.brand),
+                    ),
+                  )
+                else if (error != null && items.isEmpty)
+                  Expanded(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              error,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: theme.textSecondary),
+                            ),
+                            const SizedBox(height: 12),
+                            OutlinedButton(
+                              onPressed: () => widget.provider.reload(),
+                              child: const Text('Reintentar'),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   )
                 else if (widget.provider.startFailed)
@@ -220,9 +333,13 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                 else if (visible.isEmpty)
                   Expanded(
                     child: Center(
-                      child: Text(
-                        'No tienes notificaciones todavía.',
-                        style: TextStyle(color: AppColors.textSecondary),
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          _emptyMessage(),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: theme.textSecondary),
+                        ),
                       ),
                     ),
                   )
@@ -231,10 +348,17 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                     child: ListView.separated(
                       itemCount: visible.length,
                       separatorBuilder: (_, __) =>
-                          Divider(height: 1, color: Colors.grey.shade200),
+                          Divider(height: 1, color: theme.borderSubtle),
                       itemBuilder: (context, index) {
                         final n = visible[index];
+                        final actionRequired =
+                            widget.provider.isActionRequired(n.id);
                         return ListTile(
+                          tileColor: _selectedIds.contains(n.id)
+                              ? theme.brandContainer.withOpacity(0.65)
+                              : (n.isRead
+                                  ? theme.dialogSurface
+                                  : theme.surfaceSubtle),
                           onLongPress: () {
                             setState(() {
                               _selectionMode = true;
@@ -249,8 +373,9 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                                 } else {
                                   _selectedIds.add(n.id);
                                 }
-                                if (_selectedIds.isEmpty)
+                                if (_selectedIds.isEmpty) {
                                   _selectionMode = false;
+                                }
                               });
                               return;
                             }
@@ -274,14 +399,14 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                                     });
                                   },
                                 )
-                              : _typeAvatar(n),
+                              : _typeAvatar(n, theme, errorColor),
                           title: Text(
                             n.title,
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight:
                                   n.isRead ? FontWeight.w600 : FontWeight.w800,
-                              color: AppColors.textPrimary,
+                              color: theme.textPrimary,
                             ),
                           ),
                           subtitle: Column(
@@ -290,7 +415,10 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                               const SizedBox(height: 4),
                               Text(
                                 n.body,
-                                style: const TextStyle(fontSize: 12.5),
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: theme.textSecondary,
+                                ),
                               ),
                               if (_orderContextLine(n).isNotEmpty) ...[
                                 const SizedBox(height: 4),
@@ -299,17 +427,44 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w700,
-                                    color: AppColors.textPrimary,
+                                    color: theme.textPrimary,
                                   ),
                                 ),
                               ],
                               const SizedBox(height: 6),
-                              Text(
-                                _whenText(n.createdAt),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.textSecondary,
-                                ),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    _whenText(n.createdAt),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: theme.textMuted,
+                                    ),
+                                  ),
+                                  if (actionRequired)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 1.5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: theme.warningBg,
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                      ),
+                                      child: Text(
+                                        'Pendiente',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: theme.warningFg,
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
                             ],
                           ),
@@ -320,24 +475,50 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
                                   children: [
                                     if (!n.isRead)
                                       Container(
-                                        width: 9,
-                                        height: 9,
-                                        margin:
-                                            const EdgeInsets.only(right: 10),
-                                        decoration: const BoxDecoration(
-                                          color: AppColors.brand,
+                                        width: 8,
+                                        height: 8,
+                                        margin: const EdgeInsets.only(right: 4),
+                                        decoration: BoxDecoration(
+                                          color: theme.brand,
                                           shape: BoxShape.circle,
                                         ),
                                       ),
-                                    IconButton(
-                                      tooltip: 'Eliminar',
+                                    GlassPopupMenuButton<_SheetRowAction>(
+                                      tooltip: 'Opciones del aviso',
                                       icon: MaterialLucideIcon(
-                                        Icons.delete_outline_rounded,
-                                        size: 21,
-                                        color: Colors.red.shade700,
+                                        Icons.more_vert,
+                                        size: 20,
+                                        color: theme.textSecondary,
                                       ),
-                                      onPressed: () =>
-                                          _confirmAndDeleteOne(context, n.id),
+                                      onSelected: (action) async {
+                                        switch (action) {
+                                          case _SheetRowAction.markRead:
+                                            await widget.provider
+                                                .markAsRead(n.id);
+                                          case _SheetRowAction.delete:
+                                            await _confirmAndDeleteOne(
+                                              context,
+                                              n.id,
+                                            );
+                                        }
+                                      },
+                                      itemBuilder: (_) => [
+                                        if (!n.isRead)
+                                          const PopupMenuItem(
+                                            value: _SheetRowAction.markRead,
+                                            child: Text('Marcar como leída'),
+                                          ),
+                                        PopupMenuItem(
+                                          value: _SheetRowAction.delete,
+                                          child: Text(
+                                            'Eliminar',
+                                            style: TextStyle(
+                                              color: errorColor,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
@@ -353,107 +534,148 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
     );
   }
 
-  Widget _typeAvatar(InAppNotificationModel n) {
-    final theme = B2BThemeExtension.of(context);
+  Widget _typeAvatar(
+    InAppNotificationModel n,
+    B2BThemeExtension theme,
+    Color errorColor,
+  ) {
     final t = n.type.trim();
+    final fg = theme.surfaceCard;
     late final Widget glyph;
     late final Color bg;
     switch (t) {
       case 'kyc':
-        glyph = const MaterialLucideIcon(Icons.verified_user_outlined,
-            color: Colors.white, size: 18);
-        bg = Colors.red.shade600;
+        glyph = MaterialLucideIcon(
+          Icons.verified_user_outlined,
+          color: fg,
+          size: 18,
+        );
+        bg = errorColor;
         break;
       case 'entrepreneur':
-        glyph =
-            const LucideIcon(LucideGlyph.rocket, color: Colors.white, size: 18);
-        bg = AppColors.brand;
+        glyph = LucideIcon(LucideGlyph.rocket, color: fg, size: 18);
+        bg = theme.brand;
         break;
       case 'credito':
-        glyph = const MaterialLucideIcon(Icons.account_balance_outlined,
-            color: Colors.white, size: 18);
-        bg = Colors.teal.shade700;
+        glyph = MaterialLucideIcon(
+          Icons.account_balance_outlined,
+          color: fg,
+          size: 18,
+        );
+        bg = theme.successFg;
         break;
       case 'morosidad':
-        glyph = const MaterialLucideIcon(Icons.warning_amber_rounded,
-            color: Colors.white, size: 18);
-        bg = Colors.deepOrange.shade700;
+      case 'incidencia_pedido':
+      case 'pago_proveedor_diferencia':
+        glyph = MaterialLucideIcon(
+          Icons.warning_amber_rounded,
+          color: fg,
+          size: 18,
+        );
+        bg = theme.warningFg;
         break;
       case 'tasa_bcv':
-        glyph =
-            const Icon(Icons.currency_exchange, color: Colors.white, size: 18);
-        bg = AppColors.brandBlue;
+        glyph = Icon(Icons.currency_exchange, color: fg, size: 18);
+        bg = theme.brand;
         break;
       case 'pago':
-        glyph =
-            const MaterialLucideIcon(Icons.payments_outlined, color: Colors.white, size: 18);
-        bg = Colors.red.shade700;
+        glyph = MaterialLucideIcon(
+          Icons.payments_outlined,
+          color: fg,
+          size: 18,
+        );
+        bg = errorColor;
         break;
       case 'supervision':
-        glyph = const MaterialLucideIcon(Icons.admin_panel_settings_outlined,
-            color: Colors.white, size: 18);
-        bg = Colors.indigo.shade700;
+        glyph = MaterialLucideIcon(
+          Icons.admin_panel_settings_outlined,
+          color: fg,
+          size: 18,
+        );
+        bg = theme.brand;
         break;
       case 'alerta_pedido':
-        glyph = MaterialLucideIcon(Icons.campaign_outlined,
-            color: theme.surfaceCard, size: 18);
+        glyph = MaterialLucideIcon(
+          Icons.campaign_outlined,
+          color: fg,
+          size: 18,
+        );
         bg = theme.brand;
         break;
       case 'recordatorio_mensaje':
-        glyph = MaterialLucideIcon(Icons.schedule_outlined,
-            color: theme.surfaceCard, size: 18);
+        glyph = MaterialLucideIcon(
+          Icons.schedule_outlined,
+          color: fg,
+          size: 18,
+        );
         bg = theme.brand;
         break;
       case 'mensaje':
       case 'admin_directo':
       case 'mensaje_directo':
-        glyph = const LucideIcon(LucideGlyph.messageCircle,
-            color: Colors.white, size: 18);
-        bg = AppColors.brandBlue;
+        glyph = LucideIcon(LucideGlyph.messageCircle, color: fg, size: 18);
+        bg = theme.brand;
         break;
       case 'actividad':
-        glyph = const MaterialLucideIcon(Icons.notifications_active_outlined,
-            color: Colors.white, size: 18);
-        bg = AppColors.brandBlue;
+        glyph = MaterialLucideIcon(
+          Icons.notifications_active_outlined,
+          color: fg,
+          size: 18,
+        );
+        bg = theme.brand;
         break;
       case 'pedido':
-        glyph = const MaterialLucideIcon(Icons.local_shipping_outlined,
-            color: Colors.white, size: 18);
-        bg = AppColors.brand;
+        glyph = MaterialLucideIcon(
+          Icons.local_shipping_outlined,
+          color: fg,
+          size: 18,
+        );
+        bg = theme.brand;
         break;
       case 'envio':
       case 'logistica':
-        glyph = const MaterialLucideIcon(Icons.local_shipping_outlined,
-            color: Colors.white, size: 18);
-        bg = Colors.green.shade600;
+        glyph = MaterialLucideIcon(
+          Icons.local_shipping_outlined,
+          color: fg,
+          size: 18,
+        );
+        bg = theme.successFg;
         break;
       case 'validacion':
-        glyph = const MaterialLucideIcon(Icons.fact_check_outlined,
-            color: Colors.white, size: 18);
-        bg = AppColors.brandBlue;
+        glyph = MaterialLucideIcon(
+          Icons.fact_check_outlined,
+          color: fg,
+          size: 18,
+        );
+        bg = theme.brand;
         break;
       case 'promocion':
-        glyph =
-            const MaterialLucideIcon(Icons.campaign_outlined, color: Colors.white, size: 18);
-        bg = AppColors.brand;
+        glyph = MaterialLucideIcon(
+          Icons.campaign_outlined,
+          color: fg,
+          size: 18,
+        );
+        bg = theme.brand;
         break;
       case 'inventario':
-        glyph = const MaterialLucideIcon(Icons.inventory_2_outlined,
-            color: Colors.white, size: 18);
-        bg = AppColors.brand;
+        glyph = MaterialLucideIcon(
+          Icons.inventory_2_outlined,
+          color: fg,
+          size: 18,
+        );
+        bg = theme.brand;
         break;
       case 'soporte':
-        glyph = const LucideIcon(
-          LucideGlyph.headset,
-          size: 18,
-          color: Colors.white,
-        );
-        bg = Colors.blue.shade700;
+        glyph = LucideIcon(LucideGlyph.headset, size: 18, color: fg);
+        bg = theme.brand;
         break;
       default:
-        glyph = const MaterialLucideIcon(Icons.notifications_none_outlined,
-            color: Colors.white, size: 18);
-        bg = AppColors.brandAccent;
+        glyph = MaterialLucideIcon(
+          Icons.notifications_none_outlined,
+          color: fg,
+          size: 18,
+        );
+        bg = theme.brand;
     }
     return CircleAvatar(
       radius: 18,
@@ -487,25 +709,46 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
     return '';
   }
 
-  Future<void> _confirmAndDeleteAll(BuildContext context) async {
+  Future<void> _markSelectedAsRead(List<InAppNotificationModel> all) async {
+    final unreadSelected = all
+        .where((n) => _selectedIds.contains(n.id) && !n.isRead)
+        .map((n) => n.id)
+        .toList();
+    if (unreadSelected.isEmpty) return;
+    await widget.provider.markSelectedAsRead(unreadSelected);
+    if (!mounted) return;
+    setState(() {
+      _selectedIds.clear();
+      _selectionMode = false;
+    });
+  }
+
+  Future<void> _confirmAndDeleteAll(BuildContext context, int count) async {
+    if (count == 0) return;
     final ok = await _showDeleteDialog(
       context: context,
-      title: 'Eliminar todas las notificaciones',
+      title: 'Eliminar todas ($count)',
       message:
-          'Se borrarán todas las notificaciones de tu cuenta. Esta acción no se puede deshacer.',
-      confirmLabel: 'Eliminar todas',
+          'Se borrarán $count notificaciones únicamente de tu bandeja. '
+          'Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar ($count)',
     );
     if (ok != true) return;
     await widget.provider.deleteAllNotifications();
   }
 
-  Future<void> _confirmAndDeleteMessages(BuildContext context) async {
+  Future<void> _confirmAndDeleteMessages(
+    BuildContext context,
+    int count,
+  ) async {
+    if (count == 0) return;
     final ok = await _showDeleteDialog(
       context: context,
-      title: 'Eliminar avisos de mensajes',
+      title: 'Eliminar avisos de mensajes ($count)',
       message:
-          'Se borrarán los avisos de chats y consultas. Los de pedidos y pagos se conservan. Esta acción no se puede deshacer.',
-      confirmLabel: 'Eliminar avisos',
+          'Se borrarán $count avisos de chats y consultas únicamente de tu '
+          'bandeja. Los pedidos y conversaciones se conservan.',
+      confirmLabel: 'Eliminar ($count)',
     );
     if (ok != true) return;
     await widget.provider.deleteMessageNotifications();
@@ -514,10 +757,11 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
   Future<void> _confirmAndDeleteOld(BuildContext context, int days) async {
     final ok = await _showDeleteDialog(
       context: context,
-      title: 'Eliminar notificaciones viejas',
+      title: 'Eliminar leídas ($days+ días)',
       message:
-          'Se eliminarán notificaciones leídas con más de $days días. Esta acción no se puede deshacer.',
-      confirmLabel: 'Eliminar viejas',
+          'Se eliminarán únicamente de tu bandeja las notificaciones leídas '
+          'con más de $days días. Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar leídas',
     );
     if (ok != true) return;
     await widget.provider.deleteOldReadNotifications(olderThanDays: days);
@@ -527,7 +771,8 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
     final ok = await _showDeleteDialog(
       context: context,
       title: 'Eliminar notificación',
-      message: 'Esta notificación se eliminará de forma permanente.',
+      message:
+          'Esta notificación se eliminará únicamente de tu bandeja de forma permanente.',
       confirmLabel: 'Eliminar',
     );
     if (ok != true) return;
@@ -539,9 +784,11 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
     if (count == 0) return;
     final ok = await _showDeleteDialog(
       context: context,
-      title: 'Eliminar seleccionadas',
-      message: 'Se eliminarán $count notificaciones de forma permanente.',
-      confirmLabel: 'Eliminar seleccionadas',
+      title: 'Eliminar seleccionadas ($count)',
+      message:
+          'Se eliminarán $count ${count == 1 ? 'notificación' : 'notificaciones'} '
+          'únicamente de tu bandeja de forma permanente.',
+      confirmLabel: 'Eliminar ($count)',
     );
     if (ok != true) return;
     await widget.provider.deleteNotifications(_selectedIds.toList());
@@ -558,75 +805,26 @@ class _NotificationCenterSheetState extends State<NotificationCenterSheet> {
     required String message,
     required String confirmLabel,
   }) {
-    return showDialog<bool>(
+    return UnifiedActionDialog.show<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surfaceTinted,
-        surfaceTintColor: AppColors.brandBlue.withOpacity(0.08),
-        icon: const MaterialLucideIcon(
-          Icons.delete_forever_rounded,
-          size: 36,
-          color: AppColors.brand,
-        ),
-        title: Text(
-          title,
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        content: Text(
-          message,
-          style: TextStyle(
-            height: 1.35,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.brandBlue,
-                    side: const BorderSide(
-                        color: AppColors.brandBlue, width: 1.2),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  child: const Text(
-                    'Cancelar',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: () => Navigator.of(ctx).pop(true),
-                  icon: const MaterialLucideIcon(Icons.delete_outline_rounded, size: 20),
-                  label: Text(
-                    confirmLabel,
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ],
+      builder: (ctx) {
+        final theme = B2BThemeExtension.of(ctx);
+        return UnifiedActionDialog(
+          title: title,
+          glyph: LucideGlyph.trash2,
+          tone: UnifiedActionTone.danger,
+          primaryLabel: confirmLabel,
+          onPrimary: () => Navigator.of(ctx).pop(true),
+          body: Text(
+            message,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.4,
+              color: theme.textSecondary,
             ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

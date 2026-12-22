@@ -29,7 +29,7 @@ class CatalogService {
       retryOnJwtIssuedAtFuture(() async {
         final rows = await SupabaseAccess.client
             .from('products')
-            .select('*, ${_catalogProfileSelect(CatalogFilters.empty)}')
+            .select('$_catalogProductCols, ${_catalogProfileSelect(CatalogFilters.empty)}')
             .eq('owner_id', ownerId)
             .eq('minimum_group_id', groupId)
             .eq('is_active', true)
@@ -44,7 +44,7 @@ class CatalogService {
   static Future<List<PartModel>> fetchHomeNewArrivals() async {
     final rows = await retryOnJwtIssuedAtFuture(() => SupabaseAccess.client
         .from('products')
-        .select('*, ${_catalogProfileSelect(CatalogFilters.empty)}')
+        .select('$_catalogProductCols, ${_catalogProfileSelect(CatalogFilters.empty)}')
         .eq('is_active', true)
         .order('created_at', ascending: false)
         .order('id')
@@ -65,7 +65,7 @@ class CatalogService {
     return retryOnJwtIssuedAtFuture(() async {
       final rows = await SupabaseAccess.client
           .from('products')
-          .select('*, ${_catalogProfileSelect(CatalogFilters.empty)}')
+          .select('$_catalogProductCols, ${_catalogProfileSelect(CatalogFilters.empty)}')
           .inFilter('id', ids)
           .eq('is_active', true);
       final parts = {
@@ -151,6 +151,7 @@ class CatalogService {
           .from('products')
           .select(
             'id, owner_id, name, sku, category, price_usd, sale_price_usd, '
+            'published_price_usd, published_sale_price_usd, '
             'image_url, image_urls, is_active, stock',
           )
           .eq('owner_id', id)
@@ -284,6 +285,12 @@ class CatalogService {
   /// `products.profiles`. La pista de la FK queda solo en el `select`.
   static const _ownerProfileFilter = 'profiles';
 
+  /// Columnas de `products` incluyendo precios publicados calculados en servidor
+  /// (`public.published_price_usd` / `public.published_sale_price_usd`) sin exponer
+  /// columnas sensibles de `profiles`.
+  static const _catalogProductCols =
+      '*, published_price_usd, published_sale_price_usd';
+
   static String _catalogProfileSelect(CatalogFilters filters) {
     // Sin RIF/tel/dirección/markup: contacto y markup solo por RPC acotada.
     // Lat/lng sí (ordenación por distancia sobre mayoristas activos).
@@ -401,7 +408,7 @@ class CatalogService {
     final embed = _catalogProfileSelect(CatalogFilters.empty);
     final response = await SupabaseAccess.client
         .from('products')
-        .select('*, $embed')
+        .select('$_catalogProductCols, $embed')
         .eq('owner_id', owner)
         .eq('parent_sku', parent.toLowerCase())
         .eq('is_active', true);
@@ -680,7 +687,7 @@ class CatalogService {
         final embed = _catalogProfileSelect(CatalogFilters.empty);
         final response = await SupabaseAccess.client
             .from('products')
-            .select('*, $embed')
+            .select('$_catalogProductCols, $embed')
             .inFilter('id', orderedIds)
             .eq('is_active', true)
             .eq('stock_covers_min_order', true);
@@ -847,7 +854,7 @@ class CatalogService {
       try {
         dynamic complement = SupabaseAccess.client
             .from('products')
-            .select('*, $plainEmbed')
+            .select('$_catalogProductCols, $plainEmbed')
             .eq('is_active', true)
             .gt('stock', 0);
         complement = complement.or(
@@ -860,7 +867,7 @@ class CatalogService {
     try {
       final leaders = await SupabaseAccess.client
           .from('products')
-          .select('*, $leaderEmbed')
+          .select('$_catalogProductCols, $leaderEmbed')
           .eq('is_active', true)
           .gt('stock', 0)
           .filter('profiles.catalog_paid_orders_30d', 'gte', 3)
@@ -871,7 +878,7 @@ class CatalogService {
     if (rows.isEmpty) {
       final fallback = await SupabaseAccess.client
           .from('products')
-          .select('*, $plainEmbed')
+          .select('$_catalogProductCols, $plainEmbed')
           .eq('is_active', true)
           .gt('stock', 0)
           .limit(24);
@@ -921,7 +928,7 @@ class CatalogService {
     final ids = searchPlan.productIds;
     if (ids == null || ids.length <= _maxInFilterIds) {
       dynamic query =
-          SupabaseAccess.client.from('products').select('*, $embed');
+          SupabaseAccess.client.from('products').select('$_catalogProductCols, $embed');
       query = _applyCatalogFilters(
         query,
         filters,
@@ -940,7 +947,7 @@ class CatalogService {
         i += _maxInFilterIds) {
       final end = (i + _maxInFilterIds).clamp(0, ids.length);
       dynamic query =
-          SupabaseAccess.client.from('products').select('*, $embed');
+          SupabaseAccess.client.from('products').select('$_catalogProductCols, $embed');
       query = _applyCatalogFilters(
         query,
         filters,
@@ -1364,7 +1371,7 @@ class CatalogService {
       final embed = _catalogProfileSelect(CatalogFilters.empty);
       final row = await SupabaseAccess.client
           .from('products')
-          .select('*, $embed')
+          .select('$_catalogProductCols, $embed')
           .eq('id', id)
           .maybeSingle();
       if (row == null) return null;
@@ -1429,7 +1436,7 @@ class CatalogService {
       final profileFuture = fetchImporterStoreProfile(owner);
       final query = SupabaseAccess.client
           .from('products')
-          .select('*, $embed')
+          .select('$_catalogProductCols, $embed')
           .inFilter('id', ids)
           .eq('owner_id', owner)
           .eq('is_active', true);

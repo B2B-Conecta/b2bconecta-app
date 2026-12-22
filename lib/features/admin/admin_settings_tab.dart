@@ -3,6 +3,7 @@ enum AdminSettingsTab {
   perfil,
   notificaciones,
   seguridad,
+  sistema,
 }
 
 extension AdminSettingsTabX on AdminSettingsTab {
@@ -10,12 +11,13 @@ extension AdminSettingsTabX on AdminSettingsTab {
         AdminSettingsTab.perfil => 'Perfil',
         AdminSettingsTab.notificaciones => 'Notificaciones',
         AdminSettingsTab.seguridad => 'Seguridad',
+        AdminSettingsTab.sistema => 'Sistema',
       };
 
   int get index => AdminSettingsTab.values.indexOf(this);
 
   static AdminSettingsTab fromIndex(int i) {
-    final values = AdminSettingsTab.values;
+    const values = AdminSettingsTab.values;
     if (i < 0 || i >= values.length) return AdminSettingsTab.perfil;
     return values[i];
   }

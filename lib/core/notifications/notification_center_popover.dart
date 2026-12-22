@@ -1,19 +1,24 @@
-import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:motolink_pro_app/core/notifications/in_app_notification_model.dart';
 import 'package:motolink_pro_app/core/notifications/notification_center_sheet.dart';
 import 'package:motolink_pro_app/core/notifications/notification_provider.dart';
 import 'package:motolink_pro_app/core/notifications/order_notification_section.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
+import 'package:motolink_pro_app/features/admin/unified_action_dialog.dart';
 
-enum _NotifFilter { all, unread, orders, kycUsers }
+enum _NotifFilter { all, unread, actionRequired, orders, kycUsers }
+
+enum _RowMenuAction { markRead, select, delete }
+
+enum _BulkMenuAction { selectMode, deleteMessages, deleteOld30, deleteAll }
 
 /// Abre el centro: popover anclado en desktop/web; sheet en móvil.
 Future<void> openNotificationCenter({
@@ -50,10 +55,11 @@ Future<void> openNotificationCenter({
     return;
   }
 
-  const panelW = 380.0;
-  const panelH = 520.0;
-  final overlay =
-      Overlay.of(context, rootOverlay: true).context.findRenderObject() as RenderBox?;
+  const panelW = 400.0;
+  const panelH = 540.0;
+  final overlay = Overlay.of(context, rootOverlay: true)
+      .context
+      .findRenderObject() as RenderBox?;
   final overlaySize = overlay?.size ?? MediaQuery.sizeOf(context);
 
   double left;
@@ -70,7 +76,6 @@ Future<void> openNotificationCenter({
     left = anchorRect.right - panelW;
     top = anchorRect.bottom + 8;
   } else {
-    // Fallback: esquina superior derecha (bajo la campana del chrome).
     left = overlaySize.width - panelW - 24;
     top = 64;
   }
@@ -80,14 +85,15 @@ Future<void> openNotificationCenter({
   }
   final maxTop = math.max(12.0, overlaySize.height - 200);
   top = top.clamp(12.0, maxTop).toDouble();
-  final height = math.min(panelH, math.max(1.0, overlaySize.height - top - 12));
+  final height =
+      math.min(panelH, math.max(1.0, overlaySize.height - top - 12));
 
   await showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Cerrar notificaciones',
-    barrierColor: theme.textPrimary.withOpacity(0.08),
-    transitionDuration: const Duration(milliseconds: 160),
+    barrierColor: theme.textPrimary.withOpacity(0.10),
+    transitionDuration: const Duration(milliseconds: 180),
     pageBuilder: (ctx, anim, secondary) {
       return SafeArea(
         child: Stack(
@@ -98,7 +104,10 @@ Future<void> openNotificationCenter({
               width: panelW,
               height: height,
               child: FadeTransition(
-                opacity: CurvedAnimation(parent: anim, curve: Curves.easeOut),
+                opacity: CurvedAnimation(
+                  parent: anim,
+                  curve: Curves.easeOutCubic,
+                ),
                 child: Material(
                   color: theme.dialogSurface.withOpacity(0),
                   elevation: 0,
@@ -135,7 +144,7 @@ Future<void> openNotificationCenter({
   );
 }
 
-/// Panel flotante 400×520 anclado a la campana.
+/// Panel flotante 400×540 anclado a la campana (Web / escritorio).
 class NotificationCenterPopover extends StatefulWidget {
   const NotificationCenterPopover({
     super.key,
@@ -153,6 +162,24 @@ class NotificationCenterPopover extends StatefulWidget {
 
 class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
   _NotifFilter _filter = _NotifFilter.all;
+  bool _selectionMode = false;
+  final Set<String> _selectedIds = <String>{};
+
+  bool get _isAdmin => widget.provider.supportsActionRequiredFilter;
+
+  List<_NotifFilter> get _availableFilters => _isAdmin
+      ? const [
+          _NotifFilter.all,
+          _NotifFilter.unread,
+          _NotifFilter.actionRequired,
+          _NotifFilter.orders,
+          _NotifFilter.kycUsers,
+        ]
+      : const [
+          _NotifFilter.all,
+          _NotifFilter.unread,
+          _NotifFilter.orders,
+        ];
 
   bool _isOrderType(String type) => isOrderLifecycleNotificationType(type);
 
@@ -171,6 +198,8 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
     return switch (_filter) {
       _NotifFilter.all => items,
       _NotifFilter.unread => items.where((n) => !n.isRead).toList(),
+      _NotifFilter.actionRequired =>
+        items.where((n) => widget.provider.isActionRequired(n.id)).toList(),
       _NotifFilter.orders => items.where((n) => _isOrderType(n.type)).toList(),
       _NotifFilter.kycUsers =>
         items.where((n) => _isKycUserType(n.type)).toList(),
@@ -188,41 +217,192 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
     return '$day/$mon/${dt.year}';
   }
 
-  Color _avatarBg(String type) {
+  Color _avatarBg(String type, B2BThemeExtension theme, Color errorColor) {
     final t = type.trim().toLowerCase();
-    if (t == 'kyc') return const Color(0xFFDC2626);
-    if (t == 'entrepreneur') return AppColors.brand;
-    if (_isOrderType(t)) return const Color(0xFF1E3A8A);
-    if (t == 'tasa_bcv') return const Color(0xFF0F766E);
-    return AppColors.brand;
+    if (t == 'kyc' || t == 'pago' || t == 'morosidad') return errorColor;
+    if (t == 'envio' || t == 'logistica') return theme.successFg;
+    if (t == 'incidencia_pedido' || t == 'pago_proveedor_diferencia') {
+      return theme.warningFg;
+    }
+    return theme.brand;
   }
 
   LucideGlyph _avatarGlyph(String type) {
     final t = type.trim().toLowerCase();
     if (t == 'kyc') return LucideGlyph.shieldCheck;
     if (t == 'entrepreneur') return LucideGlyph.rocket;
+    if (t == 'soporte') return LucideGlyph.headset;
+    if (t == 'mensaje' || t == 'admin_directo' || t == 'mensaje_directo') {
+      return LucideGlyph.messageCircle;
+    }
     if (_isOrderType(t)) return LucideGlyph.shoppingBag;
     if (t == 'tasa_bcv') return LucideGlyph.badgeDollarSign;
     return LucideGlyph.bell;
   }
 
+  void _toggleSelected(String id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else {
+        _selectedIds.add(id);
+      }
+      if (_selectedIds.isEmpty) _selectionMode = false;
+    });
+  }
+
+  Future<bool> _confirmBulk({
+    required String title,
+    required String message,
+    required String confirmLabel,
+  }) async {
+    final ok = await UnifiedActionDialog.show<bool>(
+      context: context,
+      builder: (ctx) {
+        final theme = B2BThemeExtension.of(ctx);
+        return UnifiedActionDialog(
+          title: title,
+          glyph: LucideGlyph.trash2,
+          tone: UnifiedActionTone.danger,
+          primaryLabel: confirmLabel,
+          onPrimary: () => Navigator.of(ctx).pop(true),
+          body: Text(
+            message,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.4,
+              color: theme.textSecondary,
+            ),
+          ),
+        );
+      },
+    );
+    return ok == true;
+  }
+
+  Future<void> _deleteSelected() async {
+    final count = _selectedIds.length;
+    if (count == 0) return;
+    final ok = await _confirmBulk(
+      title: 'Eliminar $count ${count == 1 ? 'aviso' : 'avisos'}',
+      message:
+          'Se eliminarán $count ${count == 1 ? 'notificación' : 'notificaciones'} '
+          'únicamente de tu bandeja. Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar ($count)',
+    );
+    if (!ok) return;
+    await widget.provider.deleteNotifications(_selectedIds.toList());
+    if (!mounted) return;
+    setState(() {
+      _selectedIds.clear();
+      _selectionMode = false;
+    });
+  }
+
+  Future<void> _markSelectedRead(List<InAppNotificationModel> all) async {
+    final unreadSelected = all
+        .where((n) => _selectedIds.contains(n.id) && !n.isRead)
+        .map((n) => n.id)
+        .toList();
+    if (unreadSelected.isEmpty) return;
+    await widget.provider.markSelectedAsRead(unreadSelected);
+    if (!mounted) return;
+    setState(() {
+      _selectedIds.clear();
+      _selectionMode = false;
+    });
+  }
+
+  Future<void> _handleBulkMenu(
+    _BulkMenuAction action,
+    List<InAppNotificationModel> items,
+  ) async {
+    switch (action) {
+      case _BulkMenuAction.selectMode:
+        setState(() => _selectionMode = true);
+      case _BulkMenuAction.deleteMessages:
+        final count = items
+            .where((n) => NotificationProvider.messageNotificationTypes
+                .contains(n.type.trim()))
+            .length;
+        if (count == 0) return;
+        final ok = await _confirmBulk(
+          title: 'Eliminar avisos de mensajes ($count)',
+          message:
+              'Se borrarán $count avisos de chats únicamente de tu bandeja. '
+              'Las conversaciones y el historial se conservan.',
+          confirmLabel: 'Eliminar ($count)',
+        );
+        if (!ok) return;
+        await widget.provider.deleteMessageNotifications();
+      case _BulkMenuAction.deleteOld30:
+        final ok = await _confirmBulk(
+          title: 'Eliminar leídas (30+ días)',
+          message:
+              'Se eliminarán únicamente de tu bandeja las notificaciones '
+              'leídas con más de 30 días.',
+          confirmLabel: 'Eliminar leídas',
+        );
+        if (!ok) return;
+        await widget.provider.deleteOldReadNotifications(olderThanDays: 30);
+      case _BulkMenuAction.deleteAll:
+        final count = items.length;
+        if (count == 0) return;
+        final ok = await _confirmBulk(
+          title: 'Eliminar todas ($count)',
+          message:
+              'Se eliminarán los $count avisos únicamente de tu bandeja. '
+              'Esta acción no se puede deshacer.',
+          confirmLabel: 'Eliminar ($count)',
+        );
+        if (!ok) return;
+        await widget.provider.deleteAllNotifications();
+    }
+  }
+
+  String _emptyMessage() => switch (_filter) {
+        _NotifFilter.unread => 'No tienes notificaciones sin leer.',
+        _NotifFilter.actionRequired =>
+          'No hay avisos que requieran acción pendiente.',
+        _NotifFilter.orders => 'No hay notificaciones de pedidos.',
+        _NotifFilter.kycUsers => 'No hay notificaciones de KYC o usuarios.',
+        _NotifFilter.all => 'No hay notificaciones.',
+      };
+
   @override
   Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
+
     return AnimatedBuilder(
       animation: widget.provider,
       builder: (context, _) {
         final items = widget.provider.items;
+        final existingIds = items.map((e) => e.id).toSet();
+        _selectedIds.removeWhere((id) => !existingIds.contains(id));
+        if (_selectedIds.isEmpty && _selectionMode && items.isEmpty) {
+          _selectionMode = false;
+        }
         final visible = _visible(items);
         final unread = widget.provider.unreadCount;
+        final actionCount = widget.provider.pendingActionCount;
+        final msgCount = items
+            .where((n) => NotificationProvider.messageNotificationTypes
+                .contains(n.type.trim()))
+            .length;
+        final selectedUnreadCount = items
+            .where((n) => _selectedIds.contains(n.id) && !n.isRead)
+            .length;
+        final error = widget.provider.error;
 
         return Container(
           decoration: BoxDecoration(
-            color: AppColors.card,
+            color: theme.dialogSurface,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.borderSubtle),
+            border: Border.all(color: theme.borderStrong),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.14),
+                color: theme.textPrimary.withOpacity(0.18),
                 blurRadius: 24,
                 offset: const Offset(0, 10),
               ),
@@ -233,18 +413,22 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 10, 10),
+                padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
                 child: Row(
                   children: [
                     Expanded(
                       child: Row(
                         children: [
-                          Text(
-                            'Notificaciones',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textPrimary,
+                          Flexible(
+                            child: Text(
+                              'Notificaciones',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: theme.textPrimary,
+                              ),
                             ),
                           ),
                           if (unread > 0) ...[
@@ -255,7 +439,7 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.brandLink.withOpacity(0.12),
+                                color: theme.brandContainer,
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
@@ -263,7 +447,7 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
-                                  color: AppColors.brandLink,
+                                  color: theme.brand,
                                 ),
                               ),
                             ),
@@ -271,42 +455,188 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
                         ],
                       ),
                     ),
-                    if (unread > 0)
-                      TextButton(
+                    if (!_selectionMode && unread > 0)
+                      IconButton(
+                        tooltip: 'Marcar todas como leídas ($unread)',
+                        visualDensity: VisualDensity.compact,
                         onPressed: () => widget.provider.markAllAsRead(),
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.brandLink,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        icon: MaterialLucideIcon(
+                          Icons.done_all,
+                          size: 18,
+                          color: theme.brand,
                         ),
-                        child: const Text(
-                          'Marcar como leídas',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                      ),
+                    if (!_selectionMode && items.isNotEmpty)
+                      GlassPopupMenuButton<_BulkMenuAction>(
+                        tooltip: 'Más opciones',
+                        icon: MaterialLucideIcon(
+                          Icons.more_vert,
+                          size: 18,
+                          color: theme.textSecondary,
+                        ),
+                        onSelected: (a) => _handleBulkMenu(a, items),
+                        itemBuilder: (_) => [
+                          const PopupMenuItem(
+                            value: _BulkMenuAction.selectMode,
+                            child: Text('Seleccionar avisos'),
                           ),
-                        ),
+                          if (msgCount > 0)
+                            PopupMenuItem(
+                              value: _BulkMenuAction.deleteMessages,
+                              child: Text(
+                                'Eliminar avisos de mensajes ($msgCount)',
+                              ),
+                            ),
+                          const PopupMenuItem(
+                            value: _BulkMenuAction.deleteOld30,
+                            child: Text('Eliminar leídas (30+ días)'),
+                          ),
+                          const PopupMenuDivider(),
+                          PopupMenuItem(
+                            value: _BulkMenuAction.deleteAll,
+                            child: Text(
+                              'Eliminar todas (${items.length})',
+                              style: TextStyle(
+                                color: errorColor,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     IconButton(
                       tooltip: 'Cerrar notificaciones',
                       onPressed: widget.onClose,
-                      icon: const MaterialLucideIcon(Icons.close, size: 18),
+                      icon: MaterialLucideIcon(
+                        Icons.close,
+                        size: 18,
+                        color: theme.textSecondary,
+                      ),
                     ),
                   ],
                 ),
               ),
+              if (!_selectionMode && unread > 0)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => widget.provider.markAllAsRead(),
+                      style: TextButton.styleFrom(
+                        foregroundColor: theme.brand,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      icon: const MaterialLucideIcon(Icons.done_all, size: 15),
+                      label: Text(
+                        'Marcar todas como leídas ($unread)',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (_selectionMode)
+                Container(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+                  decoration: BoxDecoration(
+                    color: theme.brandContainer,
+                    border: Border(
+                      top: BorderSide(color: theme.borderSubtle),
+                      bottom: BorderSide(color: theme.borderSubtle),
+                    ),
+                  ),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    alignment: WrapAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '${_selectedIds.length} '
+                        '${_selectedIds.length == 1 ? 'seleccionada' : 'seleccionadas'}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: theme.textPrimary,
+                        ),
+                      ),
+                      if (selectedUnreadCount > 0)
+                        TextButton(
+                          onPressed: () => _markSelectedRead(items),
+                          style: TextButton.styleFrom(
+                            foregroundColor: theme.brand,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            'Marcar como leídas ($selectedUnreadCount)',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      if (_selectedIds.isNotEmpty)
+                        TextButton(
+                          onPressed: _deleteSelected,
+                          style: TextButton.styleFrom(
+                            foregroundColor: errorColor,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            'Eliminar (${_selectedIds.length})',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      IconButton(
+                        tooltip: 'Cancelar selección',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        onPressed: () => setState(() {
+                          _selectionMode = false;
+                          _selectedIds.clear();
+                        }),
+                        icon: MaterialLucideIcon(
+                          Icons.close,
+                          size: 16,
+                          color: theme.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
                 child: Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    for (final f in _NotifFilter.values)
+                    for (final f in _availableFilters)
                       _FilterChip(
                         label: switch (f) {
                           _NotifFilter.all => 'Todas',
-                          _NotifFilter.unread => 'No leídas',
+                          _NotifFilter.unread =>
+                            unread > 0 ? 'No leídas ($unread)' : 'No leídas',
+                          _NotifFilter.actionRequired => actionCount > 0
+                              ? 'Requieren acción ($actionCount)'
+                              : 'Requieren acción',
                           _NotifFilter.orders => 'Pedidos',
                           _NotifFilter.kycUsers => 'KYC / Usuarios',
                         },
@@ -316,14 +646,17 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
                   ],
                 ),
               ),
-              Divider(height: 1, color: AppColors.divider),
+              Divider(height: 1, color: theme.borderSubtle),
               Expanded(
                 child: widget.provider.isLoading && items.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: SizedBox(
                           width: 26,
                           height: 26,
-                          child: CircularProgressIndicator(strokeWidth: 2.4),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.4,
+                            color: theme.brand,
+                          ),
                         ),
                       )
                     : widget.provider.startFailed
@@ -331,37 +664,89 @@ class _NotificationCenterPopoverState extends State<NotificationCenterPopover> {
                             onPressed: widget.provider.start,
                             child: const Text('Error al cargar avisos. Reintentar'),
                           ))
-                        : visible.isEmpty
+                        : error != null && items.isEmpty
                         ? Center(
-                            child: Text(
-                              'No hay notificaciones.',
-                              style: TextStyle(color: AppColors.textSecondary),
+                            child: Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    error,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: theme.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  OutlinedButton(
+                                    onPressed: () => widget.provider.reload(),
+                                    child: const Text('Reintentar'),
+                                  ),
+                                ],
+                              ),
                             ),
                           )
-                        : ListView.separated(
-                            padding: const EdgeInsets.symmetric(vertical: 4),
-                            itemCount: visible.length,
-                            separatorBuilder: (_, __) => Divider(
-                              height: 1,
-                              color: AppColors.divider,
-                            ),
-                            itemBuilder: (context, index) {
-                              final n = visible[index];
-                              return _NotifRow(
-                                notification: n,
-                                when: _whenText(n.createdAt),
-                                avatarBg: _avatarBg(n.type),
-                                glyph: _avatarGlyph(n.type),
-                                onTap: () async {
-                                  await widget.provider.handleTap(n);
-                                  if (!context.mounted) return;
-                                  widget.onClose();
+                        : visible.isEmpty
+                            ? Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Text(
+                                    _emptyMessage(),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: theme.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : ListView.separated(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 4),
+                                itemCount: visible.length,
+                                separatorBuilder: (_, __) => Divider(
+                                  height: 1,
+                                  color: theme.borderSubtle,
+                                ),
+                                itemBuilder: (context, index) {
+                                  final n = visible[index];
+                                  return _NotifRow(
+                                    notification: n,
+                                    when: _whenText(n.createdAt),
+                                    avatarBg: _avatarBg(
+                                      n.type,
+                                      theme,
+                                      errorColor,
+                                    ),
+                                    glyph: _avatarGlyph(n.type),
+                                    actionRequired:
+                                        widget.provider.isActionRequired(n.id),
+                                    selectionMode: _selectionMode,
+                                    selected: _selectedIds.contains(n.id),
+                                    onTap: () async {
+                                      if (_selectionMode) {
+                                        _toggleSelected(n.id);
+                                        return;
+                                      }
+                                      await widget.provider.handleTap(n);
+                                      if (!context.mounted) return;
+                                      widget.onClose();
+                                    },
+                                    onMarkRead: () =>
+                                        widget.provider.markAsRead(n.id),
+                                    onStartSelect: () {
+                                      setState(() {
+                                        _selectionMode = true;
+                                        _selectedIds.add(n.id);
+                                      });
+                                    },
+                                    onDelete: () =>
+                                        widget.provider.deleteNotification(n.id),
+                                  );
                                 },
-                                onDismiss: () =>
-                                    widget.provider.deleteNotification(n.id),
-                              );
-                            },
-                          ),
+                              ),
               ),
             ],
           ),
@@ -384,20 +769,20 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = B2BThemeExtension.of(context);
     return Material(
-      color: selected
-          ? AppColors.brandLink.withOpacity(0.12)
-          : AppColors.zebra,
+      color: selected ? theme.brandContainer : theme.surfaceSubtle,
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
         onTap: onTap,
+        focusColor: theme.brand.withOpacity(0.16),
         borderRadius: BorderRadius.circular(999),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
-              color: selected ? AppColors.brandLink : AppColors.borderSubtle,
+              color: selected ? theme.brand : theme.borderSubtle,
             ),
           ),
           child: Text(
@@ -405,7 +790,7 @@ class _FilterChip extends StatelessWidget {
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              color: selected ? AppColors.brandLink : AppColors.textSecondary,
+              color: selected ? theme.brand : theme.textSecondary,
             ),
           ),
         ),
@@ -414,72 +799,105 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
-class _NotifRow extends StatefulWidget {
+class _NotifRow extends StatelessWidget {
   const _NotifRow({
     required this.notification,
     required this.when,
     required this.avatarBg,
     required this.glyph,
+    required this.actionRequired,
+    required this.selectionMode,
+    required this.selected,
     required this.onTap,
-    required this.onDismiss,
+    required this.onMarkRead,
+    required this.onStartSelect,
+    required this.onDelete,
   });
 
   final InAppNotificationModel notification;
   final String when;
   final Color avatarBg;
   final LucideGlyph glyph;
+  final bool actionRequired;
+  final bool selectionMode;
+  final bool selected;
   final VoidCallback onTap;
-  final VoidCallback onDismiss;
-
-  @override
-  State<_NotifRow> createState() => _NotifRowState();
-}
-
-class _NotifRowState extends State<_NotifRow> {
-  bool _hovered = false;
+  final VoidCallback onMarkRead;
+  final VoidCallback onStartSelect;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final n = widget.notification;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
+    final theme = B2BThemeExtension.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
+    final n = notification;
+    return Material(
+      color: selected
+          ? theme.brandContainer.withOpacity(0.75)
+          : (n.isRead ? theme.dialogSurface : theme.surfaceSubtle),
       child: InkWell(
-        onTap: widget.onTap,
+        onTap: onTap,
+        focusColor: theme.brand.withOpacity(0.14),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+          padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: widget.avatarBg,
-                  shape: BoxShape.circle,
+              if (selectionMode)
+                SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: Checkbox(
+                    value: selected,
+                    onChanged: (_) => onTap(),
+                  ),
+                )
+              else
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: avatarBg,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: LucideIcon(
+                    glyph,
+                    size: 15,
+                    color: theme.surfaceCard,
+                  ),
                 ),
-                alignment: Alignment.center,
-                child: LucideIcon(
-                  widget.glyph,
-                  size: 15,
-                  color: Colors.white,
-                ),
-              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      n.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight:
-                            n.isRead ? FontWeight.w600 : FontWeight.w800,
-                        color: AppColors.textPrimary,
-                      ),
+                    Row(
+                      children: [
+                        if (!n.isRead)
+                          Container(
+                            width: 7,
+                            height: 7,
+                            margin: const EdgeInsets.only(right: 6),
+                            decoration: BoxDecoration(
+                              color: theme.brand,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        Expanded(
+                          child: Text(
+                            n.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight:
+                                  n.isRead ? FontWeight.w600 : FontWeight.w800,
+                              color: theme.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -489,55 +907,86 @@ class _NotifRowState extends State<_NotifRow> {
                       style: TextStyle(
                         fontSize: 12,
                         height: 1.3,
-                        color: AppColors.textSecondary,
+                        color: theme.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      widget.when,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textMuted,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          when,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: theme.textMuted,
+                          ),
+                        ),
+                        if (actionRequired) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.warningBg,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              'Pendiente',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: theme.warningFg,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 4),
-              SizedBox(
-                width: 28,
-                child: Column(
-                  children: [
+              if (!selectionMode)
+                GlassPopupMenuButton<_RowMenuAction>(
+                  tooltip: 'Acciones del aviso',
+                  padding: EdgeInsets.zero,
+                  icon: MaterialLucideIcon(
+                    Icons.more_vert,
+                    size: 16,
+                    color: theme.textSecondary,
+                  ),
+                  onSelected: (action) {
+                    switch (action) {
+                      case _RowMenuAction.markRead:
+                        onMarkRead();
+                      case _RowMenuAction.select:
+                        onStartSelect();
+                      case _RowMenuAction.delete:
+                        onDelete();
+                    }
+                  },
+                  itemBuilder: (_) => [
                     if (!n.isRead)
-                      Container(
-                        width: 8,
-                        height: 8,
-                        margin: const EdgeInsets.only(top: 4, bottom: 6),
-                        decoration: BoxDecoration(
-                          color: AppColors.brandLink,
-                          shape: BoxShape.circle,
-                        ),
-                      )
-                    else
-                      const SizedBox(height: 14),
-                    if (_hovered)
-                      IconButton(
-                        tooltip: 'Descartar',
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 28,
-                          minHeight: 28,
-                        ),
-                        onPressed: widget.onDismiss,
-                        icon: LucideIcon(
-                          LucideGlyph.close,
-                          size: 14,
-                          color: AppColors.textMuted,
+                      const PopupMenuItem(
+                        value: _RowMenuAction.markRead,
+                        child: Text('Marcar como leída'),
+                      ),
+                    const PopupMenuItem(
+                      value: _RowMenuAction.select,
+                      child: Text('Seleccionar'),
+                    ),
+                    PopupMenuItem(
+                      value: _RowMenuAction.delete,
+                      child: Text(
+                        'Eliminar',
+                        style: TextStyle(
+                          color: errorColor,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
+                    ),
                   ],
                 ),
-              ),
             ],
           ),
         ),

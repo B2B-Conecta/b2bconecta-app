@@ -8,6 +8,7 @@ import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'package:motolink_pro_app/core/notifications/order_notification_section.dart';
 import 'package:motolink_pro_app/features/payments/pago_metodo.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
+import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/features/payments/aliado_multi_importer_payment.dart';
@@ -108,18 +109,37 @@ class AliadoExpandableOrderCard extends StatelessWidget {
     final porImportador = useMultiImporterTabs
         ? groupCheckoutLinesByImportador(lines)
         : const <List<TransactionRequestModel>>[];
+    bool canCancelActiveLines(List<TransactionRequestModel> source) {
+      final active = source
+          .where(
+            (line) =>
+                !line.isRetiredByQtyAdjustment &&
+                line.status != TransactionRequestStatus.rechazado &&
+                line.status.trim().toLowerCase() != 'cancelado' &&
+                !line.canceladoPorAliado &&
+                !line.anuladoPorMotolink,
+          )
+          .toList();
+      return active.isNotEmpty &&
+          active.every((line) => line.aliadoPuedeCancelarHastaFacturaProveedor);
+    }
+
+    // Chat Admin ↔ Minorista: unificado para todo el pedido independientemente
+    // del almacén desde el que se abra, alineado con el hilo `admin_aliado` de Admin.
     void openChat(List<TransactionRequestModel> chatLines) {
-      final counterpart = chatLines.first.displaySupplierName;
+      final anchor = chatLines.isNotEmpty ? chatLines.first : lines.first;
+      final counterpart = distinctImporterIds.length > 1
+          ? 'B2B Conecta'
+          : anchor.displaySupplierName;
       showOrderChatSheet(
         context: context,
-        transactionRequestId: chatLines.first.id,
-        mergedThreadRequestIds: chatLines.length > 1
-            ? chatLines.map((line) => line.id).toList()
-            : null,
-        orderLines: chatLines,
-        allowReplyAsAliado: orderLinesAllowChatReply(chatLines),
+        transactionRequestId: anchor.id,
+        mergedThreadRequestIds:
+            lines.length > 1 ? lines.map((line) => line.id).toList() : null,
+        orderLines: lines,
+        allowReplyAsAliado: orderLinesAllowChatReply(lines),
         allowReplyAsAdmin: false,
-        deliveryGrace: orderLinesChatDeliveryGrace(chatLines),
+        deliveryGrace: orderLinesChatDeliveryGrace(lines),
         title: (counterpart.isNotEmpty)
             ? 'Chat · $counterpart'
             : 'Chat del pedido',
@@ -128,7 +148,7 @@ class AliadoExpandableOrderCard extends StatelessWidget {
     }
 
     final cancelAll = onCancelarSolicitudPendiente != null &&
-            lines.every((line) => line.aliadoPuedeCancelarHastaFacturaProveedor)
+            canCancelActiveLines(lines)
         ? onCancelarSolicitudPendiente
         : null;
     Widget buildSummary(List<TransactionRequestModel> chatLines,
@@ -147,7 +167,7 @@ class AliadoExpandableOrderCard extends StatelessWidget {
         cancelLabel: cancelLabel,
         cancelBusy: cancelarSolicitudPendienteBusy,
         chatAction: OrderChatIconButton(
-          relatedOrderIds: chatLines.map((line) => line.id).toList(),
+          relatedOrderIds: lines.map((line) => line.id).toList(),
           onOpen: () => openChat(chatLines),
         ),
       );
@@ -167,8 +187,7 @@ class AliadoExpandableOrderCard extends StatelessWidget {
               selected,
               onCancel: cancelSupplier == null
                   ? cancelAll
-                  : selected.every(
-                          (line) => line.aliadoPuedeCancelarHastaFacturaProveedor)
+                  : canCancelActiveLines(selected)
                       ? () => cancelSupplier(selected)
                       : null,
               cancelLabel:

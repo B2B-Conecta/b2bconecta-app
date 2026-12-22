@@ -480,6 +480,9 @@ class _AdminAccountManagementPanelState
         profileId: p.id,
         confirm: confirm,
       ),
+      onDeactivate: (_canOperate(p) && p.deactivatedAt == null)
+          ? () => _deactivate(p)
+          : null,
     );
     if (ok != true || !mounted) return;
     if (_previewProfileId == p.id) {

@@ -228,3 +228,109 @@ AdminOrderCancelAssessment evaluateAdminOrderCancel(
     recommendedSection: OrderNotificationSection.tracking,
   );
 }
+
+/// Devuelve el conjunto exacto de partidas que serán anuladas por
+/// `admin_anula_pedido_por_motolink` para el alcance seleccionado:
+/// - [supplierId] != null → alcance `'provider'` (solo ese almacén).
+/// - [supplierId] == null → alcance `'checkout'` (todos los almacenes elegibles).
+///
+/// Espeja las reglas del servidor: partidas en curso más partidas `pendiente`
+/// elegibles del mismo proveedor (cuenta suspendida sin facturación/pago o
+/// proveedor con otra partida en curso).
+List<TransactionRequestModel> adminAnulableLinesForScope(
+  List<TransactionRequestModel> group, {
+  String? supplierId,
+}) {
+  final scoped = supplierId == null
+      ? group
+      : group.where((l) => l.ownerId == supplierId).toList();
+  if (scoped.isEmpty) return const [];
+
+  final bySupplier = <String, List<TransactionRequestModel>>{};
+  for (final line in scoped) {
+    bySupplier.putIfAbsent(line.ownerId, () => []).add(line);
+  }
+
+  final out = <TransactionRequestModel>[];
+  for (final entry in bySupplier.entries) {
+    final sLines = entry.value;
+    final hasInProgress = sLines.any((l) => l.motolinkPuedeAnularComoAdmin);
+    final hasBillingOrPayment =
+        sLines.any((l) => l.hasBillingOrPaymentForSuspendedCancellation);
+    for (final line in sLines) {
+      if (line.motolinkPuedeAnularComoAdmin) {
+        out.add(line);
+      } else if (line.status == TransactionRequestStatus.pendiente &&
+          ((line.aliadoAccessSuspended && !hasBillingOrPayment) ||
+              hasInProgress)) {
+        out.add(line);
+      }
+    }
+  }
+  return out;
+}
+
+/// Mapa `ownerId -> nombre de almacén` de proveedores elegibles para
+/// `admin_anula_pedido_por_motolink` dentro de un pedido.
+Map<String, String> adminAnulableSuppliersForGroup(
+  List<TransactionRequestModel> group,
+) {
+  final eligible = adminAnulableLinesForScope(group);
+  final result = <String, String>{};
+  for (final line in eligible) {
+    result.putIfAbsent(
+      line.ownerId,
+      () => (line.ownerBusinessName?.trim().isNotEmpty ?? false)
+          ? line.ownerBusinessName!.trim()
+          : 'Proveedor',
+    );
+  }
+  return result;
+}
+
+/// Describe de forma inequívoca el alcance que ejecutará la RPC de anulación
+/// para mostrar textos 100% alineados en el diálogo de confirmación.
+({
+  String rpcScope,
+  String badge,
+  String detail,
+  String confirmLabel,
+  bool isFullCheckoutMultiProvider,
+}) adminCancelScopeSummary({
+  required Map<String, String> eligibleSuppliers,
+  required String? selectedSupplierId,
+  required int totalProvidersCount,
+}) {
+  if (selectedSupplierId != null) {
+    final name = eligibleSuppliers[selectedSupplierId] ?? 'este almacén';
+    final isSingleProviderOrder = totalProvidersCount <= 1;
+    return (
+      rpcScope: 'provider',
+      badge: isSingleProviderOrder
+          ? 'Alcance: pedido completo ($name)'
+          : 'Alcance: solo almacén $name',
+      detail: isSingleProviderOrder
+          ? 'Se anularán las partidas elegibles del almacén $name.'
+          : 'Afectará únicamente al almacén $name; los demás almacenes del pedido permanecerán intactos.',
+      confirmLabel: isSingleProviderOrder
+          ? 'Confirmar anulación'
+          : 'Anular solo este almacén',
+      isFullCheckoutMultiProvider: false,
+    );
+  }
+
+  final multi = eligibleSuppliers.length > 1;
+  final names = eligibleSuppliers.values.join(', ');
+  return (
+    rpcScope: 'checkout',
+    badge: multi
+        ? 'Alcance: todo el pedido (${eligibleSuppliers.length} almacenes)'
+        : 'Alcance: pedido completo ($names)',
+    detail: multi
+        ? 'Afectará a todos los almacenes elegibles del pedido ($names). Las partidas ya entregadas o cerradas se conservan.'
+        : 'Afectará a las partidas elegibles del pedido ($names).',
+    confirmLabel:
+        multi ? 'Anular todo el pedido' : 'Confirmar anulación',
+    isFullCheckoutMultiProvider: multi,
+  );
+}

@@ -38,7 +38,9 @@ class CartLine {
         if (isCombo) ...{
           'combo_campaign_id': comboCampaignId,
           'combo_price_cents': comboPriceCents,
-        },
+        } else
+          'expected_unit_ref_usd':
+              ((precioUnitarioAliadoRef * 10000).round()) / 10000,
       };
 
   CartLine snapshot() => CartLine(

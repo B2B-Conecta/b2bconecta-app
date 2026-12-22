@@ -145,7 +145,48 @@ class PaymentsService {
         .createSignedUrl(storagePath, 3600);
   }
 
+  /// Ejecuta el ciclo atómico seguro de carga de comprobante:
+  /// 1) Sube el nuevo archivo.
+  /// 2) Confirma en BD mediante la RPC atómica.
+  /// 3) Si falla la RPC, limpia solo el archivo nuevo y preserva intactos los anteriores.
+  /// 4) Solo después de confirmar en BD limpia best-effort los archivos previos obsoletos.
+  static Future<void> runAtomicPaymentProofRegistration({
+    required String newPath,
+    required Iterable<String> previousPaths,
+    required Future<void> Function() uploadNew,
+    required Future<void> Function() commitRpc,
+    required Future<void> Function(List<String> paths) removeStoragePaths,
+  }) async {
+    await uploadNew();
+    try {
+      await commitRpc();
+    } catch (_) {
+      try {
+        await removeStoragePaths([newPath]);
+      } catch (_) {}
+      rethrow;
+    }
+    final obsolete = previousPaths
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty && p != newPath.trim())
+        .toSet()
+        .toList();
+    if (obsolete.isNotEmpty) {
+      try {
+        await removeStoragePaths(obsolete);
+      } catch (_) {}
+    }
+  }
+
+  static bool _isActiveLineForPayment(TransactionRequestModel line) =>
+      line.status != TransactionRequestStatus.rechazado &&
+      line.status.trim().toLowerCase() != 'cancelado' &&
+      !line.canceladoPorAliado &&
+      !line.anuladoPorMotolink &&
+      !line.isRetiredByQtyAdjustment;
+
   /// Aliado: sube foto del comprobante y envía a revisión B2B Conecta.
+  /// Nunca elimina el comprobante anterior antes de confirmar el nuevo registro en servidor.
   static Future<void> aliadoSubmitComprobantePago({
     required String transactionRequestId,
     required String metodo,
@@ -166,6 +207,7 @@ class PaymentsService {
     final stamp = DateTime.now().microsecondsSinceEpoch;
     final path = '$transactionRequestId/${stamp}_$safeBase';
 
+    String? oldPath;
     final row = await SupabaseAccess.client
         .from('transaction_requests')
         .select('comprobante_pago_storage_path, pago_estado_revision')
@@ -180,30 +222,25 @@ class PaymentsService {
           'El pago ya fue confirmado; no puede modificar el comprobante.',
         );
       }
-      final oldPath = m['comprobante_pago_storage_path']?.toString().trim();
-      if (oldPath != null && oldPath.isNotEmpty) {
-        try {
-          await SupabaseAccess.client.storage
-              .from(SupabaseAccess.orderPaymentProofsBucket)
-              .remove([oldPath]);
-        } catch (_) {}
+      final candidate = m['comprobante_pago_storage_path']?.toString().trim();
+      if (candidate != null && candidate.isNotEmpty) {
+        oldPath = candidate;
       }
     }
 
     final contentType = SupabaseAccess.mimeForProfileDocExtension(ext);
-    await SupabaseAccess.client.storage
-        .from(SupabaseAccess.orderPaymentProofsBucket)
-        .uploadBinary(
-          path,
-          bytes,
-          fileOptions: FileOptions(
-            contentType: contentType,
-            upsert: true,
-          ),
-        );
+    final storage =
+        SupabaseAccess.client.storage.from(SupabaseAccess.orderPaymentProofsBucket);
 
-    try {
-      await SupabaseAccess.client.rpc(
+    await runAtomicPaymentProofRegistration(
+      newPath: path,
+      previousPaths: oldPath == null ? const [] : [oldPath],
+      uploadNew: () => storage.uploadBinary(
+        path,
+        bytes,
+        fileOptions: FileOptions(contentType: contentType, upsert: true),
+      ),
+      commitRpc: () => SupabaseAccess.client.rpc(
         'aliado_registra_comprobante_pago',
         params: <String, dynamic>{
           'p_request_id': transactionRequestId,
@@ -211,47 +248,45 @@ class PaymentsService {
           'p_storage_path': path,
           'p_file_name': fileName.trim(),
         },
-      );
-    } catch (e) {
-      try {
-        await SupabaseAccess.client.storage
-            .from(SupabaseAccess.orderPaymentProofsBucket)
-            .remove([path]);
-      } catch (_) {}
-      rethrow;
-    }
+      ),
+      removeStoragePaths: (paths) => storage.remove(paths),
+    );
   }
 
-  /// Aliado: un solo archivo de comprobante aplicado a todas las líneas del mismo carrito
-  /// e importador (MotoConecta pago directo, sin plan de cuotas por línea).
+  /// Aliado: un solo archivo de comprobante aplicado atómicamente en servidor a todas
+  /// las líneas activas del mismo carrito e importador (`aliado_registra_comprobante_pago_grupo`).
+  /// Preserva el comprobante anterior ante cualquier error.
   static Future<void> aliadoSubmitComprobantePagoBundle({
     required List<TransactionRequestModel> lines,
     required String metodo,
     required Uint8List bytes,
     required String fileName,
   }) async {
-    if (lines.length < 2) {
+    final activeLines = lines.where(_isActiveLineForPayment).toList();
+    if (activeLines.isEmpty) {
       throw ArgumentError(
-          'Se requieren al menos 2 líneas para el comprobante unificado.');
+          'No hay líneas activas elegibles para registrar el comprobante.');
     }
     final uid = SupabaseAccess.currentUserId;
     if (uid == null) throw StateError('No hay sesión activa.');
 
-    final ids = lines.map((e) => e.id).toList();
-    final cg0 = lines.first.checkoutGroupId?.trim() ?? '';
-    if (cg0.isEmpty) {
-      throw StateError(
-        'Las líneas deben compartir el mismo carrito (checkout) para un comprobante único.',
-      );
+    final ids = activeLines.map((e) => e.id).toSet().toList();
+    final cg0 = activeLines.first.checkoutGroupId?.trim() ?? '';
+    if (activeLines.length > 1) {
+      if (cg0.isEmpty) {
+        throw StateError(
+          'Las líneas deben compartir el mismo carrito (checkout) para un comprobante único.',
+        );
+      }
+      if (!activeLines.every((r) => (r.checkoutGroupId?.trim() ?? '') == cg0)) {
+        throw StateError('Todas las líneas deben pertenecer al mismo carrito.');
+      }
     }
-    if (!lines.every((r) => (r.checkoutGroupId?.trim() ?? '') == cg0)) {
-      throw StateError('Todas las líneas deben pertenecer al mismo carrito.');
+    final imp0 = activeLines.first.ownerId.trim();
+    if (!activeLines.every((r) => r.ownerId.trim() == imp0)) {
+      throw StateError('Todas las líneas deben ser del mismo almacén.');
     }
-    final imp0 = lines.first.ownerId.trim();
-    if (!lines.every((r) => r.ownerId.trim() == imp0)) {
-      throw StateError('Todas las líneas deben ser del mismo importador.');
-    }
-    if (!lines.every((r) => r.aliadoId == uid)) {
+    if (!activeLines.every((r) => r.aliadoId == uid)) {
       throw StateError('No autorizado para alguna de las líneas.');
     }
     final ext = SupabaseAccess.profileDocExtension(fileName);
@@ -270,8 +305,9 @@ class PaymentsService {
         .inFilter('id', ids);
 
     if (rows.length != ids.length) {
-      throw StateError('No se encontraron todas las líneas del pedido.');
+      throw StateError('No se encontraron todas las líneas activas del pedido.');
     }
+    final oldPaths = <String>{};
     for (final m in rows) {
       final map = Map<String, dynamic>.from(m as Map<dynamic, dynamic>);
       if (map['status']?.toString() == TransactionRequestStatus.rechazado) {
@@ -283,60 +319,42 @@ class PaymentsService {
           'El pago ya fue confirmado en una línea; no puede modificar el comprobante.',
         );
       }
-    }
-
-    for (final old in rows) {
-      final map = Map<String, dynamic>.from(old as Map<dynamic, dynamic>);
       final op = map['comprobante_pago_storage_path']?.toString().trim();
       if (op != null && op.isNotEmpty) {
-        try {
-          await SupabaseAccess.client.storage
-              .from(SupabaseAccess.orderPaymentProofsBucket)
-              .remove([op]);
-        } catch (_) {}
+        oldPaths.add(op);
       }
     }
 
     final stamp = DateTime.now().microsecondsSinceEpoch;
-    final primaryId = lines.first.id;
+    final primaryId = activeLines.first.id;
     final path = '$primaryId/${stamp}_bundle_$safeBase';
-
     final contentType = SupabaseAccess.mimeForProfileDocExtension(ext);
-    await SupabaseAccess.client.storage
-        .from(SupabaseAccess.orderPaymentProofsBucket)
-        .uploadBinary(
-          path,
-          bytes,
-          fileOptions: FileOptions(
-            contentType: contentType,
-            upsert: true,
-          ),
-        );
+    final storage =
+        SupabaseAccess.client.storage.from(SupabaseAccess.orderPaymentProofsBucket);
+    final fname = fileName.trim();
 
-    try {
-      final fname = fileName.trim();
-      for (final id in ids) {
-        await SupabaseAccess.client.rpc(
-          'aliado_registra_comprobante_pago',
-          params: <String, dynamic>{
-            'p_request_id': id,
-            'p_metodo': metodo,
-            'p_storage_path': path,
-            'p_file_name': fname,
-          },
-        );
-      }
-    } catch (e) {
-      try {
-        await SupabaseAccess.client.storage
-            .from(SupabaseAccess.orderPaymentProofsBucket)
-            .remove([path]);
-      } catch (_) {}
-      rethrow;
-    }
+    await runAtomicPaymentProofRegistration(
+      newPath: path,
+      previousPaths: oldPaths,
+      uploadNew: () => storage.uploadBinary(
+        path,
+        bytes,
+        fileOptions: FileOptions(contentType: contentType, upsert: true),
+      ),
+      commitRpc: () => SupabaseAccess.client.rpc(
+        'aliado_registra_comprobante_pago_grupo',
+        params: <String, dynamic>{
+          'p_request_ids': ids,
+          'p_metodo': metodo,
+          'p_storage_path': path,
+          'p_file_name': fname,
+        },
+      ),
+      removeStoragePaths: (paths) => storage.remove(paths),
+    );
   }
 
-  /// Aliado: declara pago en efectivo sin adjunto obligatorio (importador confirma recepción).
+  /// Aliado: declara pago en efectivo sin adjunto obligatorio (B2B Conecta confirma recepción).
   static Future<void> aliadoDeclaraPagoEfectivo({
     required String transactionRequestId,
   }) async {
@@ -349,18 +367,27 @@ class PaymentsService {
     );
   }
 
-  /// Varias líneas del mismo carrito e importador: declara efectivo en todas.
+  /// Varias líneas activas del mismo carrito e importador: declara efectivo atómicamente
+  /// en una sola RPC (`aliado_declara_pago_efectivo_grupo`).
   static Future<void> aliadoDeclaraPagoEfectivoBundle({
     required List<TransactionRequestModel> lines,
   }) async {
-    if (lines.isEmpty) return;
-    if (lines.length == 1) {
-      await aliadoDeclaraPagoEfectivo(transactionRequestId: lines.first.id);
+    final activeLines = lines.where(_isActiveLineForPayment).toList();
+    if (activeLines.isEmpty) return;
+    if (SupabaseAccess.currentUserId == null) {
+      throw StateError('No hay sesión activa.');
+    }
+    if (activeLines.length == 1) {
+      await aliadoDeclaraPagoEfectivo(
+        transactionRequestId: activeLines.first.id,
+      );
       return;
     }
-    for (final r in lines) {
-      await aliadoDeclaraPagoEfectivo(transactionRequestId: r.id);
-    }
+    final ids = activeLines.map((e) => e.id).toSet().toList();
+    await SupabaseAccess.client.rpc(
+      'aliado_declara_pago_efectivo_grupo',
+      params: <String, dynamic>{'p_request_ids': ids},
+    );
   }
 
   /// Importador: mismo estado de revisión del comprobante en todas las líneas del carrito (mismo comprobante).

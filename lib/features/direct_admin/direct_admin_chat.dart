@@ -116,8 +116,16 @@ class DirectAdminChat extends StatefulWidget {
 enum _DirectChatAction { refresh, toggleInboxVisibility }
 
 class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
+  static final Map<String, String> _drafts = <String, String>{};
+  static final Map<String, PreparedOrderAttachment> _attachments =
+      <String, PreparedOrderAttachment>{};
+  static final Map<String, String> _sendKeys = <String, String>{};
+
   final draft = TextEditingController();
+  final FocusNode _composerFocus = FocusNode();
   final scroll = ScrollController();
+  bool _restoringDraft = false;
+  bool _enterToSend = false;
   late final String? user = _safeCurrentUser();
 
   static String? _safeCurrentUser() {
@@ -231,8 +239,8 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
             enabled: !_togglingVisibility,
             child: Text(
               _effectiveHidden
-                  ? 'Restaurar conversación'
-                  : 'Quitar de mi bandeja',
+                  ? 'Desarchivar'
+                  : 'Archivar conversación',
             ),
           ),
         ],
@@ -245,11 +253,14 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
       final file = kind == 'image'
           ? await prepareOrderChatImage(fromCamera: false)
           : await prepareOrderChatVideo(fromCamera: false);
-      if (mounted && file != null)
+      if (mounted && file != null) {
         setState(() {
           attachment = file;
+          _attachments[widget.thread] = file;
           sendKey = null;
+          _sendKeys.remove(widget.thread);
         });
+      }
     } catch (error) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -270,10 +281,49 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
       ModalRoute.of(context)?.isCurrent == true &&
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
+  void _onDraftChanged() {
+    if (_restoringDraft) return;
+    final key = widget.thread;
+    if (draft.text.isEmpty) {
+      _drafts.remove(key);
+    } else {
+      _drafts[key] = draft.text;
+    }
+    sendKey = null;
+    _sendKeys.remove(key);
+  }
+
+  void _restoreDraftForThread(String threadId) {
+    _restoringDraft = true;
+    final saved = _drafts[threadId] ?? '';
+    draft.value = TextEditingValue(
+      text: saved,
+      selection: TextSelection.collapsed(offset: saved.length),
+    );
+    attachment = _attachments[threadId];
+    sendKey = _sendKeys[threadId];
+    _restoringDraft = false;
+  }
+
+  KeyEventResult _onComposerKeyEvent(FocusNode _, KeyEvent event) =>
+      handleChatComposerKeyEvent(
+        event: event,
+        controller: draft,
+        canSend: contact != null &&
+            !picking &&
+            (draft.text.trim().isNotEmpty || attachment != null),
+        sending: sending,
+        enterToSend: _enterToSend,
+        onSend: send,
+      );
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _composerFocus.onKeyEvent = _onComposerKeyEvent;
+    _restoreDraftForThread(widget.thread);
+    draft.addListener(_onDraftChanged);
     scroll.addListener(markVisible);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(refresh());
@@ -282,6 +332,27 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
     if (user != null) {
       channel = DirectAdminService.subscribe(widget.thread, () => refresh());
       timer = Timer.periodic(const Duration(seconds: 15), (_) => refresh());
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant DirectAdminChat oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.thread != widget.thread) {
+      unawaited(SupabaseAccess.unsubscribeChannel(channel));
+      channel = user == null
+          ? null
+          : DirectAdminService.subscribe(widget.thread, () => refresh());
+      _restoreDraftForThread(widget.thread);
+      request = widget.request;
+      rows = [];
+      contact = null;
+      error = null;
+      seen = 0;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        unawaited(refresh());
+        unawaited(_syncLocalHidden());
+      });
     }
   }
 
@@ -352,30 +423,61 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
   Future<void> send() async {
     final text = draft.text.trim();
     final file = attachment;
-    if ((text.isEmpty && file == null) || sending || picking || contact == null)
+    if ((text.isEmpty && file == null) || sending || picking || contact == null) {
       return;
+    }
+    final threadAtSend = widget.thread;
+    final requestAtSend = request;
+    final hadFocus = _composerFocus.hasFocus;
+    final keyAtSend = sendKey ?? _sendKeys[threadAtSend] ?? const Uuid().v4();
+    sendKey = keyAtSend;
+    _sendKeys[threadAtSend] = keyAtSend;
     setState(() => sending = true);
-    sendKey ??= const Uuid().v4();
     try {
       if (file == null) {
-        await DirectAdminService.send(widget.thread, sendKey!, text, request);
+        await DirectAdminService.send(
+          threadAtSend,
+          keyAtSend,
+          text,
+          requestAtSend,
+        );
       } else {
         await DirectAdminService.sendMedia(
-            widget.thread, sendKey!, text, request, file);
+          threadAtSend,
+          keyAtSend,
+          text,
+          requestAtSend,
+          file,
+        );
       }
-      if (!mounted) return;
+      _drafts.remove(threadAtSend);
+      _attachments.remove(threadAtSend);
+      _sendKeys.remove(threadAtSend);
+      if (!mounted || widget.thread != threadAtSend) return;
       attachment = null;
+      _restoringDraft = true;
       draft.clear();
+      _restoringDraft = false;
       sendKey = null;
       request = null;
       if (scroll.hasClients) scroll.jumpTo(0);
       await refresh();
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('No se confirmó el envío. Puedes reintentarlo.')));
+      }
     } finally {
-      if (mounted) setState(() => sending = false);
+      if (mounted) {
+        setState(() => sending = false);
+        if (hadFocus && widget.thread == threadAtSend) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && widget.thread == threadAtSend) {
+              _composerFocus.requestFocus();
+            }
+          });
+        }
+      }
     }
   }
 
@@ -384,6 +486,8 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
     timer?.cancel();
     unawaited(SupabaseAccess.unsubscribeChannel(channel));
     WidgetsBinding.instance.removeObserver(this);
+    draft.removeListener(_onDraftChanged);
+    _composerFocus.dispose();
     scroll.dispose();
     draft.dispose();
     super.dispose();
@@ -561,63 +665,98 @@ class _ChatState extends State<DirectAdminChat> with WidgetsBindingObserver {
                   ? null
                   : () => setState(() {
                         attachment = null;
+                        _attachments.remove(widget.thread);
                         sendKey = null;
+                        _sendKeys.remove(widget.thread);
                       })),
         ),
       SafeArea(
           top: false,
           child: Padding(
               padding: const EdgeInsets.all(10),
-              child: Row(children: [
-                GlassPopupMenuButton<String>(
-                  tooltip: 'Adjuntar foto o video',
-                  icon: const LucideIcon(LucideGlyph.paperclip, size: 20),
-                  enabled: contact != null && !sending && !picking,
-                  onSelected: pick,
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'image', child: Text('Elegir foto')),
-                    PopupMenuItem(value: 'video', child: Text('Elegir video')),
-                  ],
-                ),
-                Expanded(
+              child: Builder(builder: (context) {
+                final enterToSend =
+                    defaultChatComposerEnterToSend(mobileStyle: mobile);
+                _enterToSend = enterToSend;
+                return Row(children: [
+                  GlassPopupMenuButton<String>(
+                    tooltip: 'Adjuntar foto o video',
+                    icon: const LucideIcon(LucideGlyph.paperclip, size: 20),
+                    enabled: contact != null && !sending && !picking,
+                    onSelected: pick,
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'image', child: Text('Elegir foto')),
+                      PopupMenuItem(
+                          value: 'video', child: Text('Elegir video')),
+                    ],
+                  ),
+                  Expanded(
                     child: TextField(
-                        controller: draft,
-                        enabled: contact != null && !sending,
-                        minLines: 1,
-                        maxLines: 4,
-                        maxLength: 4000,
-                        onChanged: (_) => sendKey = null,
-                        decoration: InputDecoration(
-                            hintText: !isAdminContact && title.isNotEmpty
-                                ? 'Mensaje privado a $title…'
-                                : 'Escribe un mensaje privado',
-                            counterText: '',
-                            border: mobile
-                                ? OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(24))
-                                : null))),
-                const SizedBox(width: 8),
-                ValueListenableBuilder<TextEditingValue>(
-                    valueListenable: draft,
-                    builder: (context, value, _) => IconButton.filled(
-                          tooltip: 'Enviar mensaje privado',
-                          constraints:
-                              const BoxConstraints(minWidth: 48, minHeight: 48),
-                          onPressed: contact == null ||
-                                  sending ||
-                                  picking ||
-                                  (value.text.trim().isEmpty &&
-                                      attachment == null)
-                              ? null
-                              : send,
-                          icon: sending
-                              ? const SizedBox.square(
-                                  dimension: 18,
-                                  child:
-                                      CircularProgressIndicator(strokeWidth: 2))
-                              : const LucideIcon(LucideGlyph.send, size: 19),
-                        )),
-              ]))),
+                      controller: draft,
+                      focusNode: _composerFocus,
+                      enabled: contact != null,
+                      readOnly: sending,
+                      minLines: 1,
+                      maxLines: 4,
+                      maxLength: 4000,
+                      textInputAction: TextInputAction.newline,
+                      decoration: InputDecoration(
+                        hintText: !isAdminContact && title.isNotEmpty
+                            ? 'Mensaje privado a $title…'
+                            : 'Escribe un mensaje privado',
+                        counterText: '',
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            mobile ? 24 : 12,
+                          ),
+                          borderSide: BorderSide(
+                            color: theme.brand,
+                            width: 1.6,
+                          ),
+                        ),
+                        border: mobile
+                            ? OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(24))
+                            : OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(
+                                  color: theme.borderSubtle,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: draft,
+                      builder: (context, value, _) {
+                        final canTap = contact != null &&
+                            !sending &&
+                            !picking &&
+                            (value.text.trim().isNotEmpty ||
+                                attachment != null);
+                        return Semantics(
+                          button: true,
+                          enabled: canTap,
+                          label: 'Enviar mensaje',
+                          child: IconButton.filled(
+                            tooltip: enterToSend
+                                ? 'Enviar (Enter)'
+                                : 'Enviar mensaje',
+                            constraints: const BoxConstraints(
+                                minWidth: 48, minHeight: 48),
+                            onPressed: canTap ? send : null,
+                            icon: sending
+                                ? const SizedBox.square(
+                                    dimension: 18,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2))
+                                : const LucideIcon(LucideGlyph.send, size: 19),
+                          ),
+                        );
+                      }),
+                ]);
+              }))),
     ]);
     if (widget.embedded) return conversation;
     if (mobile) {

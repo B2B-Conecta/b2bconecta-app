@@ -80,7 +80,22 @@ List<TransactionRequestModel> scopeAuthorizedOrderLinesForThread({
     return scoped.isNotEmpty ? scoped : anchorLines;
   }
 
-  // Aliado e Importador: un hilo por proveedor dentro del pedido.
+  // Minorista (Aliado): comparte exactamente el mismo alcance que Admin en
+  // `admin_aliado` — todas las líneas del pedido de ese minorista sin importar
+  // desde qué almacén abra el chat.
+  if (viewerRole == AppHomeRole.aliado) {
+    final targetAliado = anchorLines
+        .map((l) => l.aliadoId.trim())
+        .where((id) => id.isNotEmpty)
+        .firstOrNull;
+    if (targetAliado == null || targetAliado.isEmpty) return allOrderLines;
+    final scoped = allOrderLines
+        .where((l) => l.aliadoId.trim() == targetAliado)
+        .toList();
+    return scoped.isNotEmpty ? scoped : anchorLines;
+  }
+
+  // Importador: estrictamente aislado a su propio almacén dentro del pedido.
   final targetOwner = anchorLines
       .map((l) => l.ownerId.trim())
       .where((id) => id.isNotEmpty)
@@ -375,6 +390,7 @@ class _OrderMotolinkThreadSectionState
       <String, PreparedOrderAttachment>{};
 
   final _ctrl = TextEditingController();
+  final FocusNode _composerFocus = FocusNode();
   List<TransactionRequestMessageModel> _items = [];
   bool _loading = true;
   bool _sending = false;
@@ -498,6 +514,7 @@ class _OrderMotolinkThreadSectionState
       SupabaseService.unsubscribeChannel(c);
     }
     _messageChannels.clear();
+    _composerFocus.dispose();
     _ctrl.dispose();
     super.dispose();
   }
@@ -857,6 +874,7 @@ class _OrderMotolinkThreadSectionState
     final sendGen = _loadGeneration;
     final draftKeyAtSend = _draftKey;
     final targetRequestId = _targetRequestIdForSend;
+    final hadFocus = _composerFocus.hasFocus;
     setState(() => _sending = true);
     try {
       final audience = OrderMessageAudience.normalizeForCompose(
@@ -913,7 +931,16 @@ class _OrderMotolinkThreadSectionState
         SnackBar(content: Text(_friendlySendError(e))),
       );
     } finally {
-      if (mounted) setState(() => _sending = false);
+      if (mounted) {
+        setState(() => _sending = false);
+        if (hadFocus && sendGen == _loadGeneration) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && sendGen == _loadGeneration) {
+              _composerFocus.requestFocus();
+            }
+          });
+        }
+      }
     }
   }
 
@@ -1364,8 +1391,8 @@ class _OrderMotolinkThreadSectionState
                 value: _ChatAction.toggleInboxVisibility,
                 child: Text(
                   widget.isHiddenFromInbox
-                      ? 'Restaurar conversación'
-                      : 'Quitar de mi bandeja',
+                      ? 'Desarchivar'
+                      : 'Archivar conversación',
                 ),
               ),
             if (!widget.suppressInlineHelp)
@@ -1480,6 +1507,7 @@ class _OrderMotolinkThreadSectionState
             mobileStyle:
                 MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu,
             controller: _ctrl,
+            focusNode: _composerFocus,
             onSend: _send,
             sending: _sending || _pickingAttachment,
             hasAttachment: attachment != null,

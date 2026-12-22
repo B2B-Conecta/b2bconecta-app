@@ -120,6 +120,22 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
     await showOrderPaymentProofPreview(context, widget.request);
   }
 
+  List<TransactionRequestModel>? get _activePagoBundleLines {
+    final raw = widget.pagoBundleLines;
+    if (raw == null) return null;
+    final active = raw
+        .where(
+          (l) =>
+              l.status != TransactionRequestStatus.rechazado &&
+              l.status.trim().toLowerCase() != 'cancelado' &&
+              !l.canceladoPorAliado &&
+              !l.anuladoPorMotolink &&
+              !l.isRetiredByQtyAdjustment,
+        )
+        .toList();
+    return active;
+  }
+
   Future<void> _subirComprobante(
     BuildContext context, {
     required PickedDocumentBytes picked,
@@ -135,7 +151,7 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
 
     setState(() => _busy = true);
     try {
-      final bundle = widget.pagoBundleLines;
+      final bundle = _activePagoBundleLines;
       if (bundle != null && bundle.length > 1) {
         await SupabaseService.aliadoSubmitComprobantePagoBundle(
           lines: bundle,
@@ -144,8 +160,10 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
           fileName: picked.fileName,
         );
       } else {
+        final targetId =
+            (bundle != null && bundle.isNotEmpty) ? bundle.first.id : r.id;
         await SupabaseService.aliadoSubmitComprobantePago(
-          transactionRequestId: r.id,
+          transactionRequestId: targetId,
           metodo: metodo,
           bytes: picked.bytes,
           fileName: picked.fileName,
@@ -193,12 +211,15 @@ class _AliadoOrderPagoSectionState extends State<AliadoOrderPagoSection> {
 
     setState(() => _busy = true);
     try {
-      final bundle = widget.pagoBundleLines;
+      final bundle = _activePagoBundleLines;
       if (bundle != null && bundle.length > 1) {
         await SupabaseService.aliadoDeclaraPagoEfectivoBundle(lines: bundle);
       } else {
+        final targetId = (bundle != null && bundle.isNotEmpty)
+            ? bundle.first.id
+            : widget.request.id;
         await SupabaseService.aliadoDeclaraPagoEfectivo(
-          transactionRequestId: widget.request.id,
+          transactionRequestId: targetId,
         );
       }
       if (!context.mounted) return;

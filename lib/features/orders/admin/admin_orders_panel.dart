@@ -1023,15 +1023,40 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       for (final line in candidates)
         line.ownerId: line.ownerBusinessName ?? 'Proveedor',
     };
-    final provider = suppliers.length == 1 ? suppliers.values.single : null;
+    final visibleProviders = {for (final line in visibleGroup) line.ownerId};
+    final focusedSupplierId = visibleProviders.length == 1 &&
+            suppliers.containsKey(visibleProviders.first)
+        ? visibleProviders.first
+        : null;
+    final totalProvidersCount = {for (final line in siblings) line.ownerId}.length;
     final result = await showAdminMotolinkAnulaPedidoDialog(
       context,
       scopeBadge: scopeBadge,
+      suppliers: suppliers,
+      initialSupplierId: focusedSupplierId,
+      scopeBadgeBuilder: (selectedId) => adminCancelScopeSummary(
+        eligibleSuppliers: suppliers,
+        selectedSupplierId: selectedId,
+        totalProvidersCount: totalProvidersCount,
+      ).badge,
+      descriptionBuilder: (selectedId) {
+        final summary = adminCancelScopeSummary(
+          eligibleSuppliers: suppliers,
+          selectedSupplierId: selectedId,
+          totalProvidersCount: totalProvidersCount,
+        );
+        return 'La cuenta del minorista está suspendida. ${summary.detail} '
+            'Se cancelarán únicamente partidas pendientes sin factura ni pago. '
+            'La cuenta seguirá suspendida.';
+      },
+      confirmLabelBuilder: (selectedId) => adminCancelScopeSummary(
+        eligibleSuppliers: suppliers,
+        selectedSupplierId: selectedId,
+        totalProvidersCount: totalProvidersCount,
+      ).confirmLabel,
       description: 'La cuenta del minorista está suspendida. '
           'Se cancelarán las partidas pendientes sin factura ni pago '
-          'de los proveedores seleccionados. La cuenta seguirá suspendida.'
-          '${provider == null ? '' : '\nProveedor: $provider'}',
-      suppliers: suppliers,
+          'del almacén seleccionado. La cuenta seguirá suspendida.',
     );
     if (result == null || !mounted || _anularMotolinkBusyId != null) return;
 
@@ -1144,48 +1169,111 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     AdminOrderCancelAssessment? assessment,
   }) async {
     if (_anularMotolinkBusyId != null) return;
-    final lines = groupLines ?? [r];
-    final eval = assessment ?? evaluateAdminOrderCancel(lines);
-    final anulables =
-        lines.where((line) => line.motolinkPuedeAnularComoAdmin).length;
-    final multi = anulables > 1 ||
-        ((r.checkoutGroupId ?? r.originalCheckoutGroupId)?.isNotEmpty ?? false);
-    final scopeDetail = eval.affectsFullOrder
-        ? (eval.totalProvidersCount > 1
-            ? 'Afectará al pedido completo (${eval.totalProvidersCount} proveedores activos del mismo carrito).'
-            : 'Afectará al pedido completo.')
-        : 'Afectará únicamente al grupo activo (${eval.affectedProviderNames.join(', ')}); las partidas ya entregadas o cerradas se conservan.';
+    final passedLines = groupLines ?? [r];
+    final groupId = r.checkoutGroupId ?? r.originalCheckoutGroupId;
+    final fullCheckoutLines = groupId == null
+        ? passedLines
+        : _rows
+            .where((line) =>
+                line.aliadoId == r.aliadoId &&
+                (line.checkoutGroupId ?? line.originalCheckoutGroupId) ==
+                    groupId)
+            .toList();
+    final effectiveFullGroup =
+        fullCheckoutLines.isNotEmpty ? fullCheckoutLines : passedLines;
+    final eval = assessment ?? evaluateAdminOrderCancel(effectiveFullGroup);
+    final eligibleSuppliers =
+        adminAnulableSuppliersForGroup(effectiveFullGroup);
+    final totalProvidersCount =
+        {for (final line in effectiveFullGroup) line.ownerId}.length;
+    final passedProviders = {for (final line in passedLines) line.ownerId};
+    final initialSupplierId = passedProviders.length == 1 &&
+            eligibleSuppliers.containsKey(passedProviders.first)
+        ? passedProviders.first
+        : (eligibleSuppliers.containsKey(r.ownerId)
+            ? r.ownerId
+            : (eligibleSuppliers.isNotEmpty
+                ? eligibleSuppliers.keys.first
+                : null));
+
     final m = await showAdminMotolinkAnulaPedidoDialog(
       context,
+      suppliers: eligibleSuppliers,
+      initialSupplierId: initialSupplierId,
       scopeBadge: eval.scopeBadgeLabel,
+      scopeBadgeBuilder: (selectedId) => adminCancelScopeSummary(
+        eligibleSuppliers: eligibleSuppliers,
+        selectedSupplierId: selectedId,
+        totalProvidersCount: totalProvidersCount,
+      ).badge,
+      descriptionBuilder: (selectedId) {
+        final summary = adminCancelScopeSummary(
+          eligibleSuppliers: eligibleSuppliers,
+          selectedSupplierId: selectedId,
+          totalProvidersCount: totalProvidersCount,
+        );
+        final affectedLines = adminAnulableLinesForScope(
+          effectiveFullGroup,
+          supplierId: selectedId,
+        );
+        final countLabel = affectedLines.length == 1
+            ? '1 partida elegible'
+            : '${affectedLines.length} partidas elegibles';
+        return '${summary.detail} ($countLabel). '
+            'Se notificará a la tienda minorista y al proveedor afectado. '
+            'Si ya se había descontado inventario, se reintegra la cantidad.';
+      },
+      confirmLabelBuilder: (selectedId) => adminCancelScopeSummary(
+        eligibleSuppliers: eligibleSuppliers,
+        selectedSupplierId: selectedId,
+        totalProvidersCount: totalProvidersCount,
+      ).confirmLabel,
       onRegisterDeliveryFailure: eval.canRegisterDeliveryFailure
           ? () => _openGroupAtSection(
-                lines,
+                passedLines,
                 OrderNotificationSection.incidents,
                 lineId: r.id,
               )
           : null,
-      description: multi
-          ? '$scopeDetail Se notificará a la tienda minorista y al proveedor afectado. '
-              'Si ya se había descontado inventario, se reintegra la cantidad.'
-          : '$scopeDetail El pedido «${r.productName ?? 'Producto'}» pasará a cerrado '
-              'y se notificará a la tienda minorista y al proveedor. '
-              'Si ya se había descontado inventario, se reintegra la cantidad.',
+      description: 'Se anularán las partidas elegibles del almacén seleccionado. '
+          'Se notificará a la tienda minorista y al proveedor afectado. '
+          'Si ya se había descontado inventario, se reintegra la cantidad.',
     );
     if (m == null || !context.mounted || _anularMotolinkBusyId != null) return;
-    setState(() => _anularMotolinkBusyId = r.id);
+
+    final chosenSupplierId = m.supplierId;
+    final rpcScope = chosenSupplierId == null ? 'checkout' : 'provider';
+    final targetLines = adminAnulableLinesForScope(
+      effectiveFullGroup,
+      supplierId: chosenSupplierId,
+    );
+    final targetAnchor = targetLines.isNotEmpty
+        ? targetLines.first
+        : passedLines.firstWhere(
+            (line) =>
+                chosenSupplierId == null || line.ownerId == chosenSupplierId,
+            orElse: () => r,
+          );
+
+    setState(() => _anularMotolinkBusyId = targetAnchor.id);
     try {
       await SupabaseService.adminAnulaPedidoPorMotolink(
-        transactionRequestId: r.id,
+        transactionRequestId: targetAnchor.id,
         motivo: m.motivo,
+        scope: rpcScope,
       );
       if (!context.mounted) return;
+      final providerLabel = chosenSupplierId == null
+          ? null
+          : eligibleSuppliers[chosenSupplierId];
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            multi
-                ? 'Pedido anulado (todas las partidas activas). Se notificó a las partes.'
-                : 'Pedido anulado. Se notificó a la tienda minorista e importador.',
+            rpcScope == 'checkout' && eligibleSuppliers.length > 1
+                ? 'Pedido completo anulado (${eligibleSuppliers.length} almacenes elegibles). Se notificó a las partes.'
+                : (providerLabel != null
+                    ? 'Almacén $providerLabel anulado. Se notificó a las partes.'
+                    : 'Pedido anulado. Se notificó a las partes.'),
           ),
           behavior: SnackBarBehavior.floating,
         ),
@@ -1389,15 +1477,18 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
                             height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : Icon(Icons.gpp_bad_outlined,
-                            size: 20, color: Colors.red.shade800),
+                        : Icon(
+                            Icons.gpp_bad_outlined,
+                            size: 20,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
                     label: Text(
                       _anularMotolinkBusyId == anchor.id
                           ? 'Anulando…'
                           : 'Anular pedido (B2B Conecta)',
                     ),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.red.shade800,
+                      foregroundColor: Theme.of(context).colorScheme.error,
                     ),
                   ),
                 ),

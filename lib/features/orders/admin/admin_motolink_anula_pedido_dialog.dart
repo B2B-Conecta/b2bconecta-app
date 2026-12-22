@@ -3,22 +3,53 @@ import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/orders/admin/admin_order_cancel_policy.dart';
 
+/// Valor centinela del desplegable para elegir explícitamente todo el pedido.
+const String kAdminCancelAllSuppliersValue = '__all_checkout__';
+
 Future<({String motivo, String? supplierId})?>
     showAdminMotolinkAnulaPedidoDialog(
   BuildContext context, {
   required String description,
   Map<String, String> suppliers = const {},
+  String? initialSupplierId,
   String? scopeBadge,
+  String Function(String? supplierId)? scopeBadgeBuilder,
+  String Function(String? supplierId)? descriptionBuilder,
+  String Function(String? supplierId)? confirmLabelBuilder,
+  bool requireExplicitFullOrderConfirm = true,
   VoidCallback? onRegisterDeliveryFailure,
 }) {
   var motivo = '';
   String? supplierId;
+  if (suppliers.length == 1) {
+    supplierId = suppliers.keys.first;
+  } else if (suppliers.length > 1) {
+    supplierId = (initialSupplierId != null &&
+            suppliers.containsKey(initialSupplierId))
+        ? initialSupplierId
+        : suppliers.keys.first;
+  }
+  var confirmFullOrder = false;
+
   return showDialog<({String motivo, String? supplierId})>(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setState) {
         final theme = B2BThemeExtension.of(dialogContext);
         final scheme = Theme.of(dialogContext).colorScheme;
+        final isFullOrderSelection =
+            suppliers.length > 1 && supplierId == null;
+        final effectiveBadge =
+            scopeBadgeBuilder?.call(supplierId) ?? scopeBadge;
+        final effectiveDescription =
+            descriptionBuilder?.call(supplierId) ?? description;
+        final effectiveConfirmLabel =
+            confirmLabelBuilder?.call(supplierId) ?? 'Confirmar anulación';
+        final needsFullConfirm =
+            requireExplicitFullOrderConfirm && isFullOrderSelection;
+        final canSubmit =
+            motivo.length >= 3 && (!needsFullConfirm || confirmFullOrder);
+
         return AlertDialog(
           backgroundColor: theme.dialogSurface,
           title: Text(
@@ -30,31 +61,42 @@ Future<({String motivo, String? supplierId})?>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (scopeBadge != null && scopeBadge.trim().isNotEmpty) ...[
+              if (effectiveBadge != null &&
+                  effectiveBadge.trim().isNotEmpty) ...[
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                   decoration: BoxDecoration(
-                    color: theme.warningBg,
+                    color: isFullOrderSelection
+                        ? scheme.errorContainer
+                        : theme.warningBg,
                     borderRadius: BorderRadius.circular(8),
-                    border:
-                        Border.all(color: theme.warningFg.withOpacity(0.28)),
+                    border: Border.all(
+                      color: (isFullOrderSelection
+                              ? scheme.error
+                              : theme.warningFg)
+                          .withOpacity(0.32),
+                    ),
                   ),
                   child: Row(
                     children: [
                       LucideIcon(
                         LucideGlyph.layers,
                         size: 15,
-                        color: theme.warningFg,
+                        color: isFullOrderSelection
+                            ? scheme.error
+                            : theme.warningFg,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          scopeBadge.trim(),
+                          effectiveBadge.trim(),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: theme.warningFg,
+                            color: isFullOrderSelection
+                                ? scheme.error
+                                : theme.warningFg,
                           ),
                         ),
                       ),
@@ -64,7 +106,7 @@ Future<({String motivo, String? supplierId})?>
                 const SizedBox(height: 10),
               ],
               Text(
-                description,
+                effectiveDescription,
                 style: TextStyle(
                   fontSize: 13,
                   height: 1.38,
@@ -119,28 +161,68 @@ Future<({String motivo, String? supplierId})?>
               if (suppliers.length > 1) ...[
                 DropdownButtonFormField<String>(
                   isExpanded: true,
-                  value: '',
+                  value: supplierId ?? kAdminCancelAllSuppliersValue,
                   decoration: const InputDecoration(
-                    labelText: 'Proveedor',
+                    labelText: 'Alcance de la anulación',
                     border: OutlineInputBorder(),
                   ),
                   items: [
-                    const DropdownMenuItem(
-                      value: '',
-                      child: Text('Todos los proveedores elegibles'),
-                    ),
                     for (final supplier in suppliers.entries)
                       DropdownMenuItem(
                         value: supplier.key,
                         child: Text(
-                          supplier.value,
+                          'Solo almacén: ${supplier.value}',
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                    DropdownMenuItem(
+                      value: kAdminCancelAllSuppliersValue,
+                      child: Text(
+                        'Todo el pedido (${suppliers.length} almacenes elegibles)',
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ],
-                  onChanged: (value) => supplierId = value == '' ? null : value,
+                  onChanged: (value) {
+                    setState(() {
+                      supplierId = value == kAdminCancelAllSuppliersValue
+                          ? null
+                          : value;
+                      confirmFullOrder = false;
+                    });
+                  },
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
+                if (needsFullConfirm) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: scheme.errorContainer,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: scheme.error.withOpacity(0.28),
+                      ),
+                    ),
+                    child: CheckboxListTile(
+                      value: confirmFullOrder,
+                      onChanged: (v) =>
+                          setState(() => confirmFullOrder = v == true),
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(
+                        'Confirmo que deseo anular todos los almacenes elegibles de este pedido.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: scheme.onErrorContainer,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
               ],
               TextField(
                 onChanged: (value) => setState(() => motivo = value.trim()),
@@ -165,13 +247,13 @@ Future<({String motivo, String? supplierId})?>
                 backgroundColor: scheme.error,
                 foregroundColor: scheme.onError,
               ),
-              onPressed: motivo.length < 3
+              onPressed: !canSubmit
                   ? null
                   : () => Navigator.pop(
                         dialogContext,
                         (motivo: motivo, supplierId: supplierId),
                       ),
-              child: const Text('Confirmar anulación'),
+              child: Text(effectiveConfirmLabel),
             ),
           ],
         );

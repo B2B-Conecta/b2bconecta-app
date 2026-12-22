@@ -63,6 +63,9 @@ class ProfileModel {
     this.catalogPublishAsPlatform = false,
     this.sourceSupplierSegmentation = false,
     this.platformCatalogMarkupPct = 0,
+    this.platformCatalogMarkupOverridePct,
+    this.platformCatalogMarkupBulkColumnEnabled = false,
+    this.platformCatalogMarkupUpdatedAt,
     this.referralCode,
     this.referredByProfileId,
     this.referredByExternalId,
@@ -234,8 +237,17 @@ class ProfileModel {
   /// Admin: segmentar por proveedor tercero en carga masiva / inventario / ajustes.
   final bool sourceSupplierSegmentation;
 
-  /// % sobre precio base al publicar bajo permisos de catálogo plataforma.
+  /// % efectivo sobre precio base al publicar (administrado por Admin).
   final double platformCatalogMarkupPct;
+
+  /// Override explícito definido por Admin; `null` = hereda el predeterminado global.
+  final double? platformCatalogMarkupOverridePct;
+
+  /// Admin: habilita columna opcional de porcentaje en carga masiva CSV/XLSX.
+  final bool platformCatalogMarkupBulkColumnEnabled;
+
+  /// Fecha de última actualización administrativa del porcentaje.
+  final DateTime? platformCatalogMarkupUpdatedAt;
 
   bool get hasPlatformCatalogPermissions =>
       catalogPublishAsPlatform || sourceSupplierSegmentation;
@@ -649,6 +661,19 @@ class ProfileModel {
           (_asDoubleNullable(json['platform_catalog_markup_pct']) ?? 0)
               .clamp(0, 500)
               .toDouble(),
+      platformCatalogMarkupOverridePct:
+          _asDoubleNullable(json['platform_catalog_markup_override_pct'])
+              ?.clamp(0, 500)
+              .toDouble(),
+      platformCatalogMarkupBulkColumnEnabled: _parseBool(
+        json['platform_catalog_markup_bulk_column_enabled'],
+      ),
+      platformCatalogMarkupUpdatedAt:
+          json['platform_catalog_markup_updated_at'] != null
+              ? DateTime.tryParse(
+                  json['platform_catalog_markup_updated_at'].toString(),
+                )
+              : null,
       referralCode: _text(json['referral_code']),
       referredByProfileId: _text(json['referred_by_profile_id']),
       referredByExternalId: _text(json['referred_by_external_id']),

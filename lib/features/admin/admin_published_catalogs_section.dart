@@ -1029,7 +1029,7 @@ class _PublishedProductRow extends StatelessWidget {
                 Expanded(
                   child: _CompactPrice(
                     listPriceUsd: part.publishedListPriceUsd,
-                    salePriceUsd: part.salePriceUsd,
+                    salePriceUsd: part.publishedSalePriceUsd,
                     ownerPagoSoloDivisas: part.ownerPagoSoloDivisas,
                   ),
                 ),
@@ -1114,7 +1114,7 @@ class _PublishedProductRow extends StatelessWidget {
                       const SizedBox(height: 4),
                       _CompactPrice(
                         listPriceUsd: part.publishedListPriceUsd,
-                        salePriceUsd: part.salePriceUsd,
+                        salePriceUsd: part.publishedSalePriceUsd,
                         ownerPagoSoloDivisas: part.ownerPagoSoloDivisas,
                       ),
                     ],
@@ -1127,7 +1127,7 @@ class _PublishedProductRow extends StatelessWidget {
                   width: 110,
                   child: _CompactPrice(
                     listPriceUsd: part.publishedListPriceUsd,
-                    salePriceUsd: part.salePriceUsd,
+                    salePriceUsd: part.publishedSalePriceUsd,
                     ownerPagoSoloDivisas: part.ownerPagoSoloDivisas,
                     alignEnd: true,
                   ),

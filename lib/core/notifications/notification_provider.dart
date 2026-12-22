@@ -23,12 +23,14 @@ class NotificationProvider extends ChangeNotifier {
   final AppHomeRole homeRole;
 
   final List<InAppNotificationModel> _items = <InAppNotificationModel>[];
+  final Set<String> _pendingActionIds = <String>{};
   RealtimeChannel? _channel;
   bool _loading = false;
   bool _ready = false;
   bool _startFailed = false;
   bool _disposed = false;
   bool get startFailed => _startFailed;
+  String? _error;
 
   /// Instancia del shell (badges de chat en Pedidos / modal).
   static NotificationProvider? active;
@@ -44,6 +46,15 @@ class NotificationProvider extends ChangeNotifier {
       );
   bool get isLoading => _loading;
   bool get isReady => _ready;
+  String? get error => _error;
+  bool get supportsActionRequiredFilter =>
+      homeRole == AppHomeRole.administrador;
+  Set<String> get pendingActionIds =>
+      Set<String>.unmodifiable(_pendingActionIds);
+  bool isActionRequired(String notificationId) =>
+      _pendingActionIds.contains(notificationId);
+  int get pendingActionCount =>
+      items.where((n) => _pendingActionIds.contains(n.id)).length;
   int get unreadCount =>
       items.where((n) => !n.isRead).length;
 
@@ -155,9 +166,36 @@ class NotificationProvider extends ChangeNotifier {
     }).length;
   }
 
+  int _pendingActionGeneration = 0;
+
+  Future<void> _refreshPendingActions() async {
+    if (!supportsActionRequiredFilter) {
+      _pendingActionIds.clear();
+      return;
+    }
+    final generation = ++_pendingActionGeneration;
+    final ids = _items.map((n) => n.id).where((id) => id.isNotEmpty).toList();
+    if (ids.isEmpty) {
+      _pendingActionIds.clear();
+      return;
+    }
+    try {
+      final pending =
+          await NotificationsService.fetchAdminPendingActionNotificationIds(ids);
+      if (generation == _pendingActionGeneration) {
+        _pendingActionIds
+          ..clear()
+          ..addAll(pending);
+      }
+    } catch (_) {
+      // Mantiene la bandeja operativa si el RPC aún no está desplegado.
+    }
+  }
+
   Future<void> start() async {
     if (_ready || _loading || _disposed) return;
     _loading = true;
+    _error = null;
     notifyListeners();
     try {
       final list = await SupabaseService.fetchMyNotifications(limit: 120);
@@ -167,6 +205,7 @@ class NotificationProvider extends ChangeNotifier {
       await _refreshPrivateUnread();
       await _enrichOrderContext();
       if (_disposed) return;
+      await _refreshPendingActions();
       _channel = SupabaseService.subscribeToMyNotifications(
         onInsert: _onRealtimeInsert,
         onUpdate: _onRealtimeUpdate,
@@ -174,9 +213,10 @@ class NotificationProvider extends ChangeNotifier {
       );
       _ready = true;
       _startFailed = false;
-    } catch (error, stack) {
+    } catch (e, st) {
       _startFailed = true;
-      debugPrint('Error al iniciar notificaciones: $error\n$stack');
+      debugPrint('[NotificationProvider] start failed: $e\n$st');
+      _error = 'No se pudieron cargar las notificaciones.';
     } finally {
       _loading = false;
       if (!_disposed) notifyListeners();
@@ -184,13 +224,24 @@ class NotificationProvider extends ChangeNotifier {
   }
 
   Future<void> reload() async {
-    final list = await SupabaseService.fetchMyNotifications(limit: 120);
-    _items
-      ..clear()
-      ..addAll(list.map(_forDisplay));
-    await _refreshPrivateUnread();
-    await _enrichOrderContext();
+    _loading = true;
+    _error = null;
     notifyListeners();
+    try {
+      final list = await SupabaseService.fetchMyNotifications(limit: 120);
+      _items
+        ..clear()
+        ..addAll(list.map(_forDisplay));
+      await _refreshPrivateUnread();
+      await _enrichOrderContext();
+      await _refreshPendingActions();
+    } catch (e, st) {
+      debugPrint('[NotificationProvider] reload failed: $e\n$st');
+      _error = 'No se pudieron actualizar las notificaciones.';
+    } finally {
+      _loading = false;
+      notifyListeners();
+    }
   }
 
   Future<void> markAsRead(String notificationId) async {
@@ -203,6 +254,34 @@ class NotificationProvider extends ChangeNotifier {
       await SupabaseService.markNotificationAsRead(notificationId);
     } catch (_) {
       _items[idx] = _items[idx].copyWith(isRead: false);
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  Future<void> markSelectedAsRead(List<String> notificationIds) async {
+    final ids = notificationIds
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet();
+    if (ids.isEmpty) return;
+    final changedIndices = <int>[];
+    for (var i = 0; i < _items.length; i++) {
+      if (ids.contains(_items[i].id) && !_items[i].isRead) {
+        _items[i] = _items[i].copyWith(isRead: true);
+        changedIndices.add(i);
+      }
+    }
+    if (changedIndices.isEmpty) return;
+    notifyListeners();
+    try {
+      await NotificationsService.markNotificationsAsRead(ids.toList());
+    } catch (_) {
+      for (final idx in changedIndices) {
+        if (idx < _items.length) {
+          _items[idx] = _items[idx].copyWith(isRead: false);
+        }
+      }
       notifyListeners();
       rethrow;
     }
@@ -238,6 +317,7 @@ class NotificationProvider extends ChangeNotifier {
     if (id.isEmpty) return;
     await SupabaseService.deleteNotificationsByIds([id]);
     _items.removeWhere((n) => n.id == id);
+    _pendingActionIds.remove(id);
     notifyListeners();
   }
 
@@ -250,6 +330,7 @@ class NotificationProvider extends ChangeNotifier {
     if (ids.isEmpty) return;
     await SupabaseService.deleteNotificationsByIds(ids);
     _items.removeWhere((n) => ids.contains(n.id));
+    _pendingActionIds.removeAll(ids);
     notifyListeners();
   }
 
@@ -263,15 +344,19 @@ class NotificationProvider extends ChangeNotifier {
     await SupabaseService.deleteMyNotificationsByTypes(
       messageNotificationTypes,
     );
-    _items.removeWhere(
-      (n) => messageNotificationTypes.contains(n.type.trim()),
-    );
+    final removed = _items
+        .where((n) => messageNotificationTypes.contains(n.type.trim()))
+        .map((n) => n.id)
+        .toSet();
+    _items.removeWhere((n) => removed.contains(n.id));
+    _pendingActionIds.removeAll(removed);
     notifyListeners();
   }
 
   Future<void> deleteAllNotifications() async {
     await SupabaseService.deleteAllMyNotifications();
     _items.clear();
+    _pendingActionIds.clear();
     notifyListeners();
   }
 
@@ -301,6 +386,9 @@ class NotificationProvider extends ChangeNotifier {
     }
     _items.insert(0, display);
     _enrichOrderContext();
+    _refreshPendingActions().then((_) {
+      if (identical(active, this)) notifyListeners();
+    });
     notifyListeners();
     final title = display.title.trim().isNotEmpty ? display.title : 'B2B Conecta';
     final body = display.body.trim().isNotEmpty ? display.body : title;
@@ -336,9 +424,33 @@ class NotificationProvider extends ChangeNotifier {
   void _onRealtimeDelete(String notificationId) {
     final before = _items.length;
     _items.removeWhere((e) => e.id == notificationId);
+    _pendingActionIds.remove(notificationId);
     if (_items.length != before) {
       notifyListeners();
     }
+  }
+
+  @visibleForTesting
+  void seedForTesting({
+    List<InAppNotificationModel>? items,
+    Set<String>? pendingActionIds,
+    String? error,
+    bool loading = false,
+  }) {
+    if (items != null) {
+      _items
+        ..clear()
+        ..addAll(items.map(_forDisplay));
+    }
+    if (pendingActionIds != null) {
+      _pendingActionIds
+        ..clear()
+        ..addAll(pendingActionIds);
+    }
+    _error = error;
+    _loading = loading;
+    _ready = true;
+    notifyListeners();
   }
 
   Future<void> _enrichOrderContext() async {

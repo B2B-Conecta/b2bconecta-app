@@ -17,34 +17,32 @@ AliadoImportadorPagoFase fasePagoBloqueImportador(
 ) {
   if (chunk.isEmpty) return AliadoImportadorPagoFase.cerradoSinPago;
 
-  final activo = chunk.any(
-    (r) =>
-        r.status != TransactionRequestStatus.rechazado &&
-        !r.canceladoPorAliado &&
-        !r.anuladoPorMotolink,
-  );
-  if (!activo) return AliadoImportadorPagoFase.cerradoSinPago;
+  // Evaluar únicamente partidas vigentes (excluye retiradas por ajuste y canceladas).
+  final vigentes = chunk
+      .where((r) => !isCancelledOrRetiredOrderLine(r))
+      .toList(growable: false);
+  if (vigentes.isEmpty) return AliadoImportadorPagoFase.cerradoSinPago;
 
-  if (chunk.every(
+  if (vigentes.every(
     (r) => r.pagoEstadoRevisionEfectivo == PagoRevisionEstado.aprobado,
   )) {
     return AliadoImportadorPagoFase.pagoConfirmado;
   }
 
-  final puedePagar = chunk.any(
+  final puedePagar = vigentes.any(
     (r) => TransactionRequestStatus.aliadoDeclaracionPagoMultietapa
         .contains(r.status),
   );
   if (!puedePagar) return AliadoImportadorPagoFase.enCurso;
 
   final tieneFacturaProveedor =
-      chunk.any((r) => r.hasFacturaB2bParaMinorista);
+      vigentes.any((r) => r.hasFacturaB2bParaMinorista);
 
   if (!tieneFacturaProveedor) {
     return AliadoImportadorPagoFase.esperandoFacturaProveedor;
   }
 
-  final enRevision = chunk.any(
+  final enRevision = vigentes.any(
     (r) =>
         r.pagoEstadoRevisionEfectivo == PagoRevisionEstado.enRevision ||
         (r.hasComprobantePago &&
@@ -71,16 +69,19 @@ String fasePagoBloqueLabelEs(AliadoImportadorPagoFase fase) {
     case AliadoImportadorPagoFase.enCurso:
       return 'En preparación / envío';
     case AliadoImportadorPagoFase.cerradoSinPago:
-      return '—';
+      return 'Cancelado';
   }
 }
 
+/// Subtotal operativo del bloque importador (excluye líneas retiradas/canceladas;
+/// si todo el bloque fue cancelado, conserva el monto histórico de referencia).
 double subtotalBloqueImportador(List<TransactionRequestModel> chunk) =>
-    chunk.fold<double>(0, (s, r) => s + r.precioTotal);
+    operativeOrderLines(chunk).fold<double>(0, (s, r) => s + r.precioTotal);
 
 /// Subtotal REF base (sin descuento divisas) para la pasarela de pago.
 double refSubtotalBloqueImportador(List<TransactionRequestModel> chunk) =>
-    chunk.fold<double>(0, (s, r) => s + r.refBaseTotalForPago);
+    operativeOrderLines(chunk)
+        .fold<double>(0, (s, r) => s + r.refBaseTotalForPago);
 
 /// Cuántos importadores del carrito ya tienen el pago confirmado por el importador.
 int importadoresConPagoConfirmado(

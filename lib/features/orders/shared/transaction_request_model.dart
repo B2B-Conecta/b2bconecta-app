@@ -27,6 +27,37 @@ List<TransactionRequestModel> activeOrderLines(
   return active.isEmpty ? all : active;
 }
 
+/// True cuando la partida está retirada por ajuste o cancelada/anulada/rechazada.
+bool isCancelledOrRetiredOrderLine(TransactionRequestModel line) =>
+    line.isRetiredByQtyAdjustment ||
+    line.status == TransactionRequestStatus.rechazado ||
+    line.status.trim().toLowerCase() == 'cancelado' ||
+    line.canceladoPorAliado ||
+    line.canceladoPorImportador ||
+    line.anuladoPorMotolink;
+
+/// True cuando todas las partidas no retiradas del pedido están canceladas/anuladas.
+bool isOrderFullyCancelled(Iterable<TransactionRequestModel> lines) {
+  final nonRetired = activeOrderLines(lines);
+  return nonRetired.isNotEmpty &&
+      nonRetired.every(isCancelledOrRetiredOrderLine);
+}
+
+/// Partidas operativas para totales, unidades y resúmenes de importe:
+/// - Excluye partidas retiradas por ajuste y almacenes cancelados cuando hay
+///   almacenes activos/entregados en el pedido.
+/// - Si TODOS los almacenes del pedido están cancelados, conserva las partidas
+///   no retiradas como referencia histórica de importe.
+List<TransactionRequestModel> operativeOrderLines(
+  Iterable<TransactionRequestModel> lines,
+) {
+  final nonRetired = activeOrderLines(lines);
+  final open = nonRetired
+      .where((l) => !isCancelledOrRetiredOrderLine(l))
+      .toList(growable: false);
+  return open.isEmpty ? nonRetired : open;
+}
+
 /// Partidas retiradas o sustituidas al aceptar un ajuste de cantidad (solo trazabilidad/historial).
 List<TransactionRequestModel> retiredByQtyAdjustmentLines(
   Iterable<TransactionRequestModel> lines,
@@ -35,12 +66,12 @@ List<TransactionRequestModel> retiredByQtyAdjustmentLines(
 }
 
 bool orderHasMixedCurrencies(Iterable<TransactionRequestModel> lines) {
-  final active = activeOrderLines(lines);
+  final active = operativeOrderLines(lines);
   return active.map((line) => line.amountCurrencyLabel).toSet().length > 1;
 }
 
 String orderAmountCurrency(Iterable<TransactionRequestModel> lines) {
-  final active = activeOrderLines(lines);
+  final active = operativeOrderLines(lines);
   return orderHasMixedCurrencies(active)
       ? 'MIXTO'
       : active.isNotEmpty &&
@@ -51,7 +82,7 @@ String orderAmountCurrency(Iterable<TransactionRequestModel> lines) {
 
 /// Never add REF and USD into a single currency label for a mixed checkout.
 String orderAmountSummary(Iterable<TransactionRequestModel> lines) {
-  final active = activeOrderLines(lines);
+  final active = operativeOrderLines(lines);
   if (!orderHasMixedCurrencies(active)) {
     return '${formatRefAmount(active.fold<double>(0, (sum, line) => sum + line.precioTotal))} ${orderAmountCurrency(active)}';
   }

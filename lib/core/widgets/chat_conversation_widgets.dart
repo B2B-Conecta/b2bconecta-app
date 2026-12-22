@@ -1,44 +1,175 @@
-import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 
 import 'package:motolink_pro_app/app/theme/app_theme.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 
-class ChatComposer extends StatelessWidget {
+/// Determina si el compositor debe enviar con Enter (teclado físico / escritorio)
+/// o conservar Enter como salto de línea (teclado táctil móvil).
+bool defaultChatComposerEnterToSend({required bool mobileStyle}) {
+  if (mobileStyle) return false;
+  if (kIsWeb) return true;
+  return switch (defaultTargetPlatform) {
+    TargetPlatform.macOS ||
+    TargetPlatform.windows ||
+    TargetPlatform.linux =>
+      true,
+    TargetPlatform.android ||
+    TargetPlatform.iOS ||
+    TargetPlatform.fuchsia =>
+      false,
+  };
+}
+
+/// Atajo unificado para compositores de chat:
+/// - `Enter` envía usando la misma acción que el botón.
+/// - `Shift + Enter` inserta salto de línea.
+/// - Durante composición IME (`composing`), deja que Enter confirme el texto.
+/// - Evita envíos duplicados al mantener Enter presionado o mientras envía.
+KeyEventResult handleChatComposerKeyEvent({
+  required KeyEvent event,
+  required TextEditingController controller,
+  required bool canSend,
+  required bool sending,
+  required bool enterToSend,
+  required VoidCallback onSend,
+}) {
+  if (!enterToSend) return KeyEventResult.ignored;
+
+  final isEnter = event.logicalKey == LogicalKeyboardKey.enter ||
+      event.logicalKey == LogicalKeyboardKey.numpadEnter;
+  if (!isEnter) return KeyEventResult.ignored;
+
+  // Respetar composición IME activa (dejar que Enter confirme el texto).
+  final composing = controller.value.composing;
+  if (composing.isValid && !composing.isCollapsed) {
+    return KeyEventResult.ignored;
+  }
+
+  // Shift + Enter inserta un salto de línea.
+  if (HardwareKeyboard.instance.isShiftPressed) {
+    return KeyEventResult.ignored;
+  }
+
+  // Evitar envíos duplicados al mantener Enter presionado.
+  if (event is KeyRepeatEvent) {
+    return KeyEventResult.handled;
+  }
+  if (event is! KeyDownEvent) {
+    return KeyEventResult.ignored;
+  }
+
+  if (!sending && canSend) {
+    onSend();
+  }
+  return KeyEventResult.handled;
+}
+
+class ChatComposer extends StatefulWidget {
   const ChatComposer({
     super.key,
     required this.controller,
     required this.onSend,
     required this.sending,
+    this.focusNode,
     this.hint = 'Escribe un mensaje…',
     this.leading,
     this.contextNote,
     this.hasAttachment = false,
     this.mobileStyle = false,
+    this.enterToSend,
   });
 
   final TextEditingController controller;
   final VoidCallback onSend;
   final bool sending;
+  final FocusNode? focusNode;
   final String hint;
   final Widget? leading;
   final Widget? contextNote;
   final bool hasAttachment;
   final bool mobileStyle;
+  final bool? enterToSend;
+
+  @override
+  State<ChatComposer> createState() => _ChatComposerState();
+}
+
+class _ChatComposerState extends State<ChatComposer> {
+  FocusNode? _ownedFocusNode;
+  FocusNode? _attachedFocusNode;
+
+  FocusNode get _effectiveFocusNode =>
+      widget.focusNode ?? (_ownedFocusNode ??= FocusNode());
+
+  bool get _enterToSend =>
+      widget.enterToSend ??
+      defaultChatComposerEnterToSend(mobileStyle: widget.mobileStyle);
+
+  bool get _canSend =>
+      widget.hasAttachment || widget.controller.text.trim().isNotEmpty;
+
+  KeyEventResult _onFocusKeyEvent(FocusNode _, KeyEvent event) =>
+      handleChatComposerKeyEvent(
+        event: event,
+        controller: widget.controller,
+        canSend: _canSend,
+        sending: widget.sending,
+        enterToSend: _enterToSend,
+        onSend: widget.onSend,
+      );
+
+  void _attachKeyHandler() {
+    final node = _effectiveFocusNode;
+    if (_attachedFocusNode == node) return;
+    if (_attachedFocusNode?.onKeyEvent == _onFocusKeyEvent) {
+      _attachedFocusNode?.onKeyEvent = null;
+    }
+    node.onKeyEvent = _onFocusKeyEvent;
+    _attachedFocusNode = node;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _attachKeyHandler();
+  }
+
+  @override
+  void didUpdateWidget(covariant ChatComposer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusNode != widget.focusNode) {
+      _attachKeyHandler();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_attachedFocusNode?.onKeyEvent == _onFocusKeyEvent) {
+      _attachedFocusNode?.onKeyEvent = null;
+    }
+    _ownedFocusNode?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
+    final enterToSend = _enterToSend;
+    final focusNode = _effectiveFocusNode;
+
     return Container(
-      margin: mobileStyle ? const EdgeInsets.fromLTRB(8, 4, 8, 8) : null,
+      margin: widget.mobileStyle ? const EdgeInsets.fromLTRB(8, 4, 8, 8) : null,
       decoration: BoxDecoration(
         color: theme.surfaceCard,
-        border: mobileStyle
+        border: widget.mobileStyle
             ? Border.all(color: theme.borderSubtle)
             : Border(top: BorderSide(color: theme.borderSubtle)),
-        borderRadius: mobileStyle ? BorderRadius.circular(26) : null,
+        borderRadius: widget.mobileStyle ? BorderRadius.circular(26) : null,
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
@@ -46,95 +177,108 @@ class ChatComposer extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (contextNote != null)
+            if (widget.contextNote != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: contextNote,
+                child: widget.contextNote,
               ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                if (leading != null) ...[leading!, const SizedBox(width: 4)],
+                if (widget.leading != null) ...[
+                  widget.leading!,
+                  const SizedBox(width: 4),
+                ],
                 Expanded(
                   child: TextField(
-                    controller: controller,
-                    enabled: !sending,
+                    controller: widget.controller,
+                    focusNode: focusNode,
+                    readOnly: widget.sending,
                     minLines: 1,
                     maxLines: 3,
                     textInputAction: TextInputAction.newline,
-                    style: TextStyle(
-                      fontSize: mobileStyle ? 14 : 13.5,
-                      color: theme.textPrimary,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: hint,
-                      hintStyle: TextStyle(
-                          color: mobileStyle
+                      style: TextStyle(
+                        fontSize: widget.mobileStyle ? 14 : 13.5,
+                        color: theme.textPrimary,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: widget.hint,
+                        hintStyle: TextStyle(
+                          color: widget.mobileStyle
                               ? theme.textSecondary
-                              : theme.textMuted),
-                      filled: true,
-                      fillColor: theme.surfaceSubtle,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 12,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius:
-                            BorderRadius.circular(mobileStyle ? 24 : 12),
-                        borderSide: BorderSide(color: theme.borderSubtle),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius:
-                            BorderRadius.circular(mobileStyle ? 24 : 12),
-                        borderSide: BorderSide(color: theme.borderSubtle),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius:
-                            BorderRadius.circular(mobileStyle ? 24 : 12),
-                        borderSide: BorderSide(color: theme.brand, width: 1.4),
+                              : theme.textMuted,
+                        ),
+                        filled: true,
+                        fillColor: theme.surfaceSubtle,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            widget.mobileStyle ? 24 : 12,
+                          ),
+                          borderSide: BorderSide(color: theme.borderSubtle),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            widget.mobileStyle ? 24 : 12,
+                          ),
+                          borderSide: BorderSide(color: theme.borderSubtle),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(
+                            widget.mobileStyle ? 24 : 12,
+                          ),
+                          borderSide:
+                              BorderSide(color: theme.brand, width: 1.6),
+                        ),
                       ),
                     ),
-                  ),
                 ),
                 const SizedBox(width: 8),
                 ListenableBuilder(
-                  listenable: controller,
+                  listenable: widget.controller,
                   builder: (context, _) {
                     final sendBg =
                         Theme.of(context).brightness == Brightness.dark
                             ? theme.brand
                             : AppColors.primaryAction;
                     final onSendFg = Theme.of(context).colorScheme.onPrimary;
-                    return Tooltip(
-                      message: 'Enviar mensaje',
-                      child: Material(
-                        color: sendBg,
-                        shape: const CircleBorder(),
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: sending ||
-                                  (!hasAttachment &&
-                                      controller.text.trim().isEmpty)
-                              ? null
-                              : onSend,
-                          child: SizedBox(
-                            width: mobileStyle ? 48 : 40,
-                            height: mobileStyle ? 48 : 40,
-                            child: Center(
-                              child: sending
-                                  ? SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
+                    final canTap = !widget.sending && _canSend;
+                    return Semantics(
+                      button: true,
+                      enabled: canTap,
+                      label: 'Enviar mensaje',
+                      child: Tooltip(
+                        message:
+                            enterToSend ? 'Enviar (Enter)' : 'Enviar mensaje',
+                        child: Material(
+                          color: canTap ? sendBg : sendBg.withOpacity(0.45),
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            focusColor: theme.brand.withOpacity(0.28),
+                            onTap: canTap ? widget.onSend : null,
+                            child: SizedBox(
+                              width: widget.mobileStyle ? 48 : 40,
+                              height: widget.mobileStyle ? 48 : 40,
+                              child: Center(
+                                child: widget.sending
+                                    ? SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: onSendFg,
+                                        ),
+                                      )
+                                    : MaterialLucideIcon(
+                                        Icons.send_rounded,
+                                        size: 18,
                                         color: onSendFg,
                                       ),
-                                    )
-                                  : MaterialLucideIcon(
-                                      Icons.send_rounded,
-                                      size: 18,
-                                      color: onSendFg,
-                                    ),
+                              ),
                             ),
                           ),
                         ),

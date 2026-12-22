@@ -850,15 +850,28 @@ class SupabaseService {
   static Future<double?> fetchGlobalTasaBcv() =>
       CommissionsService.fetchGlobalTasaBcv();
 
-  static Future<({double tasa, DateTime updatedAt, String? effectiveDate})?>
-      fetchGlobalTasaBcvRecord() =>
-          CommissionsService.fetchGlobalTasaBcvRecord();
+  static Future<GlobalTasaBcvRecord?> fetchGlobalTasaBcvRecord() =>
+      CommissionsService.fetchGlobalTasaBcvRecord();
 
-  static bool globalTasaBcvNeedsDailySync(DateTime? updatedAt) =>
-      CommissionsService.globalTasaBcvNeedsDailySync(updatedAt);
+  static bool globalTasaBcvNeedsDailySync(
+    DateTime? updatedAt, {
+    DateTime? utcNow,
+  }) =>
+      CommissionsService.globalTasaBcvNeedsDailySync(
+        updatedAt,
+        utcNow: utcNow,
+      );
 
-  static Future<void> adminSetTasaBcv(double tasa) =>
-      CommissionsService.adminSetTasaBcv(tasa);
+  static Future<void> adminSetTasaBcv(
+    double tasa, {
+    String source = 'manual',
+    String? effectiveDate,
+  }) =>
+      CommissionsService.adminSetTasaBcv(
+        tasa,
+        source: source,
+        effectiveDate: effectiveDate,
+      );
 
   static Future<int> runDailyTasaBcvNotifyIfDue() =>
       CommissionsService.runDailyTasaBcvNotifyIfDue();
@@ -1348,9 +1361,13 @@ class SupabaseService {
   static Future<void> adminAnulaPedidoPorMotolink({
     required String transactionRequestId,
     required String motivo,
+    String scope = 'provider',
   }) =>
       OrdersService.adminAnulaPedidoPorMotolink(
-          transactionRequestId: transactionRequestId, motivo: motivo);
+        transactionRequestId: transactionRequestId,
+        motivo: motivo,
+        scope: scope,
+      );
 
   static Future<void> aliadoCancelaPedidoPendiente({
     required String transactionRequestId,

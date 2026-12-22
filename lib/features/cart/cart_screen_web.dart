@@ -277,7 +277,7 @@ double _cartGroupUsd(List<CartLine> lines) {
   for (final line in lines) {
     sum += ProductCatalogPricing.aliadoUnitUsdPaymentLine(
           refUnitUsd: line.precioUnitarioAliadoRef,
-          salePriceUsd: line.part.salePriceUsd,
+          salePriceUsd: line.part.publishedSalePriceUsd,
           discountRules: line.part.discountRules,
           ownerPagoSoloDivisas: line.part.ownerPagoSoloDivisas,
         ) *

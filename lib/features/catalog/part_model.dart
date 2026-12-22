@@ -47,6 +47,8 @@ class PartModel {
     this.ownerCatalogPublishAsPlatform = false,
     this.ownerSourceSupplierSegmentation = false,
     this.ownerPlatformCatalogMarkupPct = 0,
+    this.serverPublishedPriceUsd,
+    this.serverPublishedSalePriceUsd,
     this.sourceSupplierName,
     this.priceBs,
     this.salePriceUsd,
@@ -185,14 +187,38 @@ class PartModel {
   /// % global de publicación bajo catálogo plataforma (`profiles.platform_catalog_markup_pct`).
   final double ownerPlatformCatalogMarkupPct;
 
+  /// Precio publicado calculado en servidor (`public.published_price_usd(products)`).
+  /// Preserva `precio` (`products.price_usd`) intacto como precio base del proveedor.
+  final double? serverPublishedPriceUsd;
+
+  /// Precio oferta publicado calculado en servidor (`public.published_sale_price_usd(products)`).
+  final double? serverPublishedSalePriceUsd;
+
   /// Origen interno (`products.source_supplier_name`).
   final String? sourceSupplierName;
 
-  /// Precio de lista efectivo para tiendas (base + % plataforma si aplica).
+  /// Precio de lista efectivo para minoristas (base proveedor + % administrado por Admin).
   double get publishedListPriceUsd {
-    final pct = ownerPlatformCatalogMarkupPct;
-    if (!ownerCatalogPublishAsPlatform || pct <= 0) return precio;
+    final server = serverPublishedPriceUsd;
+    if (server != null && server.isFinite && server >= 0) {
+      return ((server * 10000).round()) / 10000;
+    }
+    final pct = ownerPlatformCatalogMarkupPct.clamp(0, 500).toDouble();
+    if (pct <= 0) return precio;
     return ((precio * (1 + pct / 100)) * 10000).round() / 10000;
+  }
+
+  /// Precio oferta efectivo en divisas para minoristas (oferta base + % administrado por Admin).
+  double? get publishedSalePriceUsd {
+    final server = serverPublishedSalePriceUsd;
+    if (server != null && server.isFinite && server > 0) {
+      return ((server * 10000).round()) / 10000;
+    }
+    final baseSale = salePriceUsd;
+    if (baseSale == null || baseSale <= 0) return null;
+    final pct = ownerPlatformCatalogMarkupPct.clamp(0, 500).toDouble();
+    if (pct <= 0) return baseSale;
+    return ((baseSale * (1 + pct / 100)) * 10000).round() / 10000;
   }
 
   bool get isCatalogFeatured {
@@ -272,8 +298,8 @@ class PartModel {
   }
 
   bool get tieneOfertaDirecta => ProductCatalogPricing.hasDirectSale(
-        listPriceUsd: precio,
-        salePriceUsd: salePriceUsd,
+        listPriceUsd: publishedListPriceUsd,
+        salePriceUsd: publishedSalePriceUsd,
       );
 
   bool get tieneDescuentoValla =>
@@ -423,6 +449,9 @@ class PartModel {
       ownerCatalogVerifiedAt: verifiedAt,
       ownerCatalogPublishAsPlatform: publishAsPlatform,
       ownerPlatformCatalogMarkupPct: markupPct,
+      serverPublishedPriceUsd: _asNullableDouble(json['published_price_usd']),
+      serverPublishedSalePriceUsd:
+          _asNullableDouble(json['published_sale_price_usd']),
       ownerSourceSupplierSegmentation: sourceSegmentation,
       sourceSupplierName: sourceFromColumn ?? sourceFromCustom,
       ownerPagoSoloDivisas: soloDivisas,
@@ -499,6 +528,8 @@ class PartModel {
     bool? ownerCatalogPublishAsPlatform,
     bool? ownerSourceSupplierSegmentation,
     double? ownerPlatformCatalogMarkupPct,
+    double? serverPublishedPriceUsd,
+    double? serverPublishedSalePriceUsd,
     String? sourceSupplierName,
     double? salePriceUsd,
     Map<String, dynamic>? discountRules,
@@ -562,6 +593,10 @@ class PartModel {
           this.ownerSourceSupplierSegmentation,
       ownerPlatformCatalogMarkupPct: ownerPlatformCatalogMarkupPct ??
           this.ownerPlatformCatalogMarkupPct,
+      serverPublishedPriceUsd:
+          serverPublishedPriceUsd ?? this.serverPublishedPriceUsd,
+      serverPublishedSalePriceUsd:
+          serverPublishedSalePriceUsd ?? this.serverPublishedSalePriceUsd,
       sourceSupplierName: sourceSupplierName ?? this.sourceSupplierName,
       salePriceUsd: salePriceUsd ?? this.salePriceUsd,
       discountRules: discountRules ?? this.discountRules,

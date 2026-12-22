@@ -99,7 +99,9 @@ void main() {
         greaterThan(tester.getTopLeft(find.text('Mensaje 1')).dy));
   });
 
-  test('groups checkout lines by importer into separate threads', () {
+  test(
+      'unifies multi-supplier order chat for aliado while keeping importers isolated',
+      () {
     final orders = [
       _order(
         id: 'a',
@@ -120,14 +122,24 @@ void main() {
         aliadoName: 'Taller Ruices',
       ),
     ];
-    final threads = orderChatThreadsFromOrders(
+    final aliadoThreads = orderChatThreadsFromOrders(
       orders,
       role: AppHomeRole.aliado,
     );
-    expect(threads, hasLength(2));
-    expect(threads.map((t) => t.counterpartName),
-        containsAll(['Almacén Delta', 'Almacén Cúcuta']));
-    expect(threads.first.requestIds, isNotEmpty);
+    expect(aliadoThreads, hasLength(1));
+    expect(aliadoThreads.single.counterpartName, 'B2B Conecta');
+    expect(aliadoThreads.single.requestIds, unorderedEquals(['a', 'b']));
+
+    final impAThreads = orderChatThreadsFromOrders(
+      [orders.first],
+      role: AppHomeRole.importador,
+    );
+    final impBThreads = orderChatThreadsFromOrders(
+      [orders.last],
+      role: AppHomeRole.importador,
+    );
+    expect(impAThreads.single.requestIds, ['a']);
+    expect(impBThreads.single.requestIds, ['b']);
   });
 
   test('names the products when a chat covers more than one', () {

@@ -11,6 +11,7 @@ import 'package:motolink_pro_app/core/data/supabase_access.dart';
 import 'package:motolink_pro_app/core/layout/adaptive_admin_sheet.dart';
 import 'package:motolink_pro_app/core/layout/admin_mobile_widgets.dart';
 import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
+import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:motolink_pro_app/core/notifications/notification_provider.dart';
 import 'package:motolink_pro_app/core/notifications/notifications_service.dart';
 import 'package:motolink_pro_app/core/utils/app_date_format.dart';
@@ -1401,7 +1402,9 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                     FilterChip(
                       visualDensity: VisualDensity.compact,
                       label: Text(
-                        hiddenCount > 0 ? 'Quitadas ($hiddenCount)' : 'Quitadas',
+                        hiddenCount > 0
+                            ? 'Archivados ($hiddenCount)'
+                            : 'Archivados',
                       ),
                       selected: _showHidden,
                       onSelected: (value) => setState(() {
@@ -1477,9 +1480,9 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                       : count == 0
                           ? _showHidden && !hasData
                               ? _notice(
-                                  'Sin conversaciones quitadas',
-                                  'Cuando quites una conversación de tu bandeja, '
-                                      'podrás restaurarla desde aquí.',
+                                  'Sin conversaciones archivadas',
+                                  'Cuando archives una conversación, '
+                                      'podrás desarchivarla desde aquí.',
                                   action: TextButton(
                                     onPressed: () =>
                                         setState(() => _showHidden = false),
@@ -1546,21 +1549,40 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
       logoPath: _orderLogo(thread),
       readOnly: !thread.canReply && !_isAdmin,
       mayoristaAccent: _isAdmin && thread.counterpartRole == 'importador',
+      archived: _showHidden,
+      onToggleArchive: () => unawaited(_toggleConversationVisibility(
+        actionContext: context,
+        kind: ChatInboxThreadKind.order,
+        threadKey: thread.threadKey,
+        label: '${thread.counterpartName} · ${thread.reference}',
+        embedded: true,
+      )),
     );
   }
 
-  Widget _directTile(StoreSupplierInboxItem item, bool wide) => _tile(
-        id: item.thread.id,
-        title: item.thread.titleFor(SupabaseAccess.currentUserId),
-        preview: item.lastBody?.trim().isNotEmpty == true
-            ? item.lastBody!
-            : 'Sin mensajes todavía',
-        contextLabel: item.lastProduct ?? '',
-        at: item.lastAt,
-        unread: _directUnread(item.thread.id),
-        wide: wide,
-        logoPath: item.thread.logoFor(SupabaseAccess.currentUserId),
-      );
+  Widget _directTile(StoreSupplierInboxItem item, bool wide) {
+    final title = item.thread.titleFor(SupabaseAccess.currentUserId);
+    return _tile(
+      id: item.thread.id,
+      title: title,
+      preview: item.lastBody?.trim().isNotEmpty == true
+          ? item.lastBody!
+          : 'Sin mensajes todavía',
+      contextLabel: item.lastProduct ?? '',
+      at: item.lastAt,
+      unread: _directUnread(item.thread.id),
+      wide: wide,
+      logoPath: item.thread.logoFor(SupabaseAccess.currentUserId),
+      archived: _showHidden,
+      onToggleArchive: () => unawaited(_toggleConversationVisibility(
+        actionContext: context,
+        kind: ChatInboxThreadKind.consultation,
+        threadKey: item.thread.id,
+        label: title,
+        embedded: true,
+      )),
+    );
+  }
 
   Widget _tile({
     required String id,
@@ -1573,6 +1595,8 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
     String? logoPath,
     bool readOnly = false,
     bool mayoristaAccent = false,
+    bool archived = false,
+    VoidCallback? onToggleArchive,
   }) {
     final mobile = MediaQuery.sizeOf(context).width < AppBreakpoints.mobileMenu;
     final theme = B2BThemeExtension.of(context);
@@ -1683,6 +1707,27 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                       ),
                     ),
                   ],
+                  if (onToggleArchive != null)
+                    GlassPopupMenuButton<String>(
+                      tooltip: 'Opciones de la conversación',
+                      padding: EdgeInsets.zero,
+                      icon: MaterialLucideIcon(
+                        Icons.more_vert,
+                        size: 18,
+                        color: theme.textSecondary,
+                      ),
+                      onSelected: (value) {
+                        if (value == 'archive') onToggleArchive();
+                      },
+                      itemBuilder: (_) => [
+                        PopupMenuItem<String>(
+                          value: 'archive',
+                          child: Text(
+                            archived ? 'Desarchivar' : 'Archivar conversación',
+                          ),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),
@@ -1783,8 +1828,8 @@ class _OrderChatInboxSheetState extends State<OrderChatInboxSheet> {
                             visualDensity: VisualDensity.compact,
                             label: Text(
                               hiddenCount > 0
-                                  ? 'Quitadas ($hiddenCount)'
-                                  : 'Quitadas',
+                                  ? 'Archivados ($hiddenCount)'
+                                  : 'Archivados',
                             ),
                             selected: _showHidden,
                             onSelected: (value) => setState(() {

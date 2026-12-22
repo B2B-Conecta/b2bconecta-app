@@ -148,7 +148,9 @@ class _ProviderOption extends StatelessWidget {
                 status == 'Seguimiento por revisar' ||
                 status == 'En curso'
             ? theme.warningFg
-            : status == 'Cancelado o rechazado' || status == 'Anulado'
+            : status == 'Cancelado o rechazado' ||
+                    status == 'Cancelado' ||
+                    status == 'Anulado'
                 ? Theme.of(context).colorScheme.error
                 : theme.textSecondary;
     return Semantics(

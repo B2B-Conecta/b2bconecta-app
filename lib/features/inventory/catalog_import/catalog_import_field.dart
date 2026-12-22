@@ -19,6 +19,7 @@ enum CatalogImportField {
   usdPaymentDiscountPct,
   volumeTiersJson,
   sourceSupplierName,
+  publishMarkupPct,
 }
 
 extension CatalogImportFieldX on CatalogImportField {
@@ -42,6 +43,7 @@ extension CatalogImportFieldX on CatalogImportField {
         CatalogImportField.usdPaymentDiscountPct => 'usd_payment_discount_pct',
         CatalogImportField.volumeTiersJson => 'volume_tiers_json',
         CatalogImportField.sourceSupplierName => 'source_supplier_name',
+        CatalogImportField.publishMarkupPct => 'publish_markup_pct',
       };
 
   bool get isRequired => switch (this) {
@@ -75,6 +77,8 @@ extension CatalogImportFieldX on CatalogImportField {
         CatalogImportField.volumeTiersJson => 'Tramos volumen (JSON)',
         CatalogImportField.sourceSupplierName =>
             'Proveedor tercero origen (interno)',
+        CatalogImportField.publishMarkupPct =>
+            'Porcentaje de publicación (%) — solo lectura',
       };
 
   static CatalogImportField? fromKey(String raw) {

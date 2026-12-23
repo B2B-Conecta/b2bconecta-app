@@ -367,7 +367,8 @@ void main() {
   });
 
   for (final width in [390.0, 1440.0]) {
-    testWidgets('order header chat follows the selected supplier at $width',
+    testWidgets(
+        'order header chat includes every supplier across selection changes at $width',
         (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = Size(width, 1000);
@@ -401,12 +402,12 @@ void main() {
         ),
       ));
       final chat = find.byType(OrderChatIconButton);
-      expect(
-          tester.widget<OrderChatIconButton>(chat).relatedOrderIds, ['A-one']);
+      expect(tester.widget<OrderChatIconButton>(chat).relatedOrderIds,
+          ['A-one', 'B-one', 'B-two']);
       await tester.tap(find.text('Almacén EstadoB'));
       await tester.pumpAndSettle();
       expect(tester.widget<OrderChatIconButton>(chat).relatedOrderIds,
-          ['B-one', 'B-two']);
+          ['A-one', 'B-one', 'B-two']);
 
       if (width < 768) {
         await tester.tap(find.byTooltip('Mensajes del pedido'));
@@ -414,15 +415,15 @@ void main() {
         final thread =
             route.builder(tester.element(chat)) as OrderMotolinkThreadSection;
         expect(thread.transactionRequestId, 'B-one');
-        expect(thread.mergedThreadRequestIds, ['B-one', 'B-two']);
-        expect(thread.orderLines.map((line) => line.ownerId), ['B', 'B']);
+        expect(thread.mergedThreadRequestIds, ['A-one', 'B-one', 'B-two']);
+        expect(thread.orderLines.map((line) => line.ownerId), ['A', 'B', 'B']);
         observer.navigator!.removeRoute(route);
       }
       await tester.pumpAndSettle();
       await tester.tap(find.text('Almacén EstadoA'));
       await tester.pumpAndSettle();
-      expect(
-          tester.widget<OrderChatIconButton>(chat).relatedOrderIds, ['A-one']);
+      expect(tester.widget<OrderChatIconButton>(chat).relatedOrderIds,
+          ['A-one', 'B-one', 'B-two']);
       expect(tester.takeException(), isNull);
     });
   }

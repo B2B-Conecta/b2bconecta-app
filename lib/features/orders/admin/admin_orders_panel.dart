@@ -3,6 +3,7 @@ import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'package:motolink_pro_app/features/orders/shared/orders_list_heading.dart';
 import 'package:motolink_pro_app/features/orders/shared/orders_service.dart';
 import 'dart:async';
+import 'package:http/http.dart' as http;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -130,8 +131,8 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     if (_ordersChannel != null) return;
     final uid = SupabaseAccess.currentUserId;
     if (uid == null) return;
-    final channel = SupabaseAccess.client
-        .channel('admin-orders-realtime-$uid-$hashCode');
+    final channel =
+        SupabaseAccess.client.channel('admin-orders-realtime-$uid-$hashCode');
     channel.onPostgresChanges(
       event: PostgresChangeEvent.all,
       schema: 'public',
@@ -291,9 +292,8 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
         _pendingOnly = false;
         _expandedRequestId = checkoutGroupExpandKey(group);
         _initialOrderLineId = targetLine;
-        _targetNotificationSection = sectionUnavailable
-            ? OrderNotificationSection.tracking
-            : section;
+        _targetNotificationSection =
+            sectionUnavailable ? OrderNotificationSection.tracking : section;
         _targetSectionSerial++;
       });
       if (sectionUnavailable && mounted) {
@@ -395,8 +395,20 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       });
     }
     try {
-      final rows =
-          await SupabaseService.fetchUnifiedTransactionRequestsForAdmin();
+      late final List<TransactionRequestModel> rows;
+      try {
+        rows = await SupabaseService.fetchUnifiedTransactionRequestsForAdmin();
+      } catch (error) {
+        final transient = error is TimeoutException ||
+            error is http.ClientException ||
+            (error is PostgrestException &&
+                const {'408', '502', '503', '504', '57014', 'PGRST003'}
+                    .contains(error.code));
+        if (!transient) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+        if (!mounted || generation != _loadGeneration) return;
+        rows = await SupabaseService.fetchUnifiedTransactionRequestsForAdmin();
+      }
 
       Map<String, AdminAliadoMorosidadFlag>? flags;
       try {
@@ -429,6 +441,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
       }
     } catch (e) {
       if (!mounted || generation != _loadGeneration) return;
+      if (silent && _rows.isNotEmpty && !_loading) return;
       setState(() {
         _error = e.toString();
         _loading = false;
@@ -468,6 +481,11 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     });
     if (reload && (_rows.isEmpty || _loading)) _load();
   }
+
+  bool? _showQuickFilters;
+  bool get _quickFiltersVisible =>
+      _showQuickFilters ??
+      (_paymentFilters.isNotEmpty || _fulfillmentFilters.isNotEmpty);
 
   void _togglePaymentFilter(String key) {
     setState(() {
@@ -953,7 +971,8 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     final query = _searchCtrl.text.trim();
     if (query.isEmpty) return null;
     final matchingLines = group
-        .where((line) => TransactionRequestFilterUtils.matchesSearch(line, query))
+        .where(
+            (line) => TransactionRequestFilterUtils.matchesSearch(line, query))
         .toList();
     return adminOrderProviders(matchingLines).values.singleOrNull?.first.id;
   }
@@ -1028,7 +1047,8 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
             suppliers.containsKey(visibleProviders.first)
         ? visibleProviders.first
         : null;
-    final totalProvidersCount = {for (final line in siblings) line.ownerId}.length;
+    final totalProvidersCount =
+        {for (final line in siblings) line.ownerId}.length;
     final result = await showAdminMotolinkAnulaPedidoDialog(
       context,
       scopeBadge: scopeBadge,
@@ -1235,7 +1255,8 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
                 lineId: r.id,
               )
           : null,
-      description: 'Se anularán las partidas elegibles del almacén seleccionado. '
+      description:
+          'Se anularán las partidas elegibles del almacén seleccionado. '
           'Se notificará a la tienda minorista y al proveedor afectado. '
           'Si ya se había descontado inventario, se reintegra la cantidad.',
     );
@@ -1263,9 +1284,8 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
         scope: rpcScope,
       );
       if (!context.mounted) return;
-      final providerLabel = chosenSupplierId == null
-          ? null
-          : eligibleSuppliers[chosenSupplierId];
+      final providerLabel =
+          chosenSupplierId == null ? null : eligibleSuppliers[chosenSupplierId];
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -1282,7 +1302,8 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo anular: ${_adminAnulaErrorMessage(e)}')),
+        SnackBar(
+            content: Text('No se pudo anular: ${_adminAnulaErrorMessage(e)}')),
       );
     } finally {
       if (mounted) setState(() => _anularMotolinkBusyId = null);
@@ -1415,7 +1436,8 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
           AdminPagoRevisionSection(
             request: primary,
             onRefresh: _silentRefresh,
-            highlightEntregadoPagado: orderGroupFullyDeliveredAndPaid([primary]),
+            highlightEntregadoPagado:
+                orderGroupFullyDeliveredAndPaid([primary]),
           ),
         EfectivoRespaldoRegistrar(
           request: primary,
@@ -1618,6 +1640,7 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
         pendingBase.where((g) => OrderListEntry(g).awaitingConfirmation).length;
 
     return OrderWorkspace(
+      compactDesktopDetail: true,
       viewerRole: AppHomeRole.administrador,
       groups: groups,
       selectedKey: _expandedRequestId,
@@ -1712,78 +1735,92 @@ class _AdminOrdersPanelState extends State<AdminOrdersPanel> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              OrdersListHeading(count: groups.length),
-              OrderListFilterBar(
-                softStyle: true,
-                searchFillColor: Theme.of(context).brightness == Brightness.light
-                    ? B2BThemeExtension.of(context).surfaceCard
-                    : null,
-                searchController: _searchCtrl,
-                onSearchChanged: (_) => setState(() {
-                  _expandedRequestId = null;
-                }),
-                hintText: 'Buscar pedido, taller, RIF o SKU…',
-                padding: const EdgeInsets.only(bottom: 8),
-                onFilters: _openPedidosFiltersSheet,
-                activeFilterCount: filterCount,
-                filterButtonLabel: mobile ? 'Filtrar' : 'Filtros',
+              OrdersListHeading(
+                  count: groups.length, pendingCount: pendingCount),
+              OrderPriorityControls(
+                search: (tools) => OrderListFilterBar(
+                  inlineTools: tools,
+                  softStyle: true,
+                  searchFillColor:
+                      Theme.of(context).brightness == Brightness.light
+                          ? B2BThemeExtension.of(context).surfaceCard
+                          : null,
+                  searchController: _searchCtrl,
+                  onSearchChanged: (_) => setState(() {
+                    _expandedRequestId = null;
+                  }),
+                  hintText: 'Buscar pedido, taller, RIF o SKU…',
+                  padding: EdgeInsets.zero,
+                  onFilters: _openPedidosFiltersSheet,
+                  activeFilterCount: filterCount,
+                  filterButtonLabel: mobile ? 'Filtrar' : 'Filtros',
+                ),
+                extra: TextButton.icon(
+                  onPressed: () =>
+                      setState(() => _showQuickFilters = !_quickFiltersVisible),
+                  icon: Icon(_quickFiltersVisible
+                      ? Icons.expand_less
+                      : Icons.expand_more),
+                  label: Text(_paymentFilters.isEmpty &&
+                          _fulfillmentFilters.isEmpty
+                      ? 'Pago y envío'
+                      : 'Pago y envío (${_paymentFilters.length + _fulfillmentFilters.length})'),
+                ),
+                scope: _scope,
+                onScope: _onScopeChanged,
+                pendingOnly: _pendingOnly,
+                pendingCount: pendingCount,
+                onPending: _showPendingOrders,
+                pendingFirst: _pendingFirst,
+                onSort: (value) => setState(() => _pendingFirst = value),
               ),
               if (!mobile) ...[
-                OrderPriorityControls(
-                  scope: _scope,
-                  onScope: _onScopeChanged,
-                  pendingOnly: _pendingOnly,
-                  pendingCount: pendingCount,
-                  onPending: _showPendingOrders,
-                  pendingFirst: _pendingFirst,
-                  onSort: (value) => setState(() => _pendingFirst = value),
-                ),
-                const SizedBox(height: 6),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final e in const [
-                        ('aprobado', 'Aprobado'),
-                        ('pendiente', 'Pago pendiente'),
-                        ('pago_movil', 'Pago Móvil'),
-                        ('divisas', 'Divisas'),
-                      ]) ...[
-                        B2bDataTableFilterPill(
-                          label: e.$2,
-                          selected: _paymentFilters.contains(e.$1),
-                          onTap: () => _togglePaymentFilter(e.$1),
+                if (_quickFiltersVisible)
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final e in const [
+                          ('aprobado', 'Aprobado'),
+                          ('pendiente', 'Pago pendiente'),
+                          ('pago_movil', 'Pago Móvil'),
+                          ('divisas', 'Divisas'),
+                        ]) ...[
+                          B2bDataTableFilterPill(
+                            label: e.$2,
+                            selected: _paymentFilters.contains(e.$1),
+                            onTap: () => _togglePaymentFilter(e.$1),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Builder(
+                          builder: (context) {
+                            final t = B2BThemeExtension.of(context);
+                            return Container(
+                              width: 1,
+                              height: 22,
+                              margin: const EdgeInsets.symmetric(horizontal: 4),
+                              color: t.borderSubtle,
+                            );
+                          },
                         ),
                         const SizedBox(width: 6),
+                        for (final e in const [
+                          ('revision', 'Nuevo en revisión'),
+                          ('preparacion', 'En preparación'),
+                          ('transito', 'En tránsito'),
+                          ('entregado', 'Entregado'),
+                        ]) ...[
+                          B2bDataTableFilterPill(
+                            label: e.$2,
+                            selected: _fulfillmentFilters.contains(e.$1),
+                            onTap: () => _toggleFulfillmentFilter(e.$1),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
                       ],
-                      Builder(
-                        builder: (context) {
-                          final t = B2BThemeExtension.of(context);
-                          return Container(
-                            width: 1,
-                            height: 22,
-                            margin: const EdgeInsets.symmetric(horizontal: 4),
-                            color: t.borderSubtle,
-                          );
-                        },
-                      ),
-                      const SizedBox(width: 6),
-                      for (final e in const [
-                        ('revision', 'Nuevo en revisión'),
-                        ('preparacion', 'En preparación'),
-                        ('transito', 'En tránsito'),
-                        ('entregado', 'Entregado'),
-                      ]) ...[
-                        B2bDataTableFilterPill(
-                          label: e.$2,
-                          selected: _fulfillmentFilters.contains(e.$1),
-                          onTap: () => _toggleFulfillmentFilter(e.$1),
-                        ),
-                        const SizedBox(width: 6),
-                      ],
-                    ],
+                    ),
                   ),
-                ),
               ] else ...[
                 Align(
                   alignment: Alignment.centerRight,

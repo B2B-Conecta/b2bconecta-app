@@ -1,3 +1,4 @@
+import 'order_detail_layout.dart';
 import 'package:flutter/material.dart';
 import '../../../core/data/supabase_service.dart';
 
@@ -260,9 +261,8 @@ void openOrderChatFromInbox({
     mergedThreadRequestIds: merged,
     orderLines: thread.lines,
     initialAdminAudience: thread.audience,
-    initialSupplierId: thread.counterpartRole == 'importador'
-        ? thread.counterpartId
-        : null,
+    initialSupplierId:
+        thread.counterpartRole == 'importador' ? thread.counterpartId : null,
     allowReplyAsAliado: flags.aliado,
     allowReplyAsAdmin: flags.admin,
     allowReplyAsImportador: flags.importador,
@@ -425,35 +425,35 @@ Future<void> showOrderChatSheet({
     final provider = NotificationProvider.active;
     return Navigator.of(context)
         .push<void>(MaterialPageRoute(
-          settings: const RouteSettings(name: orderChatPageRouteName),
-          builder: (routeContext) => AdminOrderConversationView(
-            orderRow: adminRow,
-            initialPill: initialPill,
-            initialSupplierId: initialSupplierId,
-            embedded: false,
-            notifications: provider,
-            unreadForThread: (t) =>
-                provider?.unreadMensajeCountFor(
-                  t.requestIds,
-                  audience: t.audience,
-                ) ??
-                0,
-            logoForThread: adminOrderChatLogoForThread,
-            onThreadChanged: onThreadChanged,
-            messageLoader: messageLoader,
-            siblingLinesLoader: siblingLinesLoader,
-            onOpenOrder: (activeThread) {
-              final show = openedFromOrderDetail ||
-                  activeThread.requestIds.any((id) => id.trim().isNotEmpty);
-              if (!show) return null;
-              return () => openOrderForThread(
-                    routeContext,
-                    activeThread,
-                    OrderChatPresentation.page,
-                  );
-            },
-          ),
-        ))
+      settings: const RouteSettings(name: orderChatPageRouteName),
+      builder: (routeContext) => AdminOrderConversationView(
+        orderRow: adminRow,
+        initialPill: initialPill,
+        initialSupplierId: initialSupplierId,
+        embedded: false,
+        notifications: provider,
+        unreadForThread: (t) =>
+            provider?.unreadMensajeCountFor(
+              t.requestIds,
+              audience: t.audience,
+            ) ??
+            0,
+        logoForThread: adminOrderChatLogoForThread,
+        onThreadChanged: onThreadChanged,
+        messageLoader: messageLoader,
+        siblingLinesLoader: siblingLinesLoader,
+        onOpenOrder: (activeThread) {
+          final show = openedFromOrderDetail ||
+              activeThread.requestIds.any((id) => id.trim().isNotEmpty);
+          if (!show) return null;
+          return () => openOrderForThread(
+                routeContext,
+                activeThread,
+                OrderChatPresentation.page,
+              );
+        },
+      ),
+    ))
         .whenComplete(() {
       NotificationProvider.active?.reload();
     });
@@ -537,9 +537,8 @@ void openOrderChatForNotification({
     }
   }
   final lines = chunk ?? <TransactionRequestModel>[line];
-  final counterpart = asAliado
-      ? lines.first.displaySupplierName.trim()
-      : 'B2B Conecta';
+  final counterpart =
+      asAliado ? lines.first.displaySupplierName.trim() : 'B2B Conecta';
   showOrderChatSheet(
     context: context,
     transactionRequestId: lines.first.id,
@@ -584,22 +583,32 @@ class OrderChatIconButton extends StatelessWidget {
         final unread = provider?.unreadMensajeCountFor(relatedOrderIds) ?? 0;
         final theme = B2BThemeExtension.of(context);
         if (showLabel) {
-          return OutlinedButton.icon(
+          return IconButton(
+            tooltip: 'Mensajes del pedido',
             onPressed: onOpen,
-            icon: LucideIcon(
-              LucideGlyph.messageCircle,
-              size: 16,
-              color: theme.brand,
-            ),
-            label: Text(unread > 0 ? 'Chat ($unread)' : 'Chat'),
-            style: OutlinedButton.styleFrom(
+            style: IconButton.styleFrom(
               foregroundColor: theme.brand,
-              minimumSize: const Size(0, 38),
+              minimumSize: const Size(88, 44),
               side: BorderSide(color: theme.borderStrong),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
+                  borderRadius: BorderRadius.circular(10)),
             ),
+            icon: Row(mainAxisSize: MainAxisSize.min, children: [
+              LucideIcon(LucideGlyph.messageCircle,
+                  size: 16, color: theme.brand),
+              const SizedBox(width: 6),
+              Flexible(
+                  child: Text(
+                      OrderDesktopFrame.of(context) == null
+                          ? (unread > 0 ? 'Chat ($unread)' : 'Chat')
+                          : unread > 0
+                              ? 'Chat del pedido ($unread)'
+                              : 'Chat del pedido',
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: theme.brand,
+                          fontWeight: FontWeight.w600))),
+            ]),
           );
         }
         return IconButton(

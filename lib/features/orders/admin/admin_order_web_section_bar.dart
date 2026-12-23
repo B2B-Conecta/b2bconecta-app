@@ -10,6 +10,7 @@ enum AdminOrderWebSection {
   products,
   reservation,
   documentsAndPayments,
+  transport,
   closing,
 }
 

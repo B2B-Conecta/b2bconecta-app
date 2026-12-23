@@ -1,4 +1,6 @@
+import '../shared/order_next_step.dart';
 import 'package:flutter/material.dart';
+import '../../profile/app_home_role.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/layout/b2b_data_table_shell.dart';
 import 'package:motolink_pro_app/core/notifications/order_notification_section.dart';
@@ -177,6 +179,8 @@ class AdminMobileOrderDetail extends StatefulWidget {
     required this.paymentStatus,
     required this.extras,
     required this.orderActions,
+    this.step,
+    this.onFocusStep,
     this.providerSelector,
     this.onCancel,
     this.onAlert,
@@ -194,6 +198,8 @@ class AdminMobileOrderDetail extends StatefulWidget {
   final Widget delivery;
   final Widget payment;
   final Widget orderActions;
+  final OrderNextStep? step;
+  final ValueChanged<OrderDestination>? onFocusStep;
   final Widget? providerSelector;
   final String paymentStatus;
   final List<Widget> extras;
@@ -212,6 +218,38 @@ class _AdminMobileOrderDetailState extends State<AdminMobileOrderDetail> {
   final _trackingKey = GlobalKey();
   final _paymentKey = GlobalKey();
   final _paymentTile = ExpansionTileController();
+  final _productsTile = ExpansionTileController();
+  final _productsKey = GlobalKey();
+
+  Future<void> _openStep(OrderNextStep step) async {
+    final destination = step.destination;
+    if (destination == null) return;
+    final products = destination == OrderDestination.products;
+    final tracking = destination == OrderDestination.tracking;
+    if (!tracking) {
+      final tile = products ? _productsTile : _paymentTile;
+      if (!tile.isExpanded) {
+        tile.expand();
+        await WidgetsBinding.instance.endOfFrame;
+        // Esperar a que el contenido pueda desplazarse dentro de la hoja.
+        await Future<void>.delayed(kThemeAnimationDuration);
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted ||
+            widget.step?.destination != destination ||
+            !tile.isExpanded) return;
+      }
+    }
+    if (products || tracking) {
+      final ctx = (products ? _productsKey : _trackingKey).currentContext;
+      if (ctx != null && ctx.mounted) {
+        Scrollable.ensureVisible(ctx,
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic);
+      }
+    } else {
+      widget.onFocusStep?.call(destination);
+    }
+  }
 
   @override
   void initState() {
@@ -408,11 +446,20 @@ class _AdminMobileOrderDetailState extends State<AdminMobileOrderDetail> {
                 ],
                 AdminMobileOrderSummary(entry: entry),
                 const SizedBox(height: 12),
+                if (widget.step case final step?) ...[
+                  OrderNextStepCard(
+                      step: step,
+                      viewer: AppHomeRole.administrador,
+                      onOpen: () => _openStep(step)),
+                  const SizedBox(height: 12),
+                ],
                 widget.orderActions,
                 KeyedSubtree(key: _trackingKey, child: widget.tracking),
                 const SizedBox(height: 12),
                 _SectionSurface(children: [
                   _section('Productos', LucideGlyph.package, widget.products,
+                      key: _productsKey,
+                      controller: _productsTile,
                       subtitle:
                           '${entry.activeLines.length} ${entry.activeLines.length == 1 ? 'partida' : 'partidas'} · ${entry.quantity} uds'),
                   Divider(height: 1, color: theme.borderSubtle),

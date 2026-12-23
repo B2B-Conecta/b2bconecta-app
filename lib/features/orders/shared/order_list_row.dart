@@ -7,6 +7,7 @@ import 'package:motolink_pro_app/features/onboarding/importer_web_induction.dart
 import 'package:motolink_pro_app/features/profile/app_home_role.dart';
 import 'order_list_colors.dart';
 import 'order_list_entry.dart';
+import 'order_next_step.dart';
 import 'transaction_request_status.dart';
 
 class OrderListColumnsHeader extends StatelessWidget {
@@ -26,15 +27,21 @@ class OrderListColumnsHeader extends StatelessWidget {
         style: TextStyle(
             fontSize: 12, fontWeight: FontWeight.w600, color: colors.secondary),
         child: Row(children: [
-          const Expanded(flex: 5, child: Text('Pedido')),
-          const SizedBox(width: 16),
-          Expanded(flex: 3, child: Text(partyLabel)),
-          const SizedBox(width: 16),
-          const SizedBox(width: 176, child: Text('Estado')),
-          const SizedBox(width: 16),
-          const SizedBox(
-              width: 150, child: Text('Total', textAlign: TextAlign.right)),
-          const SizedBox(width: 48),
+          for (final col in const [
+            ('Pedido', 4),
+            ('Producto', 6),
+            ('Estado', 5),
+            ('Total', 4),
+            ('Próximo paso', 6)
+          ]) ...[
+            Expanded(
+                flex: col.$2,
+                child: Text(col.$1,
+                    textAlign:
+                        col.$1 == 'Total' ? TextAlign.right : TextAlign.start)),
+            const SizedBox(width: 16)
+          ],
+          const SizedBox(width: 32),
         ]),
       ),
     );
@@ -53,7 +60,7 @@ class OrderStatusTag extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: 8, vertical: compact ? 4 : 6),
       decoration: BoxDecoration(
           color: color.withOpacity(compact ? .14 : .10),
-          borderRadius: BorderRadius.circular(compact ? 20 : 6)),
+          borderRadius: BorderRadius.circular(20)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (compact && entry.shippingPhase == 2)
           LucideIcon(LucideGlyph.van, size: 16, color: color)
@@ -126,19 +133,21 @@ class _OrderListRowState extends State<OrderListRow> {
     final active = _hover || _focus || widget.selected;
     final pending = entry.awaitingConfirmation && !entry.needsAttention;
     final retailerCard = widget.retailerCard && !widget.table;
-    final baseSurface = pending
-        ? (retailerCard && !colors.dark
-            ? const Color(0xFFFFF5E3)
-            : colors.pendingSurface)
-        : (retailerCard && !colors.dark
-            ? const Color(0xFFF2F4F7)
-            : colors.surface);
+    final baseSurface = widget.table
+        ? colors.surface
+        : pending
+            ? (retailerCard && !colors.dark
+                ? const Color(0xFFFFF5E3)
+                : colors.pendingSurface)
+            : (retailerCard && !colors.dark
+                ? const Color(0xFFF2F4F7)
+                : colors.surface);
     final reducedMotion = MediaQuery.of(context).disableAnimations;
     final amount =
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
       Text(entry.amount,
           style: TextStyle(
-              fontSize: 17,
+              fontSize: widget.table ? 14 : 17,
               fontWeight: FontWeight.w700,
               color: colors.ink,
               height: 1.25)),
@@ -212,14 +221,19 @@ class _OrderListRowState extends State<OrderListRow> {
                     fontSize: 13, color: colors.secondary, height: 1.3))),
       ]),
     );
-    final arrow = Container(
-      width: 32,
-      height: 32,
-      decoration: BoxDecoration(
-          color: active ? colors.accent.withOpacity(.12) : colors.soft,
-          borderRadius: BorderRadius.circular(10)),
-      child: MaterialLucideIcon(Icons.arrow_forward_rounded, size: 17, color: colors.accent),
-    );
+    final arrow = widget.table
+        ? SizedBox(
+            width: 32,
+            child: Icon(Icons.chevron_right, color: colors.secondary, size: 18))
+        : Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+                color: active ? colors.accent.withOpacity(.12) : colors.soft,
+                borderRadius: BorderRadius.circular(10)),
+            child: MaterialLucideIcon(Icons.arrow_forward_rounded,
+                size: 17, color: colors.accent),
+          );
     final row = Semantics(
       button: true,
       selected: widget.selected,
@@ -245,7 +259,7 @@ class _OrderListRowState extends State<OrderListRow> {
             borderRadius: BorderRadius.circular(12),
             child: DecoratedBox(
                 decoration: BoxDecoration(
-                    border: pending
+                    border: pending && !widget.table
                         ? Border(
                             left: BorderSide(
                                 color: retailerCard && !colors.dark
@@ -270,25 +284,74 @@ class _OrderListRowState extends State<OrderListRow> {
                               entry: entry, paymentAction: widget.paymentAction)
                           : widget.table
                               ? Row(children: [
-                                  Expanded(flex: 5, child: identity),
-                                  const SizedBox(width: 16),
-                                  Expanded(flex: 3, child: provider),
-                                  const SizedBox(width: 16),
-                                  SizedBox(
-                                      width: 176,
+                                  Expanded(
+                                      flex: 4,
                                       child: Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            OrderStatusTag(entry: entry),
-                                            if (entry.shippingPhase !=
-                                                null) ...[
-                                              const SizedBox(height: 10),
-                                              _ShippingMarks(entry: entry),
-                                            ],
+                                            Text(entry.reference,
+                                                style: TextStyle(
+                                                    fontWeight: FontWeight.w700,
+                                                    color: colors.accent)),
+                                            const SizedBox(height: 4),
+                                            Text(entry.createdDateLabel,
+                                                style: TextStyle(
+                                                    fontSize: 12,
+                                                    color: colors.secondary))
                                           ])),
                                   const SizedBox(width: 16),
-                                  SizedBox(width: 150, child: amount),
+                                  Expanded(
+                                      flex: 6,
+                                      child: Tooltip(
+                                          message: entry.partyTooltip,
+                                          child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(entry.title,
+                                                    maxLines: 2,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        color: colors.ink)),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                    [
+                                                      if (entry.products
+                                                              .firstOrNull?.sku
+                                                          case final sku?)
+                                                        sku,
+                                                      if (entry
+                                                              .products.length >
+                                                          1)
+                                                        '+${entry.products.length - 1} más',
+                                                      entry.provider
+                                                    ].join(' · '),
+                                                    maxLines: 2,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                        fontSize: 12,
+                                                        color:
+                                                            colors.secondary))
+                                              ]))),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                      flex: 5,
+                                      child: Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: OrderStatusTag(entry: entry))),
+                                  const SizedBox(width: 16),
+                                  Expanded(flex: 4, child: amount),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                      flex: 6,
+                                      child: OrderListNextStep(
+                                          lines: entry.lines,
+                                          viewer: entry.viewerRole)),
                                   const SizedBox(width: 16),
                                   arrow,
                                 ])
@@ -576,7 +639,7 @@ class _RetailerCardContents extends StatelessWidget {
 }
 
 class OrderThumbnail extends StatelessWidget {
-  const OrderThumbnail({required this.entry, this.size = 60});
+  const OrderThumbnail({super.key, required this.entry, this.size = 60});
   final OrderListEntry entry;
   final double size;
   @override
@@ -658,27 +721,4 @@ class _MotivePill extends StatelessWidget {
       ),
     );
   }
-}
-
-class _ShippingMarks extends StatelessWidget {
-  const _ShippingMarks({required this.entry});
-  final OrderListEntry entry;
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-          child: SizedBox(
-        width: 104,
-        child: Row(children: [
-          for (var i = 0; i < 4; i++) ...[
-            if (i > 0) const SizedBox(width: 4),
-            Expanded(
-                child: Container(
-                    height: 3,
-                    decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(2),
-                        color: i <= entry.shippingPhase!
-                            ? entry.statusColor(context)
-                            : OrderListColors.of(context).border))),
-          ]
-        ]),
-      ));
 }

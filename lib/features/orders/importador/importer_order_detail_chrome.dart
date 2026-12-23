@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 
 /// Encabezado del shell de escritorio mientras el detalle de un pedido está abierto.
 ///
-/// Solo lo publica el panel importador en viewports de escritorio. El shell móvil
+/// Lo publican los tres roles en viewports de escritorio. El shell móvil
 /// no escucha este notificador.
 class ImporterOrderDetailChrome extends ChangeNotifier {
   ImporterOrderDetailChrome._();

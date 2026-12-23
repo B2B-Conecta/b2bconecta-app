@@ -19,8 +19,8 @@ class OrderWebSectionMeta<T> {
 }
 
 /// Barra horizontal de marcadores (carpeta) para el detalle de pedido en Web.
-/// En Web angosto permite desplazarse sin recortar etiquetas ni acciones.
-class OrderWebSectionBar<T> extends StatefulWidget {
+/// Con poco ancho las pestañas se distribuyen en varias filas.
+class OrderWebSectionBar<T> extends StatelessWidget {
   const OrderWebSectionBar({
     super.key,
     required this.selected,
@@ -37,73 +37,25 @@ class OrderWebSectionBar<T> extends StatefulWidget {
   final String itemKeyPrefix;
 
   @override
-  State<OrderWebSectionBar<T>> createState() => _OrderWebSectionBarState<T>();
-}
-
-class _OrderWebSectionBarState<T> extends State<OrderWebSectionBar<T>> {
-  final Map<T, GlobalKey> _tabKeys = {};
-
-  GlobalKey _keyFor(T section) =>
-      _tabKeys.putIfAbsent(section, GlobalKey.new);
-
-  @override
-  void initState() {
-    super.initState();
-    _ensureSelectedVisible();
-  }
-
-  @override
-  void didUpdateWidget(covariant OrderWebSectionBar<T> oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.selected != oldWidget.selected) {
-      _ensureSelectedVisible();
-    }
-  }
-
-  void _ensureSelectedVisible() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final ctx = _keyFor(widget.selected).currentContext;
-      if (ctx == null) return;
-      Scrollable.ensureVisible(
-        ctx,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        alignment: 0.25,
-      );
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.surfaceCard,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.borderSubtle),
-      ),
-      child: SingleChildScrollView(
-        key: widget.scrollViewKey,
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.all(6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var i = 0; i < widget.items.length; i++) ...[
-              if (i > 0) const SizedBox(width: 6),
+    return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: theme.borderSubtle)),
+          ),
+          child:
+              Wrap(key: scrollViewKey, spacing: 16, runSpacing: 6, children: [
+            for (final item in items)
               _OrderWebSectionBookmarkPill<T>(
-                key: _keyFor(widget.items[i].section),
-                meta: widget.items[i],
-                selected: widget.items[i].section == widget.selected,
-                itemKeyPrefix: widget.itemKeyPrefix,
-                onTap: () => widget.onSelected(widget.items[i].section),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
+                  key: ValueKey(item.section),
+                  meta: item,
+                  selected: item.section == selected,
+                  itemKeyPrefix: itemKeyPrefix,
+                  onTap: () => onSelected(item.section)),
+          ]),
+        ));
   }
 }
 
@@ -124,10 +76,8 @@ class _OrderWebSectionBookmarkPill<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
-    final bg = selected ? theme.brandContainer : theme.surfaceSubtle;
-    final border = selected ? theme.brand : theme.borderSubtle;
     final fg = selected ? theme.brand : theme.textSecondary;
-    final textColor = selected ? theme.textPrimary : theme.textSecondary;
+    final textColor = fg;
 
     return Semantics(
       button: true,
@@ -142,26 +92,23 @@ class _OrderWebSectionBookmarkPill<T> extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
             decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(9),
-              border: Border.all(
-                color: border,
-                width: selected ? 1.4 : 1,
-              ),
-            ),
+                border: Border(
+                    bottom: BorderSide(
+                        color: selected ? theme.brand : Colors.transparent,
+                        width: 3))),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                LucideIcon(meta.icon, size: 15, color: fg),
-                const SizedBox(width: 6),
+                LucideIcon(meta.icon, size: 17, color: fg),
+                const SizedBox(width: 8),
                 Text(
                   meta.label,
                   softWrap: false,
                   maxLines: 1,
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 14,
                     fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                     color: textColor,
                   ),

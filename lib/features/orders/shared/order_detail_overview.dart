@@ -6,6 +6,7 @@ import 'package:motolink_pro_app/core/utils/bcv_base_price.dart';
 import 'package:motolink_pro_app/core/utils/ves_amount_format.dart';
 import 'package:motolink_pro_app/core/widgets/lucide_icon.dart';
 import 'order_list_colors.dart';
+import 'order_detail_layout.dart';
 import 'order_list_entry.dart';
 import 'order_list_row.dart';
 import 'transaction_request_model.dart';
@@ -37,6 +38,8 @@ class OrderDetailOverview extends StatelessWidget {
       return _retailerSummary(context, entry, OrderListColors.of(context));
     }
     final count = entry.products.length;
+    final desktop = actionsInHeader &&
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
     final identity =
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(
@@ -55,21 +58,30 @@ class OrderDetailOverview extends StatelessWidget {
       Expanded(
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(entry.reference,
+        Text(
+            desktop
+                ? viewerRole == AppHomeRole.administrador
+                    ? (entry.activeLines.first.aliadoBusinessName ??
+                        'Tienda minorista')
+                    : entry.activeLines
+                            .any((l) => l.esPedidoHistoricoPreMediacion)
+                        ? entry.provider
+                        : 'B2B Conecta'
+                : entry.reference,
             style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
                 color: theme.textPrimary)),
         const SizedBox(height: 3),
         Text(
-            '$count ${count == 1 ? 'repuesto' : 'repuestos'} · ${entry.quantity} ${entry.quantity == 1 ? 'unidad' : 'unidades'}',
+            '$count ${count == 1 ? 'repuesto' : 'repuestos'} · ${entry.quantity} ${entry.quantity == 1 ? 'unidad' : 'unidades'}${desktop ? ' · ${entry.date}' : ''}',
             style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: theme.textSecondary)),
-        const SizedBox(height: 3),
-        Text(entry.date,
-            style: TextStyle(fontSize: 12, color: theme.textMuted)),
+        if (!desktop)
+          Text(entry.date,
+              style: TextStyle(fontSize: 12, color: theme.textMuted)),
       ])),
     ]);
     final amount =
@@ -109,8 +121,64 @@ class OrderDetailOverview extends StatelessWidget {
       if (chatAction != null) Flexible(child: chatAction!),
       if (cancelAction != null) ...[const SizedBox(width: 4), cancelAction!],
     ]);
+    final frame = OrderDesktopFrame.of(context);
+    if (frame != null) {
+      final party = viewerRole == AppHomeRole.administrador
+          ? entry.activeLines.first.aliadoBusinessName ?? 'Tienda minorista'
+          : entry.activeLines.any((l) => l.esPedidoHistoricoPreMediacion)
+              ? entry.provider
+              : 'B2B Conecta';
+      final heading =
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 6,
+            children: [
+              IconButton(
+                  tooltip: 'Volver a pedidos',
+                  onPressed: frame.onBack,
+                  icon: LucideIcon(LucideGlyph.arrowLeft,
+                      color: theme.brand, size: 21)),
+              Text('Pedido ${entry.reference}',
+                  style: TextStyle(
+                      fontSize: 26,
+                      letterSpacing: -.55,
+                      fontWeight: FontWeight.w800,
+                      color: theme.textPrimary)),
+              OrderStatusTag(entry: entry)
+            ]),
+        const SizedBox(height: 4),
+        Text(
+            '${entry.date}   ·   $party   ·   ${entry.quantity} ${entry.quantity == 1 ? 'unidad' : 'unidades'}',
+            style: TextStyle(color: theme.textSecondary, fontSize: 14)),
+      ]);
+      return LayoutBuilder(builder: (context, c) {
+        final small =
+            c.maxWidth < 800 || MediaQuery.textScalerOf(context).scale(14) > 18;
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (small) heading,
+              if (small) const SizedBox(height: 10),
+              Row(children: [
+                if (!small) Expanded(flex: 5, child: heading),
+                Expanded(flex: 3, child: amount),
+                if (chatAction != null || cancelAction != null) ...[
+                  const SizedBox(width: 16),
+                  ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: c.maxWidth * .38),
+                      child: actions)
+                ]
+              ]),
+              if (nextStep.isNotEmpty)
+                Padding(padding: const EdgeInsets.only(top: 12), child: note)
+            ]);
+      });
+    }
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      padding:
+          EdgeInsets.symmetric(horizontal: 16, vertical: desktop ? 10 : 14),
       decoration: BoxDecoration(
           color: theme.surfaceCard,
           borderRadius: BorderRadius.circular(12),

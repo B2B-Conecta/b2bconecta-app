@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
@@ -45,7 +46,8 @@ class _ImporterOrderInvoiceSectionState
 
   List<TransactionRequestModel> get _rawLines {
     final b = widget.invoiceBundleLines;
-    if (b == null || b.isEmpty) return <TransactionRequestModel>[widget.request];
+    if (b == null || b.isEmpty)
+      return <TransactionRequestModel>[widget.request];
     return b;
   }
 
@@ -326,36 +328,44 @@ class _ImporterOrderInvoiceSectionState
         ],
         if (!soloLectura) ...[
           const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton(
-              onPressed: _busy ? null : () => _pickAndUploadProveedor(context),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (_busy) ...[
-                    const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                    const SizedBox(width: 10),
-                  ] else
-                    const MaterialLucideIcon(Icons.upload_file_outlined,
-                        size: 20),
-                  if (!_busy) const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      _algunaLineaConFactura
-                          ? 'Reemplazar archivo'
-                          : 'Adjuntar factura (PDF o imagen)',
-                      textAlign: TextAlign.center,
-                    ),
+          Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(
+                width: _algunaLineaConFactura &&
+                        MediaQuery.sizeOf(context).width >=
+                            AppBreakpoints.mobileMenu
+                    ? null
+                    : double.infinity,
+                child: OutlinedButton(
+                  onPressed:
+                      _busy ? null : () => _pickAndUploadProveedor(context),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (_busy) ...[
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        const SizedBox(width: 10),
+                      ] else
+                        const MaterialLucideIcon(Icons.upload_file_outlined,
+                            size: 20),
+                      if (!_busy) const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          _algunaLineaConFactura
+                              ? 'Reemplazar archivo'
+                              : 'Adjuntar factura (PDF o imagen)',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-          ),
+                ),
+              )),
         ],
         if (widget.useCompactHelp && !soloLectura)
           ExpansionTile(

@@ -370,15 +370,38 @@ class ProfileService {
     }).eq('id', uid);
   }
 
+  static final _logoRequests = <(String?, String), Future<String>>{};
+
   static Future<String> createSignedUrlForProfileLogo(
       String storagePath) async {
     final p = storagePath.trim();
     if (p.isEmpty) {
       throw ArgumentError('Ruta de logo vacía.');
     }
-    return SupabaseAccess.client.storage
-        .from(SupabaseAccess.profileLogosBucket)
-        .createSignedUrl(p, 3600);
+    final key = (SupabaseAccess.currentUserId, p);
+    return _logoRequests.putIfAbsent(key, () async {
+      try {
+        return await _signExistingLogo(p);
+      } finally {
+        _logoRequests.remove(key);
+      }
+    });
+  }
+
+  static Future<String> _signExistingLogo(String path) async {
+    final bucket = SupabaseAccess.client.storage
+        .from(SupabaseAccess.profileLogosBucket);
+    final split = path.lastIndexOf('/');
+    final name = path.substring(split + 1);
+    if (name.isEmpty) throw ArgumentError('Nombre de logo vacío.');
+    final files = await bucket.list(
+      path: split < 0 ? '' : path.substring(0, split),
+      searchOptions: SearchOptions(search: name),
+    );
+    if (!files.any((file) => file.name == name)) {
+      throw StateError('Logo no disponible.');
+    }
+    return bucket.createSignedUrl(path, 3600);
   }
 
   /// Sube o reemplaza el logo del perfil y actualiza `profiles.logo_storage_path`.

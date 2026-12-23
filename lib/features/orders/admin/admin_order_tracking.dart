@@ -1,3 +1,4 @@
+import '../shared/order_detail_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
@@ -20,10 +21,12 @@ class AdminOrderTracking extends StatefulWidget {
     required this.mobile,
     this.onRefresh,
     this.onMarcarEnTransito,
+    this.externalProgress = false,
   });
 
   final List<TransactionRequestModel> lines;
   final bool mobile;
+  final bool externalProgress;
   final VoidCallback? onRefresh;
   final VoidCallback? onMarcarEnTransito;
 
@@ -66,7 +69,8 @@ class _AdminOrderTrackingState extends State<AdminOrderTracking> {
     final singleSummary = !multiProvider ? orderLogisticSummary(lines) : null;
     final showTopDiscrepancy =
         singleSummary != null && singleSummary.hasStageDiscrepancy;
-    final collapsibleHistory = mobile && !mixedShipping && refPhase >= 0;
+    final collapsibleHistory =
+        (mobile || widget.externalProgress) && !mixedShipping && refPhase >= 0;
 
     final history = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -102,7 +106,7 @@ class _AdminOrderTrackingState extends State<AdminOrderTracking> {
           ),
           const SizedBox(height: 10),
         ],
-        if (!mixedShipping && refPhase >= 0) ...[
+        if (!widget.externalProgress && !mixedShipping && refPhase >= 0) ...[
           OrderDeliveryStepper(
             lines: lines,
             horizontalCompact: mobile,
@@ -112,7 +116,8 @@ class _AdminOrderTrackingState extends State<AdminOrderTracking> {
           const SizedBox(height: 8),
         ],
         if (collapsibleHistory)
-          ExpansionTile(
+          OrderHistorySurface(
+              child: ExpansionTile(
             controller: _historyTileCtrl,
             key: PageStorageKey(
                 'admin-tracking-history-${orderProviderGroupKey(ref)}'),
@@ -124,7 +129,7 @@ class _AdminOrderTrackingState extends State<AdminOrderTracking> {
             title: const Text('Historial del envío',
                 style: TextStyle(fontSize: 13)),
             children: [history],
-          )
+          ))
         else
           history,
       ],
@@ -250,10 +255,9 @@ class _ProviderTrackingBlock extends StatelessWidget {
         .whereType<String>()
         .firstWhere((name) => name.isNotEmpty, orElse: () => '');
 
-    final showHeader =
-        (showProviderName && providerName.isNotEmpty) ||
-            !summary.hasStageDiscrepancy ||
-            (mixedShipping && !showProviderName);
+    final showHeader = (showProviderName && providerName.isNotEmpty) ||
+        !summary.hasStageDiscrepancy ||
+        (mixedShipping && !showProviderName);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

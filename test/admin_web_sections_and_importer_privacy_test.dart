@@ -8,6 +8,7 @@ import 'package:motolink_pro_app/features/catalog/store_supplier_chat.dart';
 import 'package:motolink_pro_app/features/logistics/importer_order_shipping_section.dart';
 import 'package:motolink_pro_app/features/orders/admin/admin_expandable_order_card.dart';
 import 'package:motolink_pro_app/features/orders/admin/admin_order_web_section_bar.dart';
+import 'package:motolink_pro_app/features/orders/admin/admin_order_ops_pipeline.dart';
 import 'package:motolink_pro_app/features/orders/admin/transaction_request_admin_sections.dart';
 import 'package:motolink_pro_app/features/orders/aliado/aliado_order_detail_view.dart';
 import 'package:motolink_pro_app/features/orders/aliado/aliado_order_web_section.dart';
@@ -204,6 +205,25 @@ void main() {
         await tester.tap(find.text('Mayorista Beta'));
         await tester.pumpAndSettle();
         expect(find.text('Cadena Reforzada 520'), findsWidgets);
+        Future<void> checkStage(String label, int stage) async {
+          await tester.tap(find.text(label).hitTestable().first);
+          await tester.pumpAndSettle();
+          expect(
+              tester
+                  .widget<AdminOrderOpsPipeline>(
+                      find.byType(AdminOrderOpsPipeline))
+                  .visibleStageIndices,
+              {stage});
+          expect(tester.takeException(), isNull);
+        }
+
+        await checkStage('Reserva', 1);
+        await checkStage('Documentos y pagos', 2);
+        await checkStage('Venta al minorista', 4);
+        await checkStage('Transporte', 3);
+        await checkStage('Cierre', 5);
+        expect(find.text('Control de cierre'), findsOneWidget);
+        await checkStage('Factura liberada', 4);
       },
     );
 
@@ -478,7 +498,8 @@ void main() {
                 workspaceDetail: true,
                 onToggle: () {},
                 statusLabel: 'En preparación',
-                deliveryActions: ImporterOrderShippingSection(lines: [mediated]),
+                deliveryActions:
+                    ImporterOrderShippingSection(lines: [mediated]),
               ),
               size: const Size(1280, 900),
             ),
@@ -495,6 +516,9 @@ void main() {
           expect(find.textContaining('B2B Conecta'), findsWidgets);
           expect(find.text('Retiro'), findsOneWidget);
           // Retiro autorizado vive en el marcador «Retiro».
+          await tester.tap(find.text('Reserva'));
+          await tester.pumpAndSettle();
+          expect(find.text('Reserva de mercancía'), findsOneWidget);
           await tester.tap(find.text('Retiro'));
           await tester.pumpAndSettle();
           expect(find.text('Punto de retiro: Almacén Boleíta'), findsOneWidget);
@@ -516,7 +540,8 @@ void main() {
                 mobileLayout: true,
                 onToggle: () {},
                 statusLabel: 'En preparación',
-                deliveryActions: ImporterOrderShippingSection(lines: [mediated]),
+                deliveryActions:
+                    ImporterOrderShippingSection(lines: [mediated]),
               ),
               size: const Size(390, 844),
               scrollable: false,
@@ -569,7 +594,8 @@ void main() {
         ImporterOrderWebSection.tracking,
       );
       expect(
-        importerOrderWebSectionForNotification(OrderNotificationSection.invoice),
+        importerOrderWebSectionForNotification(
+            OrderNotificationSection.invoice),
         ImporterOrderWebSection.payment,
       );
       expect(importerOrderHasPickupSection(_makeOrder()), isTrue);
@@ -594,8 +620,8 @@ void main() {
               lines: [order],
               summary: const Text('Resumen pedido'),
               sectionsBuilder: (context, lines, index, total) {
-                return AliadoOrderDetailSections(
-                  payment: const Text('Panel pago aliado'),
+                return const AliadoOrderDetailSections(
+                  payment: Text('Panel pago aliado'),
                   paymentStatus: 'Condición de cobro demo',
                 );
               },
@@ -618,6 +644,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Kit de arrastre 428H'), findsWidgets);
         expect(find.text('Panel pago aliado'), findsNothing);
+        await tester.tap(find.text('Entrega').hitTestable().first);
+        await tester.pumpAndSettle();
+        expect(find.text('Estado de entrega'), findsOneWidget);
       },
     );
 

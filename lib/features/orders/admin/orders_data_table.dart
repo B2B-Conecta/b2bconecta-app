@@ -9,6 +9,7 @@ import 'package:motolink_pro_app/features/orders/shared/admin_order_panel_utils.
 import 'package:motolink_pro_app/features/orders/shared/aliado_order_grouping.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_financial_summary.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_list_entry.dart';
+import 'package:motolink_pro_app/features/orders/shared/order_next_step.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_logistic_summary.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_status.dart';
@@ -114,22 +115,21 @@ class _OrdersDataTableState extends State<OrdersDataTable> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final mobileCards =
-            constraints.maxWidth < AppBreakpoints.mobileMenu;
+        final mobileCards = constraints.maxWidth < AppBreakpoints.mobileMenu;
         return B2bDataTableShell(
           padding: mobileCards ? const EdgeInsets.all(12) : EdgeInsets.zero,
           showFrame: mobileCards,
           header: mobileCards
               ? null
-              : const B2bDataTableHeader(
+              : B2bDataTableHeader(
                   cells: [
-                    B2bDataTableHeaderCell(label: 'ID pedido', flex: 2),
-                    B2bDataTableHeaderCell(label: 'Cliente / Taller', flex: 3),
-                    B2bDataTableHeaderCell(
-                        label: 'Producto y partidas', flex: 3),
-                    B2bDataTableHeaderCell(label: 'Total REF / Bs', flex: 2),
-                    B2bDataTableHeaderCell(label: 'Estado pago', flex: 2),
-                    B2bDataTableHeaderCell(label: 'Encomienda', flex: 2),
+                    const B2bDataTableHeaderCell(label: 'Pedido', flex: 4),
+                    const B2bDataTableHeaderCell(label: 'Producto', flex: 6),
+                    const B2bDataTableHeaderCell(label: 'Estado', flex: 5),
+                    const B2bDataTableHeaderCell(
+                        label: 'Total REF / Bs', flex: 4),
+                    const B2bDataTableHeaderCell(
+                        label: 'Próximo paso', flex: 6),
                   ],
                 ),
           empty: emptyBody,
@@ -225,17 +225,6 @@ class _OrderGroupRowState extends State<_OrderGroupRow> {
     return 'Cliente B2B';
   }
 
-  String _initials(String name) {
-    final parts =
-        name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-    if (parts.isEmpty) return '?';
-    if (parts.length == 1) {
-      final s = parts.first;
-      return s.substring(0, s.length >= 2 ? 2 : 1).toUpperCase();
-    }
-    return (parts[0][0] + parts[1][0]).toUpperCase();
-  }
-
   String get _productsLabel {
     final active = operativeOrderLines(widget.group);
     final names = active
@@ -300,52 +289,6 @@ class _OrderGroupRowState extends State<_OrderGroupRow> {
             ],
           ),
         );
-
-    final clientCell = Row(
-      children: [
-        CircleAvatar(
-          radius: 16,
-          backgroundColor: theme.brandContainer,
-          child: Text(
-            _initials(_clientName),
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              color: theme.brand,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _clientName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: theme.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                _clientMeta,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  color: theme.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
 
     final productCell = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -454,7 +397,7 @@ class _OrderGroupRowState extends State<_OrderGroupRow> {
           child: InkWell(
             onTap: widget.onOpen,
             child: Container(
-              padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+              padding: const EdgeInsets.fromLTRB(16, 16, 8, 16),
               decoration: BoxDecoration(
                 border: widget.isLast
                     ? null
@@ -550,23 +493,39 @@ class _OrderGroupRowState extends State<_OrderGroupRow> {
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(flex: 2, child: idCell(showCreatedDate: true)),
+                      Expanded(flex: 4, child: idCell(showCreatedDate: true)),
                       const SizedBox(width: 8),
-                      Expanded(flex: 3, child: clientCell),
+                      Expanded(
+                          flex: 6,
+                          child: Tooltip(
+                              message: '$_clientName · $_clientMeta',
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    productCell,
+                                    const SizedBox(height: 3),
+                                    Text(_clientName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            color: theme.textSecondary,
+                                            fontSize: 12))
+                                  ]))),
                       const SizedBox(width: 8),
-                      Expanded(flex: 3, child: productCell),
+                      Expanded(
+                          flex: 5,
+                          child: Wrap(
+                              spacing: 4,
+                              runSpacing: 4,
+                              children: [fulfillment, payment])),
                       const SizedBox(width: 8),
-                      Expanded(flex: 2, child: totalCell),
+                      Expanded(flex: 4, child: totalCell),
                       const SizedBox(width: 8),
-                      Expanded(flex: 2, child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: payment,
-                      )),
-                      const SizedBox(width: 8),
-                      Expanded(flex: 2, child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: fulfillment,
-                      )),
+                      Expanded(
+                          flex: 6,
+                          child: OrderListNextStep(
+                              lines: widget.group,
+                              viewer: AppHomeRole.administrador)),
                       actions,
                     ],
                   );
@@ -609,8 +568,10 @@ class _PaymentStatusBadge extends StatelessWidget {
           theme.textMuted,
           theme.surfaceSubtle,
         ),
-      OrderRetailerPaymentState.pending =>
-        (theme.textSecondary, theme.inputFill),
+      OrderRetailerPaymentState.pending => (
+          theme.textSecondary,
+          theme.inputFill
+        ),
     };
 
     return B2bDataStatusBadge(

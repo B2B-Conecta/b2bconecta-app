@@ -1,3 +1,5 @@
+import '../shared/order_desktop_summary.dart';
+import '../shared/order_next_step.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_summary_header.dart';
 import 'package:flutter/material.dart';
 
@@ -102,8 +104,40 @@ class AdminExpandableOrderCard extends StatefulWidget {
 
 class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
   AdminOrderProviderKey? _selectedProvider;
+  bool _sale = false;
   late AdminOrderWebSection _activeWebSection;
   final _trackingSectionKey = GlobalKey();
+  final _mobilePipeline = GlobalKey<AdminOrderOpsPipelineState>();
+  final _pipelines = {
+    for (final section in AdminOrderWebSection.values)
+      section: GlobalKey<AdminOrderOpsPipelineState>()
+  };
+
+  void _openStep(OrderDestination destination) {
+    final section = switch (destination) {
+      OrderDestination.products => AdminOrderWebSection.products,
+      OrderDestination.reservation => AdminOrderWebSection.reservation,
+      OrderDestination.purchase ||
+      OrderDestination.sale =>
+        AdminOrderWebSection.documentsAndPayments,
+      OrderDestination.transport => AdminOrderWebSection.transport,
+      OrderDestination.closing => AdminOrderWebSection.closing,
+      _ => AdminOrderWebSection.tracking,
+    };
+    setState(() {
+      if (section == AdminOrderWebSection.documentsAndPayments) {
+        _sale = destination == OrderDestination.sale;
+      }
+      _activeWebSection = section;
+    });
+    if (destination == OrderDestination.tracking) {
+      _scheduleScrollToTracking(force: true);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _activeWebSection != section) return;
+      _pipelines[section]?.currentState?.focusStep(destination);
+    });
+  }
 
   String _orderIdentity(
     TransactionRequestModel request,
@@ -140,6 +174,7 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
       widget.checkoutGroupLines,
     );
     if (prevOrder != nextOrder) {
+      _sale = false;
       _selectedProvider = null;
       _activeWebSection =
           adminOrderWebSectionForNotification(widget.targetSection) ??
@@ -154,6 +189,9 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
             adminOrderWebSectionForNotification(widget.targetSection);
         if (mapped != null) {
           _activeWebSection = mapped;
+          if (mapped == AdminOrderWebSection.documentsAndPayments) {
+            _sale = false;
+          }
         }
       }
     }
@@ -163,9 +201,9 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
     }
   }
 
-  void _scheduleScrollToTracking() {
+  void _scheduleScrollToTracking({bool force = false}) {
     if (widget.mobileWorkspace ||
-        widget.targetSection != OrderNotificationSection.tracking) {
+        (!force && widget.targetSection != OrderNotificationSection.tracking)) {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -195,8 +233,8 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
     final selected = providers.containsKey(_selectedProvider)
         ? _selectedProvider!
         : providers.entries
-                .where((entry) =>
-                    entry.value.any((line) => line.id == widget.initialOrderLineId))
+                .where((entry) => entry.value
+                    .any((line) => line.id == widget.initialOrderLineId))
                 .firstOrNull
                 ?.key ??
             providers.keys.first;
@@ -211,7 +249,16 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
             onSelected: (key) {
               if (key == selected) return;
               OrderFloatingChat.close();
-              setState(() => _selectedProvider = key);
+              setState(() {
+                _selectedProvider = key;
+                if (_activeWebSection ==
+                    AdminOrderWebSection.documentsAndPayments) {
+                  _sale = OrderNextStep.forGroup(
+                              providers[key]!, AppHomeRole.administrador)
+                          ?.destination ==
+                      OrderDestination.sale;
+                }
+              });
             },
           )
         : null;
@@ -342,18 +389,21 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
         child: AdminOrderTracking(
           lines: activeLines,
           mobile: !desktop,
+          externalProgress: !widget.mobileWorkspace,
           onRefresh: widget.onRequestMutated,
         ),
       ),
     );
+    final step = OrderNextStep.forGroup(activeLines, AppHomeRole.administrador);
     final payments = OrderDetailSection(
       title: 'Gestión del pedido',
       icon: Icons.account_tree_outlined,
       raised: raised,
       child: AdminOrderOpsPipeline(
+        key: _mobilePipeline,
         lines: activeLines,
-        hasAcceptedAdjustment: lines.any(
-            (l) => l.qtyAdjustmentStatus == QtyAdjustmentStatus.aceptado),
+        hasAcceptedAdjustment: lines
+            .any((l) => l.qtyAdjustmentStatus == QtyAdjustmentStatus.aceptado),
         onDone: widget.onRequestMutated,
         paymentActions: paymentActions,
         alertButton: alertLine == null
@@ -372,7 +422,9 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
               )
             : null;
     final products = OrderDetailSection(
-      title: 'Productos / partidas',
+      title: OrderDesktopFrame.of(context) == null
+          ? 'Productos / partidas'
+          : 'Productos del pedido',
       icon: Icons.shopping_bag_outlined,
       raised: raised,
       child: Column(
@@ -382,6 +434,7 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
           TransactionRequestProductosDesgloseSection(
             lines: lines,
             compact: false,
+            desktopTable: raised,
             viewer: PedidoDesgloseViewer.importador,
             showImporterGroupHeaders: false,
             hideSectionTitle: true,
@@ -392,7 +445,9 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
     );
     // Columna der (~40%): entrega, partes, comisión, valoraciones.
     final delivery = OrderDetailSection(
-      title: 'Datos de entrega',
+      title: OrderDesktopFrame.of(context) == null
+          ? 'Datos de entrega'
+          : 'Dirección de entrega',
       icon: Icons.location_on_outlined,
       flat: true,
       raised: raised,
@@ -424,6 +479,9 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
 
     if (widget.mobileWorkspace) {
       return AdminMobileOrderDetail(
+        step: step,
+        onFocusStep: (destination) =>
+            _mobilePipeline.currentState?.focusStep(destination),
         entry: OrderListEntry(lines, viewerRole: AppHomeRole.administrador),
         reference: reference,
         providerSelector: selector,
@@ -449,7 +507,8 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
         extras: ratings,
         onAlert: alertLine == null
             ? null
-            : () => showAdminOrderAlert(context: context, orderId: alertLine.id),
+            : () =>
+                showAdminOrderAlert(context: context, orderId: alertLine.id),
         onCancel: widget.onMobileCancel,
         targetSection: widget.targetSection,
         targetSectionSerial: widget.targetSectionSerial,
@@ -481,41 +540,74 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
         icon: LucideGlyph.receiptText,
       ),
       const AdminOrderWebSectionMeta(
+        section: AdminOrderWebSection.transport,
+        label: 'Transporte',
+        icon: LucideGlyph.mapPin,
+      ),
+      const AdminOrderWebSectionMeta(
         section: AdminOrderWebSection.closing,
         label: 'Cierre',
         icon: LucideGlyph.shieldCheck,
       ),
     ];
 
+    void openDocuments() => setState(() {
+          _sale = step?.destination == OrderDestination.sale;
+          _activeWebSection = AdminOrderWebSection.documentsAndPayments;
+        });
+
     Widget buildActiveWebSection() {
       switch (_activeWebSection) {
-        case AdminOrderWebSection.tracking:
+        case AdminOrderWebSection.transport:
           final transportCard = OrderDetailSection(
-            title: 'Transporte',
+            title: 'Coordinación del envío',
             icon: Icons.local_shipping_outlined,
             raised: raised,
             child: AdminOrderOpsPipeline(
               lines: lines,
               onDone: widget.onRequestMutated,
               showIntro: false,
+              key: _pipelines[_activeWebSection],
               visibleStageIndices: const {3},
             ),
           );
-          return OrderDetailColumns(
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                OrderDetailSection(
+                    title: 'Origen de la mercancía',
+                    icon: Icons.warehouse_outlined,
+                    raised: raised,
+                    child: OrderDesktopFrame.of(context) != null
+                        ? OrderInfoRow(Icons.warehouse_outlined,
+                            lines.first.ownerBusinessName ?? 'Mayorista',
+                            subtitle:
+                                lines.first.ownerUbicacionFiscalMultilineaEs)
+                        : Text([
+                            lines.first.ownerBusinessName,
+                            lines.first.ownerUbicacionFiscalMultilineaEs
+                          ].whereType<String>().join(' · '))),
+                const SizedBox(height: 16),
+                delivery,
+                const SizedBox(height: 16),
+                transportCard
+              ]);
+        case AdminOrderWebSection.tracking:
+          return OrderDesktopSummary(
             key: const ValueKey(AdminOrderWebSection.tracking),
-            primary: [
-              if (qtyAdjustment != null) qtyAdjustment,
-              tracking,
-              transportCard,
-            ],
-            secondary: [delivery, parties],
-            mobileOrder: [
-              if (qtyAdjustment != null) qtyAdjustment,
-              tracking,
-              transportCard,
-              delivery,
-              parties,
-            ],
+            lines: activeLines,
+            viewer: AppHomeRole.administrador,
+            step: step,
+            onStep: _openStep,
+            onProducts: () => _openStep(OrderDestination.products),
+            onDocuments: openDocuments,
+            beforeProducts: [if (qtyAdjustment != null) qtyAdjustment],
+            onDelivery: () => _openStep(OrderDestination.transport),
+            afterProducts: OrderDesktopFrame.of(context) == null
+                ? [delivery, tracking]
+                : const [],
+            controls:
+                OrderDesktopFrame.of(context) == null ? [parties] : const [],
           );
 
         case AdminOrderWebSection.products:
@@ -528,13 +620,16 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
           return KeyedSubtree(
             key: const ValueKey(AdminOrderWebSection.reservation),
             child: OrderDetailSection(
-              title: 'Reserva y vencimiento',
+              title: OrderDesktopFrame.of(context) == null
+                  ? 'Reserva y vencimiento'
+                  : 'Reserva del pedido',
               icon: Icons.event_outlined,
               raised: raised,
               child: AdminOrderOpsPipeline(
                 lines: lines,
                 onDone: widget.onRequestMutated,
                 showIntro: false,
+                key: _pipelines[_activeWebSection],
                 visibleStageIndices: const {1},
                 targetSection: widget.targetSection,
                 targetSectionSerial: widget.targetSectionSerial,
@@ -545,24 +640,20 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
         case AdminOrderWebSection.documentsAndPayments:
           return KeyedSubtree(
             key: const ValueKey(AdminOrderWebSection.documentsAndPayments),
-            child: OrderDetailSection(
-              title: 'Documentos y pagos',
-              icon: Icons.receipt_long_outlined,
-              raised: raised,
-              child: AdminOrderOpsPipeline(
-                lines: lines,
-                onDone: widget.onRequestMutated,
-                paymentActions: paymentActions,
-                showIntro: false,
-                visibleStageIndices: const {2, 4},
-                targetSection: widget.targetSection,
-                targetSectionSerial: widget.targetSectionSerial,
-                onGoToClosingReview: () {
-                  setState(
-                    () => _activeWebSection = AdminOrderWebSection.closing,
-                  );
-                },
-              ),
+            child: AdminOrderOpsPipeline(
+              lines: lines,
+              onDone: widget.onRequestMutated,
+              paymentActions: paymentActions,
+              showIntro: false,
+              key: _pipelines[_activeWebSection],
+              visibleStageIndices: _sale ? const {4} : const {2},
+              targetSection: widget.targetSection,
+              targetSectionSerial: widget.targetSectionSerial,
+              onGoToClosingReview: () {
+                setState(
+                  () => _activeWebSection = AdminOrderWebSection.closing,
+                );
+              },
             ),
           );
 
@@ -578,8 +669,9 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
                 child: AdminOrderOpsPipeline(
                   lines: lines,
                   onDone: widget.onRequestMutated,
-                  alertButton: alertButton,
+                  desktopClosure: true,
                   showIntro: false,
+                  key: _pipelines[_activeWebSection],
                   visibleStageIndices: const {5},
                   targetSection: widget.targetSection,
                   targetSectionSerial: widget.targetSectionSerial,
@@ -617,7 +709,7 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
             context,
             lines: _allOrderLines,
             initialSupplierId: lines.first.ownerId,
-            showLabel: false,
+            showLabel: true,
           ),
         ),
         const SizedBox(height: 12),
@@ -628,23 +720,78 @@ class _AdminExpandableOrderCardState extends State<AdminExpandableOrderCard> {
           items: sectionBarItems,
           onSelected: (section) {
             if (section == _activeWebSection) return;
+            if (section == AdminOrderWebSection.documentsAndPayments) {
+              openDocuments();
+              return;
+            }
             setState(() => _activeWebSection = section);
           },
         ),
         const SizedBox(height: 12),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 200),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeOutCubic,
-          layoutBuilder: (currentChild, previousChildren) => Stack(
-            alignment: Alignment.topCenter,
-            children: [
-              ...previousChildren,
-              if (currentChild != null) currentChild,
-            ],
-          ),
-          child: buildActiveWebSection(),
-        ),
+        if (_activeWebSection == AdminOrderWebSection.documentsAndPayments) ...[
+          Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(12)),
+              child: Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final sale in [false, true])
+                  ChoiceChip(
+                      shape: const StadiumBorder(),
+                      selectedColor: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withOpacity(.10),
+                      labelStyle: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: _sale == sale
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.onSurfaceVariant),
+                      showCheckmark: false,
+                      label: Text(
+                          sale ? 'Venta al minorista' : 'Compra al mayorista'),
+                      selected: _sale == sale,
+                      onSelected: (_) => setState(() => _sale = sale)),
+              ])),
+          const SizedBox(height: 16)
+        ],
+        if (_activeWebSection == AdminOrderWebSection.tracking) ...[
+          buildActiveWebSection(),
+          if (OrderDesktopFrame.of(context) != null) ...[
+            const SizedBox(height: 18),
+            tracking,
+            const SizedBox(height: 16),
+            OrderHistorySurface(
+                child: ExpansionTile(
+                    leading: const OrderSectionIcon(Icons.contacts_outlined),
+                    title: const Text('Entrega y contactos'),
+                    children: [delivery, parties]))
+          ]
+        ] else
+          OrderDesktopSection(
+              lines: activeLines,
+              viewer: AppHomeRole.administrador,
+              step: step,
+              onStep: _openStep,
+              onSummary: () => _openStep(OrderDestination.tracking),
+              destination: switch (_activeWebSection) {
+                AdminOrderWebSection.products => OrderDestination.products,
+                AdminOrderWebSection.reservation =>
+                  OrderDestination.reservation,
+                AdminOrderWebSection.documentsAndPayments =>
+                  _sale ? OrderDestination.sale : OrderDestination.purchase,
+                AdminOrderWebSection.transport => OrderDestination.transport,
+                AdminOrderWebSection.closing => OrderDestination.closing,
+                AdminOrderWebSection.tracking => OrderDestination.tracking,
+              },
+              extras: [
+                if (_activeWebSection == AdminOrderWebSection.transport)
+                  parties,
+                if (_activeWebSection == AdminOrderWebSection.closing &&
+                    alertButton != null)
+                  alertButton
+              ],
+              child: buildActiveWebSection()),
       ],
     );
   }

@@ -77,10 +77,13 @@ class DesktopNavigationShell extends StatefulWidget {
   final ProfileModel profile;
   final int unreadNotifications;
   final void Function(BuildContext anchorContext) onNotificationTap;
+
   /// Breadcrumbs cuando el contenido no es un destino del rail (p. ej. Ajustes).
   final List<AdminShellBreadcrumb>? breadcrumbsOverride;
+
   /// Flecha atrás contextual en subvistas profundas.
   final VoidCallback? onBreadcrumbBack;
+
   /// Sustituye el IndexedStack (p. ej. hub de ajustes embebido).
   final Widget? contentOverride;
   final VoidCallback? onMessagesTap;
@@ -187,7 +190,7 @@ class _DesktopNavigationShellState extends State<DesktopNavigationShell> {
     await DesktopNavRailPreference.setExpanded(expanded);
   }
 
-  ImporterOrderDetailChrome? _openImporterOrder(String parentLabel) {
+  ImporterOrderDetailChrome? _openOrder(String parentLabel) {
     final chrome = ImporterOrderDetailChrome.instance;
     if (!chrome.active || parentLabel != 'Pedidos') return null;
     return chrome;
@@ -205,7 +208,7 @@ class _DesktopNavigationShellState extends State<DesktopNavigationShell> {
       onHome: () => widget.onDestinationSelected(0),
       onSelectParent: (i) => widget.onDestinationSelected(i),
     );
-    final order = _openImporterOrder(parentLabel);
+    final order = _openOrder(parentLabel);
     if (order == null) return crumbs;
     return [
       for (final crumb in crumbs)
@@ -224,9 +227,10 @@ class _DesktopNavigationShellState extends State<DesktopNavigationShell> {
     // Preferencia del usuario: expandido (etiquetas) o colapsado (solo iconos).
     final extended = _prefReady
         ? _railExpanded
-        : MediaQuery.sizeOf(context).width >= AppBreakpoints.desktopRailExtended;
-    final pageIdx =
-        (widget.pageIndex ?? widget.selectedIndex).clamp(0, widget.pages.length - 1);
+        : MediaQuery.sizeOf(context).width >=
+            AppBreakpoints.desktopRailExtended;
+    final pageIdx = (widget.pageIndex ?? widget.selectedIndex)
+        .clamp(0, widget.pages.length - 1);
     final railIdx = widget.railSelectionActive && widget.destinations.isNotEmpty
         ? widget.selectedIndex.clamp(0, widget.destinations.length - 1)
         : -1;
@@ -291,40 +295,40 @@ class _DesktopNavigationShellState extends State<DesktopNavigationShell> {
                           ListenableBuilder(
                             listenable: ImporterOrderDetailChrome.instance,
                             builder: (context, _) => AdminShellTopBar(
-                            breadcrumbs: _desktopBreadcrumbs(
-                              parentLabel: parent.label,
-                              railIdx: railIdx,
+                              breadcrumbs: _desktopBreadcrumbs(
+                                parentLabel: parent.label,
+                                railIdx: railIdx,
+                              ),
+                              onBreadcrumbBack: widget.onBreadcrumbBack,
+                              profile: widget.profile,
+                              unreadNotifications: widget.unreadNotifications,
+                              onNotificationTap: widget.onNotificationTap,
+                              onOpenDrawer: widget.onOpenDrawer,
+                              onSearchSubmitted: widget.onSearchSubmitted,
+                              onOpenGlobalSearch: widget.onOpenGlobalSearch,
+                              searchHint: widget.searchHint,
+                              showGlobalSearch: widget.showGlobalSearch,
+                              searchOverride: widget.shellSearch,
+                              onMessagesTap: widget.onMessagesTap,
+                              unreadMessages: widget.unreadMessages,
+                              trailingActions: widget.trailingActions,
+                              signingOut: _signingOut,
+                              showUserAvatar: false,
+                              onUserMenuAction: (action) {
+                                switch (action) {
+                                  case ShellUserMenuAction.profile:
+                                    (widget.onOpenProfile ??
+                                        widget.onOpenSettings)();
+                                  case ShellUserMenuAction.accountSettings:
+                                    widget.onOpenSettings();
+                                  case ShellUserMenuAction.notificationPrefs:
+                                    (widget.onOpenNotificationPrefs ??
+                                        widget.onOpenSettings)();
+                                  case ShellUserMenuAction.signOut:
+                                    _signOut();
+                                }
+                              },
                             ),
-                            onBreadcrumbBack: widget.onBreadcrumbBack,
-                            profile: widget.profile,
-                            unreadNotifications: widget.unreadNotifications,
-                            onNotificationTap: widget.onNotificationTap,
-                            onOpenDrawer: widget.onOpenDrawer,
-                            onSearchSubmitted: widget.onSearchSubmitted,
-                            onOpenGlobalSearch: widget.onOpenGlobalSearch,
-                            searchHint: widget.searchHint,
-                            showGlobalSearch: widget.showGlobalSearch,
-                            searchOverride: widget.shellSearch,
-                            onMessagesTap: widget.onMessagesTap,
-                            unreadMessages: widget.unreadMessages,
-                            trailingActions: widget.trailingActions,
-                            signingOut: _signingOut,
-                            showUserAvatar: false,
-                            onUserMenuAction: (action) {
-                              switch (action) {
-                                case ShellUserMenuAction.profile:
-                                  (widget.onOpenProfile ??
-                                      widget.onOpenSettings)();
-                                case ShellUserMenuAction.accountSettings:
-                                  widget.onOpenSettings();
-                                case ShellUserMenuAction.notificationPrefs:
-                                  (widget.onOpenNotificationPrefs ??
-                                      widget.onOpenSettings)();
-                                case ShellUserMenuAction.signOut:
-                                  _signOut();
-                              }
-                            },
-                          ),
                           )
                         else
                           DesktopShellTopBar(
@@ -340,15 +344,16 @@ class _DesktopNavigationShellState extends State<DesktopNavigationShell> {
                           ListenableBuilder(
                             listenable: ImporterOrderDetailChrome.instance,
                             builder: (context, _) {
-                              final order = _openImporterOrder(parent.label);
+                              final order = _openOrder(parent.label);
+                              if (order != null) return const SizedBox.shrink();
                               return _DesktopPageHeading(
                                 destination: dest,
                                 compact: compact,
-                                hidden: ScrollCompactState.hideHeadingOf(
-                                    context),
-                                subtitleOverride: order == null
-                                    ? null
-                                    : (order.statusLabel ?? ''),
+                                hidden:
+                                    ScrollCompactState.hideHeadingOf(context),
+                                subtitleOverride: parent.label == 'Pedidos'
+                                    ? 'Consulta el avance y las acciones pendientes.'
+                                    : null,
                               );
                             },
                           ),
@@ -367,19 +372,36 @@ class _DesktopNavigationShellState extends State<DesktopNavigationShell> {
                             ),
                           ),
                         Expanded(
-                          child: AdminContentFrame(
-                            padding: EdgeInsets.fromLTRB(
-                                24,
-                                0,
-                                24,
-                                widget.contentOverride != null
-                                    ? 24
-                                    : dest.bottomContentPadding),
-                            child: widget.contentOverride ??
-                                IndexedStack(
-                                  index: pageIdx,
-                                  children: widget.pages,
-                                ),
+                          child: ListenableBuilder(
+                            listenable: ImporterOrderDetailChrome.instance,
+                            builder: (context, child) {
+                              final showDetail =
+                                  widget.contentOverride == null &&
+                                      _openOrder(parent.label) != null &&
+                                      Theme.of(context).brightness ==
+                                          Brightness.light;
+                              return ColoredBox(
+                                color: showDetail
+                                    ? B2BThemeExtension.of(context)
+                                        .surfaceSubtle
+                                    : Colors.transparent,
+                                child: child!,
+                              );
+                            },
+                            child: AdminContentFrame(
+                              padding: EdgeInsets.fromLTRB(
+                                  24,
+                                  0,
+                                  24,
+                                  widget.contentOverride != null
+                                      ? 24
+                                      : dest.bottomContentPadding),
+                              child: widget.contentOverride ??
+                                  IndexedStack(
+                                    index: pageIdx,
+                                    children: widget.pages,
+                                  ),
+                            ),
                           ),
                         ),
                       ],
@@ -393,29 +415,30 @@ class _DesktopNavigationShellState extends State<DesktopNavigationShell> {
     final Widget shell = openSearch == null || !widget.showGlobalSearch
         ? scaffold
         : Shortcuts(
-      shortcuts: const <ShortcutActivator, Intent>{
-        SingleActivator(LogicalKeyboardKey.keyK, meta: true):
-            _OpenGlobalSearchIntent(),
-        SingleActivator(LogicalKeyboardKey.keyK, control: true):
-            _OpenGlobalSearchIntent(),
-      },
-      child: Actions(
-        actions: <Type, Action<Intent>>{
-          _OpenGlobalSearchIntent: CallbackAction<_OpenGlobalSearchIntent>(
-            onInvoke: (_) {
-              openSearch();
-              return null;
+            shortcuts: const <ShortcutActivator, Intent>{
+              SingleActivator(LogicalKeyboardKey.keyK, meta: true):
+                  _OpenGlobalSearchIntent(),
+              SingleActivator(LogicalKeyboardKey.keyK, control: true):
+                  _OpenGlobalSearchIntent(),
             },
-          ),
-        },
-        child: Focus(
-          autofocus: false,
-          canRequestFocus: false,
-          skipTraversal: true,
-          child: scaffold,
-        ),
-      ),
-    );
+            child: Actions(
+              actions: <Type, Action<Intent>>{
+                _OpenGlobalSearchIntent:
+                    CallbackAction<_OpenGlobalSearchIntent>(
+                  onInvoke: (_) {
+                    openSearch();
+                    return null;
+                  },
+                ),
+              },
+              child: Focus(
+                autofocus: false,
+                canRequestFocus: false,
+                skipTraversal: true,
+                child: scaffold,
+              ),
+            ),
+          );
     return ImporterWebTourLayer(viewToken: pageIdx, child: shell);
   }
 }
@@ -648,8 +671,7 @@ class _DesktopSideRailState extends State<_DesktopSideRail> {
 
   bool get _isAdmin => widget.chrome == DesktopShellChrome.darkCorporate;
 
-  bool get _themeDark =>
-      Theme.of(context).brightness == Brightness.dark;
+  bool get _themeDark => Theme.of(context).brightness == Brightness.dark;
 
   @override
   void initState() {
@@ -705,9 +727,10 @@ class _DesktopSideRailState extends State<_DesktopSideRail> {
     final opening = _expandedGroupIndex != index;
     setState(() => _expandedGroupIndex = opening ? index : null);
     if (!opening) return;
-    final nested = widget.selectedIndex == index && widget.selectedNestedId != null
-        ? widget.selectedNestedId
-        : dest.children.first.id;
+    final nested =
+        widget.selectedIndex == index && widget.selectedNestedId != null
+            ? widget.selectedNestedId
+            : dest.children.first.id;
     final handler = widget.onNestedDestinationSelected;
     if (handler != null) {
       handler(index, nested);
@@ -893,8 +916,7 @@ class _DesktopSideRailState extends State<_DesktopSideRail> {
                         colors: colors,
                         extended: extended,
                         selected: parentSelected &&
-                            (!d.hasChildren ||
-                                widget.selectedNestedId == null),
+                            (!d.hasChildren || widget.selectedNestedId == null),
                         groupActive: parentSelected && d.hasChildren,
                         expanded: groupExpanded,
                         destination: d,

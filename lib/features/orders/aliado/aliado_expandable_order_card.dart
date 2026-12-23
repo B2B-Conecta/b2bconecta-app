@@ -161,12 +161,15 @@ class AliadoExpandableOrderCard extends StatelessWidget {
         statusLabel: statusLabel,
         showToggle: !workspaceDetail,
         detailSummary: workspaceDetail,
+        showRoutineGuidance:
+            !(workspaceDetail && detailSectionsBuilder != null),
         actionsInHeader: workspaceDetail,
         compactDetail: compactDetail,
         onCancel: onCancel,
         cancelLabel: cancelLabel,
         cancelBusy: cancelarSolicitudPendienteBusy,
         chatAction: OrderChatIconButton(
+          showLabel: workspaceDetail && MediaQuery.sizeOf(context).width >= 1000,
           relatedOrderIds: lines.map((line) => line.id).toList(),
           onOpen: () => openChat(chatLines),
         ),
@@ -650,4 +653,3 @@ List<Widget> _checkoutGroupEtaChips(List<TransactionRequestModel> lines) {
     ),
   ];
 }
-

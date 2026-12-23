@@ -840,7 +840,8 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
     BuildContext context,
     List<TransactionRequestModel> g,
   ) {
-    final cg = (g.first.checkoutGroupId ?? g.first.originalCheckoutGroupId)?.trim();
+    final cg =
+        (g.first.checkoutGroupId ?? g.first.originalCheckoutGroupId)?.trim();
     final bloques = aliadoRecepcionBloquesDesdePedido(
       lines: g,
       lineaPuedeConfirmar: (r) => r.puedeConfirmarRecepcionAliado,
@@ -877,9 +878,11 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
 
   Widget _wrapExpandedFooter(Widget child) => child;
 
-  Iterable<Widget> _quantityProposals(List<TransactionRequestModel> lines) sync* {
+  Iterable<Widget> _quantityProposals(
+      List<TransactionRequestModel> lines) sync* {
     final displayed = <String>{};
-    for (final line in lines.where((line) => line.qtyAdjustmentPendienteAliado)) {
+    for (final line
+        in lines.where((line) => line.qtyAdjustmentPendienteAliado)) {
       final proposalId = line.qtyAdjustmentProposalId;
       if (!displayed.add(proposalId ?? line.id)) continue;
       yield AliadoQtyAdjustmentActions(
@@ -887,7 +890,9 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
         request: line,
         proposedLines: proposalId == null
             ? const []
-            : lines.where((item) => item.qtyAdjustmentProposalId == proposalId).toList(),
+            : lines
+                .where((item) => item.qtyAdjustmentProposalId == proposalId)
+                .toList(),
         onChanged: _refreshExpandedCard,
       );
     }
@@ -933,9 +938,8 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
               infoMessage: r.esPagoContraEntrega
                   ? OrderSectionHelp.pagoAliadoContraEntrega
                   : OrderSectionHelp.pagoAliadoMetodo,
-              initiallyExpanded:
-                  r.hasFacturaB2bParaMinorista &&
-                      !orderGroupFullyDeliveredAndPaid([r]),
+              initiallyExpanded: r.hasFacturaB2bParaMinorista &&
+                  !orderGroupFullyDeliveredAndPaid([r]),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1332,29 +1336,22 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
                 )));
         if (mounted) _refreshExpandedCard();
       },
-      attention: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AliadoOrderCodBanner(lines: chunk),
-          if (chunk.any((l) => l.esPagoContraEntrega)) const SizedBox(height: 10),
-          AliadoOrderTransportStatus(lines: chunk),
-          if (chunk.any((l) => l.qtyAdjustmentPendienteAliado)) ...[
-            const SizedBox(height: 10),
-            ..._quantityProposals(chunk),
-          ],
-        ],
-      ),
+      attention: chunk.any((l) => l.qtyAdjustmentPendienteAliado)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _quantityProposals(chunk).toList(),
+            )
+          : null,
       receipt: _buildRecepcionLeading(context, chunk),
       deliveryActions:
           deliveryActions ? _AliadoShippingCostSummary(request: r) : null,
       paymentStatus: fasePagoBloqueLabelEs(fasePagoBloqueImportador(chunk)),
       paymentOpen: chunk.any((l) => l.hasFacturaB2bParaMinorista) &&
           !orderGroupFullyDeliveredAndPaid(chunk),
-      payment:
-          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AliadoImportadorFacturaSection(lines: chunk, compact: true),
-        const SizedBox(height: 16),
-        _PasarelaPagoMotoLinkCard(
+      payment: Builder(builder: (context) {
+        final invoice =
+            AliadoImportadorFacturaSection(lines: chunk, compact: true);
+        final payment = _PasarelaPagoMotoLinkCard(
           lineCount: chunk.length,
           singleComprobantePorProveedor: unified,
           importerName: r.displaySupplierName,
@@ -1393,8 +1390,23 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
                     ),
                 ])
               : null,
-        ),
-      ]),
+        );
+        if (OrderDesktopFrame.of(context) == null)
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [invoice, const SizedBox(height: 16), payment]);
+        return OrderDocumentCards(
+            invoice: invoice,
+            payment: payment,
+            invoiceLabel: 'Factura de B2B',
+            paymentLabel: 'Tu pago',
+            party: r.esPedidoHistoricoPreMediacion
+                ? r.displaySupplierName
+                : 'B2B Conecta',
+            amount:
+                OrderListEntry(chunk, viewerRole: AppHomeRole.aliado).amount,
+            status: fasePagoBloqueLabelEs(fasePagoBloqueImportador(chunk)));
+      }),
       afterSales: hasAfterSales
           ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (delivered)
@@ -1584,9 +1596,8 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
       creditOnly: _creditOnly,
       replacementOnly: _replacementOnly,
     );
-    final pendingCount = baseGroups
-        .where((g) => OrderListEntry(g).awaitingConfirmation)
-        .length;
+    final pendingCount =
+        baseGroups.where((g) => OrderListEntry(g).awaitingConfirmation).length;
     var visibleGroups =
         baseGroups.where((g) => orderGroupMatchesScope(g, _scope)).toList();
     if (_pendingOnly) {
@@ -1601,6 +1612,7 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
         : checkoutGroupExpandKey(selectedFullGroup);
     final branded = widget.brandedHeaderBuilder != null;
     return OrderWorkspace(
+      compactDesktopDetail: true,
       headerBuilder: !branded
           ? null
           : (progress, detailOpen) => widget.brandedHeaderBuilder!(
@@ -1637,19 +1649,22 @@ class _AliadoPedidosPanelState extends State<AliadoPedidosPanel> {
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         OrdersListHeading(
           count: visibleGroups.length,
+          pendingCount: branded ? null : pendingCount,
           mobileTitle: branded ? 'Mis pedidos' : null,
         ),
-        if (!branded)
-          OrderListFilterBar(
-            softStyle: true,
-            searchController: _searchCtrl,
-            onSearchChanged: (_) => setState(() {}),
-            hintText: 'Buscar producto, código o almacén…',
-            padding: const EdgeInsets.only(bottom: 8),
-            onFilters: _openPedidosFiltersSheet,
-            activeFilterCount: filterBadge,
-          ),
         OrderPriorityControls(
+          search: !branded
+              ? (tools) => OrderListFilterBar(
+                    inlineTools: tools,
+                    softStyle: true,
+                    searchController: _searchCtrl,
+                    onSearchChanged: (_) => setState(() {}),
+                    hintText: 'Buscar producto, código o almacén…',
+                    padding: EdgeInsets.zero,
+                    onFilters: _openPedidosFiltersSheet,
+                    activeFilterCount: filterBadge,
+                  )
+              : null,
           scope: _scope,
           onScope: _selectScope,
           pendingOnly: _pendingOnly,

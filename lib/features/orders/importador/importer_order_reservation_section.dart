@@ -1,3 +1,4 @@
+import '../shared/order_detail_layout.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -6,6 +7,8 @@ import 'package:motolink_pro_app/core/utils/app_date_format.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:motolink_pro_app/features/orders/shared/order_reservation_proposal.dart';
 import 'package:motolink_pro_app/features/orders/shared/transaction_request_model.dart';
+
+import '../shared/transaction_request_status.dart';
 
 /// Bloque compacto de reserva para el Importador (Web y Móvil).
 /// Muestra el acuerdo bloqueado en solo lectura o permite responder la propuesta vigente.
@@ -36,6 +39,9 @@ class _ImporterOrderReservationSectionState
     final active = activeOrderLines(widget.lines);
     final pool = active.isNotEmpty ? active : widget.lines;
     for (final l in pool) {
+      if (l.canRespondToReservation) return l;
+    }
+    for (final l in pool) {
       if (l.reservaPropuestaId != null || l.tieneReservaRegistrada) {
         return l;
       }
@@ -53,6 +59,11 @@ class _ImporterOrderReservationSectionState
     final anchor = _anchor;
     final proposalId = anchor?.reservaPropuestaId?.trim();
     if (anchor == null || proposalId == null || proposalId.isEmpty || _busy) {
+      return;
+    }
+    if (!anchor.canRespondToReservation) {
+      setState(() => _rejecting = false);
+      widget.onChanged?.call();
       return;
     }
     setState(() => _busy = true);
@@ -103,11 +114,16 @@ class _ImporterOrderReservationSectionState
     if (!hasProposal && !hasLegacy) return const SizedBox.shrink();
 
     final theme = B2BThemeExtension.of(context);
-    final pending = anchor.reservaPropuestaPendiente &&
-        (anchor.reservaPropuestaId?.trim().isNotEmpty ?? false);
+    final pending = anchor.canRespondToReservation;
+    final items = widget.lines.where((l) =>
+        !l.isRetiredByQtyAdjustment &&
+        l.status != TransactionRequestStatus.rechazado &&
+        l.ownerId == anchor.ownerId);
+    final units = items.fold<int>(0, (total, l) => total + l.cantidad);
     final acceptedLocked = anchor.reservaAceptadaBloqueada ||
         (!hasProposal && anchor.reservaVigente);
-    final expired = anchor.reservaVencida;
+    final expired =
+        anchor.reservaVencida || (anchor.reservaPropuestaPendiente && !pending);
     final rejected = anchor.reservaPropuestaRechazada;
 
     final targetDateUtc =
@@ -144,51 +160,58 @@ class _ImporterOrderReservationSectionState
       badgeText = 'Reserva';
     }
 
+    final desktop = OrderDesktopFrame.of(context) != null;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: pending
-            ? theme.brandContainer.withOpacity(0.45)
-            : acceptedLocked
-                ? theme.successBg.withOpacity(0.55)
-                : theme.surfaceSubtle,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: pending
-              ? theme.brand.withOpacity(0.6)
-              : acceptedLocked
-                  ? theme.successFg.withOpacity(0.45)
-                  : theme.borderSubtle,
-          width: pending ? 1.3 : 1,
-        ),
-      ),
+      padding: desktop ? EdgeInsets.zero : const EdgeInsets.all(12),
+      decoration: desktop
+          ? null
+          : BoxDecoration(
+              color: pending
+                  ? theme.brandContainer.withOpacity(0.45)
+                  : acceptedLocked
+                      ? theme.successBg.withOpacity(0.55)
+                      : theme.surfaceSubtle,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: pending
+                    ? theme.brand.withOpacity(0.6)
+                    : acceptedLocked
+                        ? theme.successFg.withOpacity(0.45)
+                        : theme.borderSubtle,
+                width: pending ? 1.3 : 1,
+              ),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              MaterialLucideIcon(
-                acceptedLocked ? Icons.lock_outline : Icons.event_outlined,
-                size: 18,
-                color: acceptedLocked ? theme.successFg : theme.brand,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Reserva del pedido',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: theme.textPrimary,
+          if (!desktop || pending) ...[
+            Row(
+              children: [
+                MaterialLucideIcon(
+                  acceptedLocked ? Icons.lock_outline : Icons.event_outlined,
+                  size: 18,
+                  color: acceptedLocked ? theme.successFg : theme.brand,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    pending
+                        ? 'Confirmar disponibilidad y reservar'
+                        : 'Reserva del pedido',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: theme.textPrimary,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
+              ],
+            ),
+            const SizedBox(height: 8)
+          ],
           Align(
             alignment: Alignment.centerLeft,
             child: Container(
@@ -216,6 +239,43 @@ class _ImporterOrderReservationSectionState
               color: theme.textPrimary,
             ),
           ),
+          if (pending) ...[
+            const SizedBox(height: 6),
+            Text(
+                'Al aceptar, confirmas que puedes reservar $units ${units == 1 ? "unidad" : "unidades"} de ${items.length} ${items.length == 1 ? "partida" : "partidas"} hasta esa fecha.',
+                style: TextStyle(
+                    fontSize: 12, height: 1.4, color: theme.textSecondary)),
+          ],
+          if (pending)
+            ExpansionTile(
+              dense: true,
+              tilePadding: EdgeInsets.zero,
+              title: Text('Comprobar cantidades',
+                  style: TextStyle(
+                      color: theme.brand,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13)),
+              children: [
+                for (final item in items)
+                  Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(children: [
+                        Expanded(
+                            child: Text(
+                                item.productName ??
+                                    item.productSku ??
+                                    'Producto',
+                                style: TextStyle(
+                                    fontSize: 13, color: theme.textPrimary))),
+                        const SizedBox(width: 8),
+                        Text('${item.cantidad} uds.',
+                            style: TextStyle(
+                                color: theme.textPrimary,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13)),
+                      ])),
+              ],
+            ),
           if (anchor.reservaPropuestaRespondidaAt != null &&
               (acceptedLocked || rejected)) ...[
             const SizedBox(height: 4),
@@ -274,7 +334,8 @@ class _ImporterOrderReservationSectionState
                         _busy ? null : () => setState(() => _rejecting = true),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: theme.warningFg,
-                      side: BorderSide(color: theme.warningFg.withOpacity(0.45)),
+                      side:
+                          BorderSide(color: theme.warningFg.withOpacity(0.45)),
                     ),
                     icon: const MaterialLucideIcon(
                       Icons.cancel_outlined,

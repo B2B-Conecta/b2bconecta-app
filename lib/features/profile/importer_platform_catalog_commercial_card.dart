@@ -63,12 +63,14 @@ class ImporterPlatformCatalogCommercialCard extends StatelessWidget {
                     color: theme.brand,
                   ),
                   const SizedBox(width: 4),
-                  Text(
-                    'Solo lectura · Admin',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: theme.brand,
+                  Flexible(
+                    child: Text(
+                      'Solo lectura · Admin',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: theme.brand,
+                      ),
                     ),
                   ),
                 ],
@@ -97,10 +99,13 @@ class ImporterPlatformCatalogCommercialCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                    'Porcentaje efectivo: ',
+                    'Porcentaje efectivo:',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -115,7 +120,6 @@ class ImporterPlatformCatalogCommercialCard extends StatelessWidget {
                       color: theme.textPrimary,
                     ),
                   ),
-                  const SizedBox(width: 8),
                   Text(
                     isOverride ? '(Personalizado)' : '(Predeterminado global)',
                     style: TextStyle(

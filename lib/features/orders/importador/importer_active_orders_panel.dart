@@ -1,3 +1,4 @@
+import '../shared/order_detail_layout.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'dart:async';
 
@@ -348,7 +349,8 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
 
     String? fallbackMessage;
     OrderNotificationSection? effectiveSection = targetSection;
-    if (group != null && targetSection == OrderNotificationSection.reservation) {
+    if (group != null &&
+        targetSection == OrderNotificationSection.reservation) {
       final hasReservation = group.any(
         (l) =>
             (l.reservaPropuestaEstado?.trim().isNotEmpty ?? false) ||
@@ -786,7 +788,8 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     final key = active.first.checkoutGroupId ?? active.first.id;
     if (!_qtyAdjustBusy.add(key)) return;
     try {
-      final draft = await showImporterNotificarAjusteCantidadDialog(context, lines: active);
+      final draft = await showImporterNotificarAjusteCantidadDialog(context,
+          lines: active);
       if (draft == null || !context.mounted) return;
       await OrdersService.proposeOrderQuantities(
         requestId: active.first.id,
@@ -797,7 +800,8 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
       );
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Solicitud de ajuste enviada a B2B Conecta.')),
+        const SnackBar(
+            content: Text('Solicitud de ajuste enviada a B2B Conecta.')),
       );
       await _load(silent: true);
     } catch (e) {
@@ -938,7 +942,8 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
         .toList();
     if (_pendingFirst) groups = prioritizePendingOrders(groups);
     final pendingCount = baseGroups
-        .where((g) => g.any((r) => r.status == TransactionRequestStatus.pendiente))
+        .where(
+            (g) => g.any((r) => r.status == TransactionRequestStatus.pendiente))
         .length;
     final selectedFullGroup = _selectedFullGroup;
     final selectedGroupKey =
@@ -952,6 +957,7 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
     );
 
     final workspace = OrderWorkspace(
+      compactDesktopDetail: true,
       viewerRole: AppHomeRole.importador,
       groups: groups,
       selectedKey: selectedGroupKey,
@@ -1011,7 +1017,8 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
             Row(
               children: [
                 Expanded(
-                  child: OrdersListHeading(count: groups.length),
+                  child: OrdersListHeading(
+                      count: groups.length, pendingCount: pendingCount),
                 ),
                 ImporterSectionInductionButton(
                   label: 'Inducción de pedidos',
@@ -1021,19 +1028,21 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
             )
           else
             OrdersListHeading(count: groups.length),
-          if (profile == null)
-            OrderListFilterBar(
-              softStyle: true,
-              searchController: _searchCtrl,
-              onSearchChanged: (_) => setState(() {
-                _expandedRequestId = null;
-              }),
-              hintText: 'Buscar por producto, SKU o referencia…',
-              padding: const EdgeInsets.only(bottom: 8),
-              onFilters: _openPedidosFiltersSheet,
-              activeFilterCount: filterBadge,
-            ),
           OrderPriorityControls(
+            search: profile == null
+                ? (tools) => OrderListFilterBar(
+                      inlineTools: tools,
+                      softStyle: true,
+                      searchController: _searchCtrl,
+                      onSearchChanged: (_) => setState(() {
+                        _expandedRequestId = null;
+                      }),
+                      hintText: 'Buscar por producto, SKU o referencia…',
+                      padding: EdgeInsets.zero,
+                      onFilters: _openPedidosFiltersSheet,
+                      activeFilterCount: filterBadge,
+                    )
+                : null,
             compact: profile != null,
             pendingLabel: profile != null ? 'Por confirmar' : 'Por gestionar',
             scope: _scope,
@@ -1187,18 +1196,14 @@ class _ImporterActiveOrdersPanelState extends State<ImporterActiveOrdersPanel> {
       highlightReview:
           scope.any((l) => l.proveedorPagoPendienteRevisionMayorista),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text(
-          'Su factura a B2B y el pago que B2B le registra',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 10),
-        invoice,
-        const SizedBox(height: 12),
-        b2bPago,
-      ],
-    );
+    return OrderDocumentCards(
+        invoice: invoice,
+        payment: b2bPago,
+        invoiceLabel: 'Factura del mayorista',
+        paymentLabel: 'Cobro a B2B',
+        amount:
+            OrderListEntry(scope, viewerRole: AppHomeRole.importador).amount,
+        party: 'B2B Conecta',
+        status: 'Mayorista → B2B Conecta');
   }
 }

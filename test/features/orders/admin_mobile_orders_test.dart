@@ -265,7 +265,8 @@ void main() {
     });
   }
 
-  testWidgets('desktop orders align filters and table on a white surface',
+  testWidgets(
+      'desktop orders align filters and table on a white surface',
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1360, 900);
@@ -296,11 +297,12 @@ void main() {
           matching: find.byType(ColoredBox),
         )
         .first;
-    expect(tester.widget<ColoredBox>(searchBackground).color, Colors.white);
+    final theme = B2BThemeExtension.of(tester.element(header));
+    expect(
+        tester.widget<ColoredBox>(searchBackground).color, Colors.white);
     expect(
         tester.widget<TextField>(search).decoration?.fillColor, Colors.white);
 
-    final theme = B2BThemeExtension.of(tester.element(header));
     final headerBackground = find
         .descendant(
           of: header,
@@ -400,7 +402,18 @@ void main() {
             inside(find.byType(CourierTimelineWidget)))
         .toList();
 
+    Future<void> expandHistory() async {
+      final history = inside(find.text('Historial del envío'));
+      await tester.ensureVisible(history);
+      await tester.tap(history);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(AdminOrderProviderSelector));
+      await tester.pumpAndSettle();
+    }
+
     await open([first, second, third, fourth, cancelled]);
+    expect(histories(), isEmpty);
+    await expandHistory();
     expect(histories().single.request.id, first.id);
     final picker = find.byType(AdminOrderProviderSelector);
     expect(picker, findsOneWidget);
@@ -447,17 +460,23 @@ void main() {
             .widget<AdminRecalcTasaBcvButton>(
                 find.byType(AdminRecalcTasaBcvButton))
             .lines,
-        [first, second, third, fourth, cancelled]);
+        [second, third, fourth, cancelled]);
+    await expandHistory();
     expect(histories().single.request.id, second.id);
     expect(histories().single.groupLines, [second, third, fourth, cancelled]);
-    expect(inside(find.byType(OrderDeliveryStepper)), findsOneWidget);
+    final progress = find.byType(OrderDeliveryStepper);
+    expect(tester.widget<OrderDeliveryStepper>(progress).lines,
+        [second, third, fourth, cancelled]);
+    expect(tester.getTopLeft(progress).dy,
+        lessThan(tester.getTopLeft(tracking).dy));
     expect(histories().single.groupLines, contains(cancelled));
     expect(histories().every((widget) => !widget.showProgressBar), isTrue);
 
     // Refresh can reorder the suppliers without changing the selection.
     await open([second, third, fourth, first]);
     expect(histories().single.groupLines, [second, third, fourth]);
-    expect(inside(find.byType(OrderDeliveryStepper)), findsOneWidget);
+    expect(tester.widget<OrderDeliveryStepper>(progress).lines,
+        [second, third, fourth]);
     expect(tester.takeException(), isNull);
   });
 

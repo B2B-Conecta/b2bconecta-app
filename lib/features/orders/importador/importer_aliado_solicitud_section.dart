@@ -1,3 +1,4 @@
+import '../shared/order_detail_layout.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/features/orders/shared/order_item_model.dart';
@@ -215,8 +216,9 @@ class TransactionRequestProductosDesgloseSection extends StatelessWidget {
     this.showImporterGroupHeaders = true,
     this.hideSectionTitle = false,
     this.retailerDetail = false,
+    this.desktopTable = false,
   });
-
+  final bool desktopTable;
   final List<TransactionRequestModel> lines;
   final bool compact;
   final PedidoDesgloseViewer viewer;
@@ -295,15 +297,18 @@ class TransactionRequestProductosDesgloseSection extends StatelessWidget {
             ),
             SizedBox(height: compact ? 6 : 8),
           ],
-          for (var li = 0; li < chunks[ci].length; li++) ...[
-            if (li > 0) SizedBox(height: compact ? 8 : 10),
-            _LineDesgloseBlock(
-              line: chunks[ci][li],
-              retailerDetail: retailerDetail,
-              viewer: viewer,
-              compact: compact,
-            ),
-          ],
+          if (desktopTable)
+            PedidoProductosWebTable(lines: chunks[ci], viewer: viewer)
+          else
+            for (var li = 0; li < chunks[ci].length; li++) ...[
+              if (li > 0) SizedBox(height: compact ? 8 : 10),
+              _LineDesgloseBlock(
+                line: chunks[ci][li],
+                retailerDetail: retailerDetail,
+                viewer: viewer,
+                compact: compact,
+              ),
+            ],
         ],
         if (retiredLines.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -670,12 +675,67 @@ class PedidoProductosWebTable extends StatelessWidget {
     }
     if (rows.isEmpty) return const SizedBox.shrink();
 
+    if (OrderDesktopFrame.of(context) != null) {
+      final totals = <String, double>{};
+      for (final row in rows) {
+        totals.update(row.currency, (v) => v + row.line.precioRef,
+            ifAbsent: () => row.line.precioRef);
+      }
+      Widget number(String value, {bool muted = false}) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 10),
+          child: Text(value,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                  fontWeight: muted ? FontWeight.w500 : FontWeight.w700,
+                  color: muted ? theme.textSecondary : theme.textPrimary,
+                  fontSize: 13)));
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Table(
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            columnWidths: const {
+              0: FlexColumnWidth(2.35),
+              1: FlexColumnWidth(.85),
+              2: FlexColumnWidth(1.15),
+              3: FlexColumnWidth(1.15)
+            },
+            children: [
+              TableRow(
+                  decoration: BoxDecoration(color: theme.tableHeaderBg),
+                  children: [
+                    const Padding(
+                        padding: EdgeInsets.all(10),
+                        child:
+                            Text('Producto', style: TextStyle(fontSize: 13))),
+                    number('Cantidad', muted: true),
+                    number('Precio unit.', muted: true),
+                    number('Subtotal', muted: true)
+                  ]),
+              for (final row in rows)
+                TableRow(children: [
+                  OrderInfoRow(Icons.inventory_2_outlined, row.line.nombre,
+                      subtitle: row.line.sku),
+                  number('${row.line.cantidad} uds.'),
+                  number(
+                      row.line.cantidad <= 0
+                          ? '—'
+                          : '${formatRefAmount(row.line.precioRef / row.line.cantidad)} ${row.currency}',
+                      muted: true),
+                  number(
+                      '${formatRefAmount(row.line.precioRef)} ${row.currency}'),
+                ])
+            ]),
+        OrderTotalRow(
+            'Total de productos',
+            totals.entries
+                .map((e) => '${formatRefAmount(e.value)} ${e.key}')
+                .join(' + '))
+      ]);
+    }
     const header = TextStyle(fontSize: 11, fontWeight: FontWeight.w700);
-    Widget cell(String text, TextStyle style, {TextAlign align = TextAlign.start}) {
+    Widget cell(String text, TextStyle style,
+        {TextAlign align = TextAlign.start}) {
       return Text(
         text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
         textAlign: align,
         style: style,
       );
@@ -699,9 +759,13 @@ class PedidoProductosWebTable extends StatelessWidget {
       final row = rows[index];
       final line = row.line;
       final sku = line.sku?.trim();
-      final unit = line.cantidad > 0 ? line.precioRef / line.cantidad : line.precioRef;
+      final unit =
+          line.cantidad > 0 ? line.precioRef / line.cantidad : line.precioRef;
       final zebra = index.isEven ? theme.tableRowEven : theme.tableRowOdd;
-      final primary = TextStyle(fontSize: 12.5, color: theme.textPrimary, fontWeight: FontWeight.w600);
+      final primary = TextStyle(
+          fontSize: 12.5,
+          color: theme.textPrimary,
+          fontWeight: FontWeight.w600);
       final muted = TextStyle(fontSize: 12, color: theme.textSecondary);
       return TableRow(
         decoration: BoxDecoration(color: zebra),
@@ -709,8 +773,11 @@ class PedidoProductosWebTable extends StatelessWidget {
           _pad(cell((sku == null || sku.isEmpty) ? '—' : sku, muted)),
           _pad(cell(line.nombre, primary)),
           _pad(cell('${line.cantidad}', primary, align: TextAlign.end)),
-          _pad(cell('${formatRefAmount(unit)} ${row.currency}', muted, align: TextAlign.end)),
-          _pad(cell('${formatRefAmount(line.precioRef)} ${row.currency}', primary, align: TextAlign.end)),
+          _pad(cell('${formatRefAmount(unit)} ${row.currency}', muted,
+              align: TextAlign.end)),
+          _pad(cell(
+              '${formatRefAmount(line.precioRef)} ${row.currency}', primary,
+              align: TextAlign.end)),
         ],
       );
     }

@@ -187,7 +187,10 @@ void main() {
       })),
       width: 1440,
     );
-    await tester.tap(find.text('Factura y pago').hitTestable());
+    await tester.tap(find
+        .byKey(const ValueKey(
+            'aliado-order-web-tab-AliadoOrderWebSection.payment'))
+        .hitTestable());
     await tester.pumpAndSettle();
     expect(find.text('Formulario anterior'), findsOneWidget);
     expect(find.byType(MobileSupplierPaymentScreen), findsNothing);

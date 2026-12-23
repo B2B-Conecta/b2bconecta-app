@@ -1,3 +1,7 @@
+import '../shared/order_detail_layout.dart';
+import '../shared/order_list_entry.dart';
+import '../../profile/app_home_role.dart';
+import '../shared/order_next_step.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -31,6 +35,7 @@ class AdminOrderOpsPipeline extends StatefulWidget {
     this.paymentActions,
     this.alertButton,
     this.showIntro = true,
+    this.desktopClosure = false,
     this.visibleStageIndices,
     this.targetSection,
     this.targetSectionSerial = 0,
@@ -45,6 +50,7 @@ class AdminOrderOpsPipeline extends StatefulWidget {
   final Widget? paymentActions;
   final Widget? alertButton;
   final bool showIntro;
+  final bool desktopClosure;
 
   /// Permite renderizar un subconjunto de etapas (1..5), p. ej. por marcador en Admin Web.
   final Set<int>? visibleStageIndices;
@@ -57,14 +63,33 @@ class AdminOrderOpsPipeline extends StatefulWidget {
   final VoidCallback? onGoToClosingReview;
 
   @override
-  State<AdminOrderOpsPipeline> createState() => _AdminOrderOpsPipelineState();
+  State<AdminOrderOpsPipeline> createState() => AdminOrderOpsPipelineState();
 }
 
-class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
+class AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
   final _reservationKey = GlobalKey();
   final _invoiceKey = GlobalKey();
   final _paymentKey = GlobalKey();
   final _incidentsKey = GlobalKey();
+  final _transportKey = GlobalKey();
+  final _saleKey = GlobalKey();
+
+  void focusStep(OrderDestination destination) {
+    final key = switch (destination) {
+      OrderDestination.reservation => _reservationKey,
+      OrderDestination.purchase => _invoiceKey,
+      OrderDestination.transport => _transportKey,
+      OrderDestination.sale => _saleKey,
+      OrderDestination.closing => _incidentsKey,
+      _ => null,
+    };
+    if (key?.currentContext case final ctx?) {
+      Scrollable.ensureVisible(ctx,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+          alignment: 0.06);
+    }
+  }
 
   @override
   void initState() {
@@ -89,7 +114,9 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
       OrderNotificationSection.invoice => _invoiceKey,
       OrderNotificationSection.payment => _paymentKey,
       OrderNotificationSection.incidents => _incidentsKey,
-      OrderNotificationSection.tracking || OrderNotificationSection.chat => null,
+      OrderNotificationSection.tracking ||
+      OrderNotificationSection.chat =>
+        null,
     };
     if (key == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -115,13 +142,36 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
     final theme = B2BThemeExtension.of(context);
     if (lines.isEmpty) return const SizedBox.shrink();
 
+    Widget documents(bool sale, Widget invoice, Widget payment) {
+      if (OrderDesktopFrame.of(context) == null ||
+          widget.visibleStageIndices?.length != 1) {
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [invoice, const SizedBox(height: 10), payment]);
+      }
+      return OrderDocumentCards(
+          invoice: invoice,
+          payment: payment,
+          invoiceLabel: sale ? 'Factura de B2B' : 'Factura del mayorista',
+          paymentLabel: sale ? 'Cobro al minorista' : 'Pago al mayorista',
+          amount: OrderListEntry(lines, viewerRole: AppHomeRole.administrador)
+              .amount,
+          party: sale
+              ? (lines.first.aliadoBusinessName ?? 'Tienda minorista')
+              : (lines.first.ownerBusinessName ?? 'Mayorista'),
+          status: sale ? 'B2B Conecta → Tienda' : 'Mayorista → B2B Conecta');
+    }
+
     final stages = <_PipelineStageData>[
       _PipelineStageData(
         index: 1,
         sectionKey: _reservationKey,
         title: 'Reserva y vencimiento',
-        help:
-            'Proponga la fecha de vencimiento al importador en el chat privado de este grupo.',
+        help: lines.any((l) => l.reservaPropuestaPendiente)
+            ? 'El mayorista debe responder a la propuesta.'
+            : lines.every((l) => l.reservaVigente || l.reservaAceptadaBloqueada)
+                ? 'La mercancía queda apartada según el acuerdo con el mayorista.'
+                : 'Consulta la disponibilidad antes de acordar una fecha con el mayorista.',
         tone: _reservaTone(lines),
         badge: _reservaBadge(
           lines,
@@ -148,24 +198,22 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
           subtitle:
               'Operación independiente de la venta a la tienda. Documentos solo visibles para Admin y este proveedor.',
           icon: Icons.inventory_2_outlined,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              AdminOrderProveedorFacturaStatus(lines: lines, onDone: onDone),
-              const SizedBox(height: 10),
-              KeyedSubtree(
-                key: _paymentKey,
-                child: AdminOrderSupplierPaymentConditionSection(
-                  lines: lines,
-                  onDone: onDone,
-                ),
+          child: documents(
+            false,
+            AdminOrderProveedorFacturaStatus(lines: lines, onDone: onDone),
+            KeyedSubtree(
+              key: _paymentKey,
+              child: AdminOrderSupplierPaymentConditionSection(
+                lines: lines,
+                onDone: onDone,
               ),
-            ],
+            ),
           ),
         ),
       ),
       _PipelineStageData(
         index: 3,
+        sectionKey: _transportKey,
         title: 'Transporte',
         help:
             'Asigne el envío o indíque retiro/coordinación. Solo Administración elige transportista.',
@@ -175,6 +223,7 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
       ),
       _PipelineStageData(
         index: 4,
+        sectionKey: _saleKey,
         title: 'Venta al minorista',
         help:
             'Factura oficial de B2B a la tienda y liberación. El cobro se confirma en Cierre.',
@@ -185,31 +234,32 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
           subtitle:
               'La tienda solo ve la factura B2B liberada y su propio comprobante de pago a B2B.',
           icon: Icons.storefront_outlined,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+          child: documents(
+              true,
               AdminOrderFacturaB2bSection(lines: lines, onDone: onDone),
-              const SizedBox(height: 10),
-              AdminOrderMinoristaComprobanteSection(
-                lines: lines,
-                onGoToReview: widget.onGoToClosingReview ??
-                    () {
-                      final ctx = _incidentsKey.currentContext;
-                      if (ctx == null) return;
-                      Scrollable.ensureVisible(
-                        ctx,
-                        duration: const Duration(milliseconds: 340),
-                        curve: Curves.easeOutCubic,
-                        alignment: 0.08,
-                      );
-                    },
-              ),
-              if (paymentActions != null) ...[
-                const SizedBox(height: 10),
-                paymentActions,
-              ],
-            ],
-          ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AdminOrderMinoristaComprobanteSection(
+                    lines: lines,
+                    onGoToReview: widget.onGoToClosingReview ??
+                        () {
+                          final ctx = _incidentsKey.currentContext;
+                          if (ctx == null) return;
+                          Scrollable.ensureVisible(
+                            ctx,
+                            duration: const Duration(milliseconds: 340),
+                            curve: Curves.easeOutCubic,
+                            alignment: 0.08,
+                          );
+                        },
+                  ),
+                  if (paymentActions != null) ...[
+                    const SizedBox(height: 10),
+                    paymentActions,
+                  ],
+                ],
+              )),
         ),
       ),
       _PipelineStageData(
@@ -217,7 +267,7 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
         sectionKey: _incidentsKey,
         title: 'Cierre: entrega, cobro e incidencias',
         help:
-            'Hitos independientes (entrega / cobro / pago proveedor) e incidencias si falla el flujo.',
+            'Confirmar la entrega no registra el cobro ni el pago al mayorista.',
         tone: _cierreTone(lines),
         badge: _cierreBadge(lines),
         child: Column(
@@ -227,7 +277,8 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
               alertButton,
               const SizedBox(height: 10),
             ],
-            AdminOrderMilestonesSection(lines: lines),
+            if (!widget.desktopClosure)
+              AdminOrderMilestonesSection(lines: lines),
             const SizedBox(height: 10),
             AdminOrderMinoristaPagoSection(
               lines: lines,
@@ -276,10 +327,11 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
         ],
         for (var i = 0; i < visibleStages.length; i++) ...[
           if (i > 0) const SizedBox(height: 12),
-          KeyedSubtree(
-            key: visibleStages[i].sectionKey,
-            child: _PipelineStageCard(data: visibleStages[i]),
-          ),
+          _PipelineStageCard(
+              data: visibleStages[i],
+              embedded: !showIntro &&
+                  visibleStages.length == 1 &&
+                  widget.visibleStageIndices != null),
         ],
       ],
     );
@@ -287,11 +339,19 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
 
   static _PipelineTone _reservaTone(List<TransactionRequestModel> lines) {
     if (lines.any((l) => l.reservaVencida)) return _PipelineTone.blocked;
-    if (lines.every((l) => l.reservaAceptadaBloqueada)) return _PipelineTone.ready;
-    if (lines.any((l) => l.reservaPropuestaRechazada)) return _PipelineTone.blocked;
-    if (lines.any((l) => l.reservaPropuestaPendiente)) return _PipelineTone.pending;
+    if (lines.every((l) => l.reservaAceptadaBloqueada)) {
+      return _PipelineTone.ready;
+    }
+    if (lines.any((l) => l.reservaPropuestaRechazada)) {
+      return _PipelineTone.blocked;
+    }
+    if (lines.any((l) => l.reservaPropuestaPendiente)) {
+      return _PipelineTone.pending;
+    }
     if (lines.every((l) => l.reservaVigente)) return _PipelineTone.ready;
-    if (lines.any((l) => l.tieneReservaRegistrada)) return _PipelineTone.pending;
+    if (lines.any((l) => l.tieneReservaRegistrada)) {
+      return _PipelineTone.pending;
+    }
     return _PipelineTone.pending;
   }
 
@@ -302,7 +362,9 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
     if (lines.any((l) => l.reservaVencida)) return 'Reserva vencida';
     if (lines.every((l) => l.reservaAceptadaBloqueada)) return 'Aceptada';
     if (lines.any((l) => l.reservaPropuestaRechazada)) return 'Rechazada';
-    if (lines.any((l) => l.reservaPropuestaPendiente)) return 'Propuesta enviada';
+    if (lines.any((l) => l.reservaPropuestaPendiente)) {
+      return 'Propuesta enviada';
+    }
     if (lines.every((l) => l.reservaVigente)) return 'Vigente';
     if (lines.any((l) => l.tieneReservaRegistrada)) return 'Parcial';
     if (hasAcceptedAdjustment) return 'Ajuste aceptado · Reserva pendiente';
@@ -389,7 +451,10 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
     if (inv.isFullyReleased && pay.isFullyApproved) {
       return _PipelineTone.ready;
     }
-    if (inv.isFullyReleased && !pay.isMixed && pay.inReviewCount == 0 && pay.rejectedCount == 0) {
+    if (inv.isFullyReleased &&
+        !pay.isMixed &&
+        pay.inReviewCount == 0 &&
+        pay.rejectedCount == 0) {
       return _PipelineTone.ready;
     }
     return _PipelineTone.pending;
@@ -415,10 +480,14 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
     final logistic = orderLogisticSummary(lines);
     if (logistic.hasStageDiscrepancy) return _PipelineTone.blocked;
     if (logistic.isFullyCancelled) return _PipelineTone.ready;
+    if (lines.any((l) =>
+        l.tieneIncidenciaAdminAbierta || l.proveedorPagoDiferenciaReportada)) {
+      return _PipelineTone.blocked;
+    }
     if (logistic.isFullyDelivered) {
       final pay = orderRetailerPaymentSummary(lines);
       final sup = orderSupplierPaymentSummary(lines);
-      if (pay.isFullyApproved && sup.isFullyConfirmed) {
+      if (pay.isFullyApproved && sup.isFullyConfirmed && sup.isFullyReceived) {
         return _PipelineTone.ready;
       }
       return _PipelineTone.pending;
@@ -429,15 +498,27 @@ class _AdminOrderOpsPipelineState extends State<AdminOrderOpsPipeline> {
   static String _cierreBadge(List<TransactionRequestModel> lines) {
     final logistic = orderLogisticSummary(lines);
     if (logistic.hasStageDiscrepancy) return 'Seguimiento por revisar';
-    if (logistic.isFullyCancelled) return 'Cancelado';
+    if (logistic.isFullyCancelled) return 'Anulado';
+    if (lines.any((l) => l.tieneIncidenciaAdminAbierta)) {
+      return 'Incidencia abierta';
+    }
+    if (lines.any((l) => l.proveedorPagoDiferenciaReportada)) {
+      return 'Pago por revisar';
+    }
     if (logistic.isPartialDelivery) {
       return 'Entrega parcial · ${logistic.providerDeliveredCount}/${logistic.providerTotalCount}';
     }
     if (logistic.isFullyDelivered) {
       final pay = orderRetailerPaymentSummary(lines);
       final sup = orderSupplierPaymentSummary(lines);
-      if (pay.isFullyApproved && sup.isFullyConfirmed) return 'Cerrado';
-      if (!pay.isFullyApproved) return 'Entregado · ${pay.compactLabel.toLowerCase()}';
+      if (pay.isFullyApproved && sup.isFullyConfirmed) {
+        return sup.isFullyReceived
+            ? 'Cerrado'
+            : 'Pago en revisión del mayorista';
+      }
+      if (!pay.isFullyApproved) {
+        return 'Entregado · ${pay.compactLabel.toLowerCase()}';
+      }
       return 'Entregado · pago prov. pendiente';
     }
     return 'En curso';
@@ -544,7 +625,8 @@ class _StripChip extends StatelessWidget {
 }
 
 class _PipelineStageCard extends StatelessWidget {
-  const _PipelineStageCard({required this.data});
+  const _PipelineStageCard({required this.data, required this.embedded});
+  final bool embedded;
 
   final _PipelineStageData data;
 
@@ -552,6 +634,49 @@ class _PipelineStageCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = B2BThemeExtension.of(context);
     final (badgeBg, badgeFg) = _toneColors(theme, data.tone);
+    if (embedded &&
+        OrderDesktopFrame.of(context) != null &&
+        data.child is AdminOrderFlowBlock &&
+        (data.index == 2 || data.index == 4)) {
+      return KeyedSubtree(
+          key: data.sectionKey,
+          child: (data.child as AdminOrderFlowBlock).child);
+    }
+    if (embedded && data.index == 1)
+      return KeyedSubtree(key: data.sectionKey, child: data.child);
+    if (embedded) {
+      final content = data.child;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              DecoratedBox(
+                  decoration: BoxDecoration(
+                      color: badgeBg, borderRadius: BorderRadius.circular(8)),
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      child: Text(data.badge,
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                              color: badgeFg)))),
+              if (data.tone == _PipelineTone.blocked)
+                Text('Revisa los requisitos antes de avanzar.',
+                    style: TextStyle(color: theme.warningFg)),
+            ]),
+        const SizedBox(height: 10),
+        Text(data.help,
+            style: TextStyle(
+                color: theme.textSecondary, height: 1.4, fontSize: 13)),
+        Divider(height: 28, color: theme.borderSubtle),
+        KeyedSubtree(
+            key: data.sectionKey,
+            child: content is AdminOrderFlowBlock ? content.child : content),
+      ]);
+    }
     final borderColor = switch (data.tone) {
       _PipelineTone.blocked => theme.warningFg.withOpacity(0.45),
       _PipelineTone.pending => theme.brand.withOpacity(0.28),
@@ -663,7 +788,7 @@ class _PipelineStageCard extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 10),
-            data.child,
+            KeyedSubtree(key: data.sectionKey, child: data.child),
           ],
         ),
       ),

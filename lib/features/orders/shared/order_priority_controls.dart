@@ -29,6 +29,8 @@ class OrderPriorityControls extends StatelessWidget {
       required this.onSort,
       this.compact = false,
       this.glassSort = false,
+      this.search,
+      this.extra,
       this.pendingLabel = 'Por gestionar'});
   final PedidosListScope scope;
   final ValueChanged<PedidosListScope> onScope;
@@ -39,6 +41,8 @@ class OrderPriorityControls extends StatelessWidget {
   final ValueChanged<bool> onSort;
   final bool compact;
   final bool glassSort;
+  final Widget Function(Widget tools)? search;
+  final Widget? extra;
   final String pendingLabel;
 
   @override
@@ -198,14 +202,69 @@ class OrderPriorityControls extends StatelessWidget {
                       MaterialLucideIcon(Icons.swap_vert,
                           size: 18, color: colors.secondary),
                       const SizedBox(width: 5),
-                      Text(sortLabel,
-                          style:
-                              TextStyle(fontSize: 12, color: colors.secondary)),
+                      if (search == null)
+                        Text(sortLabel,
+                            style: TextStyle(
+                                fontSize: 12, color: colors.secondary)),
                       const SizedBox(width: 4),
                       MaterialLucideIcon(Icons.expand_more,
                           size: 18, color: colors.secondary),
                     ])),
           );
+    if (!compact && search != null) {
+      final options = <(String, bool, VoidCallback)>[
+        (
+          'Todos',
+          !pendingOnly && scope == PedidosListScope.todos,
+          () => onScope(PedidosListScope.todos)
+        ),
+        ('$pendingLabel ($pendingCount)', pendingOnly, onPending),
+        (
+          'En curso',
+          !pendingOnly && scope == PedidosListScope.enCurso,
+          () => onScope(PedidosListScope.enCurso)
+        ),
+        (
+          'Entregados',
+          !pendingOnly && scope == PedidosListScope.entregados,
+          () => onScope(PedidosListScope.entregados)
+        ),
+        (
+          'Cancelados',
+          !pendingOnly && scope == PedidosListScope.cancelados,
+          () => onScope(PedidosListScope.cancelados)
+        ),
+      ];
+      final selector = GlassPopupMenuButton<int>(
+          tooltip: 'Estado del pedido',
+          onSelected: (i) => options[i].$3(),
+          itemBuilder: (_) => [
+                for (var i = 0; i < options.length; i++)
+                  CheckedPopupMenuItem(
+                      value: i,
+                      checked: options[i].$2,
+                      child: Text(options[i].$1))
+              ],
+          child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+              decoration: BoxDecoration(
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: colors.border)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(options.firstWhere((e) => e.$2).$1,
+                    style: TextStyle(
+                        color: colors.ink,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600)),
+                const SizedBox(width: 22),
+                const Icon(Icons.expand_more, size: 18)
+              ])));
+      return search!(Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [selector, sort, if (extra != null) extra!]));
+    }
     return LayoutBuilder(builder: (context, constraints) {
       if (constraints.maxWidth < 1000 ||
           MediaQuery.textScalerOf(context).scale(12) > 17) {

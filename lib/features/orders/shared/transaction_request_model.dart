@@ -1054,6 +1054,14 @@ class TransactionRequestModel {
   bool get reservaPropuestaPendiente =>
       reservaPropuestaEstado?.trim().toLowerCase() == 'pendiente';
 
+  bool get canRespondToReservation =>
+      reservaPropuestaPendiente &&
+      (reservaPropuestaId?.trim().isNotEmpty ?? false) &&
+      (reservaPropuestaVenceAt?.isAfter(DateTime.now()) ?? false) &&
+      status != TransactionRequestStatus.rechazado &&
+      status != TransactionRequestStatus.entregado &&
+      !isRetiredByQtyAdjustment;
+
   /// Propuesta de reserva aceptada por el importador y vigente (fecha bloqueada).
   bool get reservaAceptadaBloqueada =>
       reservaPropuestaEstado?.trim().toLowerCase() == 'aceptada' &&

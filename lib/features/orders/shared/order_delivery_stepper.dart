@@ -13,10 +13,12 @@ class OrderDeliveryStepper extends StatelessWidget {
     super.key,
     required this.lines,
     this.horizontalCompact = false,
+    this.desktop = false,
     this.viewerRole = AppHomeRole.aliado,
     this.showMixedBanner = true,
   });
   final List<TransactionRequestModel> lines;
+  final bool desktop;
   final bool horizontalCompact;
   final AppHomeRole viewerRole;
   final bool showMixedBanner;
@@ -94,7 +96,23 @@ class OrderDeliveryStepper extends StatelessWidget {
                             fontSize: 12,
                             height: 1.4,
                             color: colors.secondary))),
-              if (horizontalCompact &&
+              if (desktop && constraints.maxWidth >= 760 && MediaQuery.textScalerOf(context).scale(13) <= 15)
+                Row(children: [
+                  for (var i = 0; i < 4; i++) ...[
+                    if (i > 0) Expanded(child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Divider(thickness: 2, color: i <= current ? colors.accent : colors.border))),
+                    node(i),
+                    const SizedBox(width: 10),
+                    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(names[i], style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13,
+                          color: i <= current ? colors.accent : colors.secondary)),
+                      Text(i < current || done ? 'Completada' : i == current ? 'Etapa actual' : 'Pendiente',
+                          style: TextStyle(fontSize: 12, color: colors.secondary)),
+                    ]),
+                  ],
+                ])
+              else if (horizontalCompact &&
                   MediaQuery.textScalerOf(context).scale(11) <= 14)
                 Column(
                   children: [

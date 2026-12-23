@@ -33,8 +33,10 @@ class OrderListFilterBar extends StatefulWidget {
     this.padding = const EdgeInsets.fromLTRB(16, 0, 16, 8),
     this.softStyle = false,
     this.searchFillColor,
+    this.inlineTools,
   });
 
+  final Widget? inlineTools;
   final TextEditingController searchController;
   final ValueChanged<String> onSearchChanged;
   final String hintText;
@@ -45,6 +47,7 @@ class OrderListFilterBar extends StatefulWidget {
   final ValueChanged<bool>? onMorosoOnlyChanged;
   final VoidCallback? onFilters;
   final int activeFilterCount;
+
   /// Texto del botón (p. ej. «Filtrar» en móvil).
   final String filterButtonLabel;
   final EdgeInsetsGeometry padding;
@@ -106,7 +109,8 @@ class _OrderListFilterBarState extends State<OrderListFilterBar> {
                 hintStyle: widget.softStyle
                     ? TextStyle(color: colors.secondary, fontSize: 14)
                     : AppColors.hintStyle,
-                prefixIcon: MaterialLucideIcon(Icons.search, color: AppColors.textSecondary),
+                prefixIcon: MaterialLucideIcon(Icons.search,
+                    color: AppColors.textSecondary),
                 suffixIcon: widget.searchController.text.isNotEmpty
                     ? IconButton(
                         icon: const MaterialLucideIcon(Icons.clear, size: 20),
@@ -118,8 +122,10 @@ class _OrderListFilterBarState extends State<OrderListFilterBar> {
                       )
                     : null,
                 filled: true,
-                fillColor: widget.searchFillColor ??
-                    (widget.softStyle ? colors.soft : AppColors.fieldFill),
+                fillColor: widget.inlineTools != null
+                    ? colors.surface
+                    : widget.searchFillColor ??
+                        (widget.softStyle ? colors.soft : AppColors.fieldFill),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 10,
@@ -165,6 +171,26 @@ class _OrderListFilterBarState extends State<OrderListFilterBar> {
                   minimumSize: const Size(0, 48),
                   padding: const EdgeInsets.symmetric(horizontal: 10)),
             );
+            if (widget.inlineTools case final tools?) {
+              if (constraints.maxWidth < 960 ||
+                  MediaQuery.textScalerOf(context).scale(14) > 16) {
+                return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      search,
+                      const SizedBox(height: 8),
+                      Wrap(
+                          spacing: 8, runSpacing: 8, children: [tools, filters])
+                    ]);
+              }
+              return Row(children: [
+                Expanded(child: search),
+                const SizedBox(width: 10),
+                tools,
+                const SizedBox(width: 8),
+                filters
+              ]);
+            }
             if (constraints.maxWidth < 320 ||
                 MediaQuery.textScalerOf(context).scale(14) > 19) {
               return Column(

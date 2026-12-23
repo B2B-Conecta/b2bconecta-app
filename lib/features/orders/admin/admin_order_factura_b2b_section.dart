@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../shared/order_detail_layout.dart';
+import 'package:motolink_pro_app/core/layout/app_breakpoints.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
 import 'package:motolink_pro_app/core/data/supabase_service.dart';
@@ -41,7 +43,8 @@ class _AdminOrderFacturaB2bSectionState
       _activeLines.every((l) => l.ownerId == firstImp),
       'AdminOrderFacturaB2bSection requiere líneas de un solo proveedor',
     );
-    return orderB2bInvoiceSummary(_activeLines).fileAnchor ?? _activeLines.first;
+    return orderB2bInvoiceSummary(_activeLines).fileAnchor ??
+        _activeLines.first;
   }
 
   bool get _esperaFacturaImportador =>
@@ -77,7 +80,8 @@ class _AdminOrderFacturaB2bSectionState
         summary.state == OrderB2bInvoiceState.cancelled) {
       final block = _blockReason(summary, anchor);
       if (block != null) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(block)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(block)));
       }
       return;
     }
@@ -92,7 +96,8 @@ class _AdminOrderFacturaB2bSectionState
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Factura B2B adjuntada. Lista para liberar.')),
+        const SnackBar(
+            content: Text('Factura B2B adjuntada. Lista para liberar.')),
       );
       widget.onDone?.call();
     } catch (e) {
@@ -218,48 +223,56 @@ class _AdminOrderFacturaB2bSectionState
                   'Adjunte la factura B2B propia y libérela de nuevo.',
           };
 
-    final canAttach = !waitingImporter &&
-        state != OrderB2bInvoiceState.cancelled;
+    final primaryUpload =
+        MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu &&
+            !anchor.hasFacturaB2bArchivo;
+    final canAttach =
+        !waitingImporter && state != OrderB2bInvoiceState.cancelled;
     final canLiberate = !waitingImporter && summary.canRelease;
 
+    final desktop = OrderDesktopFrame.of(context) != null;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: theme.surfaceSubtle,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: canLiberate
-              ? theme.brand.withOpacity(0.4)
-              : theme.borderSubtle,
-        ),
-      ),
+      padding: desktop ? EdgeInsets.zero : const EdgeInsets.all(12),
+      decoration: desktop
+          ? null
+          : BoxDecoration(
+              color: theme.surfaceSubtle,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: canLiberate
+                    ? theme.brand.withOpacity(0.4)
+                    : theme.borderSubtle,
+              ),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              MaterialLucideIcon(
-                Icons.receipt_long_outlined,
-                size: 18,
-                color: theme.brand,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Factura B2B → tienda minorista',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: theme.textPrimary,
+          if (!desktop) ...[
+            Row(
+              children: [
+                MaterialLucideIcon(
+                  Icons.receipt_long_outlined,
+                  size: 18,
+                  color: theme.brand,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Factura B2B → tienda minorista',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      color: theme.textPrimary,
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
+              ],
+            ),
+            const SizedBox(height: 8)
+          ],
           Align(
             alignment: Alignment.centerLeft,
             child: Container(
@@ -338,7 +351,9 @@ class _AdminOrderFacturaB2bSectionState
                           : 'Adjuntar factura',
                     ),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: theme.brand,
+                      backgroundColor: primaryUpload ? theme.brand : null,
+                      foregroundColor:
+                          primaryUpload ? Colors.white : theme.brand,
                       minimumSize: const Size(0, 36),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,

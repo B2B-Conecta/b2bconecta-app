@@ -1,3 +1,5 @@
+import '../shared/order_desktop_summary.dart';
+import '../shared/order_next_step.dart';
 import 'package:motolink_pro_app/core/layout/glass_popup_menu.dart';
 import 'package:motolink_pro_app/core/widgets/material_lucide_icon.dart';
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -131,8 +133,15 @@ class ImporterExpandableOrderCard extends StatelessWidget {
       final colors = OrderListColors.of(context);
       final web = !mobileLayout &&
           MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
+      final step = OrderNextStep.forGroup(lines, AppHomeRole.importador);
+      final needsReservation =
+          step?.destination == OrderDestination.reservation;
+      final productsKey = GlobalKey();
       final products = OrderDetailSection(
-        title: 'Productos',
+        title: OrderDesktopFrame.of(context) == null
+            ? 'Productos'
+            : 'Productos del pedido',
+        raised: web && !mobileLayout,
         icon: Icons.shopping_bag_outlined,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -334,10 +343,24 @@ class ImporterExpandableOrderCard extends StatelessWidget {
           colors: colors,
           confirmButton: confirmButton,
           sections: [
+            if (step != null && !needsReservation)
+              OrderNextStepCard(
+                  step: step,
+                  viewer: AppHomeRole.importador,
+                  onOpen: step.destination == OrderDestination.products
+                      ? () {
+                          final target = productsKey.currentContext;
+                          if (target != null) {
+                            Scrollable.ensureVisible(target,
+                                duration: const Duration(milliseconds: 280),
+                                curve: Curves.easeOutCubic);
+                          }
+                        }
+                      : onOpenPayment),
             ...notices,
             if (reservationSection != null) reservationSection,
             if (!awaitingConfirmation) tracking,
-            products,
+            KeyedSubtree(key: productsKey, child: products),
             if (awaitingConfirmation) delivery,
             if (paymentDetails != null) paymentDetails,
             if (awaitingConfirmation) tracking else delivery,
@@ -350,56 +373,40 @@ class ImporterExpandableOrderCard extends StatelessWidget {
       }
       final showPickup = importerOrderHasPickupSection(lines.first) ||
           (effectiveDeliveryActions != null);
-      final trackingFolder = OrderDetailSection(
-        title: 'Seguimiento',
-        icon: Icons.local_shipping_outlined,
-        tonal: true,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (hasReservation) ...[
-              ImporterOrderReservationSection(
+      final trackingFolder = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OrderHistorySurface(
+              child: ExpansionTile(
+            key: PageStorageKey('importer-history-${r.id}'),
+            tilePadding: EdgeInsets.zero,
+            title: const Text('Historial del envío',
+                style: TextStyle(fontSize: 13)),
+            children: [
+              _SeguimientoBody(
                 lines: lines,
-                onChanged: onThreadChanged,
+                isCheckoutGroup: isCheckoutGroup,
+                uid: uid,
+                single: r,
               ),
-              const SizedBox(height: 12),
             ],
-            ImporterTourAnchor(
-              target: ImporterTourTarget.orderActions,
-              child: actionButtons,
-            ),
+          )),
+          if (hasAfterSales) ...[
             const SizedBox(height: 12),
-            OrderDeliveryStepper(lines: lines),
-            const SizedBox(height: 8),
-            ExpansionTile(
-              key: PageStorageKey('importer-history-${r.id}'),
-              tilePadding: EdgeInsets.zero,
-              title: const Text('Historial del envío',
-                  style: TextStyle(fontSize: 13)),
-              children: [
-                _SeguimientoBody(
-                  lines: lines,
-                  isCheckoutGroup: isCheckoutGroup,
-                  uid: uid,
-                  single: r,
-                ),
-              ],
-            ),
-            if (hasAfterSales) ...[
-              const SizedBox(height: 12),
-              afterSales,
-            ],
-            if (ratingBar != null) ...[
-              const SizedBox(height: 12),
-              ratingBar!,
-            ],
+            afterSales,
           ],
-        ),
+          if (ratingBar != null) ...[
+            const SizedBox(height: 12),
+            ratingBar!,
+          ],
+        ],
       );
       final pickupFolder = OrderDetailSection(
-        title: 'Retiro',
+        title: OrderDesktopFrame.of(context) == null
+            ? 'Retiro'
+            : 'Retiro en almacén',
         icon: Icons.warehouse_outlined,
-        flat: true,
+        raised: true,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -413,47 +420,41 @@ class ImporterExpandableOrderCard extends StatelessWidget {
           ],
         ),
       );
-      final paymentFolder = OrderDetailSection(
-        title: 'Factura y cobro',
-        icon: Icons.account_balance_wallet_outlined,
-        child: expandedFooter ?? const SizedBox.shrink(),
-      );
-      final header = Card(
-        margin: EdgeInsets.zero,
-        elevation: 0,
-        color: colors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: colors.border),
-        ),
-        child: OrderSummaryHeader(
-          lines: lines,
-          viewerRole: AppHomeRole.importador,
-          expanded: true,
-          onToggle: onToggle,
-          statusLabel: statusLabel,
-          showToggle: false,
-          detailSummary: true,
-          showRoutineGuidance: false,
-          actionsInHeader: true,
-          onCancel: canCancelByImporter ? onCancelByImporter : null,
-          cancelBusy: cancelBusy,
-          chatAction: web
-              ? ImporterTourAnchor(
-                  target: ImporterTourTarget.orderChat,
-                  priority: 2,
-                  child: OrderChatIconButton(
-                    showLabel: false,
-                    relatedOrderIds: lines.map((e) => e.id).toList(),
-                    onOpen: () => _openChat(context, lines, isCheckoutGroup),
-                  ),
-                )
-              : OrderChatIconButton(
-                  showLabel: false,
+      final paymentFolder = expandedFooter is OrderDocumentCards
+          ? expandedFooter!
+          : OrderDetailSection(
+              title: 'Factura y cobro',
+              raised: true,
+              icon: Icons.account_balance_wallet_outlined,
+              child: expandedFooter ?? const SizedBox.shrink(),
+            );
+      final header = OrderSummaryHeader(
+        lines: lines,
+        viewerRole: AppHomeRole.importador,
+        expanded: true,
+        onToggle: onToggle,
+        statusLabel: statusLabel,
+        showToggle: false,
+        detailSummary: true,
+        showRoutineGuidance: false,
+        actionsInHeader: true,
+        onCancel: canCancelByImporter ? onCancelByImporter : null,
+        cancelBusy: cancelBusy,
+        chatAction: web
+            ? ImporterTourAnchor(
+                target: ImporterTourTarget.orderChat,
+                priority: 2,
+                child: OrderChatIconButton(
+                  showLabel: true,
                   relatedOrderIds: lines.map((e) => e.id).toList(),
                   onOpen: () => _openChat(context, lines, isCheckoutGroup),
                 ),
-        ),
+              )
+            : OrderChatIconButton(
+                showLabel: false,
+                relatedOrderIds: lines.map((e) => e.id).toList(),
+                onOpen: () => _openChat(context, lines, isCheckoutGroup),
+              ),
       );
       final activeCount = activeOrderLines(lines).length;
       return _ImporterWebFolderDetail(
@@ -462,7 +463,15 @@ class ImporterExpandableOrderCard extends StatelessWidget {
         targetSectionSerial: targetSectionSerial,
         showPickup: showPickup,
         header: header,
+        step: step,
         notices: notices,
+        lines: lines,
+        reservation: hasReservation || needsReservation
+            ? ImporterOrderReservationSection(
+                lines: lines, onChanged: onThreadChanged)
+            : null,
+        actions: ImporterTourAnchor(
+            target: ImporterTourTarget.orderActions, child: actionButtons),
         tracking: trackingFolder,
         products: products,
         payment: paymentFolder,
@@ -567,8 +576,7 @@ class ImporterExpandableOrderCard extends StatelessWidget {
                           const SizedBox(height: 10),
                         ],
                         if ((aliadoCreditRemaining ?? 0) > 0) ...[
-                          _OrderCreditNotice(
-                              amount: aliadoCreditRemaining!),
+                          _OrderCreditNotice(amount: aliadoCreditRemaining!),
                           const SizedBox(height: 10),
                         ],
                         _DetailSummaryStrip(
@@ -589,8 +597,7 @@ class ImporterExpandableOrderCard extends StatelessWidget {
                             color: Colors.green.shade800,
                           ),
                         ],
-                        if (lines
-                            .any((l) => l.qtyAdjustmentEnRevisionB2b)) ...[
+                        if (lines.any((l) => l.qtyAdjustmentEnRevisionB2b)) ...[
                           const SizedBox(height: 10),
                           const _InfoBanner(
                             color: Colors.amber,
@@ -1065,7 +1072,11 @@ class _ImporterWebFolderDetail extends StatefulWidget {
     required this.showPickup,
     required this.header,
     required this.notices,
+    required this.step,
     required this.tracking,
+    required this.actions,
+    required this.lines,
+    required this.reservation,
     required this.products,
     required this.payment,
     required this.pickup,
@@ -1078,7 +1089,11 @@ class _ImporterWebFolderDetail extends StatefulWidget {
   final bool showPickup;
   final Widget header;
   final List<Widget> notices;
+  final OrderNextStep? step;
   final Widget tracking;
+  final Widget actions;
+  final List<TransactionRequestModel> lines;
+  final Widget? reservation;
   final Widget products;
   final Widget payment;
   final Widget pickup;
@@ -1149,6 +1164,10 @@ class _ImporterWebFolderDetailState extends State<_ImporterWebFolderDetail> {
         badge: widget.productsBadge,
       ),
       const OrderWebSectionMeta(
+          section: ImporterOrderWebSection.reservation,
+          label: 'Reserva',
+          icon: LucideGlyph.calendar),
+      const OrderWebSectionMeta(
         section: ImporterOrderWebSection.payment,
         label: 'Factura y cobro',
         icon: LucideGlyph.receiptText,
@@ -1161,12 +1180,53 @@ class _ImporterWebFolderDetailState extends State<_ImporterWebFolderDetail> {
         ),
     ];
 
+    void open(ImporterOrderWebSection section) =>
+        setState(() => _activeWebSection = section);
+    void openStep(OrderDestination target) => open(switch (target) {
+          OrderDestination.products => ImporterOrderWebSection.products,
+          OrderDestination.reservation => ImporterOrderWebSection.reservation,
+          OrderDestination.transport when widget.showPickup =>
+            ImporterOrderWebSection.pickup,
+          OrderDestination.purchase => ImporterOrderWebSection.payment,
+          _ => ImporterOrderWebSection.tracking,
+        });
     Widget activeChild() {
       switch (_activeWebSection) {
+        case ImporterOrderWebSection.reservation:
+          return OrderDetailSection(
+              title: OrderDesktopFrame.of(context) == null
+                  ? 'Reserva de mercancía'
+                  : 'Reserva del pedido',
+              icon: Icons.event_outlined,
+              raised: true,
+              child: widget.reservation ??
+                  const Text(
+                      'Aún no hay una propuesta de reserva para este pedido.'));
         case ImporterOrderWebSection.tracking:
-          return KeyedSubtree(
+          return Column(
             key: const ValueKey(ImporterOrderWebSection.tracking),
-            child: widget.tracking,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              OrderDesktopSummary(
+                lines: widget.lines,
+                viewer: AppHomeRole.importador,
+                step: widget.step,
+                onStep: openStep,
+                onProducts: () => open(ImporterOrderWebSection.products),
+                onDocuments: () => open(ImporterOrderWebSection.payment),
+                beforeProducts: [
+                  if (widget.reservation case final reservation?)
+                    OrderDetailSection(
+                        title: 'Reserva del pedido',
+                        icon: Icons.shield_outlined,
+                        raised: true,
+                        child: reservation)
+                ],
+                controls: [widget.actions],
+              ),
+              const SizedBox(height: 12),
+              widget.tracking,
+            ],
           );
         case ImporterOrderWebSection.products:
           return KeyedSubtree(
@@ -1208,19 +1268,28 @@ class _ImporterWebFolderDetailState extends State<_ImporterWebFolderDetail> {
           itemKeyPrefix: 'importer-order-web-tab',
         ),
         const SizedBox(height: 12),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 200),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeOutCubic,
-          layoutBuilder: (currentChild, previousChildren) => Stack(
-            alignment: Alignment.topCenter,
-            children: [
-              ...previousChildren,
-              if (currentChild != null) currentChild,
-            ],
-          ),
-          child: activeChild(),
-        ),
+        if (_activeWebSection == ImporterOrderWebSection.tracking)
+          activeChild()
+        else
+          OrderDesktopSection(
+              lines: widget.lines,
+              viewer: AppHomeRole.importador,
+              step: widget.step,
+              onStep: openStep,
+              onSummary: () => open(ImporterOrderWebSection.tracking),
+              destination: switch (_activeWebSection) {
+                ImporterOrderWebSection.products => OrderDestination.products,
+                ImporterOrderWebSection.reservation =>
+                  OrderDestination.reservation,
+                ImporterOrderWebSection.payment => OrderDestination.purchase,
+                ImporterOrderWebSection.pickup => OrderDestination.transport,
+                ImporterOrderWebSection.tracking => OrderDestination.tracking,
+              },
+              child: activeChild()),
+        if (_activeWebSection == ImporterOrderWebSection.pickup) ...[
+          const SizedBox(height: 18),
+          widget.tracking
+        ],
       ],
     );
   }
@@ -1328,6 +1397,29 @@ class _ImporterPickupLogisticsSection extends StatelessWidget {
     final hasPickupAddress = (label != null && label.isNotEmpty) ||
         (dir != null && dir.isNotEmpty) ||
         cityState.isNotEmpty;
+    if (OrderDesktopFrame.of(context) != null) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        OrderInfoRow(
+            Icons.warehouse_outlined,
+            label != null && label.isNotEmpty
+                ? 'Punto de retiro: $label'
+                : request.ownerBusinessName ?? 'Almacén',
+            subtitle: [
+              if (dir != null && dir.isNotEmpty) dir,
+              if (cityState.isNotEmpty) cityState
+            ].join(' · ')),
+        Divider(color: theme.borderSubtle),
+        OrderInfoRow(
+            Icons.local_shipping_outlined,
+            carrier != null && carrier.isNotEmpty
+                ? 'Transportista asignado: $carrier'
+                : 'Retiro coordinado por B2B Conecta',
+            subtitle: [
+              if (eta != null && eta.isNotEmpty) 'Tiempo estimado: $eta',
+              if (note != null && note.isNotEmpty) 'Nota logística: $note'
+            ].join(' · ')),
+      ]);
+    }
 
     return Container(
       width: double.infinity,
@@ -1607,8 +1699,7 @@ class _ImporterSectionScrollAnchorState
   @override
   void didUpdateWidget(covariant _ImporterSectionScrollAnchor oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.active &&
-        (widget.serial != _lastSerial || !oldWidget.active)) {
+    if (widget.active && (widget.serial != _lastSerial || !oldWidget.active)) {
       _maybeScroll();
     }
   }

@@ -11,6 +11,7 @@ import 'aliado_order_grouping.dart';
 import 'transaction_request_model.dart';
 import 'transaction_request_status.dart';
 import 'order_list_colors.dart';
+import 'order_detail_layout.dart';
 import 'order_list_entry.dart';
 import 'order_list_row.dart';
 import 'package:motolink_pro_app/core/layout/scroll_compact_layout.dart';
@@ -31,6 +32,7 @@ class OrderWorkspace extends StatefulWidget {
       required this.resetKey,
       required this.onClearFilters,
       this.loading = false,
+      this.compactDesktopDetail = false,
       this.viewerRole = AppHomeRole.aliado,
       this.selectedGroup,
       this.groupKey,
@@ -58,6 +60,7 @@ class OrderWorkspace extends StatefulWidget {
   final Object resetKey;
   final VoidCallback onClearFilters;
   final bool loading;
+  final bool compactDesktopDetail;
   final bool Function(List<TransactionRequestModel>)? canCancelGroup;
   final ValueChanged<List<TransactionRequestModel>>? onCancelGroup;
   final AppHomeRole viewerRole;
@@ -118,22 +121,29 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
             ? null
             : OrderListEntry(selected, viewerRole: viewerRole);
         final publishChrome = selectedEntry != null &&
-            viewerRole == AppHomeRole.importador &&
+            widget.compactDesktopDetail &&
+            headerBuilder == null &&
+            mobileDetailBuilder == null &&
             constraints.maxWidth >= AppBreakpoints.mobileMenu;
         final mobileRetailer =
             headerBuilder != null && viewerRole == AppHomeRole.aliado;
         final compactCards = mobileRetailer || mobileDetailBuilder != null;
+        final desktopDetail = widget.compactDesktopDetail &&
+            !compactCards &&
+            mobileRowBuilder == null &&
+            MediaQuery.sizeOf(context).width >= AppBreakpoints.mobileMenu;
         final useCorporateAdmin =
             viewerRole == AppHomeRole.administrador && mobileRowBuilder == null;
         final adminDesktopList = useCorporateAdmin && !detailOpen;
         final colors = OrderListColors.of(context);
-        final background = adminDesktopList && !colors.dark
-            ? colors.surface
-            : colors.background;
+        final background = !desktopDetail || colors.dark
+            ? colors.background
+            : detailOpen
+                ? colors.theme.surfaceSubtle
+                : colors.surface;
         const tableShadowPadding = EdgeInsets.fromLTRB(12, 8, 12, 12);
-        final horizontalPadding =
-            (constraints.maxWidth >= 700 ? 20.0 : 12.0) -
-                (adminDesktopList ? tableShadowPadding.left : 0);
+        final horizontalPadding = (constraints.maxWidth >= 700 ? 20.0 : 12.0) -
+            (adminDesktopList ? tableShadowPadding.left : 0);
         final navigationInset =
             compactCards ? MediaQuery.paddingOf(context).bottom : 0.0;
         return ScrollCompactLayout(
@@ -159,9 +169,11 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                           ? EdgeInsets.zero
                           : EdgeInsets.fromLTRB(
                               horizontalPadding,
-                              compact
-                                  ? 4
-                                  : (constraints.maxWidth >= 700 ? 20 : 12),
+                              desktopDetail && detailOpen
+                                  ? 12
+                                  : compact || publishChrome
+                                      ? 4
+                                      : (constraints.maxWidth >= 700 ? 20 : 12),
                               horizontalPadding,
                               detailOpen ? 20 : 4),
                       child: Column(
@@ -180,9 +192,10 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                               else
                                 controls,
                               SizedBox(
-                                height: compactCards || compact || adminDesktopList
-                                    ? 4
-                                    : 12,
+                                height:
+                                    compactCards || compact || adminDesktopList
+                                        ? 4
+                                        : 12,
                               ),
                             ],
                             Expanded(
@@ -202,8 +215,7 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                                   maxWidth:
                                                       constraints.maxWidth),
                                               child: LayoutBuilder(builder:
-                                                      (context,
-                                                          listConstraints) {
+                                                  (context, listConstraints) {
                                                 if (useCorporateAdmin) {
                                                   return SingleChildScrollView(
                                                     padding: tableShadowPadding,
@@ -284,7 +296,10 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                                                           : listPageSizeOptions,
                                                                   pageBarBottomPadding:
                                                                       0,
-                                                                  separator: 8,
+                                                                  separator:
+                                                                      table
+                                                                          ? 0
+                                                                          : 8,
                                                                   pageBarBuilder: (bar) =>
                                                                       _pageFooter(
                                                                           context,
@@ -292,11 +307,12 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                                                   resetKey:
                                                                       resetKey,
                                                                   padding: EdgeInsets.only(
-                                                                      top: compactCards
-                                                                          ? 2
-                                                                          : 8,
-                                                                      bottom: 8 +
-                                                                          navigationInset),
+                                                                      top: table
+                                                                          ? 0
+                                                                          : compactCards
+                                                                              ? 2
+                                                                              : 8,
+                                                                      bottom: 8 + navigationInset),
                                                                   onRefresh:
                                                                       onRefresh,
                                                                   itemBuilder:
@@ -306,9 +322,14 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                                                             g,
                                                                             viewerRole:
                                                                                 viewerRole);
-                                                                    void open() => onSelect(_keyOf(g));
-                                                                    if (mobileRowBuilder case final buildRow?) {
-                                                                      return buildRow(entry, open);
+                                                                    void open() =>
+                                                                        onSelect(
+                                                                            _keyOf(g));
+                                                                    if (mobileRowBuilder
+                                                                        case final buildRow?) {
+                                                                      return buildRow(
+                                                                          entry,
+                                                                          open);
                                                                     }
                                                                     final guide =
                                                                         guideImporterRow &&
@@ -334,7 +355,8 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                                                       selected:
                                                                           _keyOf(g) ==
                                                                               selectedKey,
-                                                                      onOpen: open,
+                                                                      onOpen:
+                                                                          open,
                                                                     );
                                                                   },
                                                                 )),
@@ -356,55 +378,76 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.stretch,
                                             children: [
-                                              AnimatedPadding(
-                                                  duration: ScrollCompactLayout
-                                                      .motionDuration(context),
-                                                  curve: Curves.easeOutCubic,
-                                                  padding: EdgeInsets.fromLTRB(
-                                                      mobileRetailer ? 0 : 16,
-                                                      compact || mobileRetailer
-                                                          ? 0
-                                                          : 8,
-                                                      8,
-                                                      compact || mobileRetailer
-                                                          ? 0
-                                                          : 8),
-                                                  child: Row(children: [
-                                                    if (publishChrome)
-                                                      _ImporterOrderChromeBinder(
-                                                        reference: selectedEntry
-                                                            .reference,
-                                                        status: selectedEntry
-                                                            .status,
-                                                        onClose: onClose,
-                                                      ),
-                                                    IconButton(
-                                                        onPressed: () {
-                                                          OrderFloatingChat
-                                                              .close();
-                                                          onClose();
-                                                        },
-                                                        tooltip:
-                                                            'Volver a pedidos',
-                                                        icon: const MaterialLucideIcon(
-                                                            Icons.arrow_back)),
-                                                    Expanded(
-                                                        child: Text(
-                                                            'Pedido ${selectedEntry!.reference}',
-                                                            style: TextStyle(
-                                                                fontSize: 16,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w700,
-                                                                color: AppColors
-                                                                    .textPrimary))),
-                                                  ])),
-                                              SizedBox(
-                                                  height: compact
-                                                      ? 0
-                                                      : mobileRetailer
-                                                          ? 4
-                                                          : 12),
+                                              if (desktopDetail &&
+                                                  publishChrome)
+                                                _ImporterOrderChromeBinder(
+                                                    reference:
+                                                        selectedEntry.reference,
+                                                    status:
+                                                        selectedEntry.status,
+                                                    onClose: _closeDetail),
+                                              if (!desktopDetail)
+                                                AnimatedPadding(
+                                                    duration:
+                                                        ScrollCompactLayout
+                                                            .motionDuration(
+                                                                context),
+                                                    curve: Curves.easeOutCubic,
+                                                    padding: publishChrome
+                                                        ? EdgeInsets.zero
+                                                        : EdgeInsets.fromLTRB(
+                                                            mobileRetailer
+                                                                ? 0
+                                                                : 16,
+                                                            compact ||
+                                                                    mobileRetailer
+                                                                ? 0
+                                                                : 8,
+                                                            8,
+                                                            compact ||
+                                                                    mobileRetailer
+                                                                ? 0
+                                                                : 8),
+                                                    child: Row(children: [
+                                                      if (publishChrome)
+                                                        _ImporterOrderChromeBinder(
+                                                          reference:
+                                                              selectedEntry
+                                                                  .reference,
+                                                          status: selectedEntry
+                                                              .status,
+                                                          onClose: _closeDetail,
+                                                        ),
+                                                      IconButton(
+                                                          onPressed: () {
+                                                            OrderFloatingChat
+                                                                .close();
+                                                            onClose();
+                                                          },
+                                                          tooltip:
+                                                              'Volver a pedidos',
+                                                          icon: const MaterialLucideIcon(
+                                                              Icons
+                                                                  .arrow_back)),
+                                                      Expanded(
+                                                          child: Text(
+                                                              'Pedido ${selectedEntry!.reference}',
+                                                              style: TextStyle(
+                                                                  fontSize: 16,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w700,
+                                                                  color: AppColors
+                                                                      .textPrimary))),
+                                                    ])),
+                                              if (!desktopDetail)
+                                                SizedBox(
+                                                    height:
+                                                        compact || publishChrome
+                                                            ? 0
+                                                            : mobileRetailer
+                                                                ? 4
+                                                                : 12),
                                               Expanded(
                                                   child: SingleChildScrollView(
                                                       key: ValueKey(
@@ -412,8 +455,18 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
                                                       padding: EdgeInsets.only(
                                                           bottom: 20 +
                                                               navigationInset),
-                                                      child: detailBuilder(
-                                                          selected))),
+                                                      child: desktopDetail
+                                                          ? OrderDesktopFrame(
+                                                              onBack: () {
+                                                                OrderFloatingChat
+                                                                    .close();
+                                                                onClose();
+                                                              },
+                                                              child:
+                                                                  detailBuilder(
+                                                                      selected))
+                                                          : detailBuilder(
+                                                              selected))),
                                             ])),
                                   ],
                                 ])),
@@ -436,6 +489,11 @@ class _OrderWorkspaceState extends State<OrderWorkspace> {
               );
             });
       });
+
+  void _closeDetail() {
+    OrderFloatingChat.close();
+    widget.onClose();
+  }
 
   Widget _pageFooter(BuildContext context, Widget child) => Container(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),

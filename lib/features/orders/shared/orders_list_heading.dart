@@ -10,8 +10,10 @@ class OrdersListHeading extends StatelessWidget {
       required this.count,
       this.description = '',
       this.countOnly = false,
+      this.pendingCount,
       this.mobileTitle});
   final int count;
+  final int? pendingCount;
   final String description;
   final String? mobileTitle;
   final bool countOnly;
@@ -32,7 +34,31 @@ class OrdersListHeading extends StatelessWidget {
     if (countOnly ||
         MediaQuery.sizeOf(context).width >= AppBreakpoints.b2bDesktop) {
       return Padding(
-          padding: const EdgeInsets.only(bottom: 8), child: countLabel);
+          padding: const EdgeInsets.only(bottom: 8),
+          child: pendingCount == null || pendingCount == 0 || countOnly
+              ? countLabel
+              : Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 4,
+                  children: [
+                      countLabel,
+                      Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withOpacity(.09),
+                              borderRadius: BorderRadius.circular(18)),
+                          child: Text('$pendingCount por gestionar',
+                              style: TextStyle(
+                                  color: Theme.of(context).colorScheme.primary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700)))
+                    ]));
     }
     if (mobileTitle case final title?) {
       final heading = Padding(

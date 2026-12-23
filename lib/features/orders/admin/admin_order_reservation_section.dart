@@ -1,3 +1,4 @@
+import '../shared/order_detail_layout.dart';
 import 'package:flutter/material.dart';
 
 import 'package:motolink_pro_app/app/theme/b2b_theme_extension.dart';
@@ -39,7 +40,8 @@ class _AdminOrderReservationSectionState
 
   bool get _hasAcceptedAdjustment =>
       widget.hasAcceptedAdjustment ||
-      widget.lines.any((l) => l.qtyAdjustmentStatus == QtyAdjustmentStatus.aceptado);
+      widget.lines
+          .any((l) => l.qtyAdjustmentStatus == QtyAdjustmentStatus.aceptado);
 
   TransactionRequestModel? get _anchor {
     final active = _activeLines;
@@ -82,10 +84,9 @@ class _AdminOrderReservationSectionState
 
   Future<void> _pickDate() async {
     final today = OrderReservationProposal.todayCaracas();
-    final initial =
-        (_pickedDate != null && !_pickedDate!.isBefore(today))
-            ? _pickedDate!
-            : today.add(const Duration(days: 2));
+    final initial = (_pickedDate != null && !_pickedDate!.isBefore(today))
+        ? _pickedDate!
+        : today.add(const Duration(days: 2));
     final picked = await showAppDatePicker(
       context: context,
       initialDate: initial,
@@ -94,7 +95,8 @@ class _AdminOrderReservationSectionState
       helpText: 'Fecha de vencimiento de la reserva',
     );
     if (picked == null || !mounted) return;
-    setState(() => _pickedDate = DateTime(picked.year, picked.month, picked.day));
+    setState(
+        () => _pickedDate = DateTime(picked.year, picked.month, picked.day));
   }
 
   Future<void> _sendProposal() async {
@@ -169,7 +171,8 @@ class _AdminOrderReservationSectionState
     final acceptedInstant = anchor.reservaVenceAt;
     final acceptedDateLabel = acceptedInstant != null
         ? formatEsShortDate(
-            OrderReservationProposal.caracasCalendarDateFromUtc(acceptedInstant),
+            OrderReservationProposal.caracasCalendarDateFromUtc(
+                acceptedInstant),
           )
         : null;
 
@@ -256,18 +259,22 @@ class _AdminOrderReservationSectionState
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: theme.surfaceSubtle,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: vencida
-              ? theme.warningFg.withOpacity(0.55)
-              : pendiente
-                  ? theme.brand.withOpacity(0.45)
-                  : theme.borderSubtle,
-        ),
-      ),
+      padding: OrderDesktopFrame.of(context) != null
+          ? EdgeInsets.zero
+          : const EdgeInsets.all(12),
+      decoration: OrderDesktopFrame.of(context) != null
+          ? null
+          : BoxDecoration(
+              color: theme.surfaceSubtle,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: vencida
+                    ? theme.warningFg.withOpacity(0.55)
+                    : pendiente
+                        ? theme.brand.withOpacity(0.45)
+                        : theme.borderSubtle,
+              ),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -289,7 +296,10 @@ class _AdminOrderReservationSectionState
               color: theme.textSecondary,
             ),
           ),
-          if (_hasAcceptedAdjustment && !pendiente && !vencida && !rechazada) ...[
+          if (_hasAcceptedAdjustment &&
+              !pendiente &&
+              !vencida &&
+              !rechazada) ...[
             const SizedBox(height: 8),
             Container(
               key: const Key('admin-reservation-after-adjustment-banner'),
@@ -407,7 +417,8 @@ class _AdminOrderReservationSectionState
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: hasPick ? theme.brand.withOpacity(0.5) : theme.border,
+                    color:
+                        hasPick ? theme.brand.withOpacity(0.5) : theme.border,
                   ),
                 ),
                 child: Row(

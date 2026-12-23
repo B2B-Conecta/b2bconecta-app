@@ -5,6 +5,7 @@ import 'package:motolink_pro_app/features/orders/shared/transaction_request_mode
 enum ImporterOrderWebSection {
   tracking,
   products,
+  reservation,
   payment,
   pickup,
 }

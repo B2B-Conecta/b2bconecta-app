@@ -249,6 +249,11 @@ class _OrderReservationProposalChatCardState
             ),
           ],
           if (actionable) ...[
+            const SizedBox(height: 8),
+            Text(
+                'Al aceptar, confirmas la disponibilidad y reservas los productos hasta la fecha indicada.',
+                style: TextStyle(
+                    fontSize: 12, height: 1.4, color: theme.textSecondary)),
             const SizedBox(height: 10),
             if (!_rejecting)
               Wrap(

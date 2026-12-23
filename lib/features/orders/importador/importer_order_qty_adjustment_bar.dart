@@ -275,7 +275,7 @@ class ImporterOrderQtyAdjustmentBar extends StatelessWidget {
                   ),
                 ],
               ),
-              anchoredButton,
+              if (!webTourAnchor || enabled) anchoredButton,
             ],
           ),
           if (note != null) ...[
